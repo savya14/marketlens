@@ -1,62 +1,59 @@
-<!-- DRAFT: written from the TRD, PRD and decision log. Rewrite in your own words, then delete this comment. -->
-
-# ADR-002: One Postgres with pgvector and TimescaleDB
+# ADR-002: One PostgreSQL with pgvector and TimescaleDB
 
 - **Status:** Accepted
 - **Date:** 2026-10-02
-- **Related:** [TRD](../TRD.md) (sections 3, 4, 5, 10 and 11), [PRD](../PRD.md) (guiding principles), [decision log](../decision-log.md)
+- **Deciders:** Savya
 
 ## Context
 
-The system stores four kinds of data: relational records (companies, filings, sections), time series (daily prices and indicators), vectors (embeddings of filing chunks and risk factors) and text for full-text search. Some writes must be atomic. For example, domain events go into an outbox table in the same transaction as the data that caused them (TRD section 4), so an event cannot be lost between "data saved" and "alert sent".
+MarketLens stores three kinds of data:
 
-The TRD estimates about 180,000 chunks (300 company-years at roughly 600 chunks each), about 280 MB of vectors before the index, and a whole database under 3 GB. These are estimates to be replaced with real numbers after v0.1.
+1. **Relational:** companies, filings, sections, financial facts, users, watchlists, alerts, job runs.
+2. **Time series:** daily prices, indicators and news sentiment for 50 companies.
+3. **Vectors:** chunk embeddings for retrieval. The TRD estimates about 180,000 chunks at 384 dimensions, roughly 280 MB of vectors.
+
+Retrieval is filter-heavy: almost every search is limited by company, fiscal year, form type and Item, and results are joined back to filing metadata for citations. Hybrid search also needs full-text search alongside vectors. Everything runs on one small VM, operated by one person.
+
+## Options considered
+
+| Option | Strengths | Why not chosen |
+| --- | --- | --- |
+| **PostgreSQL + pgvector + TimescaleDB** (chosen) | One system for all three data types; filters, joins and full-text in SQL; one backup, one migration tool | — |
+| **PostgreSQL + a dedicated vector database** (Qdrant, Pinecone, Chroma) | Built for vectors; scales out across machines for very large collections; managed options | A second system to run, back up and keep in sync. Filtering by filing metadata means duplicating it or joining across systems. Not needed at about 180,000 vectors |
+| **PostgreSQL + a separate time-series database** (InfluxDB) | Purpose-built for time series | Daily bars for 50 companies is small. TimescaleDB gives hypertables and continuous aggregates inside Postgres |
 
 ## Decision
 
-Use one PostgreSQL 16 database with:
+Use one PostgreSQL 16 database with the pgvector and TimescaleDB extensions, via the `timescale/timescaledb-ha` image pinned by digest.
 
-- **pgvector** for embeddings (HNSW index, cosine distance);
-- **TimescaleDB** for time series (hypertables for prices and indicators, and a continuous aggregate for `sentiment_daily`);
-- **built-in full-text search** (`tsvector`) for the keyword half of hybrid retrieval.
-
-Locally and in CI the database runs from `timescale/timescaledb-ha:pg16.15-ts2.30.2`, pinned by digest.
-
-## Alternatives considered
-
-- **A dedicated vector database (Qdrant or Chroma) plus a separate time-series store.** Rejected because:
-  - 180,000 vectors is a small volume, and the PRD says no service is added without a measured reason.
-  - Vectors and their metadata would live in different systems, so there is no transactional join between them and they have to be kept consistent by hand.
-  - It means two more stores to run, back up and restore.
-- **The `-oss` build of the TimescaleDB image.** Rejected because it lacks continuous aggregates, which `sentiment_daily` needs (decision log, 2026-10-02).
+- **Vectors:** stored in the `chunks` table with an HNSW index (cosine distance). pgvector must be 0.8 or later for iterative index scans, which keep filtered searches from returning fewer than k results.
+- **Full-text:** a generated `tsvector` column with a GIN index in the same table, so dense and sparse search run against the same rows with the same filters.
+- **Time series:** prices and indicators as hypertables; daily sentiment as a continuous aggregate.
+- **Image variant:** the `-ha` image, not `-oss`, because continuous aggregates are not in the open-source-only build.
 
 ## Consequences
 
-Good:
+**What this makes possible**
+- **Consistency.** A filing's status and its chunks change in one transaction, so the index never points at half-processed filings.
+- **Simple filtered retrieval.** Metadata filters and joins are ordinary SQL. Filter columns are copied onto `chunks`, so search needs no joins at all.
+- **One of everything to operate:** one connection pool, one Alembic migration history, one backup and restore, one container.
+- **Lower cost** on a single VM.
 
-- One backup: a nightly `pg_dump` covers everything (TRD section 10).
-- Filter columns (company, fiscal year, form, Item) are copied onto each chunk row, so a filtered vector search needs no join (TRD section 3).
-- Tests run against a real Postgres from the same image, not a mock.
-- The whole stack starts with one `docker compose` command.
-
-Costs and risks:
-
-- Metadata filters combined with an HNSW index can return fewer than k results. The TRD mitigates this with pgvector's iterative index scans, which need version 0.8 or later, and requires filtered queries to be tested explicitly.
-- Postgres, the reranker and FinBERT are the memory users on the single VM (TRD section 11), so vector queries and the index compete with everything else for RAM.
-- A dedicated vector database may offer vector-specific tooling that Postgres does not. Here hybrid search is built in application code, with reciprocal rank fusion over the dense and full-text results (TRD section 5).
-- The pgvector and TimescaleDB versions are tied to one image. pgvector's version is not part of the image tag (the image installs it from the Postgres package repository), so the digest pin and the version test below are what protect us.
+**What it costs**
+- **Filtered vector search needs care.** HNSW with strict filters can return too few results. Mitigated with iterative scans, tuning `ef_search`, and explicit tests for narrow filters.
+- **Postgres full-text is not BM25.** `ts_rank_cd` ranks differently from BM25, so sparse retrieval may be weaker than in a search engine. Measured in ablation A1.
+- **Index builds compete for memory.** Building HNSW on a small VM is slow. Mitigated by embedding and indexing locally, then restoring the database to the server.
+- **A large image.** The `-ha` image is about 2 GB, which slows the first pull (CI showed this was acceptable: the full test job took 46 seconds).
+- **Licence.** TimescaleDB's community features use the Timescale License, which allows this use but not offering TimescaleDB itself as a hosted database service.
 
 ## Evidence
 
-Verified in this repository:
-
-- The image is `timescale/timescaledb-ha:pg16.15-ts2.30.2`, pinned by digest, with pgvector 0.8.6 and TimescaleDB 2.30.2, and it runs natively on arm64 ([decision log, 2026-10-02](../decision-log.md)).
-- Migration `0001` installs the `vector` extension, and a permanent test (`test_pgvector_is_0_8_or_later_after_upgrade`) asserts the version is 0.8 or later. It passes on a Mac and in CI on a GitHub-hosted Linux runner.
-
-Not verified yet: the `chunks` table, the HNSW index, filtered-search recall, the hypertables, and every performance and size figure above. Those arrive in Weeks 4 and 12.
+- **Verified:** pgvector 0.8.6 and TimescaleDB 2.30.2 on PostgreSQL 16.15, running natively on arm64. The migration test `test_pgvector_is_0_8_or_later_after_upgrade` passes locally and in GitHub Actions. A persistence test confirmed the data volume survives a restart.
+- **Not yet verified:** the `chunks` table, the HNSW index, filtered-search recall, query latency and all size figures. The 180,000-vector, 280 MB and under-3 GB numbers are TRD estimates, to be replaced with measurements after Week 4.
 
 ## Revisit when
 
-- The data approaches about 10 million vectors (the TRD's trigger).
-- Filtered-search tests fail even with iterative index scans.
-- The retrieval latency budget cannot be met with Postgres alone.
+- The collection grows past about 10 million vectors.
+- Vector search p95 latency stays above 100 ms at target load after index tuning.
+- Filtered retrieval cannot reach recall@5 of 0.85 because of index limitations rather than chunking or embedding quality.
+- The system needs to run across more than one database machine.
