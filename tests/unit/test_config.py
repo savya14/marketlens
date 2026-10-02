@@ -11,7 +11,15 @@ REDIS_URL = "redis://:secret@localhost:6379/0"
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("DATABASE_URL", "REDIS_URL", "LOG_LEVEL", "UNIVERSE_FILE"):
+    for name in (
+        "DATABASE_URL",
+        "REDIS_URL",
+        "LOG_LEVEL",
+        "UNIVERSE_FILE",
+        "SEC_USER_AGENT",
+        "SEC_MAX_RPS",
+        "RAW_DATA_DIR",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -33,6 +41,9 @@ def test_defaults(required_env: None) -> None:
 
     assert settings.log_level == "INFO"
     assert settings.universe_file == Path("config/universe.yaml")
+    assert settings.sec_user_agent is None
+    assert settings.sec_max_rps == 8
+    assert settings.raw_data_dir == Path("data/raw")
 
 
 def test_missing_required_value_fails(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -80,3 +91,71 @@ def test_get_settings_is_cached(required_env: None) -> None:
         assert get_settings() is get_settings()
     finally:
         get_settings.cache_clear()
+
+
+def test_reads_sec_values_from_environment(
+    required_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SEC_USER_AGENT", "MarketLens dev@marketlens.test")
+    monkeypatch.setenv("SEC_MAX_RPS", "5")
+    monkeypatch.setenv("RAW_DATA_DIR", "/data/raw")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.sec_user_agent == "MarketLens dev@marketlens.test"
+    assert settings.sec_max_rps == 5
+    assert settings.raw_data_dir == Path("/data/raw")
+
+
+def test_sec_user_agent_is_stripped(required_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SEC_USER_AGENT", "  MarketLens a@b.co  ")
+
+    assert Settings(_env_file=None).sec_user_agent == "MarketLens a@b.co"
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_blank_sec_user_agent_counts_as_unset(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SEC_USER_AGENT", value)
+
+    assert Settings(_env_file=None).sec_user_agent is None
+
+
+@pytest.mark.parametrize("value", ["MarketLens", "MarketLens a@b", "MarketLens @x.com"])
+def test_sec_user_agent_without_email_fails(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SEC_USER_AGENT", value)
+
+    with pytest.raises(ValidationError, match="sec_user_agent"):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("value", ["2.5", "10"])
+def test_sec_max_rps_accepts_values_up_to_the_sec_limit(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SEC_MAX_RPS", value)
+
+    assert Settings(_env_file=None).sec_max_rps == float(value)
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "10.5", "abc"])
+def test_invalid_sec_max_rps_fails(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SEC_MAX_RPS", value)
+
+    with pytest.raises(ValidationError, match="sec_max_rps"):
+        Settings(_env_file=None)
+
+
+def test_env_example_is_a_valid_configuration() -> None:
+    env_example = Path(__file__).resolve().parents[2] / ".env.example"
+
+    settings = Settings(_env_file=env_example)
+
+    assert settings.sec_user_agent is not None
+    assert settings.sec_max_rps == 8
+    assert settings.raw_data_dir == Path("data/raw")

@@ -1,11 +1,15 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import PostgresDsn, RedisDsn, field_validator
+from pydantic import Field, PostgresDsn, RedisDsn, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+# The SEC asks for a contact address in the User-Agent; this only checks that one is present.
+_EMAIL_LIKE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 
 
 class Settings(BaseSettings):
@@ -17,11 +21,28 @@ class Settings(BaseSettings):
     redis_url: RedisDsn
     log_level: LogLevel = "INFO"
     universe_file: Path = Path("config/universe.yaml")
+    # Optional here so the API and migrations start without it; EdgarClient refuses to run without.
+    sec_user_agent: str | None = None
+    # 10 requests/second is the SEC's own limit; the default stays under it.
+    sec_max_rps: float = Field(default=8, gt=0, le=10)
+    raw_data_dir: Path = Path("data/raw")
 
     @field_validator("log_level", mode="before")
     @classmethod
     def _normalise_log_level(cls, value: Any) -> Any:
         return value.upper() if isinstance(value, str) else value
+
+    @field_validator("sec_user_agent", mode="before")
+    @classmethod
+    def _validate_sec_user_agent(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if not value:
+            return None
+        if not _EMAIL_LIKE.search(value):
+            raise ValueError("must include a contact email, e.g. 'MarketLens you@example.com'")
+        return value
 
 
 @lru_cache

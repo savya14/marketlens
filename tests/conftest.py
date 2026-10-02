@@ -1,21 +1,27 @@
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
 import yaml
 from alembic import command
 from alembic.config import Config
+from redis.asyncio import Redis
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 from marketlens.db.session import create_engine
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = ROOT / "docker-compose.yml"
+SEC_FIXTURES = ROOT / "tests" / "fixtures" / "sec"
 
 
 @pytest.fixture(scope="session")
@@ -105,3 +111,95 @@ async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
                 await transaction.rollback()
     finally:
         await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def redis_image() -> str:
+    """The image Compose runs, so tests and the local stack cannot drift apart."""
+    compose = yaml.safe_load(COMPOSE_FILE.read_text())
+    return str(compose["services"]["redis"]["image"])
+
+
+@pytest.fixture(scope="session")
+def redis_container(redis_image: str) -> Iterator[RedisContainer]:
+    with RedisContainer(redis_image, password="test") as container:
+        yield container
+
+
+@pytest.fixture(scope="session")
+def redis_url(redis_container: RedisContainer) -> str:
+    host = redis_container.get_container_host_ip()
+    port = redis_container.get_exposed_port(redis_container.port)
+    return f"redis://:test@{host}:{port}/0"
+
+
+@pytest_asyncio.fixture
+async def make_redis(redis_url: str) -> AsyncIterator[Callable[[], Redis]]:
+    """Open extra connections to the test Redis, e.g. to act as a second worker.
+
+    Every connection is closed after the test.
+    """
+    clients: list[Redis] = []
+
+    def make() -> Redis:
+        client = Redis.from_url(redis_url)
+        clients.append(client)
+        return client
+
+    try:
+        yield make
+    finally:
+        for client in clients:
+            await client.aclose()
+
+
+@pytest_asyncio.fixture
+async def redis_client(make_redis: Callable[[], Redis]) -> AsyncIterator[Redis]:
+    """A connection to a Redis that is empty at the start of each test."""
+    client = make_redis()
+    await client.flushdb()
+    yield client
+
+
+@dataclass(frozen=True)
+class SecFixtures:
+    """Trimmed copies of real SEC responses for one company, plus one hand-made filing.
+
+    The company is whichever one the `submissions_CIK*.json` file names. The submissions
+    page is stored under the name the SEC gave it in `filings.files`.
+    """
+
+    cik: int
+    ticker_map: bytes
+    submissions: bytes
+    page_name: str
+    page: bytes
+    company_facts: bytes
+    document: bytes
+
+    @property
+    def cik10(self) -> str:
+        return f"{self.cik:010d}"
+
+    def json(self, body: bytes) -> dict[str, Any]:
+        loaded: dict[str, Any] = json.loads(body)
+        return loaded
+
+
+@pytest.fixture(scope="session")
+def sec_fixtures() -> SecFixtures:
+    submissions_files = sorted(SEC_FIXTURES.glob("submissions_CIK*.json"))
+    assert len(submissions_files) == 1, f"expected one submissions_CIK*.json in {SEC_FIXTURES}"
+    submissions_path = submissions_files[0]
+    cik = int(submissions_path.stem.removeprefix("submissions_CIK"))
+    submissions = submissions_path.read_bytes()
+    page_name = json.loads(submissions)["filings"]["files"][0]["name"]
+    return SecFixtures(
+        cik=cik,
+        ticker_map=(SEC_FIXTURES / "company_tickers.json").read_bytes(),
+        submissions=submissions,
+        page_name=page_name,
+        page=(SEC_FIXTURES / page_name).read_bytes(),
+        company_facts=(SEC_FIXTURES / f"companyfacts_CIK{cik:010d}.json").read_bytes(),
+        document=(SEC_FIXTURES / "sample_filing.htm").read_bytes(),
+    )
