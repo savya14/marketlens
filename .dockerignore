@@ -1,0 +1,6 @@
+# Allowlist: nothing enters the build context unless it is listed here, so .env, .git, .venv,
+# tests and docs can never end up in an image. Add entries when the image needs more files.
+*
+!pyproject.toml
+!uv.lock
+!src

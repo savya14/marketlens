@@ -35,6 +35,32 @@ services:
       timeout: 3s
       retries: 10
 
+  api:
+    build: .
+    environment:
+      # Compose hostnames, not the localhost URLs in .env (those are for tools run on the host).
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/${POSTGRES_DB:?set it in .env}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set it in .env}@redis:6379/0
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # The slim image has no curl; urlopen raises on a non-2xx status, which fails the check.
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
 volumes:
   pgdata:
   redisdata:
