@@ -1,18 +1,21 @@
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+import uuid
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 
 import pytest
 import pytest_asyncio
 import yaml
-from sqlalchemy.ext.asyncio import AsyncSession
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 
-import marketlens.db.models  # noqa: F401  (registers every model on Base.metadata)
-from marketlens.db.base import Base
 from marketlens.db.session import create_engine
 
-COMPOSE_FILE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
+ROOT = Path(__file__).resolve().parents[1]
+COMPOSE_FILE = ROOT / "docker-compose.yml"
 
 
 @pytest.fixture(scope="session")
@@ -30,25 +33,55 @@ def postgres_container(postgres_image: str) -> Iterator[PostgresContainer]:
         yield container
 
 
-async def _create_schema(url: str) -> None:
-    engine = create_engine(url)
+@pytest.fixture(scope="session")
+def make_alembic_config() -> Callable[[str], Config]:
+    """Build an Alembic Config that targets the given database URL."""
+
+    def make(url: str) -> Config:
+        config = Config(str(ROOT / "alembic.ini"))
+        config.attributes["database_url"] = url
+        config.attributes["configure_logger"] = False
+        return config
+
+    return make
+
+
+@pytest.fixture(scope="session")
+def database_url(
+    postgres_container: PostgresContainer, make_alembic_config: Callable[[str], Config]
+) -> str:
+    """URL of a throwaway database migrated to head once per test session.
+
+    Sync on purpose: alembic's env.py calls asyncio.run, which cannot run inside a running
+    event loop.
+    """
+    url = postgres_container.get_connection_url()
+    command.upgrade(make_alembic_config(url), "head")
+    return url
+
+
+async def _run_autocommit(url: str, statement: str) -> None:
+    engine = create_async_engine(url, isolation_level="AUTOCOMMIT")
     try:
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
+        async with engine.connect() as connection:
+            await connection.exec_driver_sql(statement)
     finally:
         await engine.dispose()
 
 
-@pytest.fixture(scope="session")
-def database_url(postgres_container: PostgresContainer) -> str:
-    """URL of a throwaway database with the schema created once per test session.
+@pytest.fixture
+def fresh_database_url(database_url: str) -> Iterator[str]:
+    """URL of a new, empty database in the same container, dropped after the test.
 
-    Sync on purpose: Alembic's env.py calls asyncio.run, which cannot run inside a running
-    event loop, and the schema setup will move to `alembic upgrade head`.
+    For tests that migrate up and down, which must not touch the shared database.
     """
-    url = postgres_container.get_connection_url()
-    asyncio.run(_create_schema(url))
-    return url
+    name = f"fresh_{uuid.uuid4().hex[:12]}"
+    asyncio.run(_run_autocommit(database_url, f'CREATE DATABASE "{name}"'))
+    url = make_url(database_url).set(database=name).render_as_string(hide_password=False)
+    try:
+        yield url
+    finally:
+        asyncio.run(_run_autocommit(database_url, f'DROP DATABASE "{name}" WITH (FORCE)'))
 
 
 @pytest_asyncio.fixture

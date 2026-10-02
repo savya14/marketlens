@@ -1,10 +1,13 @@
-.PHONY: up down lint test
+.PHONY: up down migrate lint test
 
 up:
 	docker compose up -d --wait
 
 down:
 	docker compose down
+
+migrate:
+	uv run alembic upgrade head
 
 lint:
 	uv run ruff check .
