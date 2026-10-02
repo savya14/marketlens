@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+
+# Tooling caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.import_linter_cache/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Runtime data
+data/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

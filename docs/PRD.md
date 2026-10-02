@@ -405,7 +405,7 @@ Weeks are working weeks, not calendar weeks: pause the count during exams. Two b
 ### Open questions
 
 - [ ] Which second price provider backs up yfinance (Stooq, Tiingo, Alpha Vantage)?
-- [ ] Which 50 companies? Proposal: the largest S&P 500 companies by market cap, spread over at least 8 sectors.
+- [x] Which 50 companies? Proposal: the largest S&P 500 companies by market cap, spread over at least 8 sectors.
 - [ ] Groq or Claude for answer generation? Decide from the first eval run's quality and cost per question.
 - [ ] Are 8-K filings indexed for Q&A in v1, or used only for alerts?
 - [ ] What is Finnhub's actual daily cap on the free tier after signup?
