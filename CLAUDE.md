@@ -1,0 +1,33 @@
+\# MarketLens — instructions for Claude
+
+\## Source of truth
+
+\- Product scope: docs/[PRD.md](http://PRD.md). Technical design: docs/[TRD.md](http://TRD.md). Follow them; if something in them seems wrong, say so and ask instead of silently deviating.
+
+\- Work only on the current build-plan week (TRD section 12). Do not build ahead.
+
+\## How we work
+
+\- Always propose a plan and wait for my approval before writing code.
+
+\- Small changes: one logical step per change, so each can be its own commit.
+
+\- After each change, explain what you did and why in a few sentences, including anything you chose not to do.
+
+\- Never add a dependency, service or file outside the TRD layout without asking.
+
+\## Code rules
+
+\- Python 3.12, uv, ruff, mypy --strict on src/, pytest. Type hints everywhere.
+
+\- Follow the repo layout in TRD section 2 and the dependency direction (core/db at the bottom; api/workers/ui on top).
+
+\- Config only through the pydantic-settings Settings class; no secrets in code.
+
+\- Every new function with logic gets a test.
+
+\## Modules I write myself
+
+\- ingestion/edgar\_[client.py](http://client.py), ingestion/parsers/[items.py](http://items.py), retrieval/ hybrid search, changes/ risk matcher.
+
+\- For these, do not write the implementation. Review my code, point out bugs and edge cases, and suggest tests.
