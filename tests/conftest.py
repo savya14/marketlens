@@ -1,5 +1,7 @@
 import asyncio
+import hashlib
 import json
+import lzma
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass
@@ -22,6 +24,7 @@ from marketlens.db.session import create_engine
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = ROOT / "docker-compose.yml"
 SEC_FIXTURES = ROOT / "tests" / "fixtures" / "sec"
+FILINGS_FIXTURES = ROOT / "tests" / "fixtures" / "filings"
 
 
 @pytest.fixture(scope="session")
@@ -216,3 +219,37 @@ def sec_fixtures() -> SecFixtures:
         company_facts=(SEC_FIXTURES / f"companyfacts_CIK{cik:010d}.json").read_bytes(),
         document=(SEC_FIXTURES / "sample_filing.htm").read_bytes(),
     )
+
+
+class FilingDocuments:
+    """The 30 compressed filings in tests/fixtures/filings, read back byte for byte.
+
+    `read(id)` decompresses one document and checks its SHA-256 against manifest.json, so a
+    corrupted or swapped file fails loudly instead of changing what a parser test sees. Ids look
+    like `rtx-10k-2019-02-07`; `entries` has the manifest rows (sector, filer, why, ...) by id.
+    """
+
+    def __init__(self, directory: Path = FILINGS_FIXTURES) -> None:
+        self._directory = directory
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.entries: dict[str, dict[str, Any]] = {row["id"]: row for row in manifest}
+        self._cache: dict[str, bytes] = {}
+
+    def read(self, doc_id: str) -> bytes:
+        if doc_id not in self._cache:
+            entry = self.entries[doc_id]  # KeyError for an unknown id
+            try:
+                data = lzma.decompress((self._directory / entry["file"]).read_bytes())
+            except lzma.LZMAError as exc:
+                raise ValueError(f"{doc_id}: the compressed file is corrupt ({exc})") from exc
+            if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                raise ValueError(
+                    f"{doc_id}: the document does not match its SHA-256 in the manifest"
+                )
+            self._cache[doc_id] = data
+        return self._cache[doc_id]
+
+
+@pytest.fixture(scope="session")
+def filing_documents() -> FilingDocuments:
+    return FilingDocuments()
