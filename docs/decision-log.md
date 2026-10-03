@@ -133,3 +133,27 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Chose: `discover_filings` reports `no_annual_report`, the in-universe companies with no stored 10-K filed on or after the cutoff. It reads the table, not just the run, so a rerun reports the same companies until the cause is fixed. Each is logged as a `filings_no_annual_report` warning, and the CLI prints the result and then exits 1. Companies in `failed` are left out of the check, because they were not fully read and are already reported. A 10-K/A alone does not count, since amendments are not stored; a company whose only annual report is an amendment is flagged, which is the right signal.
 - Why: a wrong CIK otherwise shows up weeks later as a company that cannot answer annual-report questions. The next reorganization now fails the discover run at once.
 - Rule for the download step: it must only process filings whose company has `in_universe = true`. XOM's 5 rows stay in `filings` as `discovered` and are never downloaded; the sync sets XOM's `in_universe` to false. The download step's plan will carry a test that a `discovered` filing of a non-universe company is never selected.
+
+## 2026-10-03 — Download: scope and the 8-K flag
+- Chose: download fetches 10-K and 10-Q by default. 8-K is downloaded only when named (`--forms 10-K,10-Q,8-K`), and anything else (10-K/A, 424B2, an empty list) is rejected before any work.
+- Why: whether 8-Ks are indexed for Q&A or used only for alerts is still an open PRD question, and 5,130 of the 6,671 wanted filings are 8-Ks. Discover keeps storing them, so deciding later costs one command, not a rediscovery.
+- Chose: only filings of companies with `in_universe = true` are selected. XOM's 5 rows stay `discovered` and are never fetched; a test requests nothing for them. This is the rule recorded in the XOM entry, now implemented.
+
+## 2026-10-03 — Download: one store
+- Chose: `RAW_DATA_DIR` is the single store. `EdgarClient` already writes every document, forever and atomically, to `{RAW_DATA_DIR}/{cik10}/{accession_no}/{filename}`; download calls it and records `raw_path` as that path relative to `RAW_DATA_DIR`. No copy, no second location. It is the TRD's `data/raw/{cik}/{accession}/` layout.
+- Why relative: the host runs with `data/raw` and containers with `/data/raw`, so an absolute path would break one of them.
+- Why re-running fetches nothing: the selection skips `downloaded` rows, and the client serves a file already on disk without a request, so a row that lags its file (a crash between write and commit) is repaired with no HTTP. The status update only touches a row that is still `discovered` or `failed`, so a filing a later step has moved on is never reset.
+- Limit: a row marked `downloaded` whose file was deleted by hand is not noticed. A verify command is a possible later step.
+
+## 2026-10-03 — Download: failures, retries and ordering
+- Chose: a new nullable `filings.error` column (migration 0003), with `CHECK (error is null or status = 'failed')`. A failed download is `status = 'failed'`, `error = '<ExceptionName>: <message>'` (at most 1,000 characters) and `raw_path` NULL; success sets `downloaded` and clears the error.
+- Why: the PRD says every failed job must be visible with its error message, and `job_runs` does not exist until W3. Rejected: logging only (the message is lost with the log and cannot be queried) and waiting for `job_runs` (the first trial run would have nothing to inspect).
+- Chose: a download failure is retried on the next run, selected as `failed` with `raw_path IS NULL`. A filing that failed after a successful download (a later parse failure, `raw_path` set) is not fetched again. This tells the stages apart without a separate stage column.
+- Chose: `EdgarBlocked` stops the whole run and marks nothing failed: a block is not the filing's fault, so the rows in flight or not yet tried stay `discovered`. Every other per-filing error (404, SEC unavailable after retries, a bad file name) is recorded and the run goes on. Each filing is its own transaction, so a stopped run keeps what finished.
+- Chose: fresh filings are selected before retries, newest first within each group. Why: a document that keeps failing (a permanent 404) would otherwise take a slot in every `--limit` run and block progress. Retries are not capped; add an attempt count if a permanent failure becomes noise.
+- Chose: four downloads at a time (a function parameter, not a flag). The shared rate limit, not this number, caps requests per second; documents are read into memory whole, so the number in flight is kept small.
+
+## 2026-10-03 — Download: how big is it?
+- Counts from the cached submissions (same cutoff, in-universe): 392 10-Ks, 1,149 10-Qs, 5,130 8-Ks. They reconcile with discover's 6,676 once XOM's 5 are added.
+- The submissions `size` column looks like the size of the whole submission, not of the primary document: AAPL's median 8-K is 0.41 MB and its median DEF 14A 5.4 MB, both too large for the document alone. So it is an upper bound: 29.9 GB for 10-K + 10-Q (12.0 + 17.9) and 7.6 GB for 8-Ks. The disk has 190 GiB free.
+- A guess for the real size of 10-K + 10-Q is a few GB; this is unverified. Calibrate with `make download-filings ARGS="--forms 10-K --limit 10"` and the same for 10-Q, whose result reports `bytes_downloaded`, and scale by 392 and 1,149. Record the measured total here after the full run.

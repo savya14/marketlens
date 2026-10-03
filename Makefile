@@ -1,4 +1,4 @@
-.PHONY: up down migrate sync-companies discover-filings lint test
+.PHONY: up down migrate sync-companies discover-filings download-filings lint test
 
 up:
 	docker compose up -d --build --wait
@@ -16,6 +16,11 @@ sync-companies:
 # Needs sync-companies first. Inserts new 10-K, 10-Q and 8-K filings with status 'discovered'.
 discover-filings:
 	uv run python -m marketlens.ingestion.filings
+
+# Needs discover-filings first. Options go in ARGS, e.g. make download-filings ARGS="--limit 20"
+# or ARGS="--forms 10-K,10-Q,8-K". Documents land in RAW_DATA_DIR; failures are kept in filings.error.
+download-filings:
+	uv run python -m marketlens.ingestion.download $(ARGS)
 
 lint:
 	uv run ruff check .
