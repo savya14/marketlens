@@ -28,6 +28,6 @@
 
 \## Modules I write myself
 
-\- ingestion/edgar\_[client.py](http://client.py), ingestion/parsers/[items.py](http://items.py), retrieval/ hybrid search, changes/ risk matcher.
+\- ingestion/parsers/[items.py](http://items.py), retrieval/ hybrid search, changes/ risk matcher.
 
 \- For these, do not write the implementation. Review my code, point out bugs and edge cases, and suggest tests.
