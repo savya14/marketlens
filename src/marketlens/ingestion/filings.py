@@ -9,6 +9,7 @@ The steps are separate so most of them need neither a network nor a database:
     select_pages      extra-page list + cutoff -> which pages to fetch              (pure)
     parse_candidates  one block of submissions columns -> [FilingCandidate]         (pure)
     insert_new_filings  [FilingCandidate] -> rows in `filings`                      (database)
+    companies_without_annual_report  -> tickers with no stored 10-K since the cutoff (database)
     discover_filings  Settings -> DiscoverResult: all of the above for every company, with the
                       submissions from EdgarClient and one commit per company
 
@@ -298,6 +299,29 @@ async def insert_new_filings(
     return inserted
 
 
+async def companies_without_annual_report(session: AsyncSession, since: date) -> list[str]:
+    """Tickers, A to Z, of universe companies with no stored 10-K filed on or after `since`.
+
+    It looks at the table, not at one run, so it reports the same companies until the cause is
+    fixed. A 10-K/A does not count: amendments are not stored.
+    """
+    has_annual_report = (
+        select(Filing.id)
+        .where(
+            Filing.company_id == Company.id,
+            Filing.form_type == "10-K",
+            Filing.filing_date >= since,
+        )
+        .exists()
+    )
+    tickers = await session.scalars(
+        select(Company.ticker)
+        .where(Company.in_universe.is_(True), ~has_annual_report)
+        .order_by(Company.ticker)
+    )
+    return list(tickers)
+
+
 # --------------------------------------------------------------------------------------
 # The whole discovery
 # --------------------------------------------------------------------------------------
@@ -305,7 +329,13 @@ async def insert_new_filings(
 
 @dataclass(frozen=True)
 class DiscoverResult:
-    """What a run did. Counts cover the companies that succeeded; `failed` lists the others."""
+    """What a run did. Counts cover the companies that succeeded; `failed` lists the others.
+
+    `no_annual_report` is a data-quality check, not a count: universe companies with no stored 10-K
+    since the cutoff. It is the sign of a wrong CIK (a ticker that moved to a new parent after a
+    reorganization keeps its old history under the predecessor's CIK) or of a company too new for
+    the universe rule.
+    """
 
     companies: int  # companies discovered without error
     inserted: int  # filings that were not in the table
@@ -314,6 +344,7 @@ class DiscoverResult:
     pages_fetched: int  # extra submissions pages read
     pages_skipped: int  # extra pages passed over because they end before the cutoff
     failed: list[str]  # tickers skipped after an error, in the order they were tried
+    no_annual_report: list[str]  # universe tickers, A to Z, with no 10-K on or after the cutoff
 
 
 @dataclass(frozen=True)
@@ -378,6 +409,9 @@ async def discover_filings(
     logged with its ticker, that company is skipped and listed in `failed`, and the run goes on.
     Running again picks up where it left off: filings already stored are not inserted twice.
 
+    Afterwards every universe company without a stored 10-K on or after `since` is logged as a
+    warning and listed in `no_annual_report`.
+
     `transport` replaces the HTTP transport, for tests that must not reach the SEC.
     """
     redis = Redis.from_url(str(settings.redis_url))
@@ -430,6 +464,14 @@ async def discover_filings(
                     pages_fetched=outcome.pages_fetched,
                     pages_skipped=outcome.pages_skipped,
                 )
+
+        # Companies that failed were not fully read, so "no 10-K" would mislead; they are already
+        # reported in `failed`.
+        async with session_factory() as session:
+            without_annual_report = await companies_without_annual_report(session, since)
+        no_annual_report = [t for t in without_annual_report if t not in failed]
+        for ticker in no_annual_report:
+            log.warning("filings_no_annual_report", ticker=ticker, since=since.isoformat())
     finally:
         await redis.aclose()
         await engine.dispose()
@@ -442,6 +484,7 @@ async def discover_filings(
         pages_fetched=sum(o.pages_fetched for o in outcomes),
         pages_skipped=sum(o.pages_skipped for o in outcomes),
         failed=failed,
+        no_annual_report=no_annual_report,
     )
 
 
@@ -453,10 +496,11 @@ async def discover_filings(
 def main() -> int:
     """Run discovery once with settings from the environment and print the DiscoverResult.
 
-    Returns the process exit code. 0: every company was discovered. 1: the run stopped on a domain
-    error (a blocked SEC request, a missing User-Agent, no companies), reported in one line on
-    stderr, or it finished with companies in `failed`, which are named on stderr after the result
-    is printed. Anything unexpected is not caught, so it still shows a traceback.
+    Returns the process exit code. 0: every company was discovered and has a 10-K. 1: the run
+    stopped on a domain error (a blocked SEC request, a missing User-Agent, no companies), reported
+    in one line on stderr, or it finished with companies in `failed` or `no_annual_report`, which
+    are named on stderr after the result is printed. Anything unexpected is not caught, so it still
+    shows a traceback.
     """
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -469,8 +513,13 @@ def main() -> int:
     if result.failed:
         names = ", ".join(result.failed)
         sys.stderr.write(f"error: discovery failed for {names} (see the log)\n")
-        return 1
-    return 0
+    if result.no_annual_report:
+        names = ", ".join(result.no_annual_report)
+        sys.stderr.write(
+            f"error: no 10-K since {DISCOVER_FROM} for {names}; check that the ticker's CIK is the "
+            "company's own filer (a reorganization can leave the history under a predecessor)\n"
+        )
+    return 1 if result.failed or result.no_annual_report else 0
 
 
 if __name__ == "__main__":

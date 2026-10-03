@@ -20,11 +20,12 @@ from sqlalchemy import text
 from structlog.testing import capture_logs
 
 from marketlens.core.config import Settings
-from marketlens.db.session import create_engine
+from marketlens.db.session import create_engine, create_session_factory
 from marketlens.ingestion.edgar_client import EdgarBlocked
 from marketlens.ingestion.filings import (
     DiscoverResult,
     NoCompaniesError,
+    companies_without_annual_report,
     discover_filings,
 )
 from tests.conftest import SecFixtures
@@ -251,6 +252,7 @@ async def test_first_run_inserts_exactly_the_wanted_filings_with_their_fields(
         pages_fetched=2,
         pages_skipped=1,
         failed=[],
+        no_annual_report=[],
     )
     assert sec.urls == [
         submissions_url(JPM_CIK),
@@ -600,3 +602,159 @@ async def test_a_failed_company_is_picked_up_by_the_next_run(
 
     assert (second.inserted, second.already_known, second.failed) == (1, 2, [])
     assert len(await accessions(migrated_database_url)) == 3
+
+
+# --------------------------------------------------------------------------------------
+# Universe companies with no 10-K
+# --------------------------------------------------------------------------------------
+
+XOM_CIK = "0002115436"  # ExxonMobil Holdings Corp; the 10-K history is under the old filer
+
+
+def predecessor_case_rows() -> list[dict[str, Any]]:
+    """What the new parent's submissions looked like: a handful of filings and no 10-K."""
+    return [
+        filing_row(2115436, 1, form="8-K"),
+        filing_row(2115436, 2, form="8-K", filingDate="2026-07-30"),
+        filing_row(2115436, 3, form="10-Q", filingDate="2026-08-01"),
+        filing_row(2115436, 4, form="424B2"),
+        filing_row(2115436, 5, form="4"),
+    ]
+
+
+async def test_a_company_with_no_10k_is_flagged_and_logged(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await add_company(migrated_database_url, cik_of(1), "AAA")
+    await add_company(migrated_database_url, XOM_CIK, "XOM")
+    sec = FakeSec(
+        {
+            submissions_url(cik_of(1)): submissions_body([filing_row(1, 1)]),
+            submissions_url(XOM_CIK): submissions_body(predecessor_case_rows()),
+        }
+    )
+
+    with capture_logs() as logs:
+        result = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert result.no_annual_report == ["XOM"]
+    assert (result.companies, result.inserted, result.failed) == (2, 4, [])
+    (event,) = [e for e in logs if e["event"] == "filings_no_annual_report"]
+    assert (event["ticker"], event["since"], event["log_level"]) == (
+        "XOM",
+        "2019-01-01",
+        "warning",
+    )
+
+
+async def test_every_company_flagged_is_listed_in_ticker_order(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await three_companies(migrated_database_url)
+    routes = {
+        submissions_url(cik_of(n)): submissions_body([filing_row(n, 1, form="8-K")])
+        for n in (1, 2, 3)
+    }
+    routes[submissions_url(cik_of(2))] = submissions_body([filing_row(2, 1)])  # BBB has a 10-K
+
+    result = await discover_filings(make_settings(), transport=FakeSec(routes).transport)
+
+    assert result.no_annual_report == ["AAA", "CCC"]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [filing_row(1, 1, form="10-K/A"), filing_row(1, 2, form="8-K")],
+        [filing_row(1, 1, form="10-K", filingDate="2018-12-31"), filing_row(1, 2, form="10-Q")],
+        [filing_row(1, 1, form="8-K")],
+        [],
+    ],
+    ids=["only-an-amendment", "10-K-before-the-cutoff", "no-annual-filing", "no-filings-at-all"],
+)
+async def test_a_company_without_a_10k_in_range_is_flagged(
+    rows: list[dict[str, Any]], make_settings: Any, migrated_database_url: str
+) -> None:
+    await add_company(migrated_database_url, cik_of(1), "AAA")
+    sec = FakeSec({submissions_url(cik_of(1)): submissions_body(rows)})
+
+    result = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert result.no_annual_report == ["AAA"]
+
+
+async def test_a_10k_filed_on_the_cutoff_day_counts(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await add_company(migrated_database_url, cik_of(1), "AAA")
+    row = filing_row(1, 1, filingDate="2019-01-01")
+    sec = FakeSec({submissions_url(cik_of(1)): submissions_body([row])})
+
+    result = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert result.no_annual_report == []
+
+
+async def test_a_company_outside_the_universe_is_never_flagged(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await add_company(migrated_database_url, cik_of(1), "AAA")
+    await add_company(migrated_database_url, XOM_CIK, "XOM", in_universe=False)
+    sec = FakeSec({submissions_url(cik_of(1)): submissions_body([filing_row(1, 1)])})
+
+    result = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert result.no_annual_report == []
+    assert sec.urls == [submissions_url(cik_of(1))]  # the inactive company is not even read
+
+
+async def test_a_company_that_failed_is_reported_as_failed_and_not_as_missing_a_10k(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await three_companies(migrated_database_url)
+    sec = FakeSec(good_routes(), errors={submissions_url(cik_of(2)): (404, {})})
+
+    with capture_logs() as logs:
+        result = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert result.failed == ["BBB"]
+    assert result.no_annual_report == []
+    assert not [e for e in logs if e["event"] == "filings_no_annual_report"]
+
+
+async def test_a_rerun_reports_the_same_companies_until_the_cause_is_fixed(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await add_company(migrated_database_url, XOM_CIK, "XOM")
+    sec = FakeSec({submissions_url(XOM_CIK): submissions_body(predecessor_case_rows())})
+
+    first = await discover_filings(make_settings(), transport=sec.transport)
+    second = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert first.no_annual_report == second.no_annual_report == ["XOM"]
+    assert (first.inserted, second.inserted) == (
+        3,
+        0,
+    )  # the rows are stored; only the 10-K is missing
+
+
+async def test_the_check_reads_the_table_with_the_cutoff_it_is_given(
+    migrated_database_url: str,
+) -> None:
+    company_id = await add_company(migrated_database_url, cik_of(1), "AAA")
+    await execute(
+        migrated_database_url,
+        "insert into filings (company_id, accession_no, form_type, filing_date, filed_at, "
+        "primary_doc_url) values (:id, '0000000001-19-000001', '10-K', '2019-01-01', "
+        "'2019-01-01T12:00:00Z', 'u')",
+        id=company_id,
+    )
+    engine = create_engine(migrated_database_url)
+    try:
+        async with create_session_factory(engine)() as session:
+            on_the_day = await companies_without_annual_report(session, date(2019, 1, 1))
+            day_later = await companies_without_annual_report(session, date(2019, 1, 2))
+    finally:
+        await engine.dispose()
+
+    assert (on_the_day, day_later) == ([], ["AAA"])

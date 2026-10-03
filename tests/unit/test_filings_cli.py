@@ -20,7 +20,9 @@ REDIS_URL = "redis://:secret@localhost:6379/0"
 USER_AGENT = "MarketLens tests@marketlens.test"
 
 
-def result(failed: list[str] | None = None) -> DiscoverResult:
+def result(
+    failed: list[str] | None = None, no_annual_report: list[str] | None = None
+) -> DiscoverResult:
     return DiscoverResult(
         companies=48,
         inserted=3120,
@@ -29,6 +31,7 @@ def result(failed: list[str] | None = None) -> DiscoverResult:
         pages_fetched=96,
         pages_skipped=12,
         failed=failed or [],
+        no_annual_report=no_annual_report or [],
     )
 
 
@@ -60,7 +63,7 @@ def test_prints_the_result_and_exits_zero(
     captured = capsys.readouterr()
     assert captured.out == (
         "DiscoverResult(companies=48, inserted=3120, already_known=0, amendments_skipped=41, "
-        "pages_fetched=96, pages_skipped=12, failed=[])\n"
+        "pages_fetched=96, pages_skipped=12, failed=[], no_annual_report=[])\n"
     )
     assert captured.err == ""
 
@@ -94,8 +97,45 @@ def test_failed_companies_print_the_result_first_then_exit_one(
 
     captured = capsys.readouterr()
     assert captured.out.startswith("DiscoverResult(companies=48")
-    assert captured.out.endswith("failed=['BRK-B', 'PLTR'])\n")
+    assert captured.out.endswith("failed=['BRK-B', 'PLTR'], no_annual_report=[])\n")
     assert captured.err == "error: discovery failed for BRK-B, PLTR (see the log)\n"
+
+
+NO_ANNUAL_REPORT_LINE = (
+    "error: no 10-K since 2019-01-01 for XOM; check that the ticker's CIK is the company's own "
+    "filer (a reorganization can leave the history under a predecessor)\n"
+)
+
+
+def test_a_company_without_a_10k_prints_the_result_first_then_exits_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def fake_discover(settings: Settings) -> DiscoverResult:
+        return result(no_annual_report=["XOM"])
+
+    monkeypatch.setattr(filings, "discover_filings", fake_discover)
+
+    assert main() == 1
+
+    captured = capsys.readouterr()
+    assert captured.out.startswith("DiscoverResult(companies=48")
+    assert captured.out.endswith("failed=[], no_annual_report=['XOM'])\n")
+    assert captured.err == NO_ANNUAL_REPORT_LINE
+
+
+def test_both_problems_are_reported_and_exit_is_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def fake_discover(settings: Settings) -> DiscoverResult:
+        return result(failed=["PLTR"], no_annual_report=["XOM"])
+
+    monkeypatch.setattr(filings, "discover_filings", fake_discover)
+
+    assert main() == 1
+
+    assert capsys.readouterr().err == (
+        "error: discovery failed for PLTR (see the log)\n" + NO_ANNUAL_REPORT_LINE
+    )
 
 
 @pytest.mark.parametrize(

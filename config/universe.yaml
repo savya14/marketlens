@@ -14,6 +14,9 @@
 #   - One share class per company (the companies table has unique(cik)): GOOGL, not GOOG.
 #   - A 10-K for fiscal 2020 or earlier exists (PRD: filings from fiscal 2020 onward), so recent
 #     spin-offs such as GE Vernova and Sandisk are out.
+#   - The ticker's current CIK must hold the company's 10-K history since 2019. A company whose
+#     ticker moved to a new parent in a reorganization is out: XOM was replaced by MPC on
+#     2026-10-03 for this reason (see the decision log).
 #   - Tickers are written as the SEC writes them (BRK-B). Price and news providers may spell a
 #     few differently; that mapping belongs to the provider code, not to this file.
 #
@@ -69,9 +72,9 @@ companies:
   - {ticker: NFLX, sector: Communication Services}
   - {ticker: VZ, sector: Communication Services}
 
-  - {ticker: XOM, sector: Energy}
   - {ticker: CVX, sector: Energy}
   - {ticker: COP, sector: Energy}
+  - {ticker: MPC, sector: Energy}
 
   - {ticker: NEE, sector: Utilities}
   - {ticker: SO, sector: Utilities}

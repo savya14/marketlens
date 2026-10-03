@@ -74,11 +74,6 @@
   "ticker": "V",
   "title": "VISA INC."
  },
- "16": {
-  "cik_str": 2115436,
-  "ticker": "XOM",
-  "title": "ExxonMobil Holdings Corp"
- },
  "17": {
   "cik_str": 200406,
   "ticker": "JNJ",
@@ -243,6 +238,11 @@
   "cik_str": 1164727,
   "ticker": "NEM",
   "title": "NEWMONT Corp /DE/"
+ },
+ "146": {
+  "cik_str": 1510295,
+  "ticker": "MPC",
+  "title": "Marathon Petroleum Corp"
  },
  "171": {
   "cik_str": 92122,
