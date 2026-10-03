@@ -827,7 +827,7 @@ Model names in the table are examples; confirm the exact model IDs your provider
 
 ## 12. Decisions, build plan and technical risks
 
-Twelve architecture decisions frame the build, an 18-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
+Thirteen architecture decisions frame the build, an 18-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
 
 ### Architecture decision records
 
@@ -840,11 +840,12 @@ Twelve architecture decisions frame the build, an 18-week task plan delivers it,
 | 005 | Celery with beat                              | RQ, arq, Prefect, Airflow                          | Chains, queue routing, retries and scheduling in one widely used tool                                                                |
 | 006 | Streamlit UI                                  | React or Next.js                                   | Python-only scope; the API is the real product surface and the UI can be replaced later                                              |
 | 007 | Evidence, not verdicts                        | Buy, sell or hold calls                            | Honest, legally simpler, and measurable                                                                                              |
-| 008 | Own EDGAR client and Item parser              | edgartools, paid filing APIs                       | These are the hard parts worth owning; edgartools serves as a coverage baseline to compare against                                   |
+| 008 | Own EDGAR client                              | edgartools, sec-edgar-downloader, paid filing APIs | Shared Redis rate limit, block handling and offline tests are ours to control; written in W2 (docs/adr/008-own-edgar-client.md)      |
 | 009 | Hybrid retrieval with RRF and a cross-encoder | Dense-only search                                  | Exact terms (product names, tickers, legal phrases) matter in filings; ablation A1                                                   |
 | 010 | Distilled classifier for inference            | Calling an LLM per risk factor                     | Cost and latency at about 10,000 items; G5                                                                                           |
 | 011 | Outbox table for domain events                | Direct calls, Redis pub/sub                        | Events cannot be lost between saving data and sending alerts                                                                         |
 | 012 | LLM behind an interface, Groq by default      | One vendor's SDK throughout                        | Cost now; ablation A7 decides the final generator                                                                                    |
+| 013 | Own Item parser (to be written in Week 3)     | edgartools, paid filing APIs                       | The hard part worth owning; edgartools serves as a coverage baseline to compare against                                              |
 
 ### Build plan
 
