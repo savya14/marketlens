@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -36,6 +37,8 @@ class Filing(Base):
             "(fiscal_year is null) = (fiscal_period is null)",
             name="fiscal_year_and_period_together",
         ),
+        # A step that moves a failed row on must clear the message.
+        CheckConstraint("error is null or status = 'failed'", name="error_only_when_failed"),
         Index(
             "ix_filings_company_id_form_type_fiscal_year", "company_id", "form_type", "fiscal_year"
         ),
@@ -68,3 +71,6 @@ class Filing(Base):
     )
     parser_version: Mapped[str | None] = mapped_column(String)
     parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why the last step failed, as '<ExceptionName>: <message>'. Set only with status 'failed'.
+    # A failed row with raw_path NULL failed to download; one with raw_path set failed later.
+    error: Mapped[str | None] = mapped_column(Text)

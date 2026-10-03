@@ -29,23 +29,44 @@ def query(url: str, sql: str) -> list[tuple[Any, ...]]:
     return asyncio.run(run())
 
 
-def test_upgrade_creates_companies_and_filings_at_revision_0002(
+def test_upgrade_creates_companies_and_filings_at_revision_0003(
     fresh_database_url: str, make_alembic_config: MakeConfig
 ) -> None:
     command.upgrade(make_alembic_config(fresh_database_url), "head")
 
     assert query(fresh_database_url, "select to_regclass('public.companies')") == [("companies",)]
     assert query(fresh_database_url, "select to_regclass('public.filings')") == [("filings",)]
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0002",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0003",)]
 
 
-def test_downgrading_one_step_drops_filings_and_keeps_companies(
+def test_downgrading_to_0002_drops_the_error_column_and_keeps_filings(
     fresh_database_url: str, make_alembic_config: MakeConfig
 ) -> None:
     config = make_alembic_config(fresh_database_url)
     command.upgrade(config, "head")
 
     command.downgrade(config, "-1")
+
+    columns = query(
+        fresh_database_url,
+        "select column_name from information_schema.columns where table_name = 'filings'",
+    )
+    assert ("error",) not in columns
+    assert ("status",) in columns
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0002",)]
+    assert query(
+        fresh_database_url,
+        "select count(*) from pg_constraint where conname = 'ck_filings_error_only_when_failed'",
+    ) == [(0,)]
+
+
+def test_downgrading_to_0001_drops_filings_and_keeps_companies(
+    fresh_database_url: str, make_alembic_config: MakeConfig
+) -> None:
+    config = make_alembic_config(fresh_database_url)
+    command.upgrade(config, "head")
+
+    command.downgrade(config, "0001")
 
     assert query(fresh_database_url, "select to_regclass('public.filings')") == [(None,)]
     assert query(fresh_database_url, "select to_regclass('public.companies')") == [("companies",)]

@@ -56,6 +56,7 @@ async def test_insert_and_read_back_with_defaults(db_session: AsyncSession) -> N
     assert filing.raw_path is None
     assert filing.parser_version is None
     assert filing.parsed_at is None
+    assert filing.error is None
 
 
 async def test_status_defaults_to_discovered_in_the_database(db_session: AsyncSession) -> None:
@@ -92,9 +93,27 @@ async def test_all_columns_round_trip(db_session: AsyncSession) -> None:
             parsed_at=datetime(2026, 8, 7, 3, 0, tzinfo=UTC),
         )
     )
+    db_session.add(
+        make_filing(
+            company_id,
+            accession_no="0000320193-24-000124",
+            status="failed",
+            error="EdgarNotFound: 404 for https://www.sec.gov/x",
+        )
+    )
     await db_session.flush()
 
-    filing = (await db_session.execute(text("select * from filings"))).one()
+    filing = (
+        await db_session.execute(
+            text("select * from filings where accession_no = :accession"), {"accession": ACCESSION}
+        )
+    ).one()
+    failed = (
+        await db_session.execute(
+            text("select status, error, raw_path from filings where status = 'failed'")
+        )
+    ).one()
+    assert tuple(failed) == ("failed", "EdgarNotFound: 404 for https://www.sec.gov/x", None)
 
     assert filing.form_type == "10-Q"
     assert filing.filing_date == date(2026, 8, 6)
@@ -223,6 +242,35 @@ async def test_fiscal_year_without_period_or_the_reverse_is_rejected(
         await db_session.flush()
 
 
+async def test_a_failed_filing_may_carry_an_error_or_none(db_session: AsyncSession) -> None:
+    company_id = await add_company(db_session)
+    db_session.add(make_filing(company_id, status="failed", error="EdgarBlocked: stopped"))
+    db_session.add(make_filing(company_id, accession_no="0000320193-24-000124", status="failed"))
+
+    await db_session.flush()
+
+
+@pytest.mark.parametrize("status", ["discovered", "downloaded", "parsed", "indexed"])
+async def test_an_error_on_a_filing_that_has_not_failed_is_rejected(
+    db_session: AsyncSession, status: str
+) -> None:
+    db_session.add(make_filing(await add_company(db_session), status=status, error="stale"))
+
+    with pytest.raises(IntegrityError, match="ck_filings_error_only_when_failed"):
+        await db_session.flush()
+
+
+async def test_moving_a_failed_filing_on_requires_clearing_its_error(
+    db_session: AsyncSession,
+) -> None:
+    company_id = await add_company(db_session)
+    db_session.add(make_filing(company_id, status="failed", error="EdgarNotFound: 404"))
+    await db_session.flush()
+
+    with pytest.raises(IntegrityError, match="ck_filings_error_only_when_failed"):
+        await db_session.execute(text("update filings set status = 'downloaded'"))
+
+
 # --------------------------------------------------------------------------------------
 # Schema shape
 # --------------------------------------------------------------------------------------
@@ -250,4 +298,5 @@ async def test_constraint_names_follow_the_naming_convention(db_session: AsyncSe
         "ck_filings_accession_no_format",
         "ck_filings_status_known",
         "ck_filings_fiscal_year_and_period_together",
+        "ck_filings_error_only_when_failed",
     } <= set(result.scalars())
