@@ -6,11 +6,12 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.0",
     "asyncpg>=0.31.0",
+    "celery[redis]>=5.6.3",
     "fastapi>=0.142.2",
     "httpx>=0.28.1",
     "pydantic-settings>=2.15.0",
     "pyyaml>=6.0.3",
-    "redis>=8.1.0",
+    "redis>=6.4,<6.5",
     "sqlalchemy[asyncio]>=2.1.2",
     "structlog>=26.1.0",
     "tenacity>=9.1.4",
@@ -26,7 +27,7 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.16.10",
-    "testcontainers[postgres,redis]>=4.15.0",
+    "testcontainers[postgres]>=4.15.0",
     "types-pyyaml>=6.0.12.20260906",
 ]
 
@@ -59,6 +60,16 @@ python_version = "3.12"
 strict = true
 files = ["src"]
 plugins = ["pydantic.mypy"]
+
+# Celery, kombu and billiard ship no type information. The tasks module also uses Celery's untyped
+# decorators, which `strict` would otherwise reject.
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*", "kombu", "kombu.*", "billiard", "billiard.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "marketlens.workers.tasks"
+disallow_untyped_decorators = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

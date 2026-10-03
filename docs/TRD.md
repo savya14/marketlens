@@ -252,6 +252,8 @@ All tasks use `acks_late=True` so a crashed worker's task is redelivered, and ev
 
 US markets close at 20:00 or 21:00 UTC depending on daylight saving, so 23:00 is safe all year.
 
+**Implemented so far (W2).** `sync_company_master` (Sundays 02:00) and `daily-filings` (every day 03:00): the sweep above, followed by download. `daily-filings` publishes a chain, so download starts only after discover has succeeded and committed, and not at all if discover raised or was skipped. Each task takes a Redis lock, so a task never overlaps itself; a run that finds its lock held is skipped. Run any task now with `make run-task TASK=...`.
+
 ### Filing pipeline
 
 One Celery chain per filing, keyed by accession number:
@@ -762,10 +764,10 @@ One Docker image, one Compose file with profiles, and one Linux VM in production
 | `postgres`              | TimescaleDB image that bundles pgvector (for example `timescale/timescaledb-ha`, pinned) | default    | Verify the bundled pgvector version is 0.8 or later; otherwise build a small image that adds it |
 | `redis`                 | `redis:7-alpine` with a password                                                         | default    | Broker, cache, rate limits                                                                      |
 | `api`                   | `uvicorn marketlens.api.main:app`                                                        | default    | 2 workers on the VM                                                                             |
-| `worker-io`             | `celery -A marketlens.workers worker -Q io -c 8`                                         | default    |                                                                                                 |
+| `worker-io`             | `celery -A marketlens.workers.celery_app worker -Q io -c 4`                              | default    | Refuses to start without `SEC_USER_AGENT`. Bind-mounts `./data/raw` so documents have one store. At most 3 tasks run at once and each prefork slot is a full process, so 4 slots, not 8 |
 | `worker-cpu`            | `celery ... -Q cpu -c <cores>`                                                           | default    | Hugging Face cache on a named volume so models download once                                    |
 | `worker-default`        | `celery ... -Q default -c 2`                                                             | default    |                                                                                                 |
-| `beat`                  | `celery ... beat`                                                                        | default    | Exactly one instance                                                                            |
+| `beat`                  | `celery -A marketlens.workers.celery_app beat`                                           | scheduler  | Exactly one instance. Not started by `make up`; `make scheduler-up` and `make scheduler-down` start and stop it |
 | `ui`                    | `streamlit run src/marketlens/ui/app.py`                                                 | default    |                                                                                                 |
 | `mcp`                   | `python -m marketlens.mcp_server --http`                                                 | mcp        | Optional hosted MCP endpoint                                                                    |
 | `mlflow`                | MLflow tracking server with a SQLite or Postgres backend                                 | dev        | Local training and evaluation runs                                                              |

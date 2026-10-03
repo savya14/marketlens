@@ -163,3 +163,34 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Total 5.99 GB (5.7 GB on disk with cached JSON); average about 3.9 MB per document, largest about 21.6 MB (JPM 2018 10-K).
 - Full run took about 3 minutes, held at about 8 documents per second by the shared token bucket. Re-run selected 0. No failures.
 - 8-Ks (5,130) not downloaded; still behind --forms until their v1 use is decided.
+
+## 2026-10-03 — `redis` is pinned below 6.5 for Celery (lift when kombu supports redis 8)
+- Chose: `redis>=6.4,<6.5` and `celery[redis]` (Celery 5.6.3, kombu 5.6.2). The project had `redis>=8.1.0` only because `uv add` took the newest release.
+- Why: kombu 5.6.2's `redis` extra requires `redis<6.5`. With `redis>=8.1.0` the resolver silently falls back to Celery 5.3.1 (years old), and `celery[redis]` 5.4 to 5.6 cannot resolve at all. Rejected: `celery` without the extra next to redis 8.1, which resolves but runs kombu's Redis transport on a version it does not declare support for.
+- Also: `testcontainers[redis]` requires `redis>=7`, so it conflicted with the pin. The extra only installs the `redis` package, which the project already provides, so the test dependency is now `testcontainers[postgres]`; `RedisContainer` still imports and works. I found this when the first `uv add` failed; it was not in the plan.
+- Checked: all 603 existing tests pass on redis 6.4. Our own Redis code is only basic async calls (`from_url`, `register_script`, `set`, `exists`, `delete`, `aclose`).
+- Lift the pin when a kombu release declares support for redis 8: raise `redis` back to the newest release, restore `testcontainers[redis]` if wanted, and rerun the suite. Until then, a plain `uv add redis` or `uv lock --upgrade` will not move it.
+- Also added: mypy overrides for `celery`, `kombu` and `billiard` (no type information shipped), and `disallow_untyped_decorators = false` for `marketlens.workers.tasks` only, because Celery's decorators are untyped.
+
+## 2026-10-03 — Celery: schedule, chain and overlap
+- Chose: two scheduled entries, in UTC: `sync-company-master` on Sundays at 02:00, and `daily-filings` every day at 03:00 (the TRD's `sweep_universe_filings`). `daily-filings` is a small task that publishes the chain `discover | download`.
+- Why a chain: it publishes download only after discover has succeeded, so download follows discover with no timer in between. Rejected: two crons, because a slow discover would race a fixed download time. Download is never scheduled on its own.
+- A partial discover is a success: companies that failed inside it are in the result and logged, and download still runs for everything else. A domain error (blocked, no User-Agent, no companies, a bad argument) raises, fails the task and stops the chain. When Celery stops a chain it marks the unrun download task `FAILURE` as well; the test shows the download function never ran.
+- Chose: a Redis lock per task (redis-py's `Lock`: owner token, expiry, owner-only release), taken without waiting. A run that finds the lock held is skipped, not queued or retried, and cancels the rest of its chain, so a download never follows a discover that did not run. The lock lasts the task's hard time limit plus 60 seconds, so a killed worker cannot hold it for long.
+- Time limits: sync 15 minutes, discover 2 hours, download 4 hours, each with a soft limit 60 seconds earlier. They are constants in `tasks.py`.
+- Known gap: with `acks_late` a crashed worker's task is redelivered, finds the dead worker's lock still held and is skipped, so that day's run waits for the next schedule. Accepted for a daily job; the fix is a lock that is renewed while the task runs.
+- Retries: only transient errors (SEC unavailable after the client's own retries, a lost Redis or database connection), with exponential backoff from 60 seconds up to 15 minutes, at most 3 retries. `EdgarBlocked`, bad configuration and bad arguments are never retried: retrying a block makes it worse.
+- Scheduled messages expire (12 hours for the daily run, 24 for the weekly one), so a worker that was down does not fire a backlog of stale runs when it returns.
+- No `job_runs` yet (Week 3). Until then a run is visible in the worker log (each task logs its result as `task_finished`) and, for a day, in the Redis result backend.
+
+## 2026-10-03 — Celery: the worker's startup check, and what did not work
+- Chose: the worker refuses to start without `SEC_USER_AGENT`, through a worker bootstep that runs before the worker connects to anything. Beat, `inspect` and `call` build no worker, so beat, the health check and `make run-task` do not need it.
+- What did not work: a `worker_init` signal handler. Celery's `Signal.send` logs and returns an exception raised by a handler instead of raising it, so the worker started anyway. I found this by running a real worker without the variable before writing the test; a subprocess test now pins it.
+- Chose: Compose passes `SEC_USER_AGENT: ${SEC_USER_AGENT:?set it in .env}`. As with the database credentials, `docker compose` then fails for the whole project when it is missing.
+
+## 2026-10-03 — Celery in Compose
+- Chose: `worker-io` runs `-Q io -c 4`. The TRD said 8. At most 3 tasks run at once (one per task type, because of the locks) and each prefork slot is a full process, so 8 would be idle memory; revisit when per-filing tasks exist. The TRD line is updated.
+- Chose: `beat` is behind the Compose profile `scheduler`. `make up` does not start it; `make scheduler-up` and `make scheduler-down` do, and `make down` stops it too. Why: once it runs it fires the sync and the daily discover and download against the live SEC, so starting it should be a decision.
+- Chose: the worker bind-mounts `./data/raw` onto `/data/raw`: the same directory `make download-filings` writes on the host, so there is one store and the relative `raw_path` values in the database are valid on both sides. Rejected: a named volume, which would be a second store that re-downloads the 6 GB. The production VM needs its own override, since a bind mount has user-id problems on Linux. `make up` creates `data/raw` first so Docker does not make it root-owned.
+- Chose: the image now ships `config/universe.yaml` (`!config` in `.dockerignore`, `COPY config /app/config`); without it the sync task would fail inside the container.
+- Trigger by hand: `make run-task TASK=daily_filings` (or `sync_company_master`, `discover_filings`, `download_filings`), with `KWARGS='{"limit": 10, "forms": ["10-K"]}'` for the download.
