@@ -90,6 +90,19 @@ def fresh_database_url(database_url: str) -> Iterator[str]:
         asyncio.run(_run_autocommit(database_url, f'DROP DATABASE "{name}" WITH (FORCE)'))
 
 
+@pytest.fixture
+def migrated_database_url(
+    fresh_database_url: str, make_alembic_config: Callable[[str], Config]
+) -> str:
+    """URL of a new database migrated to head, dropped after the test.
+
+    For code that opens its own session and commits, which the rolled-back `db_session` cannot
+    isolate. Sync for the same reason as `database_url`.
+    """
+    command.upgrade(make_alembic_config(fresh_database_url), "head")
+    return fresh_database_url
+
+
 @pytest_asyncio.fixture
 async def db_session(database_url: str) -> AsyncIterator[AsyncSession]:
     """A session whose work is rolled back after the test.

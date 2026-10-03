@@ -9,22 +9,37 @@ The steps are separate so most of them need neither a network nor a database:
     load_universe        file -> [UniverseEntry]
     resolve_universe     universe + ticker map -> [ResolvedCompany]       (pure)
     upsert_companies     [ResolvedCompany] -> rows in `companies`          (database)
-    sync_company_master  all of the above, with the ticker map from EdgarClient
+    sync_company_master  Settings -> SyncResult: runs the steps above in that order, fetching
+                         the ticker map with EdgarClient and committing once at the end
+
+Run it once by hand with `make sync-companies` (or `python -m marketlens.ingestion.company_master`),
+which prints the SyncResult. Scheduling it with Celery beat comes with the Celery step.
 """
 
+import asyncio
+import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
+import httpx
+import structlog
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from redis.asyncio import Redis
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from marketlens.core.config import Settings, get_settings
 from marketlens.core.errors import MarketLensError
+from marketlens.core.logging import configure_logging
 from marketlens.db.models import Company
+from marketlens.db.session import create_engine, create_session_factory
+from marketlens.ingestion.edgar_client import EdgarClient
+
+log = structlog.get_logger()
 
 # --------------------------------------------------------------------------------------
 # Errors
@@ -277,3 +292,80 @@ async def upsert_companies(
         session.flush()
     )  # a ticker that belongs to another company fails here, uq_companies_ticker
     return SyncResult(inserted, updated, unchanged, deactivated)
+
+
+# --------------------------------------------------------------------------------------
+# The whole sync
+# --------------------------------------------------------------------------------------
+
+
+async def sync_company_master(
+    settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+) -> SyncResult:
+    """Make `companies` match config/universe.yaml, with CIKs and names from the SEC.
+
+    The steps run cheapest first, so a mistake costs as little as possible: a bad universe file or
+    a missing User-Agent fails before any request, and a bad ticker map fails before the database
+    is touched. Nothing is written until the one commit at the end; any error leaves `companies`
+    exactly as it was.
+
+    The ticker map comes through the disk cache (24 hours), so a second run within a day does not
+    contact the SEC. `transport` replaces the HTTP transport, for tests that must not reach the SEC.
+    """
+    universe = load_universe(settings.universe_file)
+
+    redis = Redis.from_url(str(settings.redis_url))
+    engine = create_engine(str(settings.database_url))
+    try:
+        async with EdgarClient(
+            user_agent=settings.sec_user_agent,
+            redis=redis,
+            cache_dir=settings.raw_data_dir,
+            max_rps=settings.sec_max_rps,
+            transport=transport,
+        ) as client:
+            ticker_map = await client.get_ticker_map()
+        resolved = resolve_universe(universe, ticker_map)
+
+        async with create_session_factory(engine)() as session:
+            result = await upsert_companies(session, resolved)
+            await session.commit()
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+
+    log.info(
+        "company_master_synced",
+        inserted=result.inserted,
+        updated=result.updated,
+        unchanged=result.unchanged,
+        deactivated=result.deactivated,
+    )
+    return result
+
+
+# --------------------------------------------------------------------------------------
+# Command line: python -m marketlens.ingestion.company_master
+# --------------------------------------------------------------------------------------
+
+
+def main() -> int:
+    """Run the sync once with settings from the environment and print the SyncResult.
+
+    Returns the process exit code: 0 on success, 1 when the sync stops on a domain error (an
+    unknown ticker, a blocked SEC request, a missing User-Agent), which is reported in one line on
+    stderr. Anything unexpected is not caught, so it still shows a traceback.
+    """
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    try:
+        result = asyncio.run(sync_company_master(settings))
+    except MarketLensError as exc:
+        sys.stderr.write(f"error: {type(exc).__name__}: {exc}\n")
+        return 1
+    sys.stdout.write(f"{result}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
