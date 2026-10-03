@@ -107,7 +107,8 @@ marketlens/
 │   ├── db/                   # models, session, repositories
 │   ├── ingestion/
 │   │   ├── edgar_client.py   # rate-limited SEC client
-│   │   ├── filings.py        # discover and download filings
+│   │   ├── filings.py        # discover filings from submissions
+│   │   ├── download.py       # download filing documents into RAW_DATA_DIR
 │   │   ├── xbrl.py           # company facts -> financial_facts
 │   │   └── parsers/          # items.py, risk_factors.py, tables.py
 │   ├── retrieval/            # chunking, embeddings, hybrid search, rerank
@@ -165,7 +166,7 @@ Twenty tables, a view and a continuous aggregate in one PostgreSQL database, gro
 | Table                     | Key columns                                                                                                                                                                     | Constraints and indexes                                                                                                          | Notes                                                                                                       |
 |---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | `companies`               | id, cik (10-digit string), ticker, name, sector, industry, sic, exchange, fiscal_year_end, in_universe                                                                          | unique(cik), unique(ticker)                                                                                                      | Seeded from the SEC ticker map plus `universe.yaml`                                                         |
-| `filings`                 | id, company_id, accession_no, form_type, filed_at, period_of_report, fiscal_year, fiscal_period, primary_doc_url, raw_path, status, parser_version, parsed_at                   | unique(accession_no); index(company_id, form_type, fiscal_year)                                                                  | `status`: discovered, downloaded, parsed, indexed, failed                                                   |
+| `filings`                 | id, company_id, accession_no, form_type, filing_date, filed_at, period_of_report, fiscal_year, fiscal_period, primary_doc_url, raw_path, status, parser_version, parsed_at| unique(accession_no); index(company_id, form_type, fiscal_year)                                                                  | `status`: discovered, downloaded, parsed, indexed, failed. `filing_date` is the SEC's filing date; `filed_at` is the acceptance time (start of the ingestion-lag measurement). `fiscal_year` and `fiscal_period` come from the XBRL cover-page tags and are NULL until parsed. `error` is the last failure as `<ExceptionName>: <message>`, set only with status `failed`; `failed` with `raw_path` NULL failed at download and is retried |
 | `filing_sections`         | id, filing_id, item_code ('1A', '7', ...), title, text, char_count, parse_method, parse_confidence                                                                              | unique(filing_id, item_code)                                                                                                     | `parse_method`: heading match, table-of-contents anchor, or LLM-assisted                                    |
 | `chunks`                  | id, filing_id, section_id, company_id, fiscal_year, form_type, item_code, chunk_index, text, token_count, embedding vector(384), tsv tsvector, chunker_version, embedding_model | HNSW index on embedding (cosine, m=16, ef_construction=64); GIN on tsv; btree on (company_id, fiscal_year, form_type, item_code) | `tsv` is a generated column from `text`. Filter columns are copied from the filing so search needs no joins |
 | `financial_facts`         | id, company_id, taxonomy, concept, unit, value (numeric), period_start, period_end, fy, fp, form, frame, accession_no, filed_at                                                 | unique(company_id, taxonomy, concept, unit, period_start, period_end, accession_no)                                              | Keeps every reported value, including restatements                                                          |
@@ -251,12 +252,14 @@ All tasks use `acks_late=True` so a crashed worker's task is redelivered, and ev
 
 US markets close at 20:00 or 21:00 UTC depending on daylight saving, so 23:00 is safe all year.
 
+**Implemented so far (W2).** `sync_company_master` (Sundays 02:00) and `daily-filings` (every day 03:00): the sweep above, followed by download. `daily-filings` publishes a chain, so download starts only after discover has succeeded and committed, and not at all if discover raised or was skipped. Each task takes a Redis lock, so a task never overlaps itself; a run that finds its lock held is skipped. Run any task now with `make run-task TASK=...`.
+
 ### Filing pipeline
 
 One Celery chain per filing, keyed by accession number:
 
 1. **discover** — read `data.sec.gov/submissions/CIK##########.json`. Recent filings are in `filings.recent`; older ones are in the extra files listed under `filings.files`. Insert unseen accession numbers with status `discovered`.
-2. **download** — fetch the primary document; save it under `data/raw/{cik}/{accession}/` and record the path. Never download the same file twice.
+2. **download** — fetch the primary document; save it under `data/raw/{cik}/{accession}/` and record the path. Never download the same file twice. Only filings of companies with `in_universe = true` are downloaded; 10-K and 10-Q by default, 8-K only when asked for.
 3. **parse_sections** — split into Items (algorithm below) and upsert `filing_sections`.
 4. **extract_risk_factors** — 10-K only: split Item 1A into individual risk factors (TRD 6).
 5. **chunk** — section-aware chunking (TRD 5).
@@ -761,10 +764,10 @@ One Docker image, one Compose file with profiles, and one Linux VM in production
 | `postgres`              | TimescaleDB image that bundles pgvector (for example `timescale/timescaledb-ha`, pinned) | default    | Verify the bundled pgvector version is 0.8 or later; otherwise build a small image that adds it |
 | `redis`                 | `redis:7-alpine` with a password                                                         | default    | Broker, cache, rate limits                                                                      |
 | `api`                   | `uvicorn marketlens.api.main:app`                                                        | default    | 2 workers on the VM                                                                             |
-| `worker-io`             | `celery -A marketlens.workers worker -Q io -c 8`                                         | default    |                                                                                                 |
+| `worker-io`             | `celery -A marketlens.workers.celery_app worker -Q io -c 4`                              | default    | Refuses to start without `SEC_USER_AGENT`. Bind-mounts `./data/raw` so documents have one store. At most 3 tasks run at once and each prefork slot is a full process, so 4 slots, not 8 |
 | `worker-cpu`            | `celery ... -Q cpu -c <cores>`                                                           | default    | Hugging Face cache on a named volume so models download once                                    |
 | `worker-default`        | `celery ... -Q default -c 2`                                                             | default    |                                                                                                 |
-| `beat`                  | `celery ... beat`                                                                        | default    | Exactly one instance                                                                            |
+| `beat`                  | `celery -A marketlens.workers.celery_app beat`                                           | scheduler  | Exactly one instance. Not started by `make up`; `make scheduler-up` and `make scheduler-down` start and stop it |
 | `ui`                    | `streamlit run src/marketlens/ui/app.py`                                                 | default    |                                                                                                 |
 | `mcp`                   | `python -m marketlens.mcp_server --http`                                                 | mcp        | Optional hosted MCP endpoint                                                                    |
 | `mlflow`                | MLflow tracking server with a SQLite or Postgres backend                                 | dev        | Local training and evaluation runs                                                              |
@@ -824,7 +827,7 @@ Model names in the table are examples; confirm the exact model IDs your provider
 
 ## 12. Decisions, build plan and technical risks
 
-Twelve architecture decisions frame the build, an 18-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
+Thirteen architecture decisions frame the build, an 18-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
 
 ### Architecture decision records
 
@@ -837,11 +840,12 @@ Twelve architecture decisions frame the build, an 18-week task plan delivers it,
 | 005 | Celery with beat                              | RQ, arq, Prefect, Airflow                          | Chains, queue routing, retries and scheduling in one widely used tool                                                                |
 | 006 | Streamlit UI                                  | React or Next.js                                   | Python-only scope; the API is the real product surface and the UI can be replaced later                                              |
 | 007 | Evidence, not verdicts                        | Buy, sell or hold calls                            | Honest, legally simpler, and measurable                                                                                              |
-| 008 | Own EDGAR client and Item parser              | edgartools, paid filing APIs                       | These are the hard parts worth owning; edgartools serves as a coverage baseline to compare against                                   |
+| 008 | Own EDGAR client                              | edgartools, sec-edgar-downloader, paid filing APIs | Shared Redis rate limit, block handling and offline tests are ours to control; written in W2 (docs/adr/008-own-edgar-client.md)      |
 | 009 | Hybrid retrieval with RRF and a cross-encoder | Dense-only search                                  | Exact terms (product names, tickers, legal phrases) matter in filings; ablation A1                                                   |
 | 010 | Distilled classifier for inference            | Calling an LLM per risk factor                     | Cost and latency at about 10,000 items; G5                                                                                           |
 | 011 | Outbox table for domain events                | Direct calls, Redis pub/sub                        | Events cannot be lost between saving data and sending alerts                                                                         |
 | 012 | LLM behind an interface, Groq by default      | One vendor's SDK throughout                        | Cost now; ablation A7 decides the final generator                                                                                    |
+| 013 | Own Item parser (to be written in Week 3)     | edgartools, paid filing APIs                       | The hard part worth owning; edgartools serves as a coverage baseline to compare against                                              |
 
 ### Build plan
 

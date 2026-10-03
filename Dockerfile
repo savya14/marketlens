@@ -31,6 +31,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
 COPY --from=builder /app/.venv /app/.venv
+# The company sync reads config/universe.yaml, found at the default path relative to /app.
+COPY config /app/config
 
 USER app
 WORKDIR /app

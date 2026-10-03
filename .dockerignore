@@ -4,3 +4,4 @@
 !pyproject.toml
 !uv.lock
 !src
+!config

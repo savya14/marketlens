@@ -6,6 +6,9 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
+        # The compressed filing fixtures are up to about 770 KB each; a test caps each one at
+        # 1 MB and the whole set at 10 MB. Everything else keeps the 500 KB default.
+        exclude: ^tests/fixtures/filings/
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.10

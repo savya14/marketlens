@@ -1,0 +1,131 @@
+"""The Celery app: its configuration, the beat schedule and the worker's startup check.
+
+Importing this module needs no environment (as with the API): the broker and the result backend
+are taken from Settings when the app first configures, which happens in a worker or beat process
+that has one. `make_celery_app(settings)` builds the same app with explicit settings, for tests.
+
+All times are UTC. The schedule is the TRD's section 4: the weekly company sync, and the daily
+sweep, which discovers new filings and then downloads their documents.
+"""
+
+from typing import Any
+
+from celery import Celery, bootsteps
+from celery.schedules import crontab
+
+from marketlens.core.config import Settings, get_settings
+from marketlens.core.errors import MarketLensError
+from marketlens.core.logging import configure_logging
+
+# TRD section 4: `io` is for network-bound work. Nothing consumes `default` yet, so every task is
+# routed to `io` explicitly; a task without a route would wait unseen in a queue nobody reads.
+IO_QUEUE = "io"
+
+TASK_SYNC_COMPANY_MASTER = "marketlens.sync_company_master"
+TASK_DISCOVER_FILINGS = "marketlens.discover_filings"
+TASK_DOWNLOAD_FILINGS = "marketlens.download_filings"
+TASK_DAILY_FILINGS = "marketlens.daily_filings"
+
+RESULT_TTL_SECONDS = 24 * 3600  # how long `celery result` can still show a finished task
+
+# A scheduled message that no worker picks up within `expires` is dropped, so a worker outage does
+# not leave a backlog of stale runs to fire all at once when it returns.
+BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
+    "sync-company-master": {
+        "task": TASK_SYNC_COMPANY_MASTER,
+        "schedule": crontab(minute=0, hour=2, day_of_week="sunday"),
+        "options": {"expires": 24 * 3600},
+    },
+    # Discover, then download: one task that publishes the chain (see tasks.daily_filings_task).
+    "daily-filings": {
+        "task": TASK_DAILY_FILINGS,
+        "schedule": crontab(minute=0, hour=3),
+        "options": {"expires": 12 * 3600},
+    },
+}
+
+
+class WorkerConfigError(MarketLensError):
+    """The worker cannot run with this configuration."""
+
+
+def check_worker_settings(settings: Settings) -> None:
+    """Refuse to run without a contact address for the SEC.
+
+    The SEC may block a client that does not identify itself, and EdgarClient refuses to build
+    without one, so every task would fail. Better that the worker does not start at all.
+    """
+    if settings.sec_user_agent is None:
+        raise WorkerConfigError(
+            "SEC_USER_AGENT must be set (for example 'MarketLens you@yourdomain.com' in .env): "
+            "the SEC requires a contact address, and the worker refuses to start without one"
+        )
+
+
+def _static_config() -> dict[str, Any]:
+    return {
+        "task_default_queue": "default",
+        "task_routes": {"marketlens.*": {"queue": IO_QUEUE}},
+        "task_serializer": "json",
+        "result_serializer": "json",
+        "accept_content": ["json"],
+        "timezone": "UTC",
+        "enable_utc": True,
+        # TRD section 4: a crashed worker's task is redelivered; every task is safe to run twice.
+        "task_acks_late": True,
+        # Tasks run for minutes to hours, so a worker takes one at a time.
+        "worker_prefetch_multiplier": 1,
+        "broker_connection_retry_on_startup": True,
+        # Our logs are JSON lines on stdout with their own `level`. By default Celery captures the
+        # worker's stdout and re-logs every line at WARNING (shown as WARNING/ForkPoolWorker-1),
+        # which hides the real level. Celery's own logging is not affected.
+        "worker_redirect_stdouts": False,
+        "result_expires": RESULT_TTL_SECONDS,
+        "beat_schedule": BEAT_SCHEDULE,
+    }
+
+
+def _redis_config(settings: Settings) -> dict[str, Any]:
+    url = str(settings.redis_url)
+    return {"broker_url": url, "result_backend": url}
+
+
+class CheckSettingsStep(bootsteps.Step):  # type: ignore[misc]
+    """A worker bootstep that refuses to build the worker with unusable settings.
+
+    It is a bootstep and not a `worker_init` signal handler because Celery logs and swallows an
+    exception raised by a signal handler, so the worker would start anyway. An exception here stops
+    the worker before it connects to the broker, and it only applies to workers: beat, `inspect`
+    and `call` build no worker, so the health check and `make run-task` do not run it.
+    """
+
+    def __init__(self, parent: Any, **kwargs: Any) -> None:
+        super().__init__(parent, **kwargs)
+        settings = get_settings()
+        configure_logging(settings.log_level)
+        check_worker_settings(settings)
+
+
+def make_celery_app(settings: Settings | None = None, *, set_as_current: bool = True) -> Celery:
+    """The app, configured from `settings`, or from Settings when it first configures if None.
+
+    `set_as_current=False` builds an app without making it the one `shared_task` and `current_app`
+    resolve to, which tests that build extra apps need.
+    """
+    app = Celery("marketlens", include=["marketlens.workers.tasks"], set_as_current=set_as_current)
+    config = _static_config()
+    if settings is not None:
+        config.update(_redis_config(settings))
+    else:
+
+        def use_settings_from_environment(sender: Celery, **_: object) -> None:
+            sender.conf.update(_redis_config(get_settings()))
+
+        # `weak=False` keeps the function alive; nothing else holds a reference to it.
+        app.on_after_configure.connect(use_settings_from_environment, weak=False)
+    app.config_from_object(config)  # lazy: nothing is read until the app first configures
+    app.steps["worker"].add(CheckSettingsStep)
+    return app
+
+
+app = make_celery_app()

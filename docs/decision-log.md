@@ -60,3 +60,154 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Why: an editable install leaves a `.pth` file pointing at `/app/src`, which does not exist in the runtime stage. Non-root limits damage if the container is compromised. Digest pins make builds reproducible.
 - Chose: `.dockerignore` is an allowlist, so `.env`, `.git`, tests and docs can never reach an image.
 - Change: removed `readme = "docs/PRD.md"` from `pyproject.toml`, because the wheel build reads it and `docs/` is outside the build context.
+
+## 2026-10-03 — EDGAR client design (W2)
+- Chose: the token bucket has capacity 1 (requests spaced at least 1/rate apart) and reads Redis `TIME` inside the Lua script.
+- Rejected: capacity equal to the rate. A burst of 8 at t=0 plus a full refill at t=0.99 sends 16 requests in one second, over the SEC's limit of 10.
+- Chose: a 403 sets a shared `edgar:blocked` Redis key with a 1 hour TTL and raises `EdgarBlocked`, which is not an `EdgarUnavailable`. Cache hits still work while blocked.
+- Rejected: retrying a 403, and a flag with no expiry (an unattended system would stay stopped until someone noticed).
+- Chose: a `Retry-After` above 60 s fails fast with `EdgarUnavailable`, so the Celery task retries later instead of holding an `io` worker slot asleep.
+- Open: the SEC does not document the status code or duration of a block, so the 403 and 429 handling is a conservative guess. Check against the `edgar_requests_total` metric once it exists.
+- Chose: `redis`, `tenacity` and `httpx` as runtime dependencies; `testcontainers[redis]` for tests, using the image in `docker-compose.yml`.
+- Chose: test fixtures are real SEC responses trimmed to the fields we use, served through `httpx.MockTransport`; error cases are hand-built.
+- Rejected: pytest-recording cassettes. The SEC cannot be made to return 429, 403 or timeouts on demand, so cassettes would only cover the success paths, at the cost of a dependency.
+- Chose: `SEC_USER_AGENT` is optional in `Settings` and required by `EdgarClient`, so the API and migrations start without it. `RAW_DATA_DIR` defaults to the relative `data/raw`; the container path `/data/raw` is set in Compose later.
+
+## 2026-10-03 — EDGAR client
+- Chose: one shared request flow (`_fetch`) for every endpoint: cache → stop flag → token → send → retry → map errors → atomic cache write. Public methods are one line each.
+- Chose: the token bucket reads Redis `TIME`, not the worker's clock, and holds one token (no burst). Requests from all workers combined stay at or below `SEC_MAX_RPS`, even after idle periods.
+- Chose: 403 sets a shared `edgar:blocked` flag (1-hour expiry) and raises `EdgarBlocked`, which is never retried. Retrying a block makes it worse.
+- Chose: retries only for 429, 5xx, timeouts and transport errors, with full-jitter backoff capped at 60 s. `Retry-After` is a floor; above 60 s the client fails fast instead of stalling a worker.
+- Chose: cache TTLs of 10 min (submissions), 1 h (company facts), 24 h (ticker map), forever (filing documents, which never change once filed). Writes are atomic (temp file + `os.replace`).
+- Changed: `edgar_client.py` was implemented by Claude instead of by hand; removed from "Modules I write myself" in CLAUDE.md.
+
+## 2026-10-03 — `filings` table (migration 0002)
+- Chose: `filing_date` (date, the SEC's own filing date) and `filed_at` (timestamptz, the acceptance time) as two NOT NULL columns. `filing_date` is not in the original TRD row; the TRD now lists it.
+- Rejected: one column. A date cannot measure the 30-minute freshness target or `ingestion_lag_seconds`, and the date part of the acceptance time is wrong for citations: a 10-Q with `filingDate` 2026-08-06 was accepted at 2026-08-07T00:19Z, so the UTC date would show the 7th.
+- Chose: `primary_doc_url` NOT NULL. Rejected: nullable. Discover always knows it, and a blank `primaryDocument` is a data problem to surface and skip, not store. Loosening the column later is trivial.
+- Chose: `parser_version` as a String, because stale rows are found by "not equal to the current version" and never need ordering.
+- Chose: `status` as a String with a CHECK, not a Postgres enum, because enum values are painful to change in a migration. `fiscal_period` has no value list yet, because XBRL `fp` can hold unusual values; add a CHECK in W3 once the real values are known.
+- Chose: CHECK that `fiscal_year` and `fiscal_period` are both set or both NULL, since both come from the same tags. `raw_path` is stored relative to `RAW_DATA_DIR`, so the host path (`data/raw`) and the container path (`/data/raw`) both work.
+- Limit: Alembic does not compare CHECK constraints, so `test_filing_model.py` tests each one against the migrated schema.
+
+## 2026-10-03 — Fiscal year and period for filings (W3 plan)
+- Problem: the submissions JSON has `filingDate` and `reportDate` but no fiscal year or period, so `filings.fiscal_year` and `fiscal_period` are NULL after discover. Deriving them from `reportDate` and the company's fiscal year end is not reliable: January year ends use two conventions (NVDA and Walmart name the year after the calendar year the period ends in; Home Depot and Target after the year it starts in), and 52/53-week years move `reportDate` around the nominal date.
+- Chose: the primary source is the cover-page inline XBRL tags `dei:DocumentFiscalYearFocus` and `dei:DocumentFiscalPeriodFocus`, read from the primary document at parse time. This sets `fiscal_year` before chunking, which matters because the TRD copies it onto every chunk and filtered search would miss chunks with a NULL year.
+- Chose: company facts (`fy`, `fp` per accession number) is a cross-check, not a second source. On a mismatch, log it and do not pick one. On the JPMorgan fixture every accession maps to exactly one `(fy, fp)` pair; the values are filing-level (a 10-K cover fact dated 2024-01-31 carries `fy` 2023).
+- Chose: a filing with neither source keeps both columns NULL. That is correct for 8-Ks and other filings without XBRL cover data.
+- Rejected: deriving from dates, and relying on company facts alone, because `refresh_company_facts` runs daily, so a new 10-Q could sit with a NULL year for up to a day and its chunks would copy the NULL.
+- Open: track how many 10-K and 10-Q rows still have NULL after the parse step, and how many mismatches the cross-check logs.
+
+## 2026-10-03 — Filing discovery: the cutoff
+- Chose: discover keeps filings with `filing_date >= 2019-01-01` (`DISCOVER_FROM`), a deliberate year of margin on the PRD's "fiscal 2020 onward".
+- Why a date and not a fiscal year: `fiscal_year` is NULL until the parse step (see the fiscal-fill entry above). The extra pages' `filingFrom` / `filingTo` are filing dates, so the same column makes page skipping exact.
+- Rejected: `period_of_report >= 2020-01-01`. It is blank for many forms, and it drops fiscal-2020 filings: Apple's Q1 fiscal 2020 10-Q covers the period ended 2019-12-28, and NVIDIA's fiscal 2020 Q1 to Q3 10-Qs cover periods ended 2019-04-28, 2019-07-28 and 2019-10-27.
+- Rejected: `filing_date >= 2020-01-01`. It keeps Apple's 10-Q (filed 2020-01-28) but drops NVIDIA's three, which were filed in 2019. A unit test pins both cases.
+- Why 2019-01-01 and not later: the earliest fiscal-2020 filing for any company is a January-year-end company's Q1 10-Q, filed around May 2019, so the cutoff cannot be later than that. The calendar-year boundary is round and adds only a few months of extra filings.
+- Cost: a few fiscal-2019 filings are stored too (Apple's FY2019 10-K, filed October 2019). That is over-inclusion, never under-inclusion; the parse step knows the fiscal year and the download step can decide what to fetch.
+- Limit: the cutoff is a module constant and a function parameter, not a Setting, so it changes in code.
+
+## 2026-10-03 — Filing discovery: amendments
+- Chose: only the exact forms 10-K, 10-Q and 8-K are stored. 10-K/A, 10-Q/A, 8-K/A and transition reports (10-KT) are not. In-range amendments are counted in `DiscoverResult.amendments_skipped`, so the loss is visible.
+- Why: PRD FR-1.2 names the three forms. A Part III-only 10-K/A has no Item 1A or 7 and would count against the parser coverage metric (defined over 10-Ks). A restating amendment repeats a fiscal year, giving two 10-Ks for one (company, fiscal_year, form_type), which the index and the year-over-year risk diff would have to disambiguate; that design work is not in v1. Restated numbers are already in `financial_facts`, which keeps every reported value.
+- Revisit if: a company's only 10-K for a year is an amendment. Adding amendments later is a filter change plus an idempotent rerun, since `form_type` keeps the `/A` form.
+
+## 2026-10-03 — Filing discovery: skipping extra pages
+- Chose: a page from `filings.files` is skipped only when `filingTo + 7 days < cutoff`. A page with a missing or unreadable range is fetched. Every fetched row is still checked against the cutoff on its own `filingDate`, so the headers only decide which pages to skip, never what is stored.
+- Why the margin: the page headers are not exact. In the real JPMorgan fixture, page 001 says `filingTo` is 2025-09-30 but holds rows filed on 2025-10-01. A strict `filingTo < cutoff` rule could skip a page that still holds wanted rows; a page costs one request, a lost filing costs a gap nobody notices.
+- Cost: JPMorgan files about 2,000 structured-note prospectuses a month, so its pages are monthly and a 2019 cutoff means roughly 80 page requests for that one company. Most companies need 0 to 4. This is fine at 8 requests per second.
+
+## 2026-10-03 — Filing discovery: co-registrants and errors
+- Limit: `accession_no` is unique, so a filing with co-registrants (the same accession listed under more than one company's submissions) stays with the first company that inserts it; the other is counted as already known. No handling yet. Revisit if a universe company turns out to share filings with another.
+- Chose: each company is read, checked and inserted in its own transaction. Everything for a company is parsed before its first insert, so a company that fails leaves nothing behind, and a rerun resumes cheaply.
+- Chose: `EdgarBlocked` aborts the whole run at once (completed companies stay committed). Any other error for one company (SEC unavailable after retries, a 404, a malformed wanted row) is logged with the ticker, the company is skipped and listed in `DiscoverResult.failed`, and the run goes on. The CLI prints the result and then exits 1 if `failed` is not empty.
+- Rejected: aborting on the first error of any kind. One company's odd row would then block the other 49, and a rerun does not need an operator to find out which companies were missed.
+- Chose: `ON CONFLICT (accession_no) DO NOTHING`, never an update, so a filing already marked downloaded is not reset, and the same statement stays safe once Celery runs several workers.
+
+## 2026-10-03 — XOM replaced by MPC; the no-10-K check
+- What happened: in a July 2026 reorganization ExxonMobil Holdings Corp (CIK 0002115436) became the new parent and the `XOM` ticker moved to it. The 10-K history stays under the old Exxon Mobil Corp filer. The company sync resolved `XOM` to the new CIK, so discover found only 5 filings and no 10-K.
+- Chose: replace XOM in `config/universe.yaml` with the next-largest S&P 500 Energy company, by the same market-cap rule as before, and keep 3 Energy names (CVX, COP and the new one). The pick is Marathon Petroleum (MPC, about $118.6B), from a US energy market-cap list fetched on 2026-10-03 (the page shows no timestamp). It is a near-tie with Valero (VLO, about $117.0B), so the order can flip on another day; as with the other sector cutoffs, treat it as approximate. Then Phillips 66 (about $105.6B) and Williams (about $86.3B).
+- Added to the universe rule: a ticker's current CIK must hold the company's 10-K history since 2019. The header of `universe.yaml` says so.
+- Rejected: supporting predecessor CIKs now. It needs a ticker-to-several-CIKs mapping kept by hand, which breaks "CIKs are never typed by hand" and creates a second source of truth. It also changes the schema: `companies.cik` is unique and a filing belongs to one company, so we would need a CIK-per-company table, handling of duplicate or overlapping filings, and fiscal continuity across two filers for the year-over-year risk diff. The SEC's submissions list former names of one CIK, not successor entities, so nothing would link the two filers automatically. One company out of 50, with other large Energy names available, does not justify that.
+- Possible future step: predecessor-CIK support (a configured list of predecessor CIKs per company, discovered and deduplicated like any other filer). Revisit if the universe grows or a company we cannot swap out is affected.
+- Chose: `discover_filings` reports `no_annual_report`, the in-universe companies with no stored 10-K filed on or after the cutoff. It reads the table, not just the run, so a rerun reports the same companies until the cause is fixed. Each is logged as a `filings_no_annual_report` warning, and the CLI prints the result and then exits 1. Companies in `failed` are left out of the check, because they were not fully read and are already reported. A 10-K/A alone does not count, since amendments are not stored; a company whose only annual report is an amendment is flagged, which is the right signal.
+- Why: a wrong CIK otherwise shows up weeks later as a company that cannot answer annual-report questions. The next reorganization now fails the discover run at once.
+- Rule for the download step: it must only process filings whose company has `in_universe = true`. XOM's 5 rows stay in `filings` as `discovered` and are never downloaded; the sync sets XOM's `in_universe` to false. The download step's plan will carry a test that a `discovered` filing of a non-universe company is never selected.
+
+## 2026-10-03 — Download: scope and the 8-K flag
+- Chose: download fetches 10-K and 10-Q by default. 8-K is downloaded only when named (`--forms 10-K,10-Q,8-K`), and anything else (10-K/A, 424B2, an empty list) is rejected before any work.
+- Why: whether 8-Ks are indexed for Q&A or used only for alerts is still an open PRD question, and 5,130 of the 6,671 wanted filings are 8-Ks. Discover keeps storing them, so deciding later costs one command, not a rediscovery.
+- Chose: only filings of companies with `in_universe = true` are selected. XOM's 5 rows stay `discovered` and are never fetched; a test requests nothing for them. This is the rule recorded in the XOM entry, now implemented.
+
+## 2026-10-03 — Download: one store
+- Chose: `RAW_DATA_DIR` is the single store. `EdgarClient` already writes every document, forever and atomically, to `{RAW_DATA_DIR}/{cik10}/{accession_no}/{filename}`; download calls it and records `raw_path` as that path relative to `RAW_DATA_DIR`. No copy, no second location. It is the TRD's `data/raw/{cik}/{accession}/` layout.
+- Why relative: the host runs with `data/raw` and containers with `/data/raw`, so an absolute path would break one of them.
+- Why re-running fetches nothing: the selection skips `downloaded` rows, and the client serves a file already on disk without a request, so a row that lags its file (a crash between write and commit) is repaired with no HTTP. The status update only touches a row that is still `discovered` or `failed`, so a filing a later step has moved on is never reset.
+- Limit: a row marked `downloaded` whose file was deleted by hand is not noticed. A verify command is a possible later step.
+
+## 2026-10-03 — Download: failures, retries and ordering
+- Chose: a new nullable `filings.error` column (migration 0003), with `CHECK (error is null or status = 'failed')`. A failed download is `status = 'failed'`, `error = '<ExceptionName>: <message>'` (at most 1,000 characters) and `raw_path` NULL; success sets `downloaded` and clears the error.
+- Why: the PRD says every failed job must be visible with its error message, and `job_runs` does not exist until W3. Rejected: logging only (the message is lost with the log and cannot be queried) and waiting for `job_runs` (the first trial run would have nothing to inspect).
+- Chose: a download failure is retried on the next run, selected as `failed` with `raw_path IS NULL`. A filing that failed after a successful download (a later parse failure, `raw_path` set) is not fetched again. This tells the stages apart without a separate stage column.
+- Chose: `EdgarBlocked` stops the whole run and marks nothing failed: a block is not the filing's fault, so the rows in flight or not yet tried stay `discovered`. Every other per-filing error (404, SEC unavailable after retries, a bad file name) is recorded and the run goes on. Each filing is its own transaction, so a stopped run keeps what finished.
+- Chose: fresh filings are selected before retries, newest first within each group. Why: a document that keeps failing (a permanent 404) would otherwise take a slot in every `--limit` run and block progress. Retries are not capped; add an attempt count if a permanent failure becomes noise.
+- Chose: four downloads at a time (a function parameter, not a flag). The shared rate limit, not this number, caps requests per second; documents are read into memory whole, so the number in flight is kept small.
+
+## 2026-10-03 — Download: how big is it?
+- Counts from the cached submissions (same cutoff, in-universe): 392 10-Ks, 1,149 10-Qs, 5,130 8-Ks. They reconcile with discover's 6,676 once XOM's 5 are added.
+- The submissions `size` column looks like the size of the whole submission, not of the primary document: AAPL's median 8-K is 0.41 MB and its median DEF 14A 5.4 MB, both too large for the document alone. So it is an upper bound: 29.9 GB for 10-K + 10-Q (12.0 + 17.9) and 7.6 GB for 8-Ks. The disk has 190 GiB free.
+- A guess for the real size of 10-K + 10-Q is a few GB; this is unverified. Calibrate with `make download-filings ARGS="--forms 10-K --limit 10"` and the same for 10-Q, whose result reports `bytes_downloaded`, and scale by 392 and 1,149. Record the measured total here after the full run.
+
+## 2026-10-03 — Download: measured size
+- Downloaded 1,541 primary documents (392 10-K, 1,149 10-Q) for the 50-company universe, filings since 2019-01-01.
+- Total 5.99 GB (5.7 GB on disk with cached JSON); average about 3.9 MB per document, largest about 21.6 MB (JPM 2018 10-K).
+- Full run took about 3 minutes, held at about 8 documents per second by the shared token bucket. Re-run selected 0. No failures.
+- 8-Ks (5,130) not downloaded; still behind --forms until their v1 use is decided.
+
+## 2026-10-03 — `redis` is pinned below 6.5 for Celery (lift when kombu supports redis 8)
+- Chose: `redis>=6.4,<6.5` and `celery[redis]` (Celery 5.6.3, kombu 5.6.2). The project had `redis>=8.1.0` only because `uv add` took the newest release.
+- Why: kombu 5.6.2's `redis` extra requires `redis<6.5`. With `redis>=8.1.0` the resolver silently falls back to Celery 5.3.1 (years old), and `celery[redis]` 5.4 to 5.6 cannot resolve at all. Rejected: `celery` without the extra next to redis 8.1, which resolves but runs kombu's Redis transport on a version it does not declare support for.
+- Also: `testcontainers[redis]` requires `redis>=7`, so it conflicted with the pin. The extra only installs the `redis` package, which the project already provides, so the test dependency is now `testcontainers[postgres]`; `RedisContainer` still imports and works. I found this when the first `uv add` failed; it was not in the plan.
+- Checked: all 603 existing tests pass on redis 6.4. Our own Redis code is only basic async calls (`from_url`, `register_script`, `set`, `exists`, `delete`, `aclose`).
+- Lift the pin when a kombu release declares support for redis 8: raise `redis` back to the newest release, restore `testcontainers[redis]` if wanted, and rerun the suite. Until then, a plain `uv add redis` or `uv lock --upgrade` will not move it.
+- Also added: mypy overrides for `celery`, `kombu` and `billiard` (no type information shipped), and `disallow_untyped_decorators = false` for `marketlens.workers.tasks` only, because Celery's decorators are untyped.
+
+## 2026-10-03 — Celery: schedule, chain and overlap
+- Chose: two scheduled entries, in UTC: `sync-company-master` on Sundays at 02:00, and `daily-filings` every day at 03:00 (the TRD's `sweep_universe_filings`). `daily-filings` is a small task that publishes the chain `discover | download`.
+- Why a chain: it publishes download only after discover has succeeded, so download follows discover with no timer in between. Rejected: two crons, because a slow discover would race a fixed download time. Download is never scheduled on its own.
+- A partial discover is a success: companies that failed inside it are in the result and logged, and download still runs for everything else. A domain error (blocked, no User-Agent, no companies, a bad argument) raises, fails the task and stops the chain. When Celery stops a chain it marks the unrun download task `FAILURE` as well; the test shows the download function never ran.
+- Chose: a Redis lock per task (redis-py's `Lock`: owner token, expiry, owner-only release), taken without waiting. A run that finds the lock held is skipped, not queued or retried, and cancels the rest of its chain, so a download never follows a discover that did not run. The lock lasts the task's hard time limit plus 60 seconds, so a killed worker cannot hold it for long.
+- Time limits: sync 15 minutes, discover 2 hours, download 4 hours, each with a soft limit 60 seconds earlier. They are constants in `tasks.py`.
+- Known gap: with `acks_late` a crashed worker's task is redelivered, finds the dead worker's lock still held and is skipped, so that day's run waits for the next schedule. Accepted for a daily job; the fix is a lock that is renewed while the task runs.
+- Retries: only transient errors (SEC unavailable after the client's own retries, a lost Redis or database connection), with exponential backoff from 60 seconds up to 15 minutes, at most 3 retries. `EdgarBlocked`, bad configuration and bad arguments are never retried: retrying a block makes it worse.
+- Scheduled messages expire (12 hours for the daily run, 24 for the weekly one), so a worker that was down does not fire a backlog of stale runs when it returns.
+- No `job_runs` yet (Week 3). Until then a run is visible in the worker log (each task logs its result as `task_finished`) and, for a day, in the Redis result backend.
+
+## 2026-10-03 — Celery: the worker's startup check, and what did not work
+- Chose: the worker refuses to start without `SEC_USER_AGENT`, through a worker bootstep that runs before the worker connects to anything. Beat, `inspect` and `call` build no worker, so beat, the health check and `make run-task` do not need it.
+- What did not work: a `worker_init` signal handler. Celery's `Signal.send` logs and returns an exception raised by a handler instead of raising it, so the worker started anyway. I found this by running a real worker without the variable before writing the test; a subprocess test now pins it.
+- Chose: Compose passes `SEC_USER_AGENT: ${SEC_USER_AGENT:?set it in .env}`. As with the database credentials, `docker compose` then fails for the whole project when it is missing.
+
+## 2026-10-03 — Celery in Compose
+- Chose: `worker-io` runs `-Q io -c 4`. The TRD said 8. At most 3 tasks run at once (one per task type, because of the locks) and each prefork slot is a full process, so 8 would be idle memory; revisit when per-filing tasks exist. The TRD line is updated.
+- Chose: `beat` is behind the Compose profile `scheduler`. `make up` does not start it; `make scheduler-up` and `make scheduler-down` do, and `make down` stops it too. Why: once it runs it fires the sync and the daily discover and download against the live SEC, so starting it should be a decision.
+- Chose: the worker bind-mounts `./data/raw` onto `/data/raw`: the same directory `make download-filings` writes on the host, so there is one store and the relative `raw_path` values in the database are valid on both sides. Rejected: a named volume, which would be a second store that re-downloads the 6 GB. The production VM needs its own override, since a bind mount has user-id problems on Linux. `make up` creates `data/raw` first so Docker does not make it root-owned.
+- Chose: the image now ships `config/universe.yaml` (`!config` in `.dockerignore`, `COPY config /app/config`); without it the sync task would fail inside the container.
+- Trigger by hand: `make run-task TASK=daily_filings` (or `sync_company_master`, `discover_filings`, `download_filings`), with `KWARGS='{"limit": 10, "forms": ["10-K"]}'` for the download.
+
+## 2026-10-03 — Parser fixtures: which 30 filings
+- Chose: 24 10-Ks and 6 10-Qs from the 1,541 downloaded documents, listed with a written reason each in `tests/fixtures/filings/selection.yaml` (copied into `manifest.json`). The rule: the cases named in the plan first, then one example of each structural oddity found by scanning all 392 10-Ks and 1,149 10-Qs, then controls that fill gaps in year, sector, filing agent and file-naming style. Among several years of one company with the same structure, take the one that fills a gap or costs fewer bytes.
+- The scan counted "Item N" mentions, "Item 1A" mentions, "incorporated by reference" phrases, tables and inline XBRL in the visible text. These are regex counts on stripped HTML, indicators of structure and not parser output; the Week 3 parser's own results are the ground truth.
+- Found, not in the plan: Morgan Stanley's 10-Ks and 10-Qs have no Item headings at all (3 Item mentions, none for Item 1A, in all 8 years), so it is the hardest case for a heading-based parser. Intel (every year), GE and McDonald's (from FY2019) use a cross-reference layout, and McDonald's switched to it between FY2018 and FY2019 (55 to 21 Item mentions). Southern Company is one filing for several registrants (each subsidiary named 450 to 800 times). Mastercard names Items about 200 times inside its text. RTX's by-reference 10-Ks end after FY2019: its next one has about 4.5 times the text, after the Raytheon merger.
+- Confirmed: RTX and VZ FY2018 are the two smallest 10-Ks (0.57 and 0.64 MB), by reference to an annual report. GE FY2018 never mentions GE Vernova; FY2022 is the first after the GE HealthCare spin-off; FY2024 is after both. PM's "wrap" 10-K has a conventional Item index with page numbers plus 74 by-reference phrases; I did not read it beyond that.
+- The set: 188.2 MB raw, against the 120 MB guessed in the plan, because the requested hard cases are the large ones (JPM, BAC, WELL, SO are 16 to 21 MB each). All 8 filing years, all 11 sectors, 21 filer prefixes (5 third-party agents plus self-filers), 20 inline-XBRL and 10 older documents.
+- Left out on purpose: AAPL and KO (standard layouts), repeated years of the same structure, MS 2024, and the absolute largest filings of JPM, BAC, WELL and SO (chosen in other years to cover 2020 to 2023 and save about 19 MB raw). Southern Company's 10-K and 10-Q were my addition: 27 MB raw but under 1 MB compressed, and a multi-registrant filing is the kind of case that breaks an Item parser.
+
+## 2026-10-03 — Parser fixtures: how they are stored
+- Chose: each document as its own `.htm.xz` file committed to git under `tests/fixtures/filings/`, 7.04 MB in total (188.2 MB raw, 27 times smaller); the largest file is 766 KB and the smallest 26 KB. `manifest.json` records each document's SHA-256, sizes, sector, filer, source URL and reason; `build_filings.py` rebuilds everything from `data/raw` and `selection.yaml` and rewrites nothing that is already right (xz output is deterministic).
+- Measured on the real 30: gzip -9 11.5 MB (largest file 1.35 MB); bzip2 7.7 MB; xz -9e 7.04 MB; zstd -19 7.6 MB; one solid tar.xz 6.4 MB. Why xz per file: it is in the Python standard library (`lzma`, no new dependency; zstd is not in 3.12), decompressing all 30 takes 0.4 seconds, and adding or swapping a document changes one file, whereas a solid archive changes one 6.4 MB blob for any edit.
+- Rejected: Git LFS. It is not installed here, GitHub's free 1 GB a month of bandwidth would cover about 140 CI runs of the compressed set but only about 5 of the raw one, and compression already solves the size problem. Rejected: downloading from the SEC in CI (the requirement is that CI never calls it). Held in reserve: a GitHub release asset plus a fetch step, which keeps git history small; use it if the fixture set ever grows past about 50 to 100 MB.
+- Cost: the repository is 1.8 MB today, so the first commit adds about four times its size. The documents never change, so it is a one-time cost.
+- The pre-commit `check-added-large-files` hook keeps its 500 KB default everywhere except `tests/fixtures/filings/` (four files are over it: 612, 659, 695 and 765 KB). A test caps each fixture at 1 MB and the set at 10 MB. Checked with a real staged probe: the hook rejects an ordinary 684 KB file and passes the 765 KB fixture.
+- CI needs no change: a plain checkout has the files. The new tests were run from a copy of the working tree with no `data/` and no `.git`, and passed.
+- Not done: the expected Item labels for each document. Week 3 defines them when the parser exists; the manifest has room for them.

@@ -1,0 +1,317 @@
+# The 30 filings used as fixtures for the Item parser (Week 3), and why each was chosen.
+#
+# Chosen from the 1,541 10-K and 10-Q documents in data/raw by looking at their actual structure
+# (see the decision log, 2026-10-03): the cases named in the plan, one example of each structural
+# oddity found by scanning all of them, and controls that fill gaps in year, sector, filing agent
+# and file-naming style. build_filings.py turns this list into the compressed files and
+# manifest.json in this directory. Every number below was measured on the document itself.
+
+- accession_no: 0001413329-19-000007
+  ticker: PM
+  form: 10-K
+  filed: '2019-02-07'
+  period: '2018-12-31'
+  tags: [wrap, by-reference, pre-ixbrl, self-filed]
+  why: >-
+    The 'wrap' 10-K: the file name is pm123118form10kwrapinclfsm. It has a conventional Item
+    table of contents with page numbers (Item 7 on page 15, Item 8 on page 57), 74 'incorporated
+    by reference' phrases and 330 tables. Not inline XBRL.
+
+- accession_no: 0000101829-19-000007
+  ticker: RTX
+  form: 10-K
+  filed: '2019-02-07'
+  period: '2018-12-31'
+  tags: [smallest-10k, by-reference, exhibit-13, pre-ixbrl, old-file-name]
+  why: >-
+    Smallest of all 392 10-Ks (0.57 MB, 143 KB of text). Items 7 and 8 are incorporated from
+    Exhibit 13 (8 mentions, 68 by-reference phrases), so they are not in this document.
+    Self-filed, old name a2018-12x31form10xk.htm, not inline XBRL.
+
+- accession_no: 0000732712-19-000012
+  ticker: VZ
+  form: 10-K
+  filed: '2019-02-15'
+  period: '2018-12-31'
+  tags: [by-reference, pre-ixbrl, old-file-name]
+  why: >-
+    Second-smallest 10-K (0.64 MB). Incorporates by reference to the annual report (56
+    by-reference phrases) but never writes 'Exhibit 13', so the phrasing differs from RTX. Item
+    1A is named only 2 times. Old name a2018q410-k.htm, not inline XBRL.
+
+- accession_no: 0001193125-19-048926
+  ticker: BRK-B
+  form: 10-K
+  filed: '2019-02-25'
+  period: '2018-12-31'
+  tags: [format-change, pre-ixbrl, agent-filed, old-file-name]
+  why: >-
+    Berkshire's format before inline XBRL: 2.2 MB, against about 12 MB for FY2019 when the
+    format changed. Item 1A is named 2 times. Filed through an agent (prefix 0001193125) as
+    d678758d10k.htm; paired with the FY2023 filing.
+
+- accession_no: 0000040545-19-000014
+  ticker: GE
+  form: 10-K
+  filed: '2019-02-26'
+  period: '2018-12-31'
+  tags: [spin-off-before, cross-reference-layout, pre-ixbrl, old-file-name]
+  why: >-
+    GE before its spin-offs: 3 mentions of GE HealthCare, none of GE Vernova, 90 of Aviation.
+    Cross-reference layout: 'Item 1A' is named 1 time in 23 Item mentions, with 994 tables. Old
+    name ge10-k2018.htm, not inline XBRL.
+
+- accession_no: 0001193125-19-051943
+  ticker: MS
+  form: 10-K
+  filed: '2019-02-26'
+  period: '2018-12-31'
+  tags: [no-item-headings, cross-reference-layout, pre-ixbrl, agent-filed, old-file-name]
+  why: >-
+    No Item headings: 3 Item mentions and none for Item 1A in 795 KB of text, because a
+    cross-reference index replaces them. The hardest case for a heading-based parser, and all 8
+    MS 10-Ks have this structure. Agent-filed, d707577d10k.htm.
+
+- accession_no: 0001564590-19-027952
+  ticker: MSFT
+  form: 10-K
+  filed: '2019-08-01'
+  period: '2019-06-30'
+  tags: [item-cross-references, pre-ixbrl, agent-filed, old-file-name]
+  why: >-
+    172 'Item N' mentions inside the text (Item 1A is named 16 times), so many false heading
+    matches. June fiscal year end. Agent-filed (prefix 0001564590), name msft-10k_20190630.htm,
+    not inline XBRL.
+
+- accession_no: 0000101829-20-000013
+  ticker: RTX
+  form: 10-K
+  filed: '2020-02-06'
+  period: '2019-12-31'
+  tags: [by-reference, exhibit-13, inline-xbrl, small]
+  why: >-
+    The same by-reference structure as the FY2018 filing (8 Exhibit 13 mentions, 78 by-reference
+    phrases) but now inline XBRL, and still tiny (0.70 MB). RTX's next 10-K is 6.4 MB with about
+    4.5 times the text, after the Raytheon merger. Name utx-20191231_d2.htm.
+
+- accession_no: 0000019617-20-000257
+  ticker: JPM
+  form: 10-K
+  filed: '2020-02-25'
+  period: '2019-12-31'
+  tags: [largest, cross-reference-layout, inline-xbrl]
+  why: >-
+    Largest financial 10-K: 21.3 MB, 1505 KB of text and 1762 tables, in JPMorgan's
+    cross-reference style. Inline XBRL; name corp10k2019.htm.
+
+- accession_no: 0000063908-20-000022
+  ticker: MCD
+  form: 10-K
+  filed: '2020-02-26'
+  period: '2019-12-31'
+  tags: [format-change, cross-reference-layout, inline-xbrl]
+  why: >-
+    The first McDonald's 10-K in the cross-reference style: Item mentions fell from 55 in FY2018
+    to 21, and Item 1A from 3 mentions to 1. Every later year keeps this layout.
+
+- accession_no: 0001707925-20-000015
+  ticker: LIN
+  form: 10-K
+  filed: '2020-03-02'
+  period: '2019-12-31'
+  tags: [control, self-filed]
+  why: >-
+    Materials. Self-filed under Linde's own CIK prefix as lin201910-k.htm. Standard layout: 58
+    Item mentions, Item 1A named 4 times. A control.
+
+- accession_no: 0001562762-21-000027
+  ticker: COP
+  form: 10-K
+  filed: '2021-02-16'
+  period: '2020-12-31'
+  tags: [agent-filed, by-reference]
+  why: >-
+    Energy. Filed by a third-party agent (prefix 0001562762); COP used 0001193125 for FY2018 and
+    FY2019 and files itself from FY2022. Name cop10k2020.htm; 96 by-reference phrases.
+
+- accession_no: 0000070858-21-000023
+  ticker: BAC
+  form: 10-K
+  filed: '2021-02-24'
+  period: '2020-12-31'
+  tags: [largest, inline-xbrl]
+  why: >-
+    Large bank: 16.3 MB, 63 Item mentions, Item 1A named 17 times. Self-filed, inline XBRL.
+
+- accession_no: 0001193125-21-060650
+  ticker: PLTR
+  form: 10-K
+  filed: '2021-02-26'
+  period: '2020-12-31'
+  tags: [recent-listing, pre-ixbrl, agent-filed, old-file-name]
+  why: >-
+    A newly listed company's first 10-K (1.9 MB), filed through an agent in the d-number style
+    (d65934d10k.htm), not inline XBRL.
+
+- accession_no: 0000766704-22-000013
+  ticker: WELL
+  form: 10-K
+  filed: '2022-02-16'
+  period: '2021-12-31'
+  tags: [largest, inline-xbrl]
+  why: >-
+    Large REIT: 18.7 MB, 90 Item mentions and 84 by-reference phrases. WELL's largest filings
+    are FY2018 and FY2019 (about 21 MB); FY2021 covers 2022 and saves 2.5 MB.
+
+- accession_no: 0000059478-22-000068
+  ticker: LLY
+  form: 10-K
+  filed: '2022-02-23'
+  period: '2021-12-31'
+  tags: [control, inline-xbrl]
+  why: >-
+    Health Care, standard layout (84 Item mentions, Item 1A named 7 times): the baseline
+    control.
+
+- accession_no: 0000040545-23-000023
+  ticker: GE
+  form: 10-K
+  filed: '2023-02-10'
+  period: '2022-12-31'
+  tags: [spin-off-after, cross-reference-layout, inline-xbrl]
+  why: >-
+    The first GE 10-K after the GE HealthCare spin-off (70 mentions of GE HealthCare, 25 of GE
+    Vernova, 11 of GE Aerospace). The same cross-reference layout as FY2018, with 135 tables
+    against 994.
+
+- accession_no: 0000092122-23-000012
+  ticker: SO
+  form: 10-K
+  filed: '2023-02-16'
+  period: '2022-12-31'
+  tags: [multi-registrant, largest, inline-xbrl]
+  why: >-
+    One combined filing for several registrants: Southern Company and its subsidiaries (Alabama
+    Power is named 563 times, Georgia Power 806, Mississippi Power 447, Southern Power 635,
+    Southern Company Gas 644). 143 Item mentions but Item 1A named only 4 times. FY2019 is
+    larger (24 MB); FY2022 saves 4.5 MB with the same structure.
+
+- accession_no: 0001628280-24-002390
+  ticker: TSLA
+  form: 10-K
+  filed: '2024-01-29'
+  period: '2023-12-31'
+  tags: [agent-filed, inline-xbrl]
+  why: >-
+    Consumer Discretionary, filed through the agent with prefix 0001628280; Tesla's FY2018 to
+    FY2020 used 0001564590 and FY2021 and FY2022 used 0000950170. 2.7 MB, against 7 to 8 MB in
+    earlier years.
+
+- accession_no: 0001141391-24-000022
+  ticker: MA
+  form: 10-K
+  filed: '2024-02-13'
+  period: '2023-12-31'
+  tags: [item-cross-references, inline-xbrl]
+  why: >-
+    208 Item mentions, 28 of them Item 1A: constant Item cross-references in the text, which a
+    naive heading matcher would take for headings.
+
+- accession_no: 0000950170-24-019719
+  ticker: BRK-B
+  form: 10-K
+  filed: '2024-02-26'
+  period: '2023-12-31'
+  tags: [format-change, agent-filed, inline-xbrl]
+  why: >-
+    The inline-XBRL era of Berkshire's 10-K (8.8 MB), paired with the FY2018 filing to show the
+    layout five years apart. Agent-filed (prefix 0000950170), name brka-20231231.htm.
+
+- accession_no: 0000040545-25-000015
+  ticker: GE
+  form: 10-K
+  filed: '2025-02-03'
+  period: '2024-12-31'
+  tags: [spin-off-after, cross-reference-layout, inline-xbrl]
+  why: >-
+    GE after both spin-offs, now GE Aerospace (139 mentions of GE Aerospace, 104 of GE Vernova).
+    3.4 MB, down from 9.1 MB in the FY2019 filing.
+
+- accession_no: 0001045810-25-000023
+  ticker: NVDA
+  form: 10-K
+  filed: '2025-02-26'
+  period: '2025-01-26'
+  tags: [control, january-fiscal-year-end, inline-xbrl]
+  why: >-
+    Fiscal year ends in January (period 2025-01-26), a 52/53-week year; standard layout (70 Item
+    mentions). A control, and the 2025 coverage.
+
+- accession_no: 0000050863-26-000011
+  ticker: INTC
+  form: 10-K
+  filed: '2026-01-23'
+  period: '2025-12-27'
+  tags: [cross-reference-layout, inline-xbrl, latest]
+  why: >-
+    Item 1A is named 1 time in 23 Item mentions: the cross-reference style Intel used in all 8
+    years. A 52/53-week year (period 2025-12-27); the latest 10-K in the set.
+
+- accession_no: 0001193125-19-136929
+  ticker: MS
+  form: 10-Q
+  filed: '2019-05-03'
+  period: '2019-03-31'
+  tags: [no-item-headings, pre-ixbrl, agent-filed, old-file-name]
+  why: >-
+    A 10-Q with no Part or Item headings at all (0 Item mentions in 3.9 MB). Agent-filed,
+    d673523d10q.htm, not inline XBRL.
+
+- accession_no: 0000354950-19-000024
+  ticker: HD
+  form: 10-Q
+  filed: '2019-05-29'
+  period: '2019-05-05'
+  tags: [small, pre-ixbrl, old-file-name, january-fiscal-year-end]
+  why: >-
+    Small (0.7 MB), not inline XBRL, old name hd_10qx05052019.htm. January fiscal year end, so
+    this first quarter ends in May.
+
+- accession_no: 0000019617-19-000232
+  ticker: JPM
+  form: 10-Q
+  filed: '2019-11-04'
+  period: '2019-09-30'
+  tags: [largest]
+  why: >-
+    Largest 10-Q of the 1,149: 18.3 MB and 891 tables, from the same filer as the largest
+    financial 10-K in the set.
+
+- accession_no: 0000040545-24-000113
+  ticker: GE
+  form: 10-Q
+  filed: '2024-04-23'
+  period: '2024-03-31'
+  tags: [spin-off-after, cross-reference-layout, inline-xbrl]
+  why: >-
+    The first GE 10-Q after the GE Vernova spin-off. 'Item 1A' is named 1 time in 11 Item
+    mentions: the cross-reference layout in a 10-Q.
+
+- accession_no: 0000909832-24-000079
+  ticker: COST
+  form: 10-Q
+  filed: '2024-12-19'
+  period: '2024-11-24'
+  tags: [smallest-10q, inline-xbrl]
+  why: >-
+    Smallest 10-Q (0.6 MB). August fiscal year end, so this first quarter ends in November.
+
+- accession_no: 0000092122-26-000054
+  ticker: SO
+  form: 10-Q
+  filed: '2026-07-30'
+  period: '2026-06-30'
+  tags: [multi-registrant, latest, inline-xbrl]
+  why: >-
+    A combined multi-registrant 10-Q and the most recent document in the set: 108 Item mentions,
+    Item 1A named 4 times.
