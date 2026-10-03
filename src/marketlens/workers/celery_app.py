@@ -76,6 +76,10 @@ def _static_config() -> dict[str, Any]:
         # Tasks run for minutes to hours, so a worker takes one at a time.
         "worker_prefetch_multiplier": 1,
         "broker_connection_retry_on_startup": True,
+        # Our logs are JSON lines on stdout with their own `level`. By default Celery captures the
+        # worker's stdout and re-logs every line at WARNING (shown as WARNING/ForkPoolWorker-1),
+        # which hides the real level. Celery's own logging is not affected.
+        "worker_redirect_stdouts": False,
         "result_expires": RESULT_TTL_SECONDS,
         "beat_schedule": BEAT_SCHEDULE,
     }

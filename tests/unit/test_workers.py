@@ -182,6 +182,7 @@ def test_tasks_follow_the_trd_semantics() -> None:
     assert conf.timezone == "UTC"
     assert conf.enable_utc is True
     assert conf.result_expires == 24 * 3600
+    assert conf.worker_redirect_stdouts is False  # our JSON lines keep their own level
 
 
 def test_an_app_without_settings_takes_the_broker_from_the_environment() -> None:
