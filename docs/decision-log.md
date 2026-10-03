@@ -97,3 +97,29 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Chose: a filing with neither source keeps both columns NULL. That is correct for 8-Ks and other filings without XBRL cover data.
 - Rejected: deriving from dates, and relying on company facts alone, because `refresh_company_facts` runs daily, so a new 10-Q could sit with a NULL year for up to a day and its chunks would copy the NULL.
 - Open: track how many 10-K and 10-Q rows still have NULL after the parse step, and how many mismatches the cross-check logs.
+
+## 2026-10-03 — Filing discovery: the cutoff
+- Chose: discover keeps filings with `filing_date >= 2019-01-01` (`DISCOVER_FROM`), a deliberate year of margin on the PRD's "fiscal 2020 onward".
+- Why a date and not a fiscal year: `fiscal_year` is NULL until the parse step (see the fiscal-fill entry above). The extra pages' `filingFrom` / `filingTo` are filing dates, so the same column makes page skipping exact.
+- Rejected: `period_of_report >= 2020-01-01`. It is blank for many forms, and it drops fiscal-2020 filings: Apple's Q1 fiscal 2020 10-Q covers the period ended 2019-12-28, and NVIDIA's fiscal 2020 Q1 to Q3 10-Qs cover periods ended 2019-04-28, 2019-07-28 and 2019-10-27.
+- Rejected: `filing_date >= 2020-01-01`. It keeps Apple's 10-Q (filed 2020-01-28) but drops NVIDIA's three, which were filed in 2019. A unit test pins both cases.
+- Why 2019-01-01 and not later: the earliest fiscal-2020 filing for any company is a January-year-end company's Q1 10-Q, filed around May 2019, so the cutoff cannot be later than that. The calendar-year boundary is round and adds only a few months of extra filings.
+- Cost: a few fiscal-2019 filings are stored too (Apple's FY2019 10-K, filed October 2019). That is over-inclusion, never under-inclusion; the parse step knows the fiscal year and the download step can decide what to fetch.
+- Limit: the cutoff is a module constant and a function parameter, not a Setting, so it changes in code.
+
+## 2026-10-03 — Filing discovery: amendments
+- Chose: only the exact forms 10-K, 10-Q and 8-K are stored. 10-K/A, 10-Q/A, 8-K/A and transition reports (10-KT) are not. In-range amendments are counted in `DiscoverResult.amendments_skipped`, so the loss is visible.
+- Why: PRD FR-1.2 names the three forms. A Part III-only 10-K/A has no Item 1A or 7 and would count against the parser coverage metric (defined over 10-Ks). A restating amendment repeats a fiscal year, giving two 10-Ks for one (company, fiscal_year, form_type), which the index and the year-over-year risk diff would have to disambiguate; that design work is not in v1. Restated numbers are already in `financial_facts`, which keeps every reported value.
+- Revisit if: a company's only 10-K for a year is an amendment. Adding amendments later is a filter change plus an idempotent rerun, since `form_type` keeps the `/A` form.
+
+## 2026-10-03 — Filing discovery: skipping extra pages
+- Chose: a page from `filings.files` is skipped only when `filingTo + 7 days < cutoff`. A page with a missing or unreadable range is fetched. Every fetched row is still checked against the cutoff on its own `filingDate`, so the headers only decide which pages to skip, never what is stored.
+- Why the margin: the page headers are not exact. In the real JPMorgan fixture, page 001 says `filingTo` is 2025-09-30 but holds rows filed on 2025-10-01. A strict `filingTo < cutoff` rule could skip a page that still holds wanted rows; a page costs one request, a lost filing costs a gap nobody notices.
+- Cost: JPMorgan files about 2,000 structured-note prospectuses a month, so its pages are monthly and a 2019 cutoff means roughly 80 page requests for that one company. Most companies need 0 to 4. This is fine at 8 requests per second.
+
+## 2026-10-03 — Filing discovery: co-registrants and errors
+- Limit: `accession_no` is unique, so a filing with co-registrants (the same accession listed under more than one company's submissions) stays with the first company that inserts it; the other is counted as already known. No handling yet. Revisit if a universe company turns out to share filings with another.
+- Chose: each company is read, checked and inserted in its own transaction. Everything for a company is parsed before its first insert, so a company that fails leaves nothing behind, and a rerun resumes cheaply.
+- Chose: `EdgarBlocked` aborts the whole run at once (completed companies stay committed). Any other error for one company (SEC unavailable after retries, a 404, a malformed wanted row) is logged with the ticker, the company is skipped and listed in `DiscoverResult.failed`, and the run goes on. The CLI prints the result and then exits 1 if `failed` is not empty.
+- Rejected: aborting on the first error of any kind. One company's odd row would then block the other 49, and a rerun does not need an operator to find out which companies were missed.
+- Chose: `ON CONFLICT (accession_no) DO NOTHING`, never an update, so a filing already marked downloaded is not reset, and the same statement stays safe once Celery runs several workers.
