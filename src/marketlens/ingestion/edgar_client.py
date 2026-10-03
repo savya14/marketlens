@@ -113,7 +113,9 @@ def _normalise_cik(cik: int | str) -> int:
         if cik < 0:
             raise ValueError(f"invalid CIK: {cik!r}")
         return cik
-    if not cik or not cik.isdigit():
+    # isdigit() alone is true for digits in other scripts and for superscripts, so also require
+    # ASCII: a CIK is the digits 0-9 and nothing else.
+    if not cik or not (cik.isascii() and cik.isdigit()):
         raise ValueError(f"invalid CIK: {cik!r}")
     return int(cik)
 

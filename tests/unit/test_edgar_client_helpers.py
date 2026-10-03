@@ -179,6 +179,41 @@ def test_valid_ciks_become_ints(cik: int | str, expected: int) -> None:
     assert ec._normalise_cik(cik) == expected
 
 
+def text(*code_points: int) -> str:
+    """A string built from code points, so the source file holds only plain ASCII."""
+    return "".join(chr(code_point) for code_point in code_points)
+
+
+# str.isdigit() is true for digits in other scripts and for superscripts, so it alone is not
+# enough: a CIK is ASCII digits only.
+NON_ASCII_DIGITS = [
+    pytest.param(text(0x0661, 0x0662, 0x0663), id="arabic-indic"),
+    pytest.param(text(0xFF11, 0xFF12, 0xFF13), id="full-width"),
+    pytest.param(text(0x00B2), id="superscript-two"),
+    pytest.param(text(0x0967, 0x0968, 0x0969), id="devanagari"),
+    pytest.param("123" + text(0x0664), id="ascii-then-arabic-indic"),
+]
+
+
+@pytest.mark.parametrize("cik", NON_ASCII_DIGITS)
+def test_non_ascii_digits_are_not_a_cik(cik: str) -> None:
+    assert cik.isdigit()  # the reason a plain isdigit() check is not enough
+    with pytest.raises(ValueError, match="invalid CIK"):
+        ec._normalise_cik(cik)
+
+
+@pytest.mark.parametrize("cik", NON_ASCII_DIGITS)
+def test_request_builders_reject_non_ascii_digits_before_any_io(cik: str) -> None:
+    for build in (
+        lambda: ec._submissions_request(cik),
+        lambda: ec._facts_request(cik),
+        lambda: ec._page_request(cik, "CIK0000019617-submissions-001.json"),
+        lambda: ec._document_request(cik, "0000320193-24-000123", "a.htm"),
+    ):
+        with pytest.raises(ValueError, match="invalid CIK"):
+            build()
+
+
 def test_builders_reject_bad_input_before_doing_anything() -> None:
     with pytest.raises(ValueError):
         ec._submissions_request(-1)
