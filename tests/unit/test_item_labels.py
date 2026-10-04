@@ -225,6 +225,24 @@ def test_part_ii_item_1a_is_a_short_statement_wherever_it_has_a_heading() -> Non
     assert max(lengths.values()) < 1_000
 
 
+def test_the_status_the_parser_must_give_follows_the_label() -> None:
+    assert ITEMS.expected_status("pm-10k-2019-02-07", "1A") == "found"
+    assert ITEMS.expected_status("pm-10k-2019-02-07", "7A") == "pointer"
+    assert ITEMS.expected_status("rtx-10k-2019-02-07", "7") == "by_reference"
+    assert ITEMS.expected_status("jpm-10q-2019-11-04", "I.2") is None  # present, not required
+    assert ITEMS.expected_status("ge-10k-2019-02-26", "1") is None  # unresolved
+
+
+def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
+    asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
+
+    assert asserted.count("found") == 93
+    assert asserted.count("pointer") == 9
+    assert asserted.count("by_reference") == 9
+    assert asserted.count("combined") == 0
+    assert asserted.count(None) == 21  # 20 unresolved and the not-required JPM 10-Q I.2
+
+
 def test_part_ii_item_1a_has_no_title_fallback() -> None:
     for doc_id in ("ms-10q-2019-05-03", "ge-10q-2024-04-23"):
         assert LABELS[doc_id]["items"]["II.1A"]["status"] == "unresolved"

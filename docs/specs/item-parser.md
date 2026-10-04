@@ -30,7 +30,7 @@ Three modules in `ingestion/parsers/`:
 
 | Module | Holds |
 |---|---|
-| `models.py` | `Section`, `ParseResult`, `VALID_MIN_CONFIDENCE`, `ITEM_CODES`, `REQUIRED_ITEMS` (written) |
+| `models.py` | `Section`, `ItemResult`, `ParseWarning`, `ParseResult`, `VALID_MIN_CONFIDENCE`, `ITEM_CODES`, `REQUIRED_ITEMS` (written, tested) |
 | `text.py` | `decode_document`, `visible_text`, `squash` (written, tested) |
 | `items.py` | `parse_items`, `PARSER_VERSION` (a stub; you write it) |
 
@@ -46,22 +46,64 @@ class Section:
     char_end: int                  # exclusive
     char_count: int                # == len(text) == char_end - char_start
     parse_method: "heading" | "section_title" | "llm_assisted"   # llm_assisted: not built in v0.1
-    parse_confidence: float        # 0.0 to 1.0; valid when >= VALID_MIN_CONFIDENCE (0.5)
+    parse_confidence: float        # 0.0 to 1.0
+
+@dataclass(frozen=True)
+class ItemResult:                  # what the parser concluded about one Item code
+    item_code: str
+    status: "found" | "pointer" | "by_reference" | "combined" | "not_found"
+    section: Section | None        # set if and only if status == "found"
+    combined_into: str | None      # set if and only if status == "combined"
+
+@dataclass(frozen=True)
+class ParseWarning:
+    code: "not_found" | "pointer" | "by_reference" | "combined" | "too_short" | "out_of_order" | "unreadable"
+    item_code: str | None          # None for a warning about the whole document
+    char_start: int | None         # where the candidate sat; both offsets or neither
+    char_end: int | None
+    confidence: float | None       # the candidate's score, when it had one
 
 @dataclass(frozen=True)
 class ParseResult:
-    sections: tuple[Section, ...]  # at most one per item_code, ordered by char_start, not overlapping
-    warnings: tuple[str, ...]      # each starts with an item code ("1A: ...") or "document: ..."
-    status: "ok" | "partial" | "unsupported"
+    form_type: str                 # "10-K" or "10-Q"
+    items: tuple[ItemResult, ...]  # one per code in ITEM_CODES[form_type], in that order
+    warnings: tuple[ParseWarning, ...]
     parser_version: str            # PARSER_VERSION
+    # derived (properties):
+    sections: tuple[Section, ...]  # the found sections, ordered by char_start, not overlapping
+    status: "ok" | "partial" | "unsupported"
 ```
 
+`ItemResult`, `ParseWarning` and `ParseResult` refuse a malformed value with `ValueError` when they are built (a section on a
+non-found Item, a found section with confidence under 0.5, `items` that are not one per code in order). That is a bug in the
+parser, not a layout it cannot read. Ordering and overlap are not checked there; the tests check them.
+
+The status of an Item says what the parser concluded:
+
+| Status | Meaning |
+|---|---|
+| `found` | A valid section: `parse_confidence >= VALID_MIN_CONFIDENCE` (0.5). The only status with a `section`. |
+| `pointer` | The heading is there; its text points elsewhere **in this document** ("appears on pages 46-154", "Refer to the Market Risk Management section"). |
+| `by_reference` | The heading is there; its content is **in an exhibit or the annual report, not in this document** ("incorporated herein by reference"). |
+| `combined` | The Item shares a heading with a lower Item (4.1); `combined_into` names that Item. |
+| `not_found` | No heading and no title match, or a candidate failed validation (4.7). |
+
+What separates `pointer` from `by_reference` is where the content is, not the wording: a pointer may say "incorporated by
+reference" about text that sits in Item 7 of the same document. The tests assert the status the labels name.
+
+Warnings: every Item that is not `found` has at least one warning with its `item_code` and a `code` that says why: `pointer`,
+`by_reference` and `combined` name themselves, `too_short` and `out_of_order` are the two failed validations (4.7), `not_found`
+is everything else. `char_start` and `char_end` locate the candidate (the heading's body, or the rejected span) and
+`confidence` is its score; both are None when the parser had nothing to point at. A warning about the whole document has
+`item_code` None and code `unreadable`; one is enough to explain every `not_found` in a result that has no sections.
+
 - `form_type` is exactly `"10-K"` or `"10-Q"`. Anything else (`"8-K"`, `"10-K/A"`, `""`) raises `ValueError`.
-- An Item that is not found is **omitted** with a warning. A guessed section is worse than a missing one.
-- A returned section with `parse_confidence < VALID_MIN_CONFIDENCE` is allowed (a pointer, 4.5). It is not valid.
+- An Item that is not found has status `not_found`, no section and a warning. A guessed section is worse than a missing one.
+- A section is only ever returned as `found`, so its `parse_confidence` is at least `VALID_MIN_CONFIDENCE`. A pointer or a
+  candidate that failed validation is a status and a warning, not a low-confidence section.
 - Deterministic: the same bytes give an equal result.
 - **The real parser never raises `NotImplementedError`, and never raises on odd input.** Empty, non-HTML or Item-less
-  bytes return no sections, a warning and `status == "unsupported"`. A layout it cannot read is a status, not an
+  bytes return every Item `not_found`, an `unreadable` warning and `status == "unsupported"`. A layout it cannot read is a status, not an
   exception. (The stub raises, so `test_item_parser.py` is marked as an expected failure; delete the mark when the
   parser works.)
 
@@ -102,7 +144,7 @@ TRD steps 1 to 5 apply. What the fixtures add:
   Mastercard has 28 mentions of Item 1A, BofA 17, Welltower 10.
 - **Combined headings.** One heading can name several Items: `Items 1 and 2. Business and Properties` (ConocoPhillips),
   `Items 7 and 7A`. The body goes to the **lowest** Item code, and `title` is the heading text after `Items 1 and 2.`.
-  Any other kept Item in the heading gets no section and a warning `"7A: combined into 7"`. (Item 2 of a 10-K is not
+  Any other kept Item in the heading gets no section, status `combined` with `combined_into` set, and a `combined` warning. (Item 2 of a 10-K is not
   kept, so it needs no warning.) In `expected_items.yaml` such an Item has status `combined` and `combined_into`, and it
   is left out of coverage. No fixture has a kept Item that is combined; the small-page tests cover it.
 
@@ -134,8 +176,8 @@ An Item can have a heading and almost no text because the content is somewhere e
 | Points elsewhere in the document | JPMorgan Item 7: "appears on pages 46-154"; Item 7A: "Refer to the Market Risk Management section" | `pointer` |
 | Incorporated from an exhibit or the annual report | RTX and Verizon FY2018 Items 7, 7A, 8: "incorporated herein by reference" | `by_reference` |
 
-For both, the parser must not return a **valid** section: omit it, or return it with confidence below
-`VALID_MIN_CONFIDENCE` and a warning for that Item. Bodies of these in the fixtures are 78 to 522 characters, except
+For both, the parser returns no section: the Item's status is `pointer` or `by_reference` (the table above says which, by where
+the content is) and it has a warning with that code. Bodies of these in the fixtures are 78 to 522 characters, except
 Berkshire's Item 7A (about 1,450, starting "See 'Market Risk Disclosures' contained in Item 7"). Length alone does not
 separate them from a real Item 7A (Tesla's is 1,556); the pointer wording does. Suggestion: under about 2,500 characters
 with "see", "refer to", "incorporated ... by reference" or "appears on page" near the top.
@@ -152,7 +194,7 @@ layouts have no usable Item heading:
 - **The Item 7 heading is a pointer.** JPMorgan, and Southern Company, whose Item 7 heading is followed by the Item 7A
   heading and then the actual MD&A.
 
-When a required Item gives no valid section, look for the section by its own title and return it with
+When a required Item is not `found` by its heading, look for the section by its own title and return it with
 `parse_method == "section_title"`:
 
 | Item | Title (case-insensitive, trailing punctuation ignored) |
@@ -190,15 +232,16 @@ There is no fallback for Items `1`, `7A` and `8`, nor for 10-Q `II.1A`. A missin
 
 ### 4.7 Validation, confidence and status
 
-`parse_confidence >= VALID_MIN_CONFIDENCE` is what "valid" means everywhere (tests, status, coverage). Required: a section
-that fails validation, or is a pointer, is below the threshold. Suggested numbers: 0.9 for a validated `heading` section, 0.7
-for a validated `section_title` one, 0.3 for a failed one. Suggested validation (TRD step 5): Items appear in order within the
+`parse_confidence >= VALID_MIN_CONFIDENCE` is what "valid" means, and only a valid section is returned (`found`). A candidate
+that fails validation is not returned: the Item is `not_found` and a warning (`too_short` or `out_of_order`) carries its offsets
+and the score it got. Suggested numbers: 0.9 for a validated `heading` section, 0.7 for a validated `section_title` one. Suggested validation (TRD step 5): Items appear in order within the
 chosen run; 10-K Items `1` and `1A` at least 2,000 characters, `7` at least 3,000, `7A` and `8` not a pointer; 10-Q `I.2` at
 least 3,000 and `II.1A` at least 50. Measured on the labels, the smallest present bodies are: 10-K `1` 18,890, `1A` 17,624, `7`
 37,693, `7A` 1,556; 10-Q `I.2` 15,724, `II.1A` 209 (a short "no material changes" statement is a real Item 1A).
 
-`ParseResult.status`: `ok` if every Item in `REQUIRED_ITEMS[form_type]` is valid; `partial` if some section is valid but not
-all required ones; `unsupported` if no section is valid.
+`ParseResult.status` is derived from the Items' statuses (a property of `ParseResult`, tested in `test_parser_models.py`): `ok` if
+every Item in `REQUIRED_ITEMS[form_type]` is `found`; `partial` if some Item is `found` but not all the required ones;
+`unsupported` if no Item is `found`.
 
 ## 5. Hard cases in the fixtures
 
@@ -223,10 +266,12 @@ all required ones; `unsupported` if no section is valid.
 
 | Label status | The parser's result for that Item |
 |---|---|
-| `present` | A section with `parse_confidence >= VALID_MIN_CONFIDENCE`, `parse_method` equal to the label's `via`, and `title` matching the label's (case and punctuation ignored; either may contain the other) |
+| `present` | Status `found`, with `parse_method` equal to the label's `via` and `title` matching the label's (case and punctuation ignored; either may contain the other) |
 | `present` with `required: false` | Not asserted |
-| `pointer`, `by_reference`, `combined` | No section, or one below the threshold |
+| `pointer`, `by_reference`, `combined` | Exactly that status, and no section |
 | `unresolved` | Not asserted |
+
+Every Item that is not `found` also has a warning (section 2), and every result's offsets, order and status obey the rules above.
 
 For a `present` Item: the offsets obey section 3 (checked against `visible_text` of the fixture); `char_count` is within 0.8 and
 1.25 times the label's `chars` for `via: heading`, and 0.5 and 2.5 for `via: section_title`; the label's `start` is inside the
@@ -238,7 +283,7 @@ in under 30 seconds (stdlib `html.parser` alone reads the 21 MB JPMorgan filing 
 
 ## 7. Coverage metric
 
-`parser_coverage_ratio` (TRD section 9): of the filings parsed, the share whose required Items are all valid, that is
+`parser_coverage_ratio` (TRD section 9): of the filings parsed, the share whose required Items are all `found`, that is
 `status == "ok"`. Strict: no exclusions. A filing whose Item 7 is by reference counts as a miss and is listed with the reason.
 `combined` Items are not counted. Reports are per form and break the misses down by company as well as giving the overall
 percentage, so a miss can be traced to a layout.
@@ -262,8 +307,8 @@ task; `make reprocess`; fetching Exhibit 13 for by-reference filings.
 
 ## 9. What I am not sure about
 
-1. **`status`** is my reading of "unsupported layouts return a status". If you meant something finer (a status per Item), the
-   labels already have one; `ParseResult` would need a mapping.
+1. **`status`** was my reading of "unsupported layouts return a status". It is now derived from a status per Item, as the labels
+   have one (W3 follow-ups).
 2. **`required: false` and coverage.** I count it as a miss in the label-derived expectation and let the parser's own output decide
    in a real measurement. If you meant it should count as a miss even when the parser finds it, say so.
 3. **Boundaries of `section_title` sections** (4.6) are my reading. The tests are loose on purpose; tighten them once the

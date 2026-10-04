@@ -22,7 +22,9 @@ from marketlens.ingestion.parsers.models import (
     ITEM_CODES,
     REQUIRED_ITEMS,
     VALID_MIN_CONFIDENCE,
+    ItemStatus,
     ParseResult,
+    ParseWarning,
     Section,
 )
 from marketlens.ingestion.parsers.text import squash, visible_text
@@ -68,6 +70,14 @@ def by_code(result: ParseResult) -> dict[str, Section]:
     return {section.item_code: section for section in result.sections}
 
 
+def statuses(result: ParseResult) -> dict[str, ItemStatus]:
+    return {item.item_code: item.status for item in result.items}
+
+
+def warnings_for(result: ParseResult, code: str) -> list[ParseWarning]:
+    return [warning for warning in result.warnings if warning.item_code == code]
+
+
 def is_valid(section: Section | None) -> bool:
     return section is not None and section.parse_confidence >= VALID_MIN_CONFIDENCE
 
@@ -108,11 +118,30 @@ def order_problems(result: ParseResult) -> list[str]:
 
 
 def status_problems(result: ParseResult, form: str) -> list[str]:
-    sections = by_code(result)
-    required_valid = all(is_valid(sections.get(code)) for code in REQUIRED_ITEMS[form])
-    any_valid = any(is_valid(section) for section in result.sections)
-    expected = "ok" if required_valid else "partial" if any_valid else "unsupported"
+    """The status follows from the Items' statuses (models.py derives it; this re-derives)."""
+    found = {code for code, status in statuses(result).items() if status == "found"}
+    required_found = all(code in found for code in REQUIRED_ITEMS[form])
+    expected = "ok" if required_found else "partial" if found else "unsupported"
     return [] if result.status == expected else [f"status {result.status!r}, expected {expected!r}"]
+
+
+def warning_problems(result: ParseResult, visible: str) -> list[str]:
+    """Every Item that is not found says why, and every warning's numbers make sense."""
+    problems = []
+    about_document = any(warning.item_code is None for warning in result.warnings)
+    for item in result.items:
+        if (
+            item.status != "found"
+            and not about_document
+            and not warnings_for(result, item.item_code)
+        ):
+            problems.append(f"Item {item.item_code} is {item.status} with no warning")
+    for warning in result.warnings:
+        if warning.item_code is not None and warning.item_code not in ITEM_CODES[result.form_type]:
+            problems.append(f"warning for unknown Item {warning.item_code!r}")
+        if warning.char_end is not None and warning.char_end > len(visible):
+            problems.append(f"warning {warning.code} ends at {warning.char_end}, past the text")
+    return problems
 
 
 def problems_with_present_item(
@@ -162,17 +191,14 @@ def test_labelled_items_are_found_and_match(
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))
-def test_pointer_by_reference_and_combined_items_are_not_returned_as_valid(
-    doc_id: str, parsed: Parsed
-) -> None:
-    sections = by_code(parsed.get(doc_id))
-    returned = [
-        code
-        for code, label in LABELS[doc_id]["items"].items()
-        if label["status"] in {"pointer", "by_reference", "combined"}
-        and is_valid(sections.get(code))
-    ]
-    assert not returned, f"{doc_id}: Items {returned} have no body of their own but came back valid"
+def test_each_items_status_is_the_one_the_label_asserts(doc_id: str, parsed: Parsed) -> None:
+    found = statuses(parsed.get(doc_id))
+    wrong = {
+        code: f"{found[code]!r}, expected {expected!r}"
+        for code in LABELS[doc_id]["items"]
+        if (expected := ITEMS.expected_status(doc_id, code)) is not None and found[code] != expected
+    }
+    assert not wrong, f"{doc_id}: {wrong}"
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))
@@ -186,8 +212,11 @@ def test_every_result_is_well_formed(
     assert len(codes) == len(set(codes))
     assert set(codes) <= set(ITEM_CODES[form])
     assert result.parser_version == PARSER_VERSION
+    assert result.form_type == form
+    assert tuple(item.item_code for item in result.items) == ITEM_CODES[form]
     assert order_problems(result) == []
     assert status_problems(result, form) == []
+    assert warning_problems(result, visible) == []
     for section in result.sections:
         assert offset_problems(section, visible) == []
         assert 0.0 <= section.parse_confidence <= 1.0
@@ -247,6 +276,7 @@ def parse_page(document: bytes, form: str = "10-K") -> tuple[ParseResult, dict[s
         assert offset_problems(section, visible) == []
     assert order_problems(result) == []
     assert status_problems(result, form) == []
+    assert warning_problems(result, visible) == []
     return result, by_code(result)
 
 
@@ -414,7 +444,7 @@ def test_a_10q_keeps_part_i_item_2_and_part_ii_item_1a() -> None:
     assert result.status == "ok"
 
 
-def test_an_item_that_only_incorporates_by_reference_is_not_valid() -> None:
+def test_an_item_that_only_incorporates_by_reference_is_by_reference() -> None:
     html = annual_report().replace(
         body(prose("MDABODY")),
         body("MDABODY The information is incorporated herein by reference to Exhibit 13."),
@@ -422,10 +452,26 @@ def test_an_item_that_only_incorporates_by_reference_is_not_valid() -> None:
 
     result, sections = parse_page(page(html))
 
-    assert not is_valid(sections.get("7"))
-    assert any(warning.startswith("7:") for warning in result.warnings)
+    assert statuses(result)["7"] == "by_reference"
+    assert "7" not in sections
+    assert [w.code for w in warnings_for(result, "7")] == ["by_reference"]
     assert is_valid(sections["1A"])  # the other Items are unaffected
     assert result.status == "partial"
+
+
+def test_an_item_that_points_into_the_same_document_is_a_pointer() -> None:
+    html = annual_report().replace(
+        body(prose("MARKETBODY", 2_800)),
+        body("MARKETBODY Refer to the Market Risk Management section on pages 119 to 126."),
+    )
+
+    result, sections = parse_page(page(html))
+
+    assert statuses(result)["7A"] == "pointer"
+    assert "7A" not in sections
+    assert [w.code for w in warnings_for(result, "7A")] == ["pointer"]
+    assert statuses(result)["7"] == "found"
+    assert result.status == "ok"  # 7A is not a required Item
 
 
 def test_a_missing_item_is_omitted_with_a_warning() -> None:
@@ -441,7 +487,14 @@ def test_a_missing_item_is_omitted_with_a_warning() -> None:
     result, sections = parse_page(document)
 
     assert set(sections) == {"1", "1A"}
-    assert any(warning.startswith("7:") for warning in result.warnings)
+    assert statuses(result) == {
+        "1": "found",
+        "1A": "found",
+        "7": "not_found",
+        "7A": "not_found",
+        "8": "not_found",
+    }
+    assert [w.code for w in warnings_for(result, "7")] == ["not_found"]
     assert result.status == "partial"
 
 
@@ -487,7 +540,9 @@ def test_items_7_and_7a_share_one_heading_and_7a_is_reported_as_combined() -> No
 
     assert is_valid(sections["7"]) and sections["7"].text.lstrip().startswith("MDABODY")
     assert "7A" not in sections
-    assert any(warning.startswith("7A: combined into 7") for warning in result.warnings)
+    combined = next(item for item in result.items if item.item_code == "7A")
+    assert (combined.status, combined.combined_into) == ("combined", "7")
+    assert [w.code for w in warnings_for(result, "7A")] == ["combined"]
     assert sections["8"].text.lstrip().startswith("STATEMENTSBODY")
 
 
@@ -593,8 +648,10 @@ def test_input_without_items_returns_nothing_a_warning_and_status_unsupported(
     result = parse_items(document, form_type)
 
     assert result.sections == ()
-    assert result.warnings
+    assert set(statuses(result).values()) == {"not_found"}
+    assert [w.code for w in result.warnings if w.item_code is None] == ["unreadable"]
     assert result.status == "unsupported"
+    assert result.form_type == form_type
     assert result.parser_version == PARSER_VERSION
 
 

@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from marketlens.ingestion.parsers.models import REQUIRED_ITEMS
+from marketlens.ingestion.parsers.models import REQUIRED_ITEMS, ItemStatus
 from marketlens.ingestion.parsers.text import visible_text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +88,21 @@ class ItemLabels:
 
     def __init__(self, path: Path = FILINGS_FIXTURES / "expected_items.yaml") -> None:
         self.documents: dict[str, dict[str, Any]] = yaml.safe_load(path.read_text())["documents"]
+
+    def expected_status(self, doc_id: str, code: str) -> ItemStatus | None:
+        """The status the parser must give this Item, or None when the labels do not assert one.
+
+        `present` must be found unless `required: false`; the other statuses name themselves.
+        Anything else (`unresolved`, an unrequired `present`) is not asserted.
+        """
+        label = self.documents[doc_id]["items"][code]
+        match label["status"]:
+            case "present" if label.get("required", True):
+                return "found"
+            case "pointer" | "by_reference" | "combined" as status:
+                return status
+            case _:
+                return None
 
     def is_covered(self, doc_id: str) -> bool:
         """Whether the labels expect every required Item of this filing to come back valid."""
