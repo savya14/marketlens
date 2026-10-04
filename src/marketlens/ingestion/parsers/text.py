@@ -30,7 +30,7 @@ def decode_document(document: bytes) -> str:
 class _VisibleTextParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
+        self.parts: list[str | None] = []  # text, or None where a block starts or ends
         self._open: list[tuple[str, bool]] = []  # (tag, whether it hides what it contains)
         self._hidden = 0
 
@@ -41,7 +41,7 @@ class _VisibleTextParser(HTMLParser):
             self._open.append((tag, hides))
             self._hidden += hides
         if tag in _BOUNDARY_TAGS:
-            self.parts.append(" ")
+            self.parts.append(None)
 
     def handle_endtag(self, tag: str) -> None:
         # Close the nearest open tag of this name and, with it, everything left open inside it.
@@ -52,11 +52,55 @@ class _VisibleTextParser(HTMLParser):
                 del self._open[position:]
                 break
         if tag in _BOUNDARY_TAGS:
-            self.parts.append(" ")
+            self.parts.append(None)
 
     def handle_data(self, data: str) -> None:
         if not self._hidden:
             self.parts.append(data)
+
+
+_WORD_OR_SPACE = re.compile(r"(\s+)|(\S+)")
+
+
+def _collapse(parts: list[str | None]) -> tuple[str, tuple[int, ...]]:
+    """Join the parts with every run of whitespace as one space, and note where blocks start.
+
+    A None part is a block boundary: it separates words like whitespace does. The offset of the
+    first word after a boundary (and of the first word of all) is a block start.
+    """
+    pieces: list[str] = []
+    starts: list[int] = []
+    length = 0
+    space = block = False  # whitespace, or a boundary, since the last word
+    for part in parts:
+        if part is None:
+            space = block = True
+            continue
+        for match in _WORD_OR_SPACE.finditer(part):
+            if match.group(1):
+                space = True
+                continue
+            if space and length:
+                pieces.append(" ")
+                length += 1
+            if block or not length:
+                starts.append(length)
+            pieces.append(match.group(2))
+            length += len(match.group(2))
+            space = block = False
+    return "".join(pieces), tuple(starts)
+
+
+def visible_text_and_blocks(document: bytes) -> tuple[str, tuple[int, ...]]:
+    """`visible_text(document)` and the offsets in it where a block (a paragraph, a cell) starts.
+
+    The Item parser needs the block starts because a heading is a block that begins with "Item"
+    (spec 4.1); the text space itself is the same string as `visible_text`.
+    """
+    parser = _VisibleTextParser()
+    parser.feed(decode_document(document))
+    parser.close()
+    return _collapse(parser.parts)
 
 
 def visible_text(document: bytes) -> str:
@@ -67,10 +111,7 @@ def visible_text(document: bytes) -> str:
     `<b>Item</b><i>1A</i>` reads `Item1A`. No-break spaces count as whitespace. The result has no
     leading or trailing space, and no Markdown: tables are plain cell text in row order.
     """
-    parser = _VisibleTextParser()
-    parser.feed(decode_document(document))
-    parser.close()
-    return re.sub(r"\s+", " ", "".join(parser.parts)).strip()
+    return visible_text_and_blocks(document)[0]
 
 
 def squash(text: str) -> str:

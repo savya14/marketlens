@@ -132,6 +132,11 @@ The result is one `str`. Everything the parser returns is in it:
 
 `expected_items.yaml` is cut from the same string, so a change to `visible_text` changes what every label means.
 
+`visible_text_and_blocks(document)` returns the same string and the offsets in it where a block (a paragraph, a table cell)
+starts. It adds nothing to the text space: the parser uses the block starts only to tell a heading, a block that begins with
+`Item` (4.1), from a mention inside a sentence. On the fixtures the string is identical to the older one-step `visible_text`, and
+every `via: heading` label anchor sits at a block start.
+
 ## 4. Method
 
 TRD steps 1 to 5 apply. What the fixtures add:

@@ -1,11 +1,16 @@
-"""The text space of the Item parser: decode_document, visible_text and squash."""
+"""The text space of the Item parser: decode_document, visible_text, its block starts, squash."""
 
 # The test data contains typographic quotes, dashes and no-break spaces on purpose.
 # ruff: noqa: RUF001
 
 import pytest
 
-from marketlens.ingestion.parsers.text import decode_document, squash, visible_text
+from marketlens.ingestion.parsers.text import (
+    decode_document,
+    squash,
+    visible_text,
+    visible_text_and_blocks,
+)
 
 
 def text_of(html: str) -> str:
@@ -125,6 +130,50 @@ def test_a_stray_end_tag_is_ignored() -> None:
 
 def test_unclosed_inline_tags_do_not_hide_anything() -> None:
     assert text_of("<font>one<font>two</font>three") == "onetwothree"
+
+
+# --------------------------------------------------------------------------------------
+# visible_text_and_blocks: where blocks start
+# --------------------------------------------------------------------------------------
+
+
+def blocks_of(html: str) -> tuple[str, list[str]]:
+    """The text, and the text from each block start to the next one, stripped."""
+    text, starts = visible_text_and_blocks(html.encode("utf-8"))
+    ends = [*starts[1:], len(text)]
+    return text, [text[start:end].strip() for start, end in zip(starts, ends, strict=True)]
+
+
+def test_paragraphs_and_cells_each_start_a_block() -> None:
+    html = "<p>Item 1A.</p><table><tr><td>Risk</td><td>Factors</td></tr></table><p>Body text</p>"
+
+    assert blocks_of(html) == (
+        "Item 1A. Risk Factors Body text",
+        ["Item 1A.", "Risk", "Factors", "Body text"],
+    )
+
+
+def test_inline_tags_and_whitespace_do_not_start_a_block() -> None:
+    _, blocks = blocks_of("<p>see <b>Item</b> 1A.\n Risk Factors</p><p>Next</p>")
+
+    assert blocks == ["see Item 1A. Risk Factors", "Next"]
+
+
+def test_nested_and_empty_blocks_start_one_block_at_the_next_word() -> None:
+    _, blocks = blocks_of("<div><div><p></p><p>  one</p></div></div><div></div>two")
+
+    assert blocks == ["one", "two"]
+
+
+def test_text_before_any_block_tag_starts_a_block() -> None:
+    assert visible_text_and_blocks(b"plain text") == ("plain text", (0,))
+    assert visible_text_and_blocks(b"") == ("", ())
+
+
+def test_the_text_is_exactly_visible_text() -> None:
+    html = "<html><head><title>T</title></head><body><p>a <b>b</b>c</p>\n<td> d </td></body></html>"
+
+    assert visible_text_and_blocks(html.encode())[0] == text_of(html) == "a bc d"
 
 
 # --------------------------------------------------------------------------------------
