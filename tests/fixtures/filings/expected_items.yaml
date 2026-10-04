@@ -49,8 +49,8 @@
 # anchors  body: a label still in the body convention because it has not been rewritten yet. None today: LIN Item 8, the last, was
 #          rewritten on 2026-10-05.
 # held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it. It
-#          says nothing about the convention (MSFT Item 8 is held and in the heading convention). Every such label has
-#          a note. Held: MSFT Item 8, LIN Item 8.
+#          says nothing about the convention. Every such label has a note. Held: none today (MSFT Item 8 and LIN
+#          Item 8, the last, were checked on 2026-10-05).
 # index_pages  the pages the filer's own cross-reference index gives the Item, exactly as printed (topic order
 #          kept, the word "Pages" left out), for the filings that have an index instead of Item headings (GE, INTC,
 #          MCD). Every label the tests assert in such a filing has it. Data for checking the label by hand: a
@@ -278,8 +278,7 @@ documents:
         chars: 115404
         start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
         end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
-        held: true
-        note: 'Held for review. Written under the running-header rule (spec 4.2): the start is the titled heading, not the title-less page header Item 8 in front of it. The earlier body anchors are replaced.'
+        note: 'Written under the running-header rule (spec 4.2): the start is the titled heading, not the title-less page header Item 8 in front of it, which stays with the section before. Checked by Savya on 2026-10-05.'
   rtx-10k-2020-02-06:
     form: 10-K
     items:
@@ -406,8 +405,7 @@ documents:
         chars: 213604
         start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
         end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
-        held: true
-        note: 'Held for review. Rewritten to the heading convention: the section runs from the Item 8 heading to the Item 9 heading, each the only one in the document. Against the earlier body anchors it starts 52 characters sooner (the heading) and ends 1,394 later: the rest of the quarterly data, the (a) table of 2019 and 2018 charges, and the page footer 132 Table of Contents.'
+        note: 'Checked by Savya on 2026-10-05. Rewritten to the heading convention: the section runs from the Item 8 heading to the Item 9 heading, each the only one in the document. Against the earlier body anchors it starts 52 characters sooner (the heading) and ends 1,394 later: the rest of the quarterly data, the (a) table of 2019 and 2018 charges, and the page footer 132 Table of Contents.'
   cop-10k-2021-02-16:
     form: 10-K
     items:

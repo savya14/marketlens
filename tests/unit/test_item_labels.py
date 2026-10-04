@@ -65,11 +65,8 @@ NOT_REQUIRED = {
     ("nvda-10k-2025-02-26", "8"),
 }
 # Labels the parser tests do not assert while Savya checks them, and the labels still in the older
-# body convention: none since LIN Item 8 was rewritten (see the header of expected_items.yaml).
-HELD = {
-    ("msft-10k-2019-08-01", "8"),
-    ("lin-10k-2020-03-02", "8"),
-}
+# body convention: none today for either (see the header of expected_items.yaml).
+HELD: set[tuple[str, str]] = set()  # MSFT 8 and LIN 8, the last, were checked on 2026-10-05
 BODY_ANCHORS: set[tuple[str, str]] = set()
 
 # docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
@@ -449,13 +446,13 @@ def test_the_status_the_parser_must_give_follows_the_label() -> None:
 def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
     asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
 
-    # 93 present and required, less the 2 held
-    assert asserted.count("found") == 91
+    # 93 present and required, none held
+    assert asserted.count("found") == 93
     assert asserted.count("pointer") == 7
     assert asserted.count("by_reference") == 9
     assert asserted.count("combined") == 0
-    # 20 not_labelled, 3 present but not required, 2 held
-    assert asserted.count(None) == 25
+    # 20 not_labelled, 3 present but not required
+    assert asserted.count(None) == 23
 
 
 def test_part_ii_item_1a_has_no_title_fallback() -> None:

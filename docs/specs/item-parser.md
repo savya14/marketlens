@@ -325,8 +325,8 @@ For a `present` Item: the offsets obey section 3 (checked against `visible_text`
   text for anchors, the first and last words of the body, the end anchor ending at its boundary: `char_count` is within 0.8 and
   1.25 times `chars` (0.5 and 2.5 for `via: section_title`), `start` is inside the first 2,000 characters of `text` and `end`
   inside the last 1,500, and the labelled body lies inside `[char_start, char_end)`.
-- **`held` labels** (MSFT Item 8, LIN Item 8) are not asserted by the parser tests while they are being checked;
-  `held` says nothing about the convention.
+- **`held` labels** (none today; MSFT Item 8 and LIN Item 8 were checked on 2026-10-05) are not asserted by the parser tests
+  while they are being checked; `held` says nothing about the convention.
 
 **Deltas.** `start_delta` and `end_delta` are optional signed integers, default 0, with boundary = anchor position + delta (for a
 body-convention end anchor, its end). They are for an anchor that cannot sit exactly on its boundary, and for nothing else. No
