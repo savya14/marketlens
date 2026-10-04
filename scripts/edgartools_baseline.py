@@ -1,11 +1,11 @@
-"""Run edgartools on the 30 fixture filings and print where it disagrees with expected_items.yaml.
+"""Run edgartools on the fixture filings and print where it disagrees with expected_items.yaml.
 
 A hand-run comparison, not part of the test suite and not part of the parser. edgartools is the
 coverage baseline of ADR-013: a mature library that reads the same documents, so a disagreement is
 either a mistake in our labels, a mistake in edgartools, or a layout one of them handles better. The
 labels are never changed because of this output; read the list and decide.
 
-    make baseline                       # all 30 fixtures
+    make baseline                       # all fixtures
     make baseline ARGS="--all"          # also the Items the labels do not assert
     make baseline ARGS="ms-10k-2019-02-26 ge-10q-2024-04-23"
 
@@ -289,7 +289,7 @@ def run(doc_ids: list[str] | None, show_all: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compare edgartools with expected_items.yaml.")
-    parser.add_argument("doc_ids", nargs="*", help="fixture ids (default: all 30)")
+    parser.add_argument("doc_ids", nargs="*", help="fixture ids (default: all)")
     parser.add_argument(
         "--all", action="store_true", help="also show Items the labels do not assert"
     )

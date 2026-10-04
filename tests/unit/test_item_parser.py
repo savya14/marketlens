@@ -1,4 +1,4 @@
-"""The Item parser (ingestion/parsers/items.py): the 30 fixture filings and a few small pages.
+"""The Item parser (ingestion/parsers/items.py): the fixture filings and a few small pages.
 
 Written before the parser exists, from docs/specs/item-parser.md. While `parse_items` raises
 NotImplementedError every test here is an expected failure; delete the `xfail` mark below when the
@@ -245,8 +245,7 @@ def test_the_filings_the_labels_expect_to_be_covered_are(form: str, parsed: Pars
     covered = {doc_id for doc_id in docs if parsed.get(doc_id).status == "ok"}
 
     if form == "10-K":
-        assert covered == expected
-        assert len(covered) / len(docs) == 21 / 24
+        assert covered == expected  # the share follows from the labels, not a number written here
     else:  # a not-required label (JPM 10-Q) may or may not be found
         assert expected <= covered
 

@@ -392,17 +392,15 @@ def test_a_not_labelled_item_has_no_anchors() -> None:
         assert set(label) == {"status"}, (doc_id, code)
 
 
-def test_the_labels_expect_21_of_24_10ks_to_be_covered() -> None:
+def test_the_labels_expect_every_10k_but_the_by_reference_ones_to_be_covered() -> None:
     covered = {doc_id for doc_id in docs_of("10-K") if ITEMS.is_covered(doc_id)}
 
-    assert len(docs_of("10-K")) == 24
     assert docs_of("10-K") - covered == BY_REFERENCE_10KS
 
 
-def test_the_labels_expect_5_of_6_10qs_to_be_covered() -> None:
+def test_the_labels_expect_every_10q_but_jpms_to_be_covered() -> None:
     covered = {doc_id for doc_id in docs_of("10-Q") if ITEMS.is_covered(doc_id)}
 
-    assert len(docs_of("10-Q")) == 6
     assert docs_of("10-Q") - covered == {"jpm-10q-2019-11-04"}  # not required, so a miss
 
 
@@ -431,15 +429,21 @@ def test_the_status_the_parser_must_give_follows_the_label() -> None:
 
 
 def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
-    asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
+    for doc_id, code, label in labelled_items():
+        expected = ITEMS.expected_status(doc_id, code)
+        if label["status"] == "present":
+            unasserted = (doc_id, code) in NOT_REQUIRED | HELD
+            assert expected == (None if unasserted else "found"), (doc_id, code)
+        elif label["status"] == "not_labelled":
+            assert expected is None, (doc_id, code)
+        else:
+            assert expected == label["status"], (doc_id, code)
 
-    # 93 present and required, none held
-    assert asserted.count("found") == 93
-    assert asserted.count("pointer") == 7
-    assert asserted.count("by_reference") == 9
-    assert asserted.count("combined") == 0
-    # 20 not_labelled, 3 present but not required
-    assert asserted.count(None) == 23
+
+def test_only_the_by_reference_filings_have_by_reference_items() -> None:
+    found = {(doc_id, code) for doc_id, code, _ in labelled_items("by_reference")}
+
+    assert found == {(doc_id, code) for doc_id in BY_REFERENCE_10KS for code in ("7", "7A", "8")}
 
 
 def test_part_ii_item_1a_has_no_title_fallback() -> None:

@@ -1,4 +1,4 @@
-# Expected Items for the 30 fixture filings: what the Item parser
+# Expected Items for the fixture filings: what the Item parser
 # (src/marketlens/ingestion/parsers/items.py) must return. The rules are in docs/specs/item-parser.md;
 # this file is the data.
 #

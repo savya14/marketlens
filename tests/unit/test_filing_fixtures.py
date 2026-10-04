@@ -1,4 +1,4 @@
-"""The 30 compressed filings in tests/fixtures/filings: the set as committed.
+"""The compressed filings in tests/fixtures/filings: the set as committed.
 
 Three kinds of test. Integrity: every file is there, intact, and within the size caps. Requirements:
 the plan for the set, written as assertions, so a swap that loses a required case fails here.
@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.helpers import FILINGS_FIXTURES, FilingDocuments
+from tests.helpers import FILINGS_FIXTURES, FilingDocuments, ItemLabels
 
 MODERN_NAME = re.compile(r"^[a-z\-]+-\d{8}\.htm$")  # aapl-20240928.htm, the standard iXBRL name
 ONE_MB = 1_000_000
@@ -55,10 +55,16 @@ def count(text: str, pattern: str) -> int:
 # --------------------------------------------------------------------------------------
 
 
-def test_the_set_is_24_10ks_and_6_10qs(entries: list[dict[str, Any]]) -> None:
-    forms = [e["form"] for e in entries]
+def test_the_manifest_and_the_labels_name_the_same_documents_and_forms(
+    entries: list[dict[str, Any]],
+) -> None:
+    """The counts are not written here: they follow from selection.yaml (checked below)."""
+    labels = ItemLabels().documents
 
-    assert (len(entries), forms.count("10-K"), forms.count("10-Q")) == (30, 24, 6)
+    assert {e["id"]: e["form"] for e in entries} == {
+        doc_id: document["form"] for doc_id, document in labels.items()
+    }
+    assert {e["form"] for e in entries} == {"10-K", "10-Q"}
 
 
 def test_ids_accessions_and_files_are_unique(entries: list[dict[str, Any]]) -> None:

@@ -45,7 +45,7 @@ discover-filings:
 download-filings:
 	uv run python -m marketlens.ingestion.download $(ARGS)
 
-# Compare edgartools with the labels on the 30 fixtures (ADR-013). Needs the `baseline` dependency
+# Compare edgartools with the labels on the fixtures (ADR-013). Needs the `baseline` dependency
 # group, which `uv sync` does not install; `--group baseline` fetches it. Offline. See the script's
 # docstring for ARGS, for example ARGS="--all" or ARGS="ms-10k-2019-02-26".
 baseline:
