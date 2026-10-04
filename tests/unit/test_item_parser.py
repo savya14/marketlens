@@ -158,7 +158,7 @@ def problems_with_present_item(
     if not titles_match(section.title, label["title"]):
         problems.append(f"title {section.title!r}, expected {label['title']!r}")
     located = locate_label(visible, label)
-    if uses_heading_anchors(label):
+    if uses_heading_anchors(label):  # exact, for Item headings and title headings alike
         problems += boundary_problems(section, located, visible)
         return problems
     low, high = length_range(label["via"])

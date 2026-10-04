@@ -135,14 +135,14 @@ def item_number(code: str) -> str:
 
 
 def uses_heading_anchors(label: dict[str, Any]) -> bool:
-    """Whether a label is in the heading convention (docs/specs/item-parser.md, section 4.3).
+    """Whether a label is in the heading convention (docs/specs/item-parser.md, 4.3 and 4.6).
 
-    The start anchor is this Item's heading and the end anchor is the next Item's heading; each
-    boundary is the start of its anchor. A label marked `anchors: body` is still in the older body
-    convention: the start anchor is the first words of the body and the end anchor the last words.
-    Labels found by `section_title` use the body convention too.
+    The start anchor is this section's heading (the Item heading, or for `via: section_title` the
+    title) and the end anchor is the next section's heading; each boundary is the start of its
+    anchor. A label marked `anchors: body` is still in the older body convention: the start anchor
+    is the first words of the body and the end anchor the last words.
     """
-    return label.get("via") == "heading" and label.get("anchors") != "body"
+    return label.get("anchors") != "body"
 
 
 @dataclass(frozen=True)

@@ -213,7 +213,8 @@ When a required Item is not `found` by its heading, look for the section by its 
 | 10-K `1A` | `Risk Factors` |
 | 10-K `7`, 10-Q `I.2` | `Management's Discussion and Analysis`, with or without `of Financial Condition and Results of Operations` |
 
-The section runs to the next major section heading. The labelled fixtures show where that is:
+The section starts at the start of the title heading and runs to the start of the next major section heading, page furniture
+included (4.3). The labelled fixtures show where that is:
 
 | Filing | Item | Starts at | Ends before |
 |---|---|---|---|
@@ -229,9 +230,17 @@ The section runs to the next major section heading. The labelled fixtures show w
 | Southern Company FY2022 | 7 | `COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS` | the Item 8 heading |
 | Morgan Stanley Q1 2019 | I.2 | `Management's Discussion and Analysis of Financial Condition ...` | `Quantitative and Qualitative Disclosures about Risk` |
 | GE Q1 2024 | I.2 | `MANAGEMENT'S DISCUSSION AND ANALYSIS ... (MD&A)` | `CONTROLS AND PROCEDURES` |
+| JPMorgan FY2019 (`required: false`) | 8 | `Report of Independent Registered Public Accounting Firm` (page 143) | `Supplementary information` |
+| NVIDIA FY2025 (`required: false`) | 8 | `Report of Independent Registered Public Accounting Firm` (Part IV) | `Schedule II - Valuation and Qualifying Accounts` |
+| JPMorgan Q3 2019 (`required: false`) | I.2 | `INTRODUCTION` | `Consolidated statements of income` |
 
-These boundaries are judgement calls, so the tests are loose for `section_title` Items (section 6). Intel's own index lists
-its MD&A as scattered pages; the label is the contiguous "Management's Discussion and Analysis" section.
+These boundaries are judgement calls where the filing has no Item headings, so the table is where they are written down and the
+labels follow it: `test_item_labels.py` requires every end anchor to contain the heading named here, and the tests are exact
+(section 6). The section keeps whatever sits between the last paragraph and the next heading: the tail of the same section, and
+the page footer. For Morgan Stanley Q1 2019 that is the last sentence of the final paragraph and `23 March 2019 Form 10-Q Table of
+Contents`. Intel's own index lists its MD&A as scattered pages; the label is the contiguous "Management's Discussion and
+Analysis" section. GE FY2022 Item 7 is held: its end is still the last words of the body, 47 characters before `OTHER FINANCIAL
+DATA`.
 
 **No rule is built from one filer's phrasing.** JPMorgan's Q3 2019 10-Q has no title heading anywhere: its MD&A opens under
 `INTRODUCTION` and ends before the financial statements, which come after it in the file. It is labelled `present` with
@@ -299,23 +308,25 @@ Every Item that is not `found` also has a warning (section 2), and every result'
 
 For a `present` Item: the offsets obey section 3 (checked against `visible_text` of the fixture), and then:
 
-- **`via: heading` (exact).** `char_start` is the start of the label's start anchor plus `start_delta`, and `char_end` is the start of
-  its end anchor plus `end_delta`; the label's `chars` is the distance between them. Whitespace at either edge of the section
+- **Heading anchors (exact), `via: heading` and `via: section_title` alike.** `char_start` is the start of the label's start anchor
+  plus `start_delta`, and `char_end` is the start of its end anchor plus `end_delta`; the label's `chars` is the distance between
+  them. Whitespace at either edge of the section
   does not count, because the parser may or may not trim it. `test_item_labels.py` checks that each such label fits its document
-  in exactly one place and that each anchor matches the Item heading pattern at its offset (the start anchor is this Item's
-  number, the end anchor another's).
-- **`via: section_title` (loose).** Their boundaries are judgement calls (4.6): `char_count` is within 0.5 and 2.5 times the
-  label's `chars`, the label's `start` is inside the first 2,000 characters of `text` and its `end` inside the last 1,500, and
-  the labelled body lies inside `[char_start, char_end)`. Their anchors are body text, not headings: the first and last words
-  of the body, the end anchor ending at its boundary.
-- **`held` labels** are `via: heading` labels that have not been rewritten to the heading convention yet; they are compared as
-  `via: section_title` is, except that `char_count` stays within 0.8 and 1.25 times `chars`.
+  in exactly one place. For `via: heading` each anchor must match the Item heading pattern at its offset (the start anchor is this
+  Item's number, the end anchor another's); for `via: section_title` the start anchor must be the title and the end anchor must
+  contain the heading the table in 4.6 names.
+- **`anchors: body` (loose).** A label not yet rewritten to the heading convention (LIN Item 8, GE FY2022 Item 7; both held) has body
+  text for anchors, the first and last words of the body, the end anchor ending at its boundary: `char_count` is within 0.8 and
+  1.25 times `chars` (0.5 and 2.5 for `via: section_title`), `start` is inside the first 2,000 characters of `text` and `end`
+  inside the last 1,500, and the labelled body lies inside `[char_start, char_end)`.
+- **`held` labels** (MSFT Item 8, LIN Item 8, GE FY2022 Item 7) are not asserted by the parser tests while they are being checked;
+  `held` says nothing about the convention.
 
 **Deltas.** `start_delta` and `end_delta` are optional signed integers, default 0, with boundary = anchor position + delta (for a
 body-convention end anchor, its end). They are for an anchor that cannot sit exactly on its boundary, and for nothing else. No
-heading label needs one. A delta that skips more than 200 characters, or text that is not page furniture, is held for review and
-not written (`test_item_labels.py` fails a longer skip). Held at present: Morgan Stanley's Q1 2019 I.2 end needs +466, which
-skips the last sentence of its final paragraph and the page header before `Quantitative and Qualitative Disclosures about Risk`.
+label needs one. A delta that skips more than 200 characters, or text that is not page furniture, is held for review and not
+written (`test_item_labels.py` fails a longer skip). Morgan Stanley's Q1 2019 I.2 end, which first looked like +466, is the start
+of the next heading instead, so it needs none.
 
 Anchors and text are compared after dropping everything but letters and digits and ignoring case
 (`squash`). For every result: sections ordered and not overlapping, one section per code, codes allowed for the form, `status`
@@ -352,8 +363,8 @@ task; `make reprocess`; fetching Exhibit 13 for by-reference filings.
    have one (W3 follow-ups).
 2. **`required: false` and coverage.** I count it as a miss in the label-derived expectation and let the parser's own output decide
    in a real measurement. If you meant it should count as a miss even when the parser finds it, say so.
-3. **Boundaries of `section_title` sections** (4.6) are my reading. The tests are loose on purpose; tighten them once the
-   parser exists. The new ones are Morgan Stanley and GE Q1 2024 I.2, JPMorgan Q3 2019 I.2 and ConocoPhillips Item 1.
+3. **Boundaries of `section_title` sections** (4.6) are my reading, written down in the table there. The tests are exact since the
+   W3 follow-ups; GE FY2022 Item 7 is still held.
 4. **The labels are my reading of the text, not parser output.** Spot-check MS, INTC, SO, VZ and MA in a browser.
 5. **Southern Company's order** (Item 7 heading, Item 7A heading, then the MD&A) may be better handled as "the MD&A section
    ends at the Item 8 heading" than as a general rule; it is the only fixture like it.

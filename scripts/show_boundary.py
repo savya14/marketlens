@@ -12,8 +12,9 @@ The boundary is marked <<HERE>>. Offsets are 0-based indexes into `visible_text`
 the same space as `Section.char_start` and `Section.char_end`. Offsets are printed without
 separators so they can be pasted into a slice. Only Items labelled `present` have a boundary.
 
-For a `via: heading` label the start boundary is the start of this Item's heading and the end
-boundary is the start of the next Item's heading (spec 4.3). For a `via: section_title` or
+For a heading-convention label the start boundary is the start of this section's heading (the Item
+heading, or for `via: section_title` the title) and the end boundary is the start of the next
+section's heading (spec 4.3 and 4.6). For an
 `anchors: body` label the start boundary is the start of the body's first words and the end
 boundary is the end of its last words. When a label has a `start_delta` or `end_delta`, the
 anchor's own offset and the delta are printed too.

@@ -88,7 +88,7 @@ def test_a_delta_of_zero_skips_nothing() -> None:
 
 def test_a_body_label_runs_from_its_start_anchor_to_the_end_of_its_end_anchor() -> None:
     text = "Heading. BODY one two three THE END. Page 14 Next heading"
-    body = {"via": "section_title", "start": "BODY one", "end": "THE END.", "chars": 28}
+    body = {"anchors": "body", "start": "BODY one", "end": "THE END.", "chars": 28}
 
     assert locate_label(text, body) == (9, text.index("THE END.") + len("THE END."))
 
@@ -96,7 +96,7 @@ def test_a_body_label_runs_from_its_start_anchor_to_the_end_of_its_end_anchor() 
 def test_a_body_label_delta_moves_the_end_past_page_furniture() -> None:
     text = "Heading. BODY one two three THE END. Page 14 Next heading"
     body = {
-        "via": "section_title",
+        "anchors": "body",
         "start": "BODY one",
         "end": "THE END.",
         "chars": 28,
@@ -111,7 +111,7 @@ def test_a_heading_label_marked_anchors_body_is_still_a_body_label() -> None:
 
     assert not uses_heading_anchors(body)
     assert uses_heading_anchors({"via": "heading"})
-    assert not uses_heading_anchors({"via": "section_title"})
+    assert uses_heading_anchors({"via": "section_title"})  # a title heading is a heading too
 
 
 @pytest.mark.parametrize(

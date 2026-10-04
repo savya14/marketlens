@@ -6,12 +6,16 @@ like a parser bug. The field meanings are in the header of expected_items.yaml a
 docs/specs/item-parser.md.
 """
 
+# The labels quote typographic apostrophes from the filings on purpose.
+# ruff: noqa: RUF001
+
 from itertools import pairwise
 from typing import Any
 
 import pytest
 
 from marketlens.ingestion.parsers.models import ITEM_CODES
+from marketlens.ingestion.parsers.text import squash
 from tests.helpers import (
     ITEM_HEADING,
     MAX_DELTA_SKIP,
@@ -61,8 +65,35 @@ NOT_REQUIRED = {
 }
 # Labels the parser tests do not assert while Savya checks them, and the one of them still in the
 # older body convention (see the header of expected_items.yaml).
-HELD = {("msft-10k-2019-08-01", "8"), ("lin-10k-2020-03-02", "8")}
-BODY_ANCHORS = {("lin-10k-2020-03-02", "8")}
+HELD = {
+    ("msft-10k-2019-08-01", "8"),
+    ("lin-10k-2020-03-02", "8"),
+    ("ge-10k-2023-02-10", "7"),  # GE FY2022: its end is held until Savya approves the new one
+}
+BODY_ANCHORS = {("lin-10k-2020-03-02", "8"), ("ge-10k-2023-02-10", "7")}
+
+# docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
+# A label's end anchor must contain it. GE FY2022 Item 7 is held and still in the body convention.
+ENDS_BEFORE = {
+    ("ge-10k-2019-02-26", "1A"): "LEGAL PROCEEDINGS",
+    ("ge-10k-2019-02-26", "7"): "OTHER FINANCIAL DATA",
+    ("ge-10k-2023-02-10", "1A"): "LEGAL PROCEEDINGS",
+    ("ge-10k-2025-02-03", "1A"): "LEGAL PROCEEDINGS",
+    ("ge-10k-2025-02-03", "7"): "OTHER FINANCIAL DATA",
+    ("ge-10q-2024-04-23", "I.2"): "CONTROLS AND PROCEDURES",
+    ("intc-10k-2026-01-23", "1A"): "Other Key Information",
+    ("intc-10k-2026-01-23", "7"): "Risk Factors",
+    ("jpm-10k-2020-02-25", "7"): "Management’s report on internal control",
+    ("jpm-10k-2020-02-25", "8"): "Supplementary information",
+    ("jpm-10q-2019-11-04", "I.2"): "Consolidated statements of income",
+    ("mcd-10k-2020-02-26", "1A"): "LEGAL PROCEEDINGS",
+    ("mcd-10k-2020-02-26", "7"): "RISK FACTORS",
+    ("ms-10k-2019-02-26", "1A"): "Management’s Discussion and Analysis",
+    ("ms-10k-2019-02-26", "7"): "Quantitative and Qualitative Disclosures about Risk",
+    ("ms-10q-2019-05-03", "I.2"): "Quantitative and Qualitative Disclosures about Risk",
+    ("nvda-10k-2025-02-26", "8"): "Schedule II",
+    ("so-10k-2023-02-16", "7"): "FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA",
+}
 POINTER = {
     ("pm-10k-2019-02-07", "7A"),
     ("brk-b-10k-2019-02-25", "7A"),
@@ -134,10 +165,10 @@ def test_each_label_has_the_fields_its_status_needs(
     for delta in ("start_delta", "end_delta"):
         assert type(label.get(delta, 0)) is int, delta
     if label.get("held"):
-        assert label["status"] == "present" and label["via"] == "heading"
+        assert label["status"] == "present"
         assert label["note"].strip()
     if "anchors" in label:
-        assert label["anchors"] == "body" and label["via"] == "heading"
+        assert label["anchors"] == "body" and label["status"] == "present"
     if label["status"] == "combined":
         assert label["combined_into"] in ITEM_CODES[form]
         assert ITEM_CODES[form].index(label["combined_into"]) < ITEM_CODES[form].index(code)
@@ -187,7 +218,9 @@ def test_heading_anchors_are_item_headings_at_their_offsets(
     text = filing_documents.text(doc_id)
     problems = []
     for code, label in LABELS[doc_id]["items"].items():
-        if label["status"] != "present" or not uses_heading_anchors(label):
+        if label["status"] != "present" or label["via"] != "heading":
+            continue
+        if not uses_heading_anchors(label):
             continue
         located = locate_all(text, label)[0]
         start, end = (ITEM_HEADING.match(text, at) for at in (located.start_at, located.end_at))
@@ -200,6 +233,38 @@ def test_heading_anchors_are_item_headings_at_their_offsets(
         elif end.group(1).upper() == item_number(code):
             problems.append(f"{code}: the end anchor is this Item's own heading")
     assert not problems, f"{doc_id}: {problems}"
+
+
+@pytest.mark.parametrize("doc_id", sorted(LABELS))
+def test_title_anchors_are_the_title_and_the_heading_the_spec_says_ends_it(doc_id: str) -> None:
+    """A section found by title starts at its title heading and ends at the next heading (4.6)."""
+    problems = []
+    for code, label in LABELS[doc_id]["items"].items():
+        if label["status"] != "present" or label["via"] != "section_title":
+            continue
+        if not uses_heading_anchors(label):
+            assert (doc_id, code) in BODY_ANCHORS
+            continue
+        title, start = squash(label["title"]), squash(label["start"])
+        required = label.get(
+            "required", True
+        )  # the Item 8 and 10-Q labels start at a block, not a title
+        if required and title not in start and start not in title:
+            problems.append(f"{code}: the start anchor {label['start']!r} is not the title")
+        expected = ENDS_BEFORE[(doc_id, code)]
+        if squash(expected) not in squash(label["end"]):
+            problems.append(f"{code}: the end anchor {label['end']!r} is not {expected!r}")
+    assert not problems, f"{doc_id}: {problems}"
+
+
+def test_the_ends_before_table_names_every_title_label_that_is_not_held() -> None:
+    titled = {
+        (doc_id, code)
+        for doc_id, code, label in labelled_items("present")
+        if label["via"] == "section_title" and uses_heading_anchors(label)
+    }
+
+    assert titled == set(ENDS_BEFORE)
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))
@@ -362,13 +427,13 @@ def test_the_status_the_parser_must_give_follows_the_label() -> None:
 def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
     asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
 
-    assert (
-        asserted.count("found") == 91
-    )  # 93 present and required, less the 2 held (MSFT, LIN Item 8)
+    # 93 present and required, less the 3 held
+    assert asserted.count("found") == 90
     assert asserted.count("pointer") == 7
     assert asserted.count("by_reference") == 9
     assert asserted.count("combined") == 0
-    assert asserted.count(None) == 25  # 20 not_labelled, 3 present not required, 2 held
+    # 20 not_labelled, 3 present but not required, 3 held
+    assert asserted.count(None) == 26
 
 
 def test_part_ii_item_1a_has_no_title_fallback() -> None:

@@ -93,7 +93,7 @@ def test_the_command_prints_both_boundaries(capsys: pytest.CaptureFixture[str]) 
     out = capsys.readouterr().out
     assert "ms-10q-2019-05-03  Item I.2" in out
     assert out.count(show.MARK) == 2
-    assert "START at offset 8778" in out
+    assert "START at offset 8692" in out
 
 
 @pytest.mark.parametrize(

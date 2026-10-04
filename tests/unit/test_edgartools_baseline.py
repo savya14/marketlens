@@ -27,9 +27,10 @@ def load_script() -> ModuleType:
 
 baseline = load_script()
 
-LABEL: dict[str, Any] = {  # anchors are body text, as in a section_title label
+LABEL: dict[str, Any] = {  # anchors are body text, as in an `anchors: body` label
     "status": "present",
-    "via": "section_title",
+    "via": "heading",
+    "anchors": "body",
     "title": "Risk Factors",
     "chars": 1_000,
     "start": "We face many risks",
@@ -120,7 +121,8 @@ def test_a_different_end_is_reported() -> None:
 
 
 def test_a_heading_label_is_compared_on_length_only() -> None:
-    label = {**LABEL, "via": "heading", "start": "Item 1A. Risk Factors", "end": "Item 1B. Next"}
+    label = {key: value for key, value in LABEL.items() if key != "anchors"}
+    label |= {"start": "Item 1A. Risk Factors", "end": "Item 1B. Next"}
 
     assert baseline.compare_item(label, "Risk Factors " + "x " * 480) == []  # no heading anchors
     assert kinds(label, "x " * 100) == ["length"]
