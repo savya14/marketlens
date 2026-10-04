@@ -1,0 +1,887 @@
+# Expected Items for the 30 fixture filings: what the Item parser
+# (src/marketlens/ingestion/parsers/items.py) must return. The rules are in docs/specs/item-parser.md;
+# this file is the data.
+#
+# One entry per document id from manifest.json, one label per Item the parser extracts.
+# Item codes: 10-K: 1, 1A, 7, 7A, 8.  10-Q: I.2 (Part I, MD&A) and II.1A (Part II, Risk Factors).
+#
+# status   present      The Item has a body. The parser must return it with confidence >= VALID_MIN_CONFIDENCE.
+#          pointer      The Item heading is there but its text only points elsewhere in the same document.
+#          by_reference Same, but the content is in Exhibit 13 or the annual report, not in this document.
+#          combined     The Item shares a heading with a lower Item ("Items 7 and 7A"). It has no section of
+#                       its own; `combined_into` names the Item that got the body. Not in coverage.
+#                       (No fixture has one; the small-page tests cover it.)
+#          unresolved   No Item heading in the body (index only, or no Item numbers). Not asserted.
+#          For pointer and by_reference the parser must not return a valid section for the Item.
+# via      heading        found by its 'Item N' heading.
+#          section_title  no usable Item heading (10-K Items 1A and 7, 10-Q Item I.2): found by its own title,
+#                         such as 'Risk Factors' or 'Management's Discussion and Analysis'. Needed to reach 95%.
+# required false: the label is data only. The tests do not assert it, and the fixture coverage figures count
+#          it as a miss. Default true. (JPM 10-Q I.2: no title heading anywhere, see its note.)
+# title    the heading text as printed, without 'Item N.'. Compared ignoring case and punctuation.
+# chars    length of the body in visible text, heading excluded. The parser's char_count must be within
+#          0.8x and 1.25x of it for `via: heading`, and 0.5x and 2.5x for `via: section_title`.
+# start    first words of the body (prose where possible); the section's text must contain it in its first
+#          2,000 characters.
+# end      last words of the body, before page numbers, running headers and trailing tables; the section's
+#          text must contain it in its last 1,500 characters.
+#
+# Everything is in one text space: `visible_text` in src/marketlens/ingestion/parsers/text.py. Anchors are
+# compared after dropping everything except letters and digits and ignoring case (`squash` in the same
+# module), so quote style, dashes and spacing do not matter.
+#
+# How these were made: I read each document's visible text, chose each heading and the heading that ends
+# the section by eye, and cut the anchors from the text with a script. They are my reading, not parser
+# output. test_item_labels.py checks that every anchor occurs in its document, in order. Worth a spot check
+# in a browser: ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13,
+# and the boundaries added later: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
+#
+# Section boundaries for via: section_title are judgement calls (for example, GE's MD&A ends before
+# 'OTHER FINANCIAL DATA'); the char range and the end window are deliberately loose for them.
+
+documents:
+  pm-10k-2019-02-07:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 18890
+        start: General Development of Business General Philip Morris
+        end: or incorporated into any other filings we make with the SEC.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 23912
+        start: The following risk factors should be read carefully in
+        end: we must replace such third parties with our own resources.
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 153394
+        start: The following discussion should be read in conjunction with
+        end: in the normal course of our public disclosure obligations.
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 176397
+        start: Consolidated Statements of Earnings (in millions of dollars,
+        end: effective internal control over financial reporting.
+  rtx-10k-2019-02-07:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 41558
+        start: General United Technologies Corporation was incorporated in
+        end: from time to time in our other filings with the SEC.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 55000
+        start: Our business, financial condition, operating results and
+        end: results of operations, cash flows or financial condition.
+      '7':
+        status: by_reference
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+      7A:
+        status: by_reference
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: by_reference
+        title: Financial Statements and Supplementary Data
+  vz-10k-2019-02-15:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 77553
+        start: General Verizon Communications Inc. (Verizon or the Company)
+        end: to realize the expected benefits of strategic transactions.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 21388
+        start: The following discussion of "Risk Factors" identifies the
+        end: our profitability and increase our funding commitments.
+      '7':
+        status: by_reference
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+      7A:
+        status: by_reference
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: by_reference
+        title: Financial Statements and Supplementary Data
+  brk-b-10k-2019-02-25:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 115661
+        start: Description Berkshire Hathaway Inc. (“Berkshire,” “Company”
+        end: Berkshire’s website (http://www.berkshirehathaway.com).
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 17624
+        start: Berkshire and its subsidiaries (referred to herein as “we,”
+        end: liquidity and capital resources of these businesses.
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 131245
+        start: Results of Operations Net earnings attributable to Berkshire
+        end: to manage a portion of commodity price risks at BHE.
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 153908
+        start: REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM To
+        end: Amounts are in millions, except per share amounts.
+  ge-10k-2019-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: unresolved
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 49079
+        start: The following discussion of risk factors contains
+        end: about legal proceedings and other loss contingencies.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 321277
+        start: The consolidated financial statements of General Electric
+        end: the credit rating agencies measure GE industrial leverage.
+      7A:
+        status: unresolved
+      '8':
+        status: unresolved
+  ms-10k-2019-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: unresolved
+      1A:
+        status: present
+        via: section_title
+        title: Risk Factors
+        chars: 71876
+        start: For a discussion of the risks and uncertainties that may
+        end: the balance sheets (see Note 7 to the financial statements).
+      '7':
+        status: present
+        via: section_title
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 166293
+        start: Introduction Morgan Stanley is a global financial services
+        end: and analytics for one or more alternative reference rates.
+      7A:
+        status: unresolved
+      '8':
+        status: unresolved
+  msft-10k-2019-08-01:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 54189
+        start: GENERAL Embracing Our Future Microsoft is a technology
+        end: media channels listed on our Investor Relations website.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 59506
+        start: Our operations and financial results are subject to various
+        end: and less flexibility in how we meet our workforce needs.
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 62285
+        start: The following Management’s Discussion and Analysis of
+        end: Vice President and Chief Financial Officer Frank H.
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 1851
+        start: RISKS We are exposed to economic risk from foreign exchange
+        end: ) Fair Value Interest rate 100 basis point increase in U.S.
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 115351
+        start: INCOME STATEMENTS (In millions, except per share amounts)
+        end: regulations and case law, impacted management’s judgments.
+  rtx-10k-2020-02-06:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 41867
+        start: General United Technologies Corporation was incorporated in
+        end: from time to time in our other filings with the SEC.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 58442
+        start: Our business, financial condition, operating results and
+        end: results of operations, cash flows or financial condition.
+      '7':
+        status: by_reference
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+      7A:
+        status: by_reference
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: by_reference
+        title: Financial Statements and Supplementary Data
+  jpm-10k-2020-02-25:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 31442
+        start: Overview JPMorgan Chase & Co. (“JPMorgan Chase” or the
+        end: and market infrastructures, such as central counterparties.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 113281
+        start: The following discussion sets forth the material risk
+        end: that JPMorgan Chase has established for those matters.
+      '7':
+        status: present
+        via: section_title
+        title: Management’s discussion and analysis
+        chars: 358874
+        start: The following is Management’s discussion and analysis of the
+        end: does not undertake to update any forward-looking statements.
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: pointer
+        title: Financial Statements and Supplementary Data
+  mcd-10k-2020-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: unresolved
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 38453
+        start: If we do not successfully evolve and execute against our
+        end: the proceeds may be insufficient to cover our losses fully.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 78938
+        start: MANAGEMENT'S VIEW OF THE BUSINESS In analyzing business
+        end: outstanding common stock with no specified expiration date.
+      7A:
+        status: unresolved
+      '8':
+        status: unresolved
+  lin-10k-2020-03-02:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 23779
+        start: General Linde plc is a public limited company formed under
+        end: GenTek, a manufacturing and performance chemicals company.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 29005
+        start: Due to the size and geographic reach of the company’s
+        end: results for the period when such determination is made.
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 129682
+        start: The following discussion of the company’s financial
+        end: as they are non-cash and do not have an impact on liquidity.
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 4722
+        start: Linde is exposed to market risks relating to fluctuations in
+        end: fluctuation of the underlying exposure being hedged.
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 213551
+        start: INDEX TO CONSOLIDATED FINANCIAL STATEMENTS Page Management’s
+        end: equal the earnings per share amount calculated for the year.
+  cop-10k-2021-02-16:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS AND PROPERTIES
+        chars: 64550
+        start: CORPORATE STRUCTURE ConocoPhillips is an independent E&P
+        end: after such reports are filed with, or furnished to, the SEC.
+        note: The heading reads 'Items 1 and 2. BUSINESS AND PROPERTIES'. The body covers Item 2 as well; Item 2 is not one of the Items the parser keeps.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 44177
+        start: You should carefully consider the following risk factors in
+        end: obtain adequate coverage may increase for us in the future.
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 136814
+        start: Management’s Discussion and Analysis is the company’s
+        end: risks described in our other filings with the SEC.
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 6501
+        start: Financial Instrument Market Risk We and certain of our
+        end: in the Notes to Consolidated Financial Statements.
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 261967
+        start: CONOCOPHILLIPS INDEX TO FINANCIAL STATEMENTS Page Reports of
+        end: change in the discounted future income tax provisions.
+  bac-10k-2021-02-24:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 36218
+        start: Bank of America Corporation is a Delaware corporation, a
+        end: continue to lend uncertainty to privacy compliance globally.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 115329
+        start: The discussion below addresses the material factors of which
+        end: if we cannot attract and retain qualified individuals.
+      '7':
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 352705
+        start: Bank of America Corporation (the “Corporation”) and its management may make certain
+        end: allowance for loan and lease losses related to the non-U.S.
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures about Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 391363
+        start: Table of Contents Page Consolidated Statement of Income 97
+        end: restructurings TLAC Total loss-absorbing capacity VA U.S.
+  pltr-10k-2021-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 52060
+        start: Overview We build software platforms for large institutions
+        end: are intended to be inactive textual references only.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 271269
+        start: Investing in our Class A common stock involves a high degree
+        end: result in the dollar equivalent of our revenues being lower.
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 78191
+        start: The following discussion and analysis of our financial
+        end: included elsewhere in this Annual Report on Form 10-K.
+      7A:
+        status: present
+        via: heading
+        title: QUALITATIVE AND QUANTITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 2150
+        start: We are exposed to market risks in the ordinary course of our
+        end: our business, results of operations, or financial condition.
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 133617
+        start: INDEX Page Report of Independent Registered Public
+        end: headquarters or agency location at the time of sale.
+  well-10k-2022-02-16:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 134928
+        start: General Welltower Inc. (NYSE:WELL), an S&P 500 company
+        end: because of new information, future events, or otherwise.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 96534
+        start: Risk Factor Summary The following summarizes the principal
+        end: and adversely affect our earnings and cash flow.
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 104279
+        start: Key Transactions 48 Key Performance Indicators, Trends and
+        end: similar loans to determine the reserve for credit losses.
+      7A:
+        status: present
+        via: heading
+        title: Quantitative and Qualitative Disclosures About Market Risk
+        chars: 5508
+        start: We are exposed to various market risks, including the
+        end: rates to determine the instruments’ change in fair value.
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 133239
+        start: REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM To
+        end: represent claims against the specific assets of the VIEs.
+  lly-10k-2022-02-23:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 81106
+        start: Eli Lilly and Company (referred to as the company, Lilly,
+        end: governance information is lilly.com/leadership/governance.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 40795
+        start: In addition to the other information contained in this
+        end: Government Regulation of Our Operations," for more details.
+      '7':
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Results of Operations and Financial Condition
+        chars: 69739
+        start: RESULTS OF OPERATIONS (Tables present dollars in millions,
+        end: financial statements and is incorporated here by reference.
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 192698
+        start: Consolidated Statements of Operations ELI LILLY AND COMPANY
+        end: compliance with the policies or procedures may deteriorate.
+  ge-10k-2023-02-10:
+    form: 10-K
+    items:
+      '1':
+        status: unresolved
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 70089
+        start: The following discussion of the material factors, events and
+        end: about legal proceedings and other loss contingencies.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 119465
+        start: The consolidated financial statements of General Electric
+        end: total company and increases period-to-period comparability.
+      7A:
+        status: unresolved
+      '8':
+        status: unresolved
+  so-10k-2023-02-16:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 69990
+        start: Southern Company is a holding company that owns all of the
+        end: to develop technical skills and career opportunities.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 68031
+        start: In addition to the other information in this Form 10-K,
+        end: charges at Southern Company and Southern Company Gas.
+      '7':
+        status: present
+        via: section_title
+        title: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+        chars: 279274
+        start: OVERVIEW Business Activities Southern Company is a holding
+        end: available credit reports, and audited financial statements.
+      7A:
+        status: pointer
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 591644
+        start: 'Page The Southern Company and Subsidiary Companies: Report'
+        end: million gain after tax) on the sale of Jefferson Island.
+  tsla-10k-2024-01-29:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 45633
+        start: Overview We design, develop, manufacture, sell and lease
+        end: information regarding issuers that file electronically.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 79183
+        start: You should carefully consider the risks described below
+        end: that some investors are willing to pay for our common stock.
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 49120
+        start: The following discussion and analysis should be read in
+        end: included elsewhere in this Annual Report on Form 10-K.
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 1556
+        start: Foreign Currency Risk We transact business globally in
+        end: would have had on our net income before income taxes.
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 161070
+        start: Index to Consolidated Financial Statements Page Report of
+        end: our holdings of digital assets into fiat currency.
+  ma-10k-2024-02-13:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 78776
+        start: Overview Mastercard is a technology company in the global
+        end: also available electronically from the SEC at www.sec.gov.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 82773
+        start: RISK HIGHLIGHTS Legal and Regulatory Business and Operations
+        end: action that may be favorable to, our other stockholders.
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 54042
+        start: The following discussion should be read in conjunction with
+        end: but which are inherently uncertain and unpredictable.
+      7A:
+        status: present
+        via: heading
+        title: Quantitative and qualitative disclosures about market risk
+        chars: 4403
+        start: Market risk is the potential for economic losses to be
+        end: the offsetting effect of the underlying hedged activity.
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 178908
+        start: Mastercard Incorporated Index to consolidated financial
+        end: generated more than 10% of net revenue in those periods.
+  brk-b-10k-2024-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 128584
+        start: Description Berkshire Hathaway Inc. (“Berkshire,” “Company”
+        end: Berkshire’s website (http://www.berkshirehathaway.com).
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 19808
+        start: Berkshire and its subsidiaries (referred to herein as “we,”
+        end: liquidity and/or capital resources of these businesses.
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 131158
+        start: Results of Operations Net earnings (loss) attributable to
+        end: to manage commodity price risks to any significant degree.
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 175680
+        start: REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM To
+        end: owners and the value of the interest being acquired.
+  ge-10k-2025-02-03:
+    form: 10-K
+    items:
+      '1':
+        status: unresolved
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 63249
+        start: The following discussion of the material factors, events and
+        end: about legal proceedings and other loss contingencies.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 86144
+        start: The consolidated financial statements of GE Aerospace are
+        end: the capacity of our operations to generate free cash flow.
+      7A:
+        status: unresolved
+      '8':
+        status: unresolved
+  nvda-10k-2025-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 54774
+        start: Our Company NVIDIA pioneered accelerated computing to help
+        end: to it are not a part of this Annual Report on Form 10-K.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 110733
+        start: The following risk factors should be considered in addition
+        end: and to cause us to take other corporate actions they desire.
+      '7':
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 37693
+        start: The following discussion and analysis of our financial
+        end: of new and recently issued accounting pronouncements.
+      7A:
+        status: present
+        via: heading
+        title: Quantitative and Qualitative Disclosures about Market Risk
+        chars: 3235
+        start: Investment and Interest Rate Risk We are exposed to interest
+        end: this Annual Report on Form 10-K for additional information.
+      '8':
+        status: pointer
+        title: Financial Statements and Supplementary Data
+  intc-10k-2026-01-23:
+    form: 10-K
+    items:
+      '1':
+        status: unresolved
+      1A:
+        status: present
+        via: section_title
+        title: Risk Factors
+        chars: 96201
+        start: The following summarizes what we believe to be the material
+        end: us to alter manufacturing and assembly and test processes.
+      '7':
+        status: present
+        via: section_title
+        title: Management's Discussion and Analysis
+        chars: 79861
+        start: Overview Our MD&A begins with an overview of significant
+        end: financial condition could be materially adversely affected.
+      7A:
+        status: unresolved
+      '8':
+        status: unresolved
+  ms-10q-2019-05-03:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: section_title
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 85177
+        start: Introduction Morgan Stanley is a global financial services
+        end: such as EURIBOR and EONIA (collectively, the “IBORs”).
+      II.1A:
+        status: unresolved
+  hd-10q-2019-05-29:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 15724
+        start: 'Our MD&A includes the following sections: • Executive'
+        end: in Note 1 to our consolidated financial statements.
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 593
+        start: In addition to the other information set forth in this
+        end: that we currently do not consider material to our business.
+  jpm-10q-2019-11-04:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: section_title
+        required: false
+        title: Management’s discussion and analysis
+        chars: 244490
+        start: The following is Management’s discussion and analysis of the
+        end: does not undertake to update any forward-looking statements.
+        note: 'No title heading anywhere: the MD&A opens under ''INTRODUCTION'' and ends before the financial statements, which come after it in the file. Not asserted.'
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 378
+        start: 'Refer to Part I, Item 1A: Risk Factors on pages 7–28 of'
+        end: Form 10-K for information on Supervision and Regulation.
+  ge-10q-2024-04-23:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 57386
+        start: Our consolidated financial statements are prepared in
+        end: the capacity of our operations to generate free cash flows.
+      II.1A:
+        status: unresolved
+  cost-10q-2024-12-19:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 27782
+        start: (amounts in millions, except per share, share, percentages
+        end: statements included in Part I, Item 1 of this Report.
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 384
+        start: In addition to the other information set forth in the
+        end: from those disclosed in our Annual Report on Form 10-K.
+  so-10q-2026-07-30:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 172185
+        start: Page Combined Management's Discussion and Analysis of
+        end: and would be likely to impact the cost at which they do so.
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 209
+        start: See RISK FACTORS in Item 1A of the Form 10-K for a
+        end: factors from those previously disclosed in the Form 10-K.

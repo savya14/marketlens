@@ -1,0 +1,275 @@
+# Spec: `src/marketlens/ingestion/parsers/items.py`
+
+Status: draft for implementation (W3). Source: TRD section 4 ("Item parser"), PRD FR-1.3 and its 95% acceptance,
+ADR-001, ADR-013. Acceptance: `tests/unit/test_item_labels.py` (passes today) and `tests/unit/test_item_parser.py`
+(expected failures until `items.py` exists) pass.
+
+You write `items.py` (CLAUDE.md). This spec, `tests/fixtures/filings/expected_items.yaml` and the tests are what you
+write it against. Where this spec is a suggestion rather than a requirement, it says so. Every `ingestion/` path in
+the docs means `src/marketlens/ingestion/`.
+
+The parser reads one filing and returns the Items we index, each with its text and its place in the document. It is a
+pure function: no database, no network, no LLM. Saving to `filing_sections` is a later task that wraps it.
+
+## 1. What it extracts
+
+| Form | Item codes | Meaning |
+|---|---|---|
+| 10-K | `1`, `1A`, `7`, `7A`, `8` | Business, Risk Factors, MD&A, Market Risk, Financial Statements (PRD FR-1.3) |
+| 10-Q | `I.2`, `II.1A` | Part I Item 2 (MD&A), Part II Item 1A (Risk Factors) |
+
+10-Q codes carry their Part, so the two Items 2 of a 10-Q (MD&A in Part I, unregistered sales in Part II) cannot be
+confused and `item_code` is unique within a filing. 10-K codes are unchanged. Both lists are `ITEM_CODES` in `models.py`.
+
+Required Items (`REQUIRED_ITEMS`): 10-K `1A` and `7`; 10-Q `I.2`. Parse status and coverage (sections 4.7 and 7) are about
+these only.
+
+## 2. Public interface
+
+Three modules in `ingestion/parsers/`:
+
+| Module | Holds |
+|---|---|
+| `models.py` | `Section`, `ParseResult`, `VALID_MIN_CONFIDENCE`, `ITEM_CODES`, `REQUIRED_ITEMS` (written) |
+| `text.py` | `decode_document`, `visible_text`, `squash` (written, tested) |
+| `items.py` | `parse_items`, `PARSER_VERSION` (a stub; you write it) |
+
+```python
+def parse_items(document: bytes, form_type: str) -> ParseResult: ...
+
+@dataclass(frozen=True)
+class Section:
+    item_code: str                 # section 1
+    title: str                     # heading text without "Item N.", e.g. "Risk Factors"
+    text: str                      # == visible_text(document)[char_start:char_end]
+    char_start: int                # 0-based index into visible_text(document)
+    char_end: int                  # exclusive
+    char_count: int                # == len(text) == char_end - char_start
+    parse_method: "heading" | "section_title" | "llm_assisted"   # llm_assisted: not built in v0.1
+    parse_confidence: float        # 0.0 to 1.0; valid when >= VALID_MIN_CONFIDENCE (0.5)
+
+@dataclass(frozen=True)
+class ParseResult:
+    sections: tuple[Section, ...]  # at most one per item_code, ordered by char_start, not overlapping
+    warnings: tuple[str, ...]      # each starts with an item code ("1A: ...") or "document: ..."
+    status: "ok" | "partial" | "unsupported"
+    parser_version: str            # PARSER_VERSION
+```
+
+- `form_type` is exactly `"10-K"` or `"10-Q"`. Anything else (`"8-K"`, `"10-K/A"`, `""`) raises `ValueError`.
+- An Item that is not found is **omitted** with a warning. A guessed section is worse than a missing one.
+- A returned section with `parse_confidence < VALID_MIN_CONFIDENCE` is allowed (a pointer, 4.5). It is not valid.
+- Deterministic: the same bytes give an equal result.
+- **The real parser never raises `NotImplementedError`, and never raises on odd input.** Empty, non-HTML or Item-less
+  bytes return no sections, a warning and `status == "unsupported"`. A layout it cannot read is a status, not an
+  exception. (The stub raises, so `test_item_parser.py` is marked as an expected failure; delete the mark when the
+  parser works.)
+
+## 3. The text space
+
+`parse_items` receives the **raw bytes of the primary document, exactly as downloaded**, with no preprocessing. Its
+only text space is `visible_text(document)` from `text.py`:
+
+1. Decode: UTF-8, or windows-1252 if the bytes are not valid UTF-8 (`decode_document`; it never raises).
+2. Drop scripts, styles, the head, `display:none` elements and the inline XBRL header.
+3. Block tags and table cells end a word; inline tags do not (`<b>Item</b><i>1A</i>` reads `Item1A`).
+4. Collapse every run of whitespace, including no-break spaces, to one space and strip both ends.
+
+The result is one `str`. Everything the parser returns is in it:
+
+- `Section.text == visible_text(document)[char_start:char_end]`, so offsets are 0-based Python string (code point)
+  indexes into that one string, and `char_end` is exclusive. A caller can recompute `visible_text` and slice.
+- `text` is plain visible text. There is no Markdown and no heading markup: a table is its cell text in row order
+  (`Revenue 100 Costs 60`). Markdown tables are `tables.py`'s job (TRD), not this module's.
+- The heading itself is outside `[char_start, char_end)`.
+- Sections are ordered by `char_start` and do not overlap: `earlier.char_end <= later.char_start`. That is document
+  order, which is not always Item order (McDonald's puts its MD&A before its Risk Factors).
+
+`expected_items.yaml` is cut from the same string, so a change to `visible_text` changes what every label means.
+
+## 4. Method
+
+TRD steps 1 to 5 apply. What the fixtures add:
+
+### 4.1 Finding headings
+
+- A heading is a block that begins with `Item`, a number and optionally a letter, then an optional title, in any case:
+  `ITEM 1A. RISK FACTORS`, `Item 1A—Risk Factors`, `Item 7.Management's ...` (no space), `Item&nbsp;1A`, number and
+  title in separate table cells. Normalise Unicode dashes and no-break spaces first.
+- Match on the **Item number**, not the title. Palantir's body heading reads "ITEM 7A. QUALITATIVE AND QUANTITATIVE
+  DISCLOSURES" (the SEC's words reversed), and Lilly's Item 7 title is split across two blocks.
+- A mention is not a heading: `see Item 1A. Risk Factors`, `Part II, Item 7`, `in "Item 1A - Risk Factors" below`.
+  Mastercard has 28 mentions of Item 1A, BofA 17, Welltower 10.
+- **Combined headings.** One heading can name several Items: `Items 1 and 2. Business and Properties` (ConocoPhillips),
+  `Items 7 and 7A`. The body goes to the **lowest** Item code, and `title` is the heading text after `Items 1 and 2.`.
+  Any other kept Item in the heading gets no section and a warning `"7A: combined into 7"`. (Item 2 of a 10-K is not
+  kept, so it needs no warning.) In `expected_items.yaml` such an Item has status `combined` and `combined_into`, and it
+  is left out of coverage. No fixture has a kept Item that is combined; the small-page tests cover it.
+
+### 4.2 Contents, running headers
+
+- Skip the contents page (TRD step 3). In every fixture it comes before the body, except in cross-reference layouts, where
+  the index is at the end (4.6).
+- Some filings repeat an Item heading as a page header (Welltower's Item 7 title 26 times, Mastercard's 18; Microsoft's page
+  headers read "PART I Item 1A" with no title). Repeats with no other Item heading between them are one run: the section
+  starts at the first and the repeats are not boundaries.
+- A body may begin with the heading again (`ITEM 1. BUSINESS Item 1. Business Overview ...`); that is fine.
+
+### 4.3 Boundaries
+
+A section runs from its heading to the next Item heading of **any** Item (1B, 2, 3, 9, ...), not only the ones we keep. Page
+numbers, running headers and a trailing table may sit at the end of the body.
+
+### 4.4 10-Q parts
+
+`PART I` / `PART II` headings switch the Part. Item 2 of Part I is `I.2`, Item 1A of Part II is `II.1A`. A 10-Q with no Part I
+Item 2 heading returns no `I.2` (unless the fallback in 4.6 finds it).
+
+### 4.5 Pointers and by-reference Items
+
+An Item can have a heading and almost no text because the content is somewhere else:
+
+| Kind | Example | Label status |
+|---|---|---|
+| Points elsewhere in the document | JPMorgan Item 7: "appears on pages 46-154"; Item 7A: "Refer to the Market Risk Management section" | `pointer` |
+| Incorporated from an exhibit or the annual report | RTX and Verizon FY2018 Items 7, 7A, 8: "incorporated herein by reference" | `by_reference` |
+
+For both, the parser must not return a **valid** section: omit it, or return it with confidence below
+`VALID_MIN_CONFIDENCE` and a warning for that Item. Bodies of these in the fixtures are 78 to 522 characters, except
+Berkshire's Item 7A (about 1,450, starting "See 'Market Risk Disclosures' contained in Item 7"). Length alone does not
+separate them from a real Item 7A (Tesla's is 1,556); the pointer wording does. Suggestion: under about 2,500 characters
+with "see", "refer to", "incorporated ... by reference" or "appears on page" near the top.
+
+A by-reference filing has no MD&A at all until its Exhibit 13 is fetched; that is a known gap, not a parser bug.
+
+### 4.6 Named-section fallback (10-K `1A` and `7`, 10-Q `I.2`)
+
+Without it a heading-only parser reaches roughly 81% of 10-Ks and 92% of 10-Qs (section 7; PRD needs 95% for 10-Ks). Two
+layouts have no usable Item heading:
+
+- **No Item headings in the body.** Morgan Stanley has no "Item N" text at all except a contents table. GE, Intel and
+  McDonald's put Items only in a cross-reference index at the end (pages, not text).
+- **The Item 7 heading is a pointer.** JPMorgan, and Southern Company, whose Item 7 heading is followed by the Item 7A
+  heading and then the actual MD&A.
+
+When a required Item gives no valid section, look for the section by its own title and return it with
+`parse_method == "section_title"`:
+
+| Item | Title (case-insensitive, trailing punctuation ignored) |
+|---|---|
+| 10-K `1A` | `Risk Factors` |
+| 10-K `7`, 10-Q `I.2` | `Management's Discussion and Analysis`, with or without `of Financial Condition and Results of Operations` |
+
+The section runs to the next major section heading. The labelled fixtures show where that is:
+
+| Filing | Item | Starts at | Ends before |
+|---|---|---|---|
+| GE FY2018, 2022, 2024 | 7 | `MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION ... (MD&A)` | `OTHER FINANCIAL DATA` |
+| GE FY2018, 2022, 2024 | 1A | `RISK FACTORS` | `LEGAL PROCEEDINGS` |
+| McDonald's FY2019 | 7 | `MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION ...` | `RISK FACTORS` |
+| McDonald's FY2019 | 1A | `RISK FACTORS` | `LEGAL PROCEEDINGS` |
+| Intel FY2025 | 7 | `Management's Discussion and Analysis` | `Risk Factors` |
+| Intel FY2025 | 1A | `Risk Factors` | `Other Key Information` |
+| Morgan Stanley FY2018 | 1A | `Risk Factors` (page 11) | `Management's Discussion and Analysis ...` |
+| Morgan Stanley FY2018 | 7 | `Management's Discussion and Analysis ...` | `Quantitative and Qualitative Disclosures about Risk` |
+| JPMorgan FY2019 | 7 | `Management's discussion and analysis` (page 42) | `Management's report on internal control` |
+| Southern Company FY2022 | 7 | `COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS` | the Item 8 heading |
+| Morgan Stanley Q1 2019 | I.2 | `Management's Discussion and Analysis of Financial Condition ...` | `Quantitative and Qualitative Disclosures about Risk` |
+| GE Q1 2024 | I.2 | `MANAGEMENT'S DISCUSSION AND ANALYSIS ... (MD&A)` | `CONTROLS AND PROCEDURES` |
+
+These boundaries are judgement calls, so the tests are loose for `section_title` Items (section 6). Intel's own index lists
+its MD&A as scattered pages; the label is the contiguous "Management's Discussion and Analysis" section.
+
+**No rule is built from one filer's phrasing.** JPMorgan's Q3 2019 10-Q has no title heading anywhere: its MD&A opens under
+`INTRODUCTION` and ends before the financial statements, which come after it in the file. It is labelled `present` with
+anchors and `required: false`: the tests do not assert it, and the fixture coverage figures count it as a miss. If the
+parser finds it, good; nothing in the spec says how.
+
+There is no fallback for Items `1`, `7A` and `8`, nor for 10-Q `II.1A`. A missing heading there means no section (label
+`unresolved`, not asserted).
+
+### 4.7 Validation, confidence and status
+
+`parse_confidence >= VALID_MIN_CONFIDENCE` is what "valid" means everywhere (tests, status, coverage). Required: a section
+that fails validation, or is a pointer, is below the threshold. Suggested numbers: 0.9 for a validated `heading` section, 0.7
+for a validated `section_title` one, 0.3 for a failed one. Suggested validation (TRD step 5): Items appear in order within the
+chosen run; 10-K Items `1` and `1A` at least 2,000 characters, `7` at least 3,000, `7A` and `8` not a pointer; 10-Q `I.2` at
+least 3,000 and `II.1A` at least 50. Measured on the labels, the smallest present bodies are: 10-K `1` 18,890, `1A` 17,624, `7`
+37,693, `7A` 1,556; 10-Q `I.2` 15,724, `II.1A` 209 (a short "no material changes" statement is a real Item 1A).
+
+`ParseResult.status`: `ok` if every Item in `REQUIRED_ITEMS[form_type]` is valid; `partial` if some section is valid but not
+all required ones; `unsupported` if no section is valid.
+
+## 5. Hard cases in the fixtures
+
+| Fixture | What to expect |
+|---|---|
+| VZ FY2018, RTX FY2018 and FY2019 | Items 1 and 1A real; 7, 7A, 8 `by_reference`; status `partial` |
+| PM FY2018 ("wrap") | Real Item index and bodies; 7A is a one-line pointer to Item 7 |
+| MS FY2018, MS Q1 2019 | No Item headings; 10-K 1A and 7 and 10-Q I.2 by title |
+| GE (3 years and Q1 2024), INTC, MCD | Index at the end; 1A and 7 (10-Q: I.2) by title; 1, 7A, 8 unresolved |
+| SO FY2022 | One filing for several registrants; Item 7 heading, then Item 7A heading, then the MD&A |
+| MA FY2023 | Names Items about 200 times inside its text; running page headers |
+| JPM FY2019, BAC FY2020 | 16 to 21 MB; JPM 7, 7A, 8 are pointers (7 resolved by title); BAC's Item 7 heading has the company name inside it |
+| PLTR FY2020 | Item 7A heading in reversed words |
+| LLY FY2021 | Item 7 title split across two blocks |
+| COP FY2020 | "Items 1 and 2. Business and Properties" combined: Item 1 present, title "Business and Properties" |
+| BRK-B FY2018, FY2023 | Two layouts; page numbers `K-62`; 7A pointer |
+| 10-Qs | HD, COST, SO have headings; MS and GE have none (I.2 by title); JPM has no title either (I.2 `required: false`) |
+
+## 6. How the tests compare
+
+`expected_items.yaml` has one label per Item per fixture (its header defines the fields).
+
+| Label status | The parser's result for that Item |
+|---|---|
+| `present` | A section with `parse_confidence >= VALID_MIN_CONFIDENCE`, `parse_method` equal to the label's `via`, and `title` matching the label's (case and punctuation ignored; either may contain the other) |
+| `present` with `required: false` | Not asserted |
+| `pointer`, `by_reference`, `combined` | No section, or one below the threshold |
+| `unresolved` | Not asserted |
+
+For a `present` Item: the offsets obey section 3 (checked against `visible_text` of the fixture); `char_count` is within 0.8 and
+1.25 times the label's `chars` for `via: heading`, and 0.5 and 2.5 for `via: section_title`; the label's `start` is inside the
+first 2,000 characters of `text` and its `end` inside the last 1,500; and the labelled body lies inside
+`[char_start, char_end)`. Anchors and text are compared after dropping everything but letters and digits and ignoring case
+(`squash`). For every result: sections ordered and not overlapping, one section per code, codes allowed for the form, `status`
+as defined in 4.7, `parse_method` never `llm_assisted`, `section_title` only for the fallback Items. Every fixture has to parse
+in under 30 seconds (stdlib `html.parser` alone reads the 21 MB JPMorgan filing in about 1 second).
+
+## 7. Coverage metric
+
+`parser_coverage_ratio` (TRD section 9): of the filings parsed, the share whose required Items are all valid, that is
+`status == "ok"`. Strict: no exclusions. A filing whose Item 7 is by reference counts as a miss and is listed with the reason.
+`combined` Items are not counted. Reports are per form and break the misses down by company as well as giving the overall
+percentage, so a miss can be traced to a layout.
+
+- **10-K (`1A` and `7`): target 95%** (PRD FR-1.3). Headings alone reach about 81% (73 of 392 downloaded 10-Ks have an Item 1A under
+  2,000 or an Item 7 under 3,000 characters by my line scanner; not parser output).
+- **10-Q (`I.2`): reported, no target** until it is measured. Headings alone reach about 92% (1,054 of 1,149 downloaded 10-Qs;
+  the misses are GE, Intel, JPMorgan and Morgan Stanley in all 23 of their 10-Qs, and 3 of Southern Company's; also a rough
+  regex count, which a first version got wrong for PM, so it may still be off).
+
+The fixtures give 21 of 24 10-Ks (87.5%) and 5 of 6 10-Qs by construction: they over-sample the hard cases, RTX FY2018 and
+FY2019 and Verizon FY2018 have no Item 7 in the document, and the JPMorgan 10-Q is `required: false`. The real figures come
+from running the parser over everything in `data/raw`, in the next step.
+
+## 8. Out of scope
+
+LLM-assisted boundaries (`llm_assisted`, not built in v0.1) and the `toc_anchor` method; a fallback for 10-K Items `1`, `7A`, `8`
+and 10-Q `II.1A`; Items other than those in section 1; amendments (10-K/A is not stored); Markdown tables (`tables.py`);
+splitting Item 1A into risk factors (`risk_factors.py`); fiscal year and period (W3b); the `filing_sections` upsert and Celery
+task; `make reprocess`; fetching Exhibit 13 for by-reference filings.
+
+## 9. What I am not sure about
+
+1. **`status`** is my reading of "unsupported layouts return a status". If you meant something finer (a status per Item), the
+   labels already have one; `ParseResult` would need a mapping.
+2. **`required: false` and coverage.** I count it as a miss in the label-derived expectation and let the parser's own output decide
+   in a real measurement. If you meant it should count as a miss even when the parser finds it, say so.
+3. **Boundaries of `section_title` sections** (4.6) are my reading. The tests are loose on purpose; tighten them once the
+   parser exists. The new ones are Morgan Stanley and GE Q1 2024 I.2, JPMorgan Q3 2019 I.2 and ConocoPhillips Item 1.
+4. **The labels are my reading of the text, not parser output.** Spot-check MS, INTC, SO, VZ and MA in a browser.
+5. **Southern Company's order** (Item 7 heading, Item 7A heading, then the MD&A) may be better handled as "the MD&A section
+   ends at the Item 8 heading" than as a general rule; it is the only fixture like it.
+6. **Combined headings other than "Items 1 and 2"** are specified from one fixture and untested on real filings: a 10-Q
+   "Items 2 and 3" is plausible, and the rule (body to the lowest kept code) is a guess there.
