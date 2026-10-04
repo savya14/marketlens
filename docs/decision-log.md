@@ -285,3 +285,8 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Moved: six ends that stopped mid-paragraph now sit at the heading: GE FY2018 Item 7 (+50), GE FY2024 Item 7 (+148, the sentence `We also use FCF* as a performance metric...`), MCD 7 (+204), JPM 7 (+242), MS 10-K 7 (+276) and MS Q1 2019 I.2 (+466). JPM Q3 2019 I.2 moved +184 as well. Each gap was read: it is the tail of the same section and its page footer, with no other section's heading in it. Morgan Stanley's Q1 2019 I.2 end therefore needs no delta.
 - Held, not rewritten: GE FY2022 Item 7 (`anchors: body`, `held: true`). Its end anchor is 47 characters before `OTHER FINANCIAL DATA`; the gap is ` *Non-GAAP Financial Measure 2022 FORM 10-K 29 `.
 - Changed: `anchors: body` is now the only body-convention marker (LIN 8, GE FY2022 7), and the loose parser checks apply to it alone.
+
+## W3 follow-ups: the 10-K miss list (2026-10-04)
+
+- Recorded the 73 10-Ks that headings alone miss, by layout, in spec 4.6 and 7: no Item headings or an index at the end 31 (GE 8, INTC 8, MS 8, MCD 7), an Item 7 heading that is a pointer 38 (JPM 8, SO 7, CVX 8, ETN 8, DE 7), by reference 4 (RTX 2, VZ 2). The fallback can recover 69, so the ceiling is 388 of 392, 99.0%. Spec 4.6 used to name two layouts and only the fixtures' companies.
+- Found by reading the heading lines of one recent 10-K each: Chevron, Eaton and Deere put the Item 7, 7A, 8 and 9 headings one or two lines apart, a cross-reference block, and the MD&A title elsewhere. That is 23 of the 38 pointer-layout misses with no fixture; JPMorgan and Southern Company are the only fixtures with a pointer Item 7. The reading is from the heading lines, not a full inspection, until a fixture and its labels exist.

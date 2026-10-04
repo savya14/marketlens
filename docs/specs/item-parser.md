@@ -197,13 +197,19 @@ A by-reference filing has no MD&A at all until its Exhibit 13 is fetched; that i
 
 ### 4.6 Named-section fallback (10-K `1A` and `7`, 10-Q `I.2`)
 
-Without it a heading-only parser reaches roughly 81% of 10-Ks and 92% of 10-Qs (section 7; PRD needs 95% for 10-Ks). Two
-layouts have no usable Item heading:
+Without it a heading-only parser reaches roughly 81% of 10-Ks and 92% of 10-Qs (section 7; PRD needs 95% for 10-Ks). The 73
+10-Ks that `scripts/heading_scan.py` counts as misses (2026-10-04, 392 downloaded) fall into three layouts, and two of them
+have a usable title:
 
-- **No Item headings in the body.** Morgan Stanley has no "Item N" text at all except a contents table. GE, Intel and
-  McDonald's put Items only in a cross-reference index at the end (pages, not text).
-- **The Item 7 heading is a pointer.** JPMorgan, and Southern Company, whose Item 7 heading is followed by the Item 7A
-  heading and then the actual MD&A.
+| Layout | 10-Ks | Companies (misses of that company's 10-Ks) | The fallback |
+|---|---|---|---|
+| **No Item headings in the body**, or the Items only in a cross-reference index at the end (pages, not text): Morgan Stanley has no "Item N" text but a contents table; GE, Intel and McDonald's have an index | 31 | GE 8, INTC 8, MS 8, MCD 7 | finds 1A and 7 by title |
+| **The Item 7 heading is a pointer**: JPMorgan's says "appears on pages"; Southern Company's is followed by the Item 7A heading and then the MD&A; Chevron, Eaton and Deere have the Item 7, 7A, 8 and 9 headings one or two lines apart (a cross-reference block) and the MD&A title elsewhere | 38 | JPM 8, SO 7, CVX 8, ETN 8, DE 7 | finds 7 by title |
+| **By reference**: Items 7, 7A and 8 are in Exhibit 13 or the annual report | 4 | RTX 2, VZ 2 | cannot, until the exhibit is fetched |
+
+So 69 of the 73 can be recovered, and a perfect fallback would reach 388 of 392, 99.0%. Only JPMorgan and Southern Company have a
+fixture for the pointer layout; Chevron, Eaton and Deere (23 of the 38) have none, and I read their layout from the heading
+lines, not from a label (a fixture each is a separate step).
 
 When a required Item is not `found` by its heading, look for the section by its own title and return it with
 `parse_method == "section_title"`:
@@ -341,7 +347,9 @@ in under 30 seconds (stdlib `html.parser` alone reads the 21 MB JPMorgan filing 
 percentage, so a miss can be traced to a layout.
 
 - **10-K (`1A` and `7`): target 95%** (PRD FR-1.3). Headings alone reach about 81% (73 of 392 downloaded 10-Ks have an Item 1A under
-  2,000 or an Item 7 under 3,000 characters by `scripts/heading_scan.py`, a line scan; not parser output).
+  2,000 or an Item 7 under 3,000 characters by `scripts/heading_scan.py`, a line scan; not parser output). The misses by layout are in
+  4.6: no headings or an index 31 (GE, Intel, Morgan Stanley, McDonald's), a pointer Item 7 38 (JPMorgan, Southern Company, Chevron,
+  Eaton, Deere), by reference 4 (RTX, Verizon). The ceiling with a perfect fallback is 99.0%.
 - **10-Q (`I.2`): reported, no target** until it is measured. Headings alone reach about 92% (1,054 of 1,149 downloaded 10-Qs;
   the misses are GE, Intel, JPMorgan and Morgan Stanley in all 23 of their 10-Qs, and 3 of Southern Company's; also a rough
   regex count, which a first version got wrong for PM, so it may still be off).
