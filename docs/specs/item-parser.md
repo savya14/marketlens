@@ -327,7 +327,7 @@ in under 30 seconds (stdlib `html.parser` alone reads the 21 MB JPMorgan filing 
 percentage, so a miss can be traced to a layout.
 
 - **10-K (`1A` and `7`): target 95%** (PRD FR-1.3). Headings alone reach about 81% (73 of 392 downloaded 10-Ks have an Item 1A under
-  2,000 or an Item 7 under 3,000 characters by my line scanner; not parser output).
+  2,000 or an Item 7 under 3,000 characters by `scripts/heading_scan.py`, a line scan; not parser output).
 - **10-Q (`I.2`): reported, no target** until it is measured. Headings alone reach about 92% (1,054 of 1,149 downloaded 10-Qs;
   the misses are GE, Intel, JPMorgan and Morgan Stanley in all 23 of their 10-Qs, and 3 of Southern Company's; also a rough
   regex count, which a first version got wrong for PM, so it may still be off).

@@ -4,25 +4,26 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-- **Week:** 3 of 19 (TRD section 12), step 1 done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
+- **Week:** 3 of 19 (TRD section 12), step 1 and its follow-ups done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
 - **Next step:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
-- **Numbers (2026-10-04):** 1,168 tests pass and 161 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
+- **Numbers (2026-10-04):** 1,200 tests pass and 161 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
 
 ## Done
 
 - **W1 (merged, PR #1):** uv, ruff, mypy and pre-commit scaffold; Docker and Compose with Postgres 16 (pgvector 0.8.6, TimescaleDB 2.30.2) and Redis; Settings and logging; Alembic; `companies` table; 50-company `universe.yaml`; CI.
 - **W2 (merged, PR #2):** EDGAR client with a shared Redis token bucket and disk cache; company sync (50 companies, XOM replaced by MPC); `filings` table (migrations 0002, 0003); discover found 6,676 filings; download fetched 1,541 10-K and 10-Q documents (5.99 GB) with 0 failures and idempotent re-runs; Celery `io` worker and opt-in beat (profile `scheduler`); 30 compressed parser fixtures (7.04 MB, in git); ADR-008.
 - **W3 step 1 (Item parser spec):** `docs/specs/item-parser.md`; `parsers/models.py`, `parsers/text.py` (tested) and a stub `parsers/items.py`; 132 expected Item labels (now 96 present, 7 pointer, 9 by reference, 20 not labelled; first cut was 94/9/9/20); `test_item_labels.py` (205 passing); `test_item_parser.py` (160 expected failures); `tests/helpers.py`; ADR-013; `make baseline` (edgartools, group `baseline`); the plan is now 19 weeks with W3b.
-- **W3 follow-ups (in progress, 5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM` (done); (2) per-Item status in `ParseResult` and structured warnings (done); (3) label rule, JPM and NVDA Item 8 relabelled, `unresolved` renamed `not_labelled` (done); (4) anchor convention and deltas (done); (5) `scripts/heading_scan.py`.
+- **W3 follow-ups (5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM`; (2) per-Item status (`found`, `pointer`, `by_reference`, `combined`, `not_found`) in `ParseResult`, status derived, structured `ParseWarning`s; (3) the label rule (status is the truth, `required` is what the parser must find), JPM and NVDA Item 8 `present, required: false`, `unresolved` renamed `not_labelled`; (4) the anchor convention: `via: heading` labels use the Item heading and the next Item heading as anchors, a section starts at its own heading and runs to the next one, exact offsets in the tests, optional `start_delta` and `end_delta` (none written); (5) `scripts/heading_scan.py`, which prints 73 of 392 10-Ks and 95 of 1,149 10-Qs as misses, as the spec says.
 
 ## Open decisions and known issues
 
 - **By-reference filings (RTX, VZ) have no MD&A** until Exhibit 13 (or the annual report) is fetched. They count as coverage misses.
 - **8-K use in v1** is an open PRD question. 5,130 8-Ks are discovered but not downloaded; `--forms` enables them.
 - **Fiscal year and period** are NULL until W3b reads the cover-page XBRL tags. Add a CHECK on `fiscal_period` once real values are known.
-- **Coverage not measured:** headings alone reach about 81% of 10-Ks and 92% of 10-Qs (my line scanner, not a parser); the fallback is meant to close the gap. The fixtures give 21 of 24 and 5 of 6 by construction.
+- **Coverage not measured:** headings alone reach 81.4% of 10-Ks and 91.7% of 10-Qs (`scripts/heading_scan.py`, not a parser; run it with the stack up); the fallback is meant to close the gap. The fixtures give 21 of 24 and 5 of 6 by construction.
 - **Remove the `xfail` mark** in `tests/unit/test_item_parser.py` when `items.py` works. The 40 small-page tests there have never run against an implementation.
 - **edgartools baseline:** 22 disagreements with the labels on 12 of the 30 fixtures, not adjudicated (`make baseline`). Some may be label mistakes.
+- **Held labels, for Savya to check:** MSFT and LIN Item 8 (`held: true`, still in the old body convention); GE FY2018, FY2022 and FY2024 Item 7 end and MS 10-K Item 7 end (section_title, unchanged); MS Q1 2019 I.2 end needs a delta of +466 (skips a sentence and a page header, over the 200 limit), not written. MS Q1 2019 I.2 start is cleared. Check too that Microsoft's Item 1 starts at the page header `Item 1`, 1,800 characters before `ITEM 1. BUSINESS`: that follows spec 4.2, not a reading of mine. Use `scripts/show_boundary.py FIXTURE ITEM`.
 - **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
 - **`section_kind`** (design note, built in W5): 10-Q codes are `I.2` and `II.1A`, so retrieval filters must use a `section_kind` column, not `item_code`.
 - **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay not labelled.
@@ -47,6 +48,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 ```
 Week 3, step 2: review my Item parser. I wrote src/marketlens/ingestion/parsers/items.py against
 docs/specs/item-parser.md; the tests are tests/unit/test_item_parser.py and test_item_labels.py.
+The result is ParseResult(form_type, items, warnings, parser_version): one ItemResult per code with
+a status, structured ParseWarnings, status derived. A heading section starts at its own heading.
 Read CLAUDE.md and docs/STATUS.md first. Do not rewrite or fix the parser. Run the tests and tell me
 which fail and why, review the code for bugs and edge cases, say where it departs from the spec,
 and suggest tests I am missing. Then measure strict coverage over all downloaded 10-Ks and 10-Qs in
