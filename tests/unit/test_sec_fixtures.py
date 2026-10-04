@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from marketlens.core.config import Settings
-from tests.conftest import ROOT, SecFixtures
+from tests.helpers import ROOT, SecFixtures
 
 RECENT_COLUMNS = ("accessionNumber", "filingDate", "form", "primaryDocument")
 UNIVERSE_FILE = ROOT / Settings.model_fields["universe_file"].default

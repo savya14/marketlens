@@ -28,7 +28,7 @@ from marketlens.ingestion.company_master import (
     sync_company_master,
 )
 from marketlens.ingestion.edgar_client import EdgarBlocked, EdgarConfigError
-from tests.conftest import ROOT, SecFixtures
+from tests.helpers import ROOT, SecFixtures
 
 UNIVERSE_FILE = ROOT / "config" / "universe.yaml"
 TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"

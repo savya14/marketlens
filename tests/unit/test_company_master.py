@@ -21,7 +21,7 @@ from marketlens.ingestion.company_master import (
     load_universe,
     resolve_universe,
 )
-from tests.conftest import ROOT, SecFixtures
+from tests.helpers import ROOT, SecFixtures
 
 UNIVERSE_FILE = ROOT / Settings.model_fields["universe_file"].default
 

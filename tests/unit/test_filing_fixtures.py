@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.conftest import FILINGS_FIXTURES, FilingDocuments
+from tests.helpers import FILINGS_FIXTURES, FilingDocuments
 
 MODERN_NAME = re.compile(r"^[a-z\-]+-\d{8}\.htm$")  # aapl-20240928.htm, the standard iXBRL name
 ONE_MB = 1_000_000

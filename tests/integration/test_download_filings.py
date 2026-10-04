@@ -22,7 +22,7 @@ from marketlens.core.config import Settings
 from marketlens.db.session import create_engine
 from marketlens.ingestion.download import DownloadResult, download_filings
 from marketlens.ingestion.edgar_client import EdgarBlocked
-from tests.conftest import SecFixtures
+from tests.helpers import SecFixtures
 
 USER_AGENT = "MarketLens tests@marketlens.test"
 DEFAULT_FILED = datetime(2024, 11, 1, 20, 30, tzinfo=UTC)

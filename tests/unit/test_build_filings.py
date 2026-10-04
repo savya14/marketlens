@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.conftest import FILINGS_FIXTURES
+from tests.helpers import FILINGS_FIXTURES
 
 SCRIPT = FILINGS_FIXTURES / "build_filings.py"
 

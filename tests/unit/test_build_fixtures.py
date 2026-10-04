@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.conftest import SEC_FIXTURES
+from tests.helpers import SEC_FIXTURES
 
 SCRIPT = SEC_FIXTURES / "build_fixtures.py"
 

@@ -14,7 +14,7 @@ from marketlens.core.errors import MarketLensError
 from marketlens.ingestion import company_master
 from marketlens.ingestion.company_master import SyncResult, UnknownTickerError, main
 from marketlens.ingestion.edgar_client import EdgarBlocked
-from tests.conftest import ROOT
+from tests.helpers import ROOT
 
 DATABASE_URL = "postgresql+asyncpg://ml:secret@localhost:5432/marketlens"
 REDIS_URL = "redis://:secret@localhost:6379/0"
