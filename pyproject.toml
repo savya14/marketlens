@@ -19,6 +19,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+baseline = [
+    "edgartools>=5.60.0",
+]
 dev = [
     "import-linter>=2.15",
     "mypy>=2.4.0",

@@ -1,4 +1,4 @@
-.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings lint test
+.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings baseline lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -44,6 +44,12 @@ discover-filings:
 # or ARGS="--forms 10-K,10-Q,8-K". Documents land in RAW_DATA_DIR; failures are kept in filings.error.
 download-filings:
 	uv run python -m marketlens.ingestion.download $(ARGS)
+
+# Compare edgartools with the labels on the 30 fixtures (ADR-013). Needs the `baseline` dependency
+# group, which `uv sync` does not install; `--group baseline` fetches it. Offline. See the script's
+# docstring for ARGS, for example ARGS="--all" or ARGS="ms-10k-2019-02-26".
+baseline:
+	uv run --group baseline python scripts/edgartools_baseline.py $(ARGS)
 
 lint:
 	uv run ruff check .
