@@ -98,7 +98,8 @@ class ItemLabels:
         Anything else (`not_labelled`, an unrequired `present`, a `held` label) is not asserted.
         """
         label = self.documents[doc_id]["items"][code]
-        match label["status"]:
+        status: str = label["status"]  # a str, so the patterns below narrow it to ItemStatus
+        match status:
             case "present" if label.get("required", True) and not label.get("held", False):
                 return "found"
             case "pointer" | "by_reference" | "combined" as status:

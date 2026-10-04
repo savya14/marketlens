@@ -139,7 +139,8 @@ def test_the_lock_has_an_expiry_so_a_dead_holder_cannot_keep_it(
     redis_url: str, redis: SyncRedis
 ) -> None:
     with task_lock(settings_for(redis_url), "t", 90):
-        assert 0 < redis.pttl(LOCK_PREFIX + "t") <= 90_000
+        ttl = redis.pttl(LOCK_PREFIX + "t")
+        assert isinstance(ttl, int) and 0 < ttl <= 90_000  # the sync client returns an int
 
 
 def test_an_expired_lock_can_be_taken(redis_url: str, redis: SyncRedis) -> None:

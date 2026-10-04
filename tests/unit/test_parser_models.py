@@ -1,5 +1,7 @@
 """The Item parser's result types (parsers/models.py): the derived status and the invariants."""
 
+from typing import Any
+
 import pytest
 
 from marketlens.ingestion.parsers.models import (
@@ -176,7 +178,7 @@ def test_a_warning_about_the_document_has_no_item() -> None:
         ({"confidence": -0.1}, "outside 0 to 1"),
     ],
 )
-def test_a_malformed_warning_is_refused(kwargs: dict[str, int | float], message: str) -> None:
+def test_a_malformed_warning_is_refused(kwargs: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         ParseWarning("not_found", "7", **kwargs)
 
