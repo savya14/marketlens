@@ -5,8 +5,14 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Now
 
 - **Week:** 3 of 19 (TRD section 12), step 1 and its follow-ups done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
-- **Next step:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
-- **Numbers (2026-10-04):** 949 unit tests pass and 163 are expected failures (the integration tests, which need Docker, last ran in full at 1,230 passed before the section_title anchors; Docker stopped answering after that and they have not been re-run) (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
+- **Pending before `items.py`** (approved 2026-10-05; Claude plans 1 and 2 first and waits for approval):
+  1. **Index check.** GE FY2022 Item 7 is approved to end at `OTHER FINANCIAL DATA` if GE's own FY2022 cross-reference index puts that section outside Item 7 (index page ranges mapped to footer page numbers). Run the same check on every GE, INTC and MCD label and report each boundary that disagrees with the filer's index. Change nothing else without asking.
+  2. **Baseline, again.** Locate edgartools' text in our `visible_text` by its first and last 200 squashed characters, report start and end disagreements for all labels allowing for heading length, and give the new disagreement count (was 22 on 12 fixtures).
+  3. **Pointer-layout fixtures (CVX, ETN, DE).** One recent 10-K each: Chevron FY2025 (0000093410-26-000078, `cvx-20251231.htm`), Eaton FY2025 (0001551182-26-000007, `etn-20251231.htm`), Deere FY2025 (0001104659-25-122321, `de-20251102x10k.htm`), all in `data/raw`, compressed like the existing 30 (about 0.67 MB); watch Deere against the 30 s budget. First check `heading_scan` output for the three across all years, and add the oldest year as a fixture too where its layout differs from the newest. `selection.yaml` entries with measured evidence like the existing ones. Labels under the current rules, 5 per filing: 1A via heading; 7 via section_title from the MD&A title heading to the heading the spec 4.6 table names (add rows for these layouts); 7A pointer if its content sits inside Item 7; 8 present, `required: false` if the statements are their own block; Item 1 by reading. Anchors cut from `visible_text`, verified by the label tests, `show_boundary` contexts in the report. Tests derive fixture and label counts from the manifest and labels, not hard-coded numbers. Commits: (1) documents, manifest, selection entries and fixture tests; (2) labels, tests and docs.
+  4. **LIN Item 8** rewritten to the heading-anchor convention, as MSFT Item 8 was; MSFT 8 and LIN 8 stay `held: true` until Savya's spot-check.
+  5. **Goal:** zero held labels and zero `anchors: body`. After 1 to 4, list what remains.
+- **Then:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
+- **Numbers (2026-10-05, HEAD fe285af):** `make test` with Docker up: 1,261 passed (949 unit, 312 integration) and 163 expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.73%; CI green; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
 
 ## Done
 
@@ -45,6 +51,16 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **BRK-B, PM:** two layouts; the "wrap" 10-K. **JPM, BAC, WELL:** 16 to 21 MB each (time budget 30 s per filing).
 
 ## Next prompt
+
+```
+Week 3, pending steps before items.py. Read CLAUDE.md and docs/STATUS.md first. Continue with the
+first unfinished item under "Pending before items.py" in STATUS (1: index check against GE, INTC
+and MCD's own cross-reference indexes; 2: edgartools baseline re-run). Plan 1 and 2 first and wait
+for my approval. Change no label beyond what STATUS says is approved. Commit locally; ask before
+pushing.
+```
+
+When `items.py` is written:
 
 ```
 Week 3, step 2: review my Item parser. I wrote src/marketlens/ingestion/parsers/items.py against

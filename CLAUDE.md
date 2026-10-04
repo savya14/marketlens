@@ -18,6 +18,8 @@
 
 \- At the start of each session, read docs/STATUS.md. At the end of each step, update it, including the Next prompt section.
 
+\- Never push, and never open, update or merge a PR, without my explicit approval for that specific action.
+
 \## Code rules
 
 \- Python 3.12, uv, ruff, mypy --strict on src/, pytest. Type hints everywhere.
