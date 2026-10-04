@@ -136,7 +136,7 @@ def test_a_located_heading_label_is_compared_by_its_boundaries_not_its_length() 
     short = "x " * 100  # a length the length check would report
 
     assert kinds(label, short, baseline.Span(1_000, 5_000, (1_000, 5_000))) == []
-    assert kinds(label, short, baseline.Span(1_000, 5_000, (900, 5_000))) == ["start"]
+    assert kinds(label, short, baseline.Span(1_000, 5_000, (700, 5_000))) == ["start"]
 
 
 def test_a_heading_label_whose_text_is_not_located_is_unlocated_and_compared_on_length() -> None:
@@ -295,7 +295,8 @@ HEADINGS = {"start": "Item 7. MD&A", "end": "Item 8. Statements"}  # 8 and 15 sq
         ((1_000, 5_000), []),  # exactly ours
         ((1_208, 4_800), []),  # left out the heading and 200 of furniture; ended 200 early
         ((1_000, 5_015), []),  # took in the next heading
-        ((999, 5_000), ["start"]),  # began before our heading
+        ((800, 5_000), []),  # took in 200 of furniture in front of our heading
+        ((799, 5_000), ["start"]),
         ((1_209, 5_000), ["start"]),
         ((1_000, 4_799), ["end"]),
         ((1_000, 5_016), ["end"]),
@@ -312,11 +313,11 @@ def test_boundaries_agree_within_the_headings_and_200_of_furniture(
 
 
 def test_a_boundary_problem_says_how_far_off_it_is() -> None:
-    problems = dict(baseline.boundary_problems(HEADINGS, baseline.Span(1_000, 5_000, (950, 5_400))))
+    problems = dict(baseline.boundary_problems(HEADINGS, baseline.Span(1_000, 5_000, (700, 5_400))))
 
-    assert problems["start"].startswith("starts -50 from ours")
+    assert problems["start"].startswith("starts -300 from ours")
     assert problems["end"].startswith("ends +400 from ours")
-    assert baseline.offsets(baseline.Span(1_000, 5_000, (950, 5_400))) == "-50 +400"
+    assert baseline.offsets(baseline.Span(1_000, 5_000, (700, 5_400))) == "-300 +400"
 
 
 def test_spans_are_made_for_present_heading_labels_that_edgartools_has_text_for() -> None:

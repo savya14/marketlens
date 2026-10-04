@@ -339,6 +339,24 @@ Anchors and text are compared after dropping everything but letters and digits a
 as defined in 4.7, `parse_method` never `llm_assisted`, `section_title` only for the fallback Items. Every fixture has to parse
 in under 30 seconds (stdlib `html.parser` alone reads the 21 MB JPMorgan filing in about 1 second).
 
+**The edgartools baseline** (`make baseline`, ADR-013) is a check on the labels, not a test. edgartools' text for each Item is
+found in `visible_text` by its first and last 200 squashed characters (then 100, then 50; a window must occur once), and its
+boundaries are compared with ours. Its start may be up to 200 characters before ours (page furniture in front of our heading)
+or up to our start heading plus 200 after it; its end may be up to 200 before ours or take in the next heading. On 2026-10-05,
+93 of the 96 present labels were located and 15 disagreements remain on 12 labels, all layouts edgartools reads differently.
+No label was changed for them:
+
+| Label | edgartools |
+|---|---|
+| COP 10-K Item 1 | no text: the combined "Items 1 and 2" heading |
+| COP 10-K Items 7A and 8 | 7A runs from its heading through Item 8 to Item 9B; Item 8 ends about 208,000 characters early |
+| GE FY2018 Item 7 | found elsewhere (no Item headings) |
+| GE FY2022 and FY2024 Item 7 | run past `OTHER FINANCIAL DATA` (1,308 and 6,822 characters) to `RISK FACTORS`. GE's own index supports our boundary: FY2022 gives Item 7 pages 6-29 and the run ends on page 30 (Items 5 and 1A); FY2024 gives Item 7 pages 8-24 and the run ends on page 25 (Item 1C) |
+| INTC and MCD Item 7 | no text (index layouts) |
+| JPM 10-K Item 7 | from the five-year summary before the MD&A into the financial statements (pointer layout) |
+| MS 10-K Item 7, MS Q1 2019 I.2 | found elsewhere (no Item headings) |
+| SO 10-K Item 7 | starts at the Item 7 heading, before the Item 7A heading and the MD&A title |
+
 ## 7. Coverage metric
 
 `parser_coverage_ratio` (TRD section 9): of the filings parsed, the share whose required Items are all `found`, that is

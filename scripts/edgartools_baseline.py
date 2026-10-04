@@ -48,8 +48,9 @@ SUBSTANTIAL = 3_000
 # edgartools' text is found in ours by its first and last characters, squashed: the largest window
 # that occurs exactly once wins.
 WINDOWS = (200, 100, 50)
-# Room for page furniture between edgartools' boundary and ours, in squashed characters, beyond the
-# heading it may leave out. The spec's limit on a delta.
+# Room for page furniture between edgartools' boundary and ours, in squashed characters, on either
+# side of our start and before our end, beyond the heading it may leave out. The spec's limit on a
+# delta.
 FURNITURE = 200
 
 
@@ -106,16 +107,17 @@ def locate_text(squashed_document: str, text: str) -> tuple[int, int] | None:
 def boundary_problems(label: dict[str, Any], span: Span) -> list[tuple[str, str]]:
     """Whether edgartools' boundaries sit at ours, allowing for the headings and page furniture.
 
-    Its start may be up to our start heading plus FURNITURE after our start (it may leave the
-    heading out); its end may be up to FURNITURE before our end, or include the next heading.
+    Its start may be up to FURNITURE before ours (it may take in the page furniture in front of our
+    heading) or up to our start heading plus FURNITURE after it (it may leave the heading out); its
+    end may be up to FURNITURE before ours, or include the next heading.
     """
     assert span.found is not None
     off_start, off_end = span.found[0] - span.start, span.found[1] - span.end
     start_room = len(squash(label["start"])) + FURNITURE
     end_room = len(squash(label["end"]))
     problems = []
-    if not 0 <= off_start <= start_room:
-        allowed = f"0 to +{start_room}"
+    if not -FURNITURE <= off_start <= start_room:
+        allowed = f"-{FURNITURE} to +{start_room}"
         problems.append(("start", f"starts {off_start:+} from ours (allowed {allowed})"))
     if not -FURNITURE <= off_end <= end_room:
         allowed = f"-{FURNITURE} to +{end_room}"
