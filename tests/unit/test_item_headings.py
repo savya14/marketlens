@@ -4,6 +4,9 @@ test_item_parser.py checks whole results; these pin each step on a few blocks of
 can be read next to the input that shows it.
 """
 
+# The test data contains typographic quotes on purpose: filings print them.
+# ruff: noqa: RUF001
+
 import pytest
 
 from marketlens.ingestion.parsers.items import (
@@ -19,14 +22,17 @@ from marketlens.ingestion.parsers.items import (
     is_sentence,
     is_too_short,
     item_codes,
+    item_rank,
     item_warning,
     merge_repeats,
     out_of_order,
     owner,
     parse_items,
+    part_from_title,
     precheck,
     read_title,
     repeats,
+    restarts,
     spans,
 )
 from marketlens.ingestion.parsers.text import visible_text_and_blocks
@@ -174,6 +180,73 @@ def test_parts_follow_the_last_part_heading_before_each_item() -> None:
     parts = [h.part for h in assign_parts(text, starts, find_headings(text, starts))]
 
     assert parts == ["I", "II", "I"]  # before any Part heading: Part I
+
+
+def parts_of(html: str) -> list[tuple[str, str | None]]:
+    text, starts = visible_text_and_blocks(html.encode())
+    return [(h.numbers[0], h.part) for h in assign_parts(text, starts, find_headings(text, starts))]
+
+
+TEN_Q_CONTENTS = (
+    "<p>PART I</p><p>Item 1. Financial Statements 3</p><p>Item 2. Management's Discussion "
+    "and Analysis 20</p><p>Item 4. Controls and Procedures 30</p><p>PART II</p>"
+    "<p>Item 1. Legal Proceedings 31</p><p>Item 1A. Risk Factors 31</p>"
+    "<p>Item 2. Unregistered Sales of Equity Securities 32</p><p>Item 6. Exhibits 33</p>"
+)
+
+
+def test_a_body_without_part_i_after_contents_that_end_in_part_ii_is_part_i() -> None:
+    body = (
+        "<p>Item 1. Financial Statements</p><p>Item 2. Management's Discussion and Analysis</p>"
+        "<p>Item 4. Controls and Procedures</p><p>PART II</p><p>Item 1A. Risk Factors</p>"
+    )
+
+    assert parts_of(TEN_Q_CONTENTS + body)[7:] == [
+        ("1", "I"),  # the numbers start again after Item 6, and the title says Part I
+        ("2", "I"),
+        ("4", "I"),
+        ("1A", "II"),  # a PART II heading
+    ]
+
+
+def test_the_body_mda_is_i_2_when_the_contents_end_in_part_ii() -> None:
+    sentence = "The company describes this matter in some detail for its readers. "
+    body = (
+        "<p>Item 1. Financial Statements</p><p>" + sentence * 60 + "</p>"
+        "<p>Item 2. Management's Discussion and Analysis</p><p>" + sentence * 60 + "</p>"
+        "<p>Item 4. Controls and Procedures</p><p>" + sentence * 5 + "</p>"
+    )
+
+    result = parse_items((TEN_Q_CONTENTS + body).encode(), "10-Q")
+
+    found = {s.item_code: s for s in result.sections}
+    assert "I.2" in found and found["I.2"].char_count > 3_000  # the body, not the contents line
+
+
+def test_a_usable_part_heading_wins_over_the_title() -> None:
+    html = "<p>PART II</p><p>Item 1. Financial Statements</p>"  # an odd title, but PART II says so
+
+    assert parts_of(html) == [("1", "II")]
+
+
+def test_without_a_part_heading_or_a_known_title_a_restart_begins_the_other_part() -> None:
+    html = "<p>Item 1. Alpha</p><p>Item 2. Beta</p><p>Item 1. Gamma</p><p>Item 1. Gamma again</p>"
+
+    assert parts_of(html) == [("1", "I"), ("2", "I"), ("1", "II"), ("1", "II")]
+
+
+def test_part_from_title_reads_form_10q_titles() -> None:
+    assert part_from_title(heading(0, "2", title="Management’s Discussion and Analysis")) == "I"
+    assert part_from_title(heading(0, "2", title="Unregistered Sales of Equity Securities")) == "II"
+    assert part_from_title(heading(0, "3", title="Qualitative and Quantitative Disclosures")) == "I"
+    assert part_from_title(heading(0, "1A", title="Risk Factors")) == "II"
+    assert part_from_title(heading(0, "2", title="Something Else")) is None
+
+
+def test_item_rank_and_restarts() -> None:
+    assert item_rank("1") < item_rank("1A") < item_rank("1B") < item_rank("2") < item_rank("10")
+    assert restarts(heading(0, "6"), heading(9, "1"))
+    assert not restarts(heading(0, "1"), heading(9, "1"))  # a repeat is not a restart
 
 
 def test_consecutive_repeats_of_a_heading_keep_the_first() -> None:

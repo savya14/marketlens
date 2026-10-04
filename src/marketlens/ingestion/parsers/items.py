@@ -65,6 +65,24 @@ _TRAILING_PUNCTUATION = re.compile(rf"[\s.:;,{_DASHES}-]+$")
 # "PART I", "Part II." at the start of a block: switches the Part of a 10-Q (spec 4.4).
 _PART = re.compile(r"PART\s+(?P<part>II|I)\b", re.IGNORECASE)
 
+# Form 10-Q's Items: (number, words of its title, squashed) and the Part it is in (spec 4.4). The
+# same number names different Items in the two Parts: Item 2 is the MD&A in Part I and the
+# unregistered sales of equity in Part II.
+_FORM_10Q_TITLES: dict[tuple[str, str], str] = {
+    ("1", "financialstatements"): "I",
+    ("2", "discussionandanalysis"): "I",
+    ("3", "quantitativeandqualitative"): "I",
+    ("3", "qualitativeandquantitative"): "I",
+    ("4", "controlsandprocedures"): "I",
+    ("1", "legalproceedings"): "II",
+    ("1A", "riskfactors"): "II",
+    ("2", "unregisteredsales"): "II",
+    ("3", "defaultsupon"): "II",
+    ("4", "minesafety"): "II",
+    ("5", "otherinformation"): "II",
+    ("6", "exhibits"): "II",
+}
+
 # The shortest body each Item may have (spec 4.7). 7A and 8 are not in the spec's list; their
 # floors keep a contents entry from passing as a section (the smallest labelled bodies are
 # 1,625 and 115,404 characters).
@@ -229,9 +247,13 @@ def char_before(text: str, position: int) -> str:
 def assign_parts(
     text: str, block_starts: tuple[int, ...], headings: list[Heading]
 ) -> list[Heading]:
-    """Give each 10-Q heading the Part it is in: the last PART I or PART II before it (spec 4.4).
+    """Give each 10-Q heading the Part it is in (spec 4.4).
 
-    Headings before any Part heading are in Part I.
+    A PART I or PART II heading sets the Part for the Items after it, until their numbers start
+    again. Without such a usable PART heading, the Item's title decides (`part_from_title`), and
+    when the title is not one of Form 10-Q's, a restart of the numbers begins the other Part.
+    That covers a contents page that ends in Part II followed by a body with no PART I heading:
+    the body's "Item 1. Financial Statements" is Part I by its title.
     """
     markers = [
         (start, match.group("part").upper())
@@ -239,11 +261,40 @@ def assign_parts(
         if (match := _PART.match(text, start)) is not None
     ]
     positions = [start for start, _ in markers]
+    current, usable = "I", False
+    previous: Heading | None = None
     assigned = []
     for heading in headings:
         index = bisect_right(positions, heading.start) - 1
-        assigned.append(replace(heading, part=markers[index][1] if index >= 0 else "I"))
+        if index >= 0 and (previous is None or positions[index] > previous.start):
+            current, usable = markers[index][1], True
+        elif previous is not None and restarts(previous, heading):
+            current, usable = ("II" if current == "I" else "I"), False
+        if not usable:
+            current = part_from_title(heading) or current
+        assigned.append(replace(heading, part=current))
+        previous = heading
     return assigned
+
+
+def restarts(previous: Heading, heading: Heading) -> bool:
+    """Whether the Item numbers start again: this heading's Item comes before the previous one's."""
+    return item_rank(heading.numbers[0]) < item_rank(previous.numbers[0])
+
+
+def item_rank(number: str) -> tuple[int, str]:
+    """The order of an Item number: 1 < 1A < 1B < 2 < 10."""
+    digits = number.rstrip("ABC")
+    return int(digits), number[len(digits) :]
+
+
+def part_from_title(heading: Heading) -> str | None:
+    """The Part a 10-Q Item belongs to by its title, from Form 10-Q's fixed titles (spec 4.4)."""
+    title = squash(heading.title)
+    for (number, words), part in _FORM_10Q_TITLES.items():
+        if heading.numbers[0] == number and words in title:
+            return part
+    return None
 
 
 def drop_running_headers(headings: list[Heading]) -> list[Heading]:

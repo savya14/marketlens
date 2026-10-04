@@ -191,7 +191,11 @@ next heading is preceded by `PART II` or a similar block that is not an Item hea
 
 ### 4.4 10-Q parts
 
-`PART I` / `PART II` headings switch the Part. Item 2 of Part I is `I.2`, Item 1A of Part II is `II.1A`. A 10-Q with no Part I
+`PART I` / `PART II` headings switch the Part. Item 2 of Part I is `I.2`, Item 1A of Part II is `II.1A`. A PART heading
+counts until the Item numbers start again: a contents page often ends in Part II and the body begins with no PART I heading
+(Linde, Netflix, Bank of America). Without a usable PART heading, the Item's title decides, from Form 10-Q's fixed titles
+("Item 2. Management's Discussion and Analysis" is Part I, "Item 2. Unregistered Sales of Equity Securities" Part II); only an
+unrecognised title falls back to "a restart of the numbers begins the other Part". A 10-Q with no Part I
 Item 2 heading returns no `I.2` (unless the fallback in 4.6 finds it).
 
 ### 4.5 Pointers and by-reference Items
