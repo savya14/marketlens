@@ -318,6 +318,9 @@ TEN_K_MISSES = {
     "ge-10k-2023-02-10",
     "ge-10k-2025-02-03",
     "intc-10k-2026-01-23",
+    "cvx-10k-2026-02-24",  # the Item 7, 7A, 8 headings are pointers; the MD&A is elsewhere
+    "etn-10k-2026-02-26",
+    "de-10k-2025-12-18",
     "jpm-10k-2020-02-25",  # its Item 7 is a one-line pointer
     "mcd-10k-2020-02-26",
     "ms-10k-2019-02-26",

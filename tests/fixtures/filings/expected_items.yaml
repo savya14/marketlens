@@ -45,12 +45,15 @@
 #          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end, which first looked like
 #          +466, is the start of the next heading, so it needs none (spec 6).
 # held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it.
-#          Every such label has a note. Held: none today (MSFT Item 8 and LIN Item 8, the last, were checked on
-#          2026-10-05).
+#          Every such label has a note. Held: ETN FY2025 Item 7 (Eaton gives no MD&A pages; its end waits for
+#          Savya). MSFT Item 8 and LIN Item 8 were checked and cleared on 2026-10-05.
 # index_pages  the pages the filer's own cross-reference index gives the Item, exactly as printed (topic order
 #          kept, the word "Pages" left out), for the filings that have an index instead of Item headings (GE, INTC,
 #          MCD). Every label the tests assert in such a filing has it. Data for checking the label by hand: a
 #          label whose pages differ from it has a note saying why. Not used by the parser or its tests.
+#          Elsewhere a label may have it alone, from another contents list the filer prints, with a note saying
+#          how it was read (CVX FY2025 Item 7: the first and last page of the MD&A entries in its Financial
+#          Table of Contents).
 #
 # Everything is in one text space: `visible_text` in src/marketlens/ingestion/parsers/text.py. Anchors are
 # compared after dropping everything except letters and digits and ignoring case (`squash` in the same
@@ -846,6 +849,122 @@ documents:
         status: not_labelled
       '8':
         status: not_labelled
+  de-10k-2025-12-18:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 53653
+        start: ITEM 1. BUSINESS.
+        end: ITEM 1A. RISK FACTORS.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 60384
+        start: ITEM 1A. RISK FACTORS.
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS
+        chars: 68330
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS
+        end: DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME
+        note: 'The Item 7 heading points to the caption Management''s Discussion and Analysis, after Item 16. The end is Deere''s own: the FY2019 pointer gives the MD&A pages 22-32, and page 33 of FY2019 opens with DEERE & COMPANY STATEMENT OF CONSOLIDATED INCOME; FY2025 gives no pages, so the label ends at the same heading. FY2025 has SUPPLEMENTAL CONSOLIDATING DATA (pages 42-45) inside that span, where FY2019 had it after the notes.'
+      7A:
+        status: pointer
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        note: 'A sentence on market risk, then a pointer to FINANCIAL INSTRUMENT MARKET RISK INFORMATION in the MD&A, which is inside the Item 7 span, and to Note 26.'
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 182800
+        start: DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME
+        end: Index to Exhibits
+        note: 'The Item 8 heading says "See the Consolidated Financial Statements and notes thereto and supplementary data"; they are their own block after the MD&A, from the statements of income to the auditor''s reports (the Index to Exhibits follows). No Item 8 heading starts it. Not asserted.'
+  cvx-10k-2026-02-24:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 77817
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 34606
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: section_title
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 97023
+        start: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Management’s Responsibility for Financial Statements
+        index_pages: '35-60'
+        note: 'The Item 7 heading points to the Financial Table of Contents, which lists the MD&A subsections from Key Financial Results (page 35) to Quarterly Results (page 60) and then Reports of Management (page 61), whose heading in the text is Management''s Responsibility for Financial Statements. index_pages is the first and last page of those entries. The MD&A title repeats as a page header; the section starts at the first (spec 4.2).'
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+        note: 'Points to Financial and Derivative Instrument Market Risk in the MD&A (page 53), inside the Item 7 span, and to Note 10.'
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: Financial Statements and Supplementary Data
+        chars: 220103
+        start: Management’s Responsibility for Financial Statements
+        end: PART IV
+        note: 'The Item 8 heading points to the Financial Table of Contents; the statements are their own block from Reports of Management (page 61) through the supplemental oil and gas information to PART IV. No Item 8 heading starts it. Not asserted.'
+  etn-10k-2026-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 19906
+        start: Item 1. Business.
+        end: Item 1A. Risk Factors.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 26995
+        start: Item 1A. Risk Factors.
+        end: Item 1B. Unresolved Staff Comments.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 68644
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS.
+        end: FORWARD-LOOKING STATEMENTS
+        held: true
+        note: 'Held for Savya: Eaton gives no MD&A pages (the Item 7 heading says only that the MD&A is in this Form 10-K). The MD&A is the last part of the document, after the financial statements; the label ends at FORWARD-LOOKING STATEMENTS, the heading of the last page, whose text is about the whole report. The alternative is the end of the document, which the heading convention cannot express yet.'
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures about Market Risk
+        note: 'Points to Market Risk Disclosure in the MD&A, inside the Item 7 span.'
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: Financial Statements and Supplementary Data
+        chars: 160387
+        start: REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM
+        end: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS.
+        note: 'The Item 8 heading says the reports, statements and notes are presented in Item 15; they run from the auditor''s report to the MD&A that follows them. No Item 8 heading starts it. Not asserted.'
   ms-10q-2019-05-03:
     form: 10-Q
     items:

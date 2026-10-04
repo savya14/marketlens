@@ -252,10 +252,44 @@
   form: 10-K
   filed: '2026-01-23'
   period: '2025-12-27'
-  tags: [cross-reference-layout, inline-xbrl, latest]
+  tags: [cross-reference-layout, inline-xbrl]
   why: >-
     Item 1A is named 1 time in 23 Item mentions: the cross-reference style Intel used in all 8
-    years. A 52/53-week year (period 2025-12-27); the latest 10-K in the set.
+    years. A 52/53-week year (period 2025-12-27).
+
+- accession_no: 0001104659-25-122321
+  ticker: DE
+  form: 10-K
+  filed: '2025-12-18'
+  period: '2025-11-02'
+  tags: [pointer-item-7, november-fiscal-year-end, agent-filed, inline-xbrl]
+  why: >-
+    Item 7 is a pointer ("See the information under the caption Management's Discussion and
+    Analysis"): the heading scan finds Item 1A (60,489 characters) and an Item 7 of 170, as in
+    all 7 of Deere's 10-Ks. The MD&A follows Item 16 under its own heading. 10.7 MB, 405 KB of
+    text, 416 tables; fiscal year ends in November (2025-11-02); filed by an agent.
+
+- accession_no: 0000093410-26-000078
+  ticker: CVX
+  form: 10-K
+  filed: '2026-02-24'
+  period: '2025-12-31'
+  tags: [pointer-item-7, self-filed, inline-xbrl]
+  why: >-
+    Item 7 is a pointer to a Financial Table of Contents, and every MD&A page repeats the MD&A
+    title as its header: the heading scan finds Item 1A (34,688 characters) and an Item 7 of
+    240, as in all 8 of Chevron's 10-Ks. 6.1 MB, 483 KB of text, 293 tables.
+
+- accession_no: 0001551182-26-000007
+  ticker: ETN
+  form: 10-K
+  filed: '2026-02-26'
+  period: '2025-12-31'
+  tags: [pointer-item-7, self-filed, inline-xbrl, latest]
+  why: >-
+    Item 7 is a pointer to an MD&A placed after the financial statements, near the end of the
+    document: the heading scan finds Item 1A (26,930 characters) and an Item 7 of 250, as in all
+    8 of Eaton's 10-Ks. 3.1 MB, 318 KB of text, 111 tables; the latest 10-K in the set.
 
 - accession_no: 0001193125-19-136929
   ticker: MS

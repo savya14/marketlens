@@ -55,17 +55,26 @@ SECTION_TITLE = {
     ("ms-10q-2019-05-03", "I.2"),
     ("ge-10q-2024-04-23", "I.2"),
     ("jpm-10q-2019-11-04", "I.2"),
+    ("cvx-10k-2026-02-24", "7"),  # the pointer layout: the MD&A title, elsewhere
+    ("etn-10k-2026-02-26", "7"),
+    ("de-10k-2025-12-18", "7"),
     ("jpm-10k-2020-02-25", "8"),  # required: false; the statements, found by their own block
     ("nvda-10k-2025-02-26", "8"),  # required: false; the same
+    ("cvx-10k-2026-02-24", "8"),
+    ("etn-10k-2026-02-26", "8"),
+    ("de-10k-2025-12-18", "8"),
 }
 NOT_REQUIRED = {
     ("jpm-10q-2019-11-04", "I.2"),
     ("jpm-10k-2020-02-25", "8"),
     ("nvda-10k-2025-02-26", "8"),
+    ("cvx-10k-2026-02-24", "8"),
+    ("etn-10k-2026-02-26", "8"),
+    ("de-10k-2025-12-18", "8"),
 }
 # Labels the parser tests do not assert while Savya checks them (see the header of
 # expected_items.yaml).
-HELD: set[tuple[str, str]] = set()  # MSFT 8 and LIN 8, the last, were checked on 2026-10-05
+HELD = {("etn-10k-2026-02-26", "7")}  # Eaton gives no MD&A pages: its end waits for Savya
 
 # docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
 # A label's end anchor must contain it.
@@ -89,8 +98,17 @@ ENDS_BEFORE = {
     ("ms-10q-2019-05-03", "I.2"): "Quantitative and Qualitative Disclosures about Risk",
     ("nvda-10k-2025-02-26", "8"): "Schedule II",
     ("so-10k-2023-02-16", "7"): "FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA",
+    ("cvx-10k-2026-02-24", "7"): "Management’s Responsibility for Financial Statements",
+    ("cvx-10k-2026-02-24", "8"): "PART IV",
+    ("etn-10k-2026-02-26", "7"): "FORWARD-LOOKING STATEMENTS",
+    ("etn-10k-2026-02-26", "8"): "MANAGEMENT’S DISCUSSION AND ANALYSIS",
+    ("de-10k-2025-12-18", "7"): "STATEMENTS OF CONSOLIDATED INCOME",
+    ("de-10k-2025-12-18", "8"): "Index to Exhibits",
 }
 POINTER = {
+    ("cvx-10k-2026-02-24", "7A"),
+    ("etn-10k-2026-02-26", "7A"),
+    ("de-10k-2025-12-18", "7A"),
     ("pm-10k-2019-02-07", "7A"),
     ("brk-b-10k-2019-02-25", "7A"),
     ("brk-b-10k-2024-02-26", "7A"),
@@ -277,23 +295,29 @@ def test_only_the_known_labels_are_held() -> None:
 
 
 def test_index_pages_are_printed_page_ranges_on_every_present_label_of_an_index_filing() -> None:
-    """`index_pages` copies the filer's index: on all of a document's present labels or none."""
+    """`index_pages` copies the filer's own pages. A filing whose Item index covers 1A or I.2 (GE,
+    INTC, MCD) has it on every present label; elsewhere a label may have it alone, with a note."""
     page_ranges = re.compile(r"\d+(-\d+)?(, \d+(-\d+)?)*")
     problems = []
     for doc_id, document in LABELS.items():
         items = document["items"]
         with_pages = {code for code, label in items.items() if "index_pages" in label}
-        if not with_pages:
-            continue
         present = {code for code, label in items.items() if label["status"] == "present"}
-        if with_pages != present:
+        item_index = bool(with_pages & {"1A", "I.2"})
+        if item_index and with_pages != present:
             problems.append(
                 f"{doc_id}: index_pages on {sorted(with_pages)}, present {sorted(present)}"
             )
         for code in with_pages:
-            pages = items[code]["index_pages"]
-            if not isinstance(pages, str) or not page_ranges.fullmatch(pages):
-                problems.append(f"{doc_id} {code}: {pages!r} is not page ranges")
+            label = items[code]
+            if label["status"] != "present":
+                problems.append(f"{doc_id} {code}: index_pages on a label that is not present")
+            if not item_index and not label.get("note", "").strip():
+                problems.append(f"{doc_id} {code}: index_pages outside an Item index needs a note")
+            if not isinstance(label["index_pages"], str) or not page_ranges.fullmatch(
+                label["index_pages"]
+            ):
+                problems.append(f"{doc_id} {code}: {label['index_pages']!r} is not page ranges")
     assert not problems, problems
 
 
