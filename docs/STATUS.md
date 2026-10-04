@@ -28,7 +28,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **`section_kind`** (design note, built in W5): 10-Q codes are `I.2` and `II.1A`, so retrieval filters must use a `section_kind` column, not `item_code`.
 - **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay not labelled.
 - **Rate limit** is not proven across OS processes, and no real 403 or 429 has been seen; those rules are a guess.
-- **CI runner:** both jobs in `.github/workflows/ci.yml` still say `runs-on: ubuntu-latest`, which moves to Ubuntu 26 on 19 October 2026. The intent is to pin them to `ubuntu-24.04` and upgrade deliberately later. Not pinned yet: it is a one-line change per job, waiting for approval.
+- **CI runner:** both jobs in `.github/workflows/ci.yml` are pinned to `ubuntu-24.04`, because `ubuntu-latest` moves to Ubuntu 26 on 19 October 2026 (GitHub Actions annotation on PR #3's CI run, linking actions/runner-images issue 14748). Upgrade deliberately later, after checking the toolchain and the Postgres and Redis service containers on the new image.
 - **CI time** is 2m44s to 3m05s per run, plus about 10 s for the label tests.
 - **Production volume:** Compose bind-mounts `./data/raw`; the production VM needs its own override (Linux user ids).
 - **Beat gap:** with `acks_late`, a crashed worker's task is skipped until the next schedule because its lock is still held.
