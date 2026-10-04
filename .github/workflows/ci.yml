@@ -21,7 +21,7 @@ env:
 jobs:
   # No database needed: ruff, mypy (strict) and import-linter.
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +37,7 @@ jobs:
   # runner's Docker, with the same pinned image as docker-compose.yml. This job also runs the
   # model/migration drift check and enforces the coverage floor.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
