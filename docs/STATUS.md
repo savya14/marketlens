@@ -12,7 +12,7 @@ Where we are now. Read this first in every session; update it at the end of ever
   4. **LIN Item 8: done** (2026-10-05), Item 8 heading to Item 9 heading; MSFT 8 and LIN 8 checked by Savya and cleared.
   5. **Goal:** zero held labels and zero `anchors: body`. Now: 0 `anchors: body`; 1 held, ETN FY2025 Item 7 (Eaton gives no MD&A pages; its end, `FORWARD-LOOKING STATEMENTS`, waits for Savya).
 - **Numbers (2026-10-05, after pending step 3):** `make test` with Docker up: 1,309 passed (997 unit, 312 integration) and 175 expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.73%; lint clean, with mypy strict on `src/` and non-strict on `tests/` and `scripts/`. ADRs 001, 002, 008 and 013 are written.
-- **Then:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
+- **Then:** Claude implements `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md` (Savya's decision, 2026-10-05, overriding the earlier "Savya writes items.py" rule; CLAUDE.md says so). Stage 1: plain Item headings (spec 3, 4.1 to 4.5, 4.7). Stage 2: the section-title fallback (4.6).
 
 ## Done
 

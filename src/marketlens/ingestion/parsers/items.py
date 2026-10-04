@@ -1,7 +1,8 @@
 """The Item parser. NOT WRITTEN YET: this stub fixes the signature so the tests can be collected.
 
-Savya writes this module (CLAUDE.md). The spec is docs/specs/item-parser.md and the tests are
-tests/unit/test_item_parser.py, which are marked as expected failures while this raises. The
+Claude implements this module in two stages (Savya's decision, 2026-10-05; CLAUDE.md). The spec
+is docs/specs/item-parser.md and the tests are tests/unit/test_item_parser.py, which are marked
+as expected failures while this raises. The
 finished parser never raises NotImplementedError: a layout it cannot read comes back as a result
 with `status == "unsupported"` and a warning.
 """

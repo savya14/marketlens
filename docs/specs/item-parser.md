@@ -4,7 +4,7 @@ Status: draft for implementation (W3). Source: TRD section 4 ("Item parser"), PR
 ADR-001, ADR-013. Acceptance: `tests/unit/test_item_labels.py` (passes today) and `tests/unit/test_item_parser.py`
 (expected failures until `items.py` exists) pass.
 
-You write `items.py` (CLAUDE.md). This spec, `tests/fixtures/filings/expected_items.yaml` and the tests are what you
+Claude implements `items.py`, in two stages (Savya's decision, 2026-10-05; CLAUDE.md). This spec, `tests/fixtures/filings/expected_items.yaml` and the tests are what you
 write it against. Where this spec is a suggestion rather than a requirement, it says so. Every `ingestion/` path in
 the docs means `src/marketlens/ingestion/`.
 
@@ -32,7 +32,7 @@ Three modules in `ingestion/parsers/`:
 |---|---|
 | `models.py` | `Section`, `ItemResult`, `ParseWarning`, `ParseResult`, `VALID_MIN_CONFIDENCE`, `ITEM_CODES`, `REQUIRED_ITEMS` (written, tested) |
 | `text.py` | `decode_document`, `visible_text`, `squash` (written, tested) |
-| `items.py` | `parse_items`, `PARSER_VERSION` (a stub; you write it) |
+| `items.py` | `parse_items`, `PARSER_VERSION` (Claude implements it, in two stages) |
 
 ```python
 def parse_items(document: bytes, form_type: str) -> ParseResult: ...

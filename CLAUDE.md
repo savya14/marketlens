@@ -32,6 +32,8 @@
 
 \## Modules I write myself
 
-\- ingestion/parsers/[items.py](http://items.py), retrieval/ hybrid search, changes/ risk matcher.
+\- retrieval/ hybrid search, changes/ risk matcher.
 
 \- For these, do not write the implementation. Review my code, point out bugs and edge cases, and suggest tests.
+
+\- Exception: Claude implements ingestion/parsers/[items.py](http://items.py) (my decision, 2026-10-05), in stages, with small typed functions whose docstrings name the spec section, so I can explain every line.
