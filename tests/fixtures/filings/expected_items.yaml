@@ -46,7 +46,8 @@
 #          boundary = anchor position + delta (a body-convention end anchor counts at its end). For exceptions
 #          only: none are written today. A delta that skips more than 200 characters, or text that is not page
 #          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end needs +466 and is held.
-# anchors  body: a label still in the body convention because it has not been rewritten yet (LIN Item 8).
+# anchors  body: a label still in the body convention because it has not been rewritten yet. None today: LIN Item 8, the last, was
+#          rewritten on 2026-10-05.
 # held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it. It
 #          says nothing about the convention (MSFT Item 8 is held and in the heading convention). Every such label has
 #          a note. Held: MSFT Item 8, LIN Item 8.
@@ -402,12 +403,11 @@ documents:
         status: present
         via: heading
         title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
-        chars: 213551
-        start: INDEX TO CONSOLIDATED FINANCIAL STATEMENTS Page Management’s
-        end: equal the earnings per share amount calculated for the year.
-        anchors: body
+        chars: 213604
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
         held: true
-        note: 'Held for review and still in the body convention (`anchors: body`): the start anchor is the first words of the body and the end anchor the last words. Rewrite it to the heading convention once checked.'
+        note: 'Held for review. Rewritten to the heading convention: the section runs from the Item 8 heading to the Item 9 heading, each the only one in the document. Against the earlier body anchors it starts 52 characters sooner (the heading) and ends 1,394 later: the rest of the quarterly data, the (a) table of 2019 and 2018 charges, and the page footer 132 Table of Contents.'
   cop-10k-2021-02-16:
     form: 10-K
     items:

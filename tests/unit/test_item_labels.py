@@ -64,13 +64,13 @@ NOT_REQUIRED = {
     ("jpm-10k-2020-02-25", "8"),
     ("nvda-10k-2025-02-26", "8"),
 }
-# Labels the parser tests do not assert while Savya checks them, and the one of them still in the
-# older body convention (see the header of expected_items.yaml).
+# Labels the parser tests do not assert while Savya checks them, and the labels still in the older
+# body convention: none since LIN Item 8 was rewritten (see the header of expected_items.yaml).
 HELD = {
     ("msft-10k-2019-08-01", "8"),
     ("lin-10k-2020-03-02", "8"),
 }
-BODY_ANCHORS = {("lin-10k-2020-03-02", "8")}
+BODY_ANCHORS: set[tuple[str, str]] = set()
 
 # docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
 # A label's end anchor must contain it.

@@ -321,7 +321,7 @@ For a `present` Item: the offsets obey section 3 (checked against `visible_text`
   in exactly one place. For `via: heading` each anchor must match the Item heading pattern at its offset (the start anchor is this
   Item's number, the end anchor another's); for `via: section_title` the start anchor must be the title and the end anchor must
   contain the heading the table in 4.6 names.
-- **`anchors: body` (loose).** A label not yet rewritten to the heading convention (LIN Item 8, held) has body
+- **`anchors: body` (loose).** A label not yet rewritten to the heading convention (none today; LIN Item 8 was the last) has body
   text for anchors, the first and last words of the body, the end anchor ending at its boundary: `char_count` is within 0.8 and
   1.25 times `chars` (0.5 and 2.5 for `via: section_title`), `start` is inside the first 2,000 characters of `text` and `end`
   inside the last 1,500, and the labelled body lies inside `[char_start, char_end)`.
