@@ -50,6 +50,10 @@
 # held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it. It
 #          says nothing about the convention (MSFT Item 8 is held and in the heading convention). Every such label has
 #          a note. Held: MSFT Item 8, LIN Item 8.
+# index_pages  the pages the filer's own cross-reference index gives the Item, exactly as printed (topic order
+#          kept, the word "Pages" left out), for the filings that have an index instead of Item headings (GE, INTC,
+#          MCD). Every label the tests assert in such a filing has it. Data for checking the label by hand: a
+#          label whose pages differ from it has a note saying why. Not used by the parser or its tests.
 #
 # Everything is in one text space: `visible_text` in src/marketlens/ingestion/parsers/text.py. Anchors are
 # compared after dropping everything except letters and digits and ignoring case (`squash` in the same
@@ -199,6 +203,7 @@ documents:
         chars: 49106
         start: RISK FACTORS
         end: LEGAL PROCEEDINGS
+        index_pages: '79-86'
       '7':
         status: present
         via: section_title
@@ -206,6 +211,7 @@ documents:
         chars: 321371
         start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
         end: OTHER FINANCIAL DATA
+        index_pages: '5-77'
       7A:
         status: not_labelled
       '8':
@@ -347,6 +353,7 @@ documents:
         chars: 38467
         start: RISK FACTORS
         end: LEGAL PROCEEDINGS
+        index_pages: '3, 25-30'
       '7':
         status: present
         via: section_title
@@ -354,6 +361,8 @@ documents:
         chars: 79025
         start: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
         end: RISK FACTORS
+        index_pages: '3-33'
+        note: 'McDonald''s index gives Item 7 pages 3-33, a span that also covers the cover page, Items 1, 1A, 2 and 3 and the executive officers, so it marks no boundary. The label is the MD&A block, pages 6-24.'
       7A:
         status: not_labelled
       '8':
@@ -594,6 +603,7 @@ documents:
         chars: 70104
         start: RISK FACTORS.
         end: LEGAL PROCEEDINGS.
+        index_pages: '30-39'
       '7':
         status: present
         via: section_title
@@ -601,6 +611,7 @@ documents:
         chars: 119560
         start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
         end: OTHER FINANCIAL DATA.
+        index_pages: '6-29'
         note: 'Ends at OTHER FINANCIAL DATA, the first heading on page 30: GE''s cross-reference index gives Item 7 pages 6-29 and page 30 to Items 5 and 1A. The section keeps the footnote *Non-GAAP Financial Measure and the page footer 2022 FORM 10-K 29.'
       7A:
         status: not_labelled
@@ -762,6 +773,7 @@ documents:
         chars: 63264
         start: RISK FACTORS.
         end: LEGAL PROCEEDINGS.
+        index_pages: '26-33'
       '7':
         status: present
         via: section_title
@@ -769,6 +781,7 @@ documents:
         chars: 86239
         start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
         end: OTHER FINANCIAL DATA.
+        index_pages: '8-24'
       7A:
         status: not_labelled
       '8':
@@ -825,6 +838,7 @@ documents:
         chars: 96215
         start: Risk Factors
         end: Other Key Information
+        index_pages: '37-51'
       '7':
         status: present
         via: section_title
@@ -832,6 +846,8 @@ documents:
         chars: 79899
         start: Management's Discussion and Analysis
         end: Risk Factors
+        index_pages: '29-32, 18-29, 34-36, 65-72'
+        note: 'Intel''s index lists Item 7 by topic (liquidity 29-32, results 18-29, critical accounting estimates 34-36 and 65-72) and gives page 33, the Quantitative and Qualitative Disclosures About Market Risk block, to Item 7A. The label is the contiguous Management''s Discussion and Analysis section, pages 18-36, which includes page 33; pages 65-72 are in the notes to the financial statements (spec 4.6). Kept as is (2026-10-05).'
       7A:
         status: not_labelled
       '8':
@@ -894,6 +910,7 @@ documents:
         chars: 57481
         start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
         end: CONTROLS AND PROCEDURES.
+        index_pages: '4-17'
       II.1A:
         status: not_labelled
   cost-10q-2024-12-19:

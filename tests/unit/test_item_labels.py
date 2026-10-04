@@ -9,6 +9,7 @@ docs/specs/item-parser.md.
 # The labels quote typographic apostrophes from the filings on purpose.
 # ruff: noqa: RUF001
 
+import re
 from itertools import pairwise
 from typing import Any
 
@@ -289,6 +290,27 @@ def test_only_the_known_labels_are_held_or_in_the_body_convention() -> None:
 
     assert held == HELD
     assert body == BODY_ANCHORS
+
+
+def test_index_pages_are_printed_page_ranges_on_every_present_label_of_an_index_filing() -> None:
+    """`index_pages` copies the filer's index: on all of a document's present labels or none."""
+    page_ranges = re.compile(r"\d+(-\d+)?(, \d+(-\d+)?)*")
+    problems = []
+    for doc_id, document in LABELS.items():
+        items = document["items"]
+        with_pages = {code for code, label in items.items() if "index_pages" in label}
+        if not with_pages:
+            continue
+        present = {code for code, label in items.items() if label["status"] == "present"}
+        if with_pages != present:
+            problems.append(
+                f"{doc_id}: index_pages on {sorted(with_pages)}, present {sorted(present)}"
+            )
+        for code in with_pages:
+            pages = items[code]["index_pages"]
+            if not isinstance(pages, str) or not page_ranges.fullmatch(pages):
+                problems.append(f"{doc_id} {code}: {pages!r} is not page ranges")
+    assert not problems, problems
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))
