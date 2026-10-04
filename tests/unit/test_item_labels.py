@@ -68,16 +68,16 @@ NOT_REQUIRED = {
 HELD = {
     ("msft-10k-2019-08-01", "8"),
     ("lin-10k-2020-03-02", "8"),
-    ("ge-10k-2023-02-10", "7"),  # GE FY2022: its end is held until Savya approves the new one
 }
-BODY_ANCHORS = {("lin-10k-2020-03-02", "8"), ("ge-10k-2023-02-10", "7")}
+BODY_ANCHORS = {("lin-10k-2020-03-02", "8")}
 
 # docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
-# A label's end anchor must contain it. GE FY2022 Item 7 is held and still in the body convention.
+# A label's end anchor must contain it.
 ENDS_BEFORE = {
     ("ge-10k-2019-02-26", "1A"): "LEGAL PROCEEDINGS",
     ("ge-10k-2019-02-26", "7"): "OTHER FINANCIAL DATA",
     ("ge-10k-2023-02-10", "1A"): "LEGAL PROCEEDINGS",
+    ("ge-10k-2023-02-10", "7"): "OTHER FINANCIAL DATA",
     ("ge-10k-2025-02-03", "1A"): "LEGAL PROCEEDINGS",
     ("ge-10k-2025-02-03", "7"): "OTHER FINANCIAL DATA",
     ("ge-10q-2024-04-23", "I.2"): "CONTROLS AND PROCEDURES",
@@ -427,13 +427,13 @@ def test_the_status_the_parser_must_give_follows_the_label() -> None:
 def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
     asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
 
-    # 93 present and required, less the 3 held
-    assert asserted.count("found") == 90
+    # 93 present and required, less the 2 held
+    assert asserted.count("found") == 91
     assert asserted.count("pointer") == 7
     assert asserted.count("by_reference") == 9
     assert asserted.count("combined") == 0
-    # 20 not_labelled, 3 present but not required, 3 held
-    assert asserted.count(None) == 26
+    # 20 not_labelled, 3 present but not required, 2 held
+    assert asserted.count(None) == 25
 
 
 def test_part_ii_item_1a_has_no_title_fallback() -> None:

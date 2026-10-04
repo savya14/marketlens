@@ -46,10 +46,10 @@
 #          boundary = anchor position + delta (a body-convention end anchor counts at its end). For exceptions
 #          only: none are written today. A delta that skips more than 200 characters, or text that is not page
 #          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end needs +466 and is held.
-# anchors  body: a label still in the body convention because it has not been rewritten yet (LIN Item 8, GE FY2022 Item 7).
+# anchors  body: a label still in the body convention because it has not been rewritten yet (LIN Item 8).
 # held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it. It
 #          says nothing about the convention (MSFT Item 8 is held and in the heading convention). Every such label has
-#          a note. Held: MSFT Item 8, LIN Item 8, GE FY2022 Item 7.
+#          a note. Held: MSFT Item 8, LIN Item 8.
 #
 # Everything is in one text space: `visible_text` in src/marketlens/ingestion/parsers/text.py. Anchors are
 # compared after dropping everything except letters and digits and ignoring case (`squash` in the same
@@ -598,12 +598,10 @@ documents:
         status: present
         via: section_title
         title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
-        chars: 119465
-        start: The consolidated financial statements of General Electric
-        end: total company and increases period-to-period comparability.
-        anchors: body
-        held: true
-        note: 'Held for review and still in the body convention (`anchors: body`). The next heading, OTHER FINANCIAL DATA, starts 47 characters after the end anchor; the gap is the footnote *Non-GAAP Financial Measure and the page footer 2022 FORM 10-K 29.'
+        chars: 119560
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+        end: OTHER FINANCIAL DATA.
+        note: 'Ends at OTHER FINANCIAL DATA, the first heading on page 30: GE''s cross-reference index gives Item 7 pages 6-29 and page 30 to Items 5 and 1A. The section keeps the footnote *Non-GAAP Financial Measure and the page footer 2022 FORM 10-K 29.'
       7A:
         status: not_labelled
       '8':

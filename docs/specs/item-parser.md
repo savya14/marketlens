@@ -245,8 +245,8 @@ labels follow it: `test_item_labels.py` requires every end anchor to contain the
 (section 6). The section keeps whatever sits between the last paragraph and the next heading: the tail of the same section, and
 the page footer. For Morgan Stanley Q1 2019 that is the last sentence of the final paragraph and `23 March 2019 Form 10-Q Table of
 Contents`. Intel's own index lists its MD&A as scattered pages; the label is the contiguous "Management's Discussion and
-Analysis" section. GE FY2022 Item 7 is held: its end is still the last words of the body, 47 characters before `OTHER FINANCIAL
-DATA`.
+Analysis" section. GE FY2022 Item 7 ends at `OTHER FINANCIAL DATA`, the first heading on
+page 30; GE's own index gives Item 7 pages 6-29.
 
 **No rule is built from one filer's phrasing.** JPMorgan's Q3 2019 10-Q has no title heading anywhere: its MD&A opens under
 `INTRODUCTION` and ends before the financial statements, which come after it in the file. It is labelled `present` with
@@ -321,11 +321,11 @@ For a `present` Item: the offsets obey section 3 (checked against `visible_text`
   in exactly one place. For `via: heading` each anchor must match the Item heading pattern at its offset (the start anchor is this
   Item's number, the end anchor another's); for `via: section_title` the start anchor must be the title and the end anchor must
   contain the heading the table in 4.6 names.
-- **`anchors: body` (loose).** A label not yet rewritten to the heading convention (LIN Item 8, GE FY2022 Item 7; both held) has body
+- **`anchors: body` (loose).** A label not yet rewritten to the heading convention (LIN Item 8, held) has body
   text for anchors, the first and last words of the body, the end anchor ending at its boundary: `char_count` is within 0.8 and
   1.25 times `chars` (0.5 and 2.5 for `via: section_title`), `start` is inside the first 2,000 characters of `text` and `end`
   inside the last 1,500, and the labelled body lies inside `[char_start, char_end)`.
-- **`held` labels** (MSFT Item 8, LIN Item 8, GE FY2022 Item 7) are not asserted by the parser tests while they are being checked;
+- **`held` labels** (MSFT Item 8, LIN Item 8) are not asserted by the parser tests while they are being checked;
   `held` says nothing about the convention.
 
 **Deltas.** `start_delta` and `end_delta` are optional signed integers, default 0, with boundary = anchor position + delta (for a
@@ -372,7 +372,7 @@ task; `make reprocess`; fetching Exhibit 13 for by-reference filings.
 2. **`required: false` and coverage.** I count it as a miss in the label-derived expectation and let the parser's own output decide
    in a real measurement. If you meant it should count as a miss even when the parser finds it, say so.
 3. **Boundaries of `section_title` sections** (4.6) are my reading, written down in the table there. The tests are exact since the
-   W3 follow-ups; GE FY2022 Item 7 is still held.
+   W3 follow-ups.
 4. **The labels are my reading of the text, not parser output.** Spot-check MS, INTC, SO, VZ and MA in a browser.
 5. **Southern Company's order** (Item 7 heading, Item 7A heading, then the MD&A) may be better handled as "the MD&A section
    ends at the Item 8 heading" than as a general rule; it is the only fixture like it.
