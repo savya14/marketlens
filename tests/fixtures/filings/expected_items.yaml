@@ -42,7 +42,8 @@
 # start_delta, end_delta: optional signed integers, default 0, for an anchor that cannot sit exactly on its boundary:
 #          boundary = anchor position + delta. For exceptions
 #          only: none are written today. A delta that skips more than 200 characters, or text that is not page
-#          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end needs +466 and is held.
+#          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end, which first looked like
+#          +466, is the start of the next heading, so it needs none (spec 6).
 # held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it.
 #          Every such label has a note. Held: none today (MSFT Item 8 and LIN Item 8, the last, were checked on
 #          2026-10-05).
