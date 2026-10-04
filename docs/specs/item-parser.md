@@ -239,6 +239,12 @@ included (4.3). The labelled fixtures show where that is:
 | JPMorgan FY2019 (`required: false`) | 8 | `Report of Independent Registered Public Accounting Firm` (page 143) | `Supplementary information` |
 | NVIDIA FY2025 (`required: false`) | 8 | `Report of Independent Registered Public Accounting Firm` (Part IV) | `Schedule II - Valuation and Qualifying Accounts` |
 | JPMorgan Q3 2019 (`required: false`) | I.2 | `INTRODUCTION` | `Consolidated statements of income` |
+| Chevron FY2025 | 7 | `Management’s Discussion and Analysis of Financial Condition and Results of Operations` (page 35; repeated as a page header) | `Management’s Responsibility for Financial Statements` (Chevron's Financial Table of Contents: MD&A pages 35-60, Reports of Management page 61) |
+| Chevron FY2025 (`required: false`) | 8 | `Management’s Responsibility for Financial Statements` | `PART IV` |
+| Eaton FY2025 (held) | 7 | `MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS` (page 78, after the statements) | `FORWARD-LOOKING STATEMENTS` (page 96). Eaton gives no MD&A pages; the end waits for Savya |
+| Eaton FY2025 (`required: false`) | 8 | `REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM` (Item 15) | the MD&A title |
+| Deere FY2025 | 7 | `MANAGEMENT’S DISCUSSION AND ANALYSIS` (after Item 16) | `DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME` (Deere's FY2019 pointer: MD&A pages 22-32, and page 33 opens with this heading) |
+| Deere FY2025 (`required: false`) | 8 | `DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME` | `Index to Exhibits` |
 
 These boundaries are judgement calls where the filing has no Item headings, so the table is where they are written down and the
 labels follow it: `test_item_labels.py` requires every end anchor to contain the heading named here, and the tests are exact
@@ -278,6 +284,7 @@ every Item in `REQUIRED_ITEMS[form_type]` is `found`; `partial` if some Item is 
 | MS FY2018, MS Q1 2019 | No Item headings; 10-K 1A and 7 and 10-Q I.2 by title |
 | GE (3 years and Q1 2024), INTC, MCD | Index at the end; 1A and 7 (10-Q: I.2) by title; 1, 7A, 8 not labelled |
 | SO FY2022 | One filing for several registrants; Item 7 heading, then Item 7A heading, then the MD&A |
+| CVX FY2025, ETN FY2025, DE FY2025 | The pointer layout: Item 7, 7A and 8 headings are short pointers and the MD&A is elsewhere (Chevron's financial section, after Eaton's statements, after Deere's Item 16). 1 and 1A by heading, 7 by title, 7A `pointer` (its target is inside Item 7), 8 a block of its own (`present`, `required: false`) |
 | MA FY2023 | Names Items about 200 times inside its text; running page headers |
 | JPM FY2019, BAC FY2020 | 16 to 21 MB; JPM 7, 7A, 8 headings are pointers: 7 is found by title, 7A points into Item 7, and the statements under 8 are a block of their own (`present`, `required: false`); BAC's Item 7 heading has the company name inside it |
 | PLTR FY2020 | Item 7A heading in reversed words |
@@ -370,7 +377,7 @@ percentage, so a miss can be traced to a layout.
   the misses are GE, Intel, JPMorgan and Morgan Stanley in all 23 of their 10-Qs, and 3 of Southern Company's; also a rough
   regex count, which a first version got wrong for PM, so it may still be off).
 
-The fixtures give 21 of 24 10-Ks (87.5%) and 5 of 6 10-Qs by construction: they over-sample the hard cases, RTX FY2018 and
+The fixtures give 24 of 27 10-Ks (88.9%) and 5 of 6 10-Qs by construction: they over-sample the hard cases, RTX FY2018 and
 FY2019 and Verizon FY2018 have no Item 7 in the document, and the JPMorgan 10-Q is `required: false`. The real figures come
 from running the parser over everything in `data/raw`, in the next step.
 

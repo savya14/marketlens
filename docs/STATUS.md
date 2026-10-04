@@ -8,10 +8,10 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **Pending before `items.py`** (approved 2026-10-05):
   1. **Index check: done** (2026-10-05). 9 of the 11 GE, INTC and MCD labels agree with the filer's index to the page; INTC 7 (takes in Intel's 7A page 33) and MCD 7 (index span 3-33) are kept, with notes. GE FY2022 Item 7 rewritten to end at `OTHER FINANCIAL DATA`. `index_pages` on the 11 labels.
   2. **Baseline, again: done** (2026-10-05). 32 disagreements on 29 labels, 0 unlocated: 17 are page furniture before our heading, 15 are layouts edgartools reads differently (decision log). No label changed.
-  3. **Pointer-layout fixtures (CVX, ETN, DE): next.** One recent 10-K each: Chevron FY2025 (0000093410-26-000078, `cvx-20251231.htm`), Eaton FY2025 (0001551182-26-000007, `etn-20251231.htm`), Deere FY2025 (0001104659-25-122321, `de-20251102x10k.htm`), all in `data/raw`, compressed like the existing 30 (about 0.67 MB); watch Deere against the 30 s budget. First check `heading_scan` output for the three across all years, and add the oldest year as a fixture too where its layout differs from the newest. `selection.yaml` entries with measured evidence like the existing ones. Labels under the current rules, 5 per filing: 1A via heading; 7 via section_title from the MD&A title heading to the heading the spec 4.6 table names (add rows for these layouts); 7A pointer if its content sits inside Item 7; 8 present, `required: false` if the statements are their own block; Item 1 by reading. Anchors cut from `visible_text`, verified by the label tests, `show_boundary` contexts in the report. Tests derive fixture and label counts from the manifest and labels, not hard-coded numbers. Commits: (1) documents, manifest, selection entries and fixture tests; (2) labels, tests and docs.
+  3. **Pointer-layout fixtures (CVX, ETN, DE): done** (2026-10-05). Chevron, Eaton and Deere FY2025 10-Ks, 0.67 MB compressed (33 fixtures, 7.71 MB). `heading_scan` shows the same shape in every year of all three, so no older year was added. Item 7 ends from the filer's own evidence: Chevron's Financial Table of Contents (MD&A pages 35-60), Deere's FY2019 pointer (pages 22-32, then the statements of consolidated income). 7A targets are inside Item 7. Test counts are derived from the manifest and labels.
   4. **LIN Item 8: done** (2026-10-05), Item 8 heading to Item 9 heading; MSFT 8 and LIN 8 checked by Savya and cleared.
-  5. **Goal reached** (2026-10-05): zero held labels and zero `anchors: body`.
-- **Numbers (2026-10-05, after the pending steps 1, 2, 4 and the clean-ups):** `make test` with Docker up: 1,272 passed (960 unit, 312 integration) and 163 expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.73%; lint clean, with mypy strict on `src/` and non-strict on `tests/` and `scripts/`. ADRs 001, 002, 008 and 013 are written.
+  5. **Goal:** zero held labels and zero `anchors: body`. Now: 0 `anchors: body`; 1 held, ETN FY2025 Item 7 (Eaton gives no MD&A pages; its end, `FORWARD-LOOKING STATEMENTS`, waits for Savya).
+- **Numbers (2026-10-05, after pending step 3):** `make test` with Docker up: 1,309 passed (997 unit, 312 integration) and 175 expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.73%; lint clean, with mypy strict on `src/` and non-strict on `tests/` and `scripts/`. ADRs 001, 002, 008 and 013 are written.
 - **Then:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
 
 ## Done
@@ -26,11 +26,11 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **By-reference filings (RTX, VZ) have no MD&A** until Exhibit 13 (or the annual report) is fetched. They count as coverage misses.
 - **8-K use in v1** is an open PRD question. 5,130 8-Ks are discovered but not downloaded; `--forms` enables them.
 - **Fiscal year and period** are NULL until W3b reads the cover-page XBRL tags. Add a CHECK on `fiscal_period` once real values are known.
-- **Coverage not measured:** headings alone reach 81.4% of 10-Ks and 91.7% of 10-Qs (`scripts/heading_scan.py`, not a parser; run it with the stack up); the fallback is meant to close the gap. The 73 10-K misses: no headings or an index 31 (GE, INTC, MS 8 each, MCD 7), a pointer Item 7 38 (JPM 8, SO 7, CVX 8, ETN 8, DE 7), by reference 4 (RTX 2, VZ 2); a perfect fallback tops out at 99.0%. CVX, ETN and DE have no fixture (23 of the 38). The fixtures give 21 of 24 and 5 of 6 by construction.
+- **Coverage not measured:** headings alone reach 81.4% of 10-Ks and 91.7% of 10-Qs (`scripts/heading_scan.py`, not a parser; run it with the stack up); the fallback is meant to close the gap. The 73 10-K misses: no headings or an index 31 (GE, INTC, MS 8 each, MCD 7), a pointer Item 7 38 (JPM 8, SO 7, CVX 8, ETN 8, DE 7), by reference 4 (RTX 2, VZ 2); a perfect fallback tops out at 99.0%. CVX, ETN and DE have one fixture each since 2026-10-05. The fixtures give 24 of 27 10-Ks and 5 of 6 10-Qs by construction.
 - **Remove the `xfail` mark** in `tests/unit/test_item_parser.py` when `items.py` works. The 40 small-page tests there have never run against an implementation.
 - **edgartools baseline:** 15 boundary disagreements on 12 labels (`make baseline`, 2026-10-05, page furniture allowed on both sides of our start), all layouts edgartools reads differently; listed in spec section 6. No label changed for them.
-- **Held labels: none** (2026-10-05). Savya checked MSFT Item 8 and LIN Item 8: both start at the titled ITEM 8 heading, with the furniture before it staying with the previous section, and end at the ITEM 9 heading. No label is in the body convention. GE FY2022 Item 7 is cleared: it ends at `OTHER FINANCIAL DATA`, outside Item 7 by GE's own index (2026-10-05). MS Q1 2019 I.2 start is cleared and its end is now the next heading (no delta). MSFT 1, 1A, 7 and 7A start at their titled headings (spec 4.2). Every other `section_title` label has heading anchors and exact tests. Use `scripts/show_boundary.py FIXTURE ITEM`.
-- **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
+- **Held labels: ETN FY2025 Item 7** (2026-10-05). Eaton's pointer gives no MD&A pages and its MD&A is the last part of the document: the label ends at `FORWARD-LOOKING STATEMENTS` (page 96, about the whole report); the alternative, the end of the document, needs a convention for a section with no next heading. Savya checked MSFT Item 8 and LIN Item 8: both start at the titled ITEM 8 heading, with the furniture before it staying with the previous section, and end at the ITEM 9 heading. No label is in the body convention. GE FY2022 Item 7 is cleared: it ends at `OTHER FINANCIAL DATA`, outside Item 7 by GE's own index (2026-10-05). MS Q1 2019 I.2 start is cleared and its end is now the next heading (no delta). MSFT 1, 1A, 7 and 7A start at their titled headings (spec 4.2). Every other `section_title` label has heading anchors and exact tests. Use `scripts/show_boundary.py FIXTURE ITEM`.
+- **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16, and the pointer-layout labels cvx-10k-2026-02-24, etn-10k-2026-02-26, de-10k-2025-12-18 (Items 7 and 8; Deere's Item 7 now takes in SUPPLEMENTAL CONSOLIDATING DATA, which FY2019 placed after the notes).
 - **`section_kind`** (design note, built in W5): 10-Q codes are `I.2` and `II.1A`, so retrieval filters must use a `section_kind` column, not `item_code`.
 - **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay not labelled.
 - **Rate limit** is not proven across OS processes, and no real 403 or 429 has been seen; those rules are a guess.
@@ -45,7 +45,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 - **VZ, RTX FY2018 and FY2019:** Items 7, 7A, 8 are by reference: expected misses.
 - **MS:** no Item headings at all. **INTC, GE (3 years), MCD:** Items only in an index at the end. All found by title.
-- **SO:** several registrants; Item 7 heading, then Item 7A heading, then the MD&A. **JPM:** Items 7, 7A, 8 are pointers; its Q3 2019 10-Q has no MD&A title (`required: false`).
+- **SO:** several registrants; Item 7 heading, then Item 7A heading, then the MD&A. **JPM:** Items 7, 7A, 8 are pointers; its Q3 2019 10-Q has no MD&A title (`required: false`). **CVX, ETN, DE FY2025:** the pointer layout; Item 7, 7A, 8 headings are short pointers and the MD&A is elsewhere (7 by title, 7A pointers, 8 `required: false`); ETN's Item 7 end is held.
 - **MA, WELL:** Item headings repeated as page headers and mentioned in the text. **MSFT:** "PART I Item 1A" page headers.
 - **PLTR:** Item 7A heading in reversed words. **LLY:** Item 7 title split. **COP:** combined "Items 1 and 2". **BAC:** company name inside the Item 7 heading.
 - **BRK-B, PM:** two layouts; the "wrap" 10-K. **JPM, BAC, WELL:** 16 to 21 MB each (time budget 30 s per filing).
@@ -53,11 +53,11 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Next prompt
 
 ```
-Week 3, pending step 3 before items.py: the CVX, ETN and DE pointer-layout fixtures. Read CLAUDE.md
-and docs/STATUS.md first. Start with heading_scan output for the three across all years and say
-which oldest years differ in layout; then plan the fixtures and labels as STATUS item 3 says and
-wait for my approval. Change no label beyond what STATUS says is approved. Use the Edit tool for
-file changes. Commit locally; ask before pushing.
+Week 3, before items.py: the one held label. Read CLAUDE.md and docs/STATUS.md first. ETN FY2025
+Item 7 is held: Eaton gives no MD&A pages and its MD&A is the last part of the document. I have
+decided its end (see my message). Apply that decision, with spec, label header and tests as
+needed, plan first and wait for my approval. Change no other label. Use the Edit tool for file
+changes. Commit locally; ask before pushing.
 ```
 
 When `items.py` is written:
