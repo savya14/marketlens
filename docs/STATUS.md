@@ -6,7 +6,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 - **Week:** 3 of 19 (TRD section 12), step 1 and its follow-ups done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
 - **Next step:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
-- **Numbers (2026-10-04):** 1,246 tests pass and 163 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
+- **Numbers (2026-10-04):** 949 unit tests pass and 163 are expected failures (the integration tests, which need Docker, last ran in full at 1,230 passed before the section_title anchors; Docker stopped answering after that and they have not been re-run) (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
 
 ## Done
 
