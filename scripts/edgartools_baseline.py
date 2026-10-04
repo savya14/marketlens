@@ -19,6 +19,7 @@ import sys
 import time
 import warnings
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -44,14 +45,82 @@ EDGARTOOLS_ITEMS: dict[str, dict[str, tuple[str, str]]] = {
 LENGTH_RANGE = (0.5, 2.0)
 # A body this long for an Item we labelled as a pointer is worth a look.
 SUBSTANTIAL = 3_000
+# edgartools' text is found in ours by its first and last characters, squashed: the largest window
+# that occurs exactly once wins.
+WINDOWS = (200, 100, 50)
+# Room for page furniture between edgartools' boundary and ours, in squashed characters, beyond the
+# heading it may leave out. The spec's limit on a delta.
+FURNITURE = 200
 
 
 @dataclass(frozen=True)
 class Disagreement:
     doc_id: str
     code: str
-    kind: str  # missing, length, start, end, body_for_pointer, error; "info:..." when not asserted
+    # missing, length, start, end, unlocated, body_for_pointer, error; "info:..." when not asserted
+    kind: str
     detail: str
+
+
+@dataclass(frozen=True)
+class Span:
+    """A labelled section and edgartools' text for it, in squashed characters of visible_text."""
+
+    start: int  # our start boundary
+    end: int  # our end boundary
+    found: tuple[int, int] | None  # where edgartools' text starts and ends; None if not located
+
+
+def squashed_offset(text: str, offset: int) -> int:
+    """Where `offset` in `text` falls in `squash(text)`: the letters and digits before it."""
+    return len(squash(text[:offset]))
+
+
+def find_once(haystack: str, needle: str) -> int | None:
+    """The index of `needle` in `haystack` if it occurs exactly once, else None."""
+    at = haystack.find(needle)
+    if at == -1 or haystack.find(needle, at + 1) != -1:
+        return None
+    return at
+
+
+def locate_text(squashed_document: str, text: str) -> tuple[int, int] | None:
+    """Where edgartools' `text` sits in our squashed document: (start, end), or None.
+
+    The start is where its first WINDOWS characters occur, the end where its last ones end, each
+    trying the windows largest first and taking the first that occurs exactly once.
+    """
+    squashed = squash(text)
+    start = end = None
+    for width in WINDOWS:
+        if len(squashed) >= width and start is None:
+            start = find_once(squashed_document, squashed[:width])
+        if len(squashed) >= width and end is None:
+            at = find_once(squashed_document, squashed[-width:])
+            end = None if at is None else at + width
+    if start is None or end is None or end <= start:
+        return None
+    return start, end
+
+
+def boundary_problems(label: dict[str, Any], span: Span) -> list[tuple[str, str]]:
+    """Whether edgartools' boundaries sit at ours, allowing for the headings and page furniture.
+
+    Its start may be up to our start heading plus FURNITURE after our start (it may leave the
+    heading out); its end may be up to FURNITURE before our end, or include the next heading.
+    """
+    assert span.found is not None
+    off_start, off_end = span.found[0] - span.start, span.found[1] - span.end
+    start_room = len(squash(label["start"])) + FURNITURE
+    end_room = len(squash(label["end"]))
+    problems = []
+    if not 0 <= off_start <= start_room:
+        allowed = f"0 to +{start_room}"
+        problems.append(("start", f"starts {off_start:+} from ours (allowed {allowed})"))
+    if not -FURNITURE <= off_end <= end_room:
+        allowed = f"-{FURNITURE} to +{end_room}"
+        problems.append(("end", f"ends {off_end:+} from ours (allowed {allowed})"))
+    return problems
 
 
 def anchor_note(anchor: str, text: str) -> str:
@@ -63,11 +132,14 @@ def anchor_note(anchor: str, text: str) -> str:
     return f"found {at} of {len(squashed)} letters and digits into its text"
 
 
-def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str]]:
+def compare_item(
+    label: dict[str, Any], text: str | None, span: Span | None = None
+) -> list[tuple[str, str]]:
     """What differs between one label and what edgartools returned for the Item, as (kind, detail).
 
     `text` is edgartools' text for the Item, or None when it has no such section. A label in the
-    heading convention (spec 4.3) has headings for anchors, so only its length is compared.
+    heading convention (spec 4.3) is compared by its boundaries when `span` locates edgartools'
+    text in ours, and by its length otherwise (`unlocated` when the text was looked for in vain).
     """
     found = len(text or "")
     status = label["status"]
@@ -77,6 +149,8 @@ def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str
             return [
                 ("missing", f"labelled present ({label['chars']} chars); edgartools has no text")
             ]
+        if heading_anchors and span is not None and span.found is not None:
+            return boundary_problems(label, span)
         problems = []
         low, high = LENGTH_RANGE
         ratio = found / label["chars"]
@@ -85,6 +159,8 @@ def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str
                 ("length", f"{found} chars against {label['chars']} labelled ({ratio:.2f}x)")
             )
         if heading_anchors:
+            if span is not None:
+                problems.append(("unlocated", "its first or last characters are not in our text"))
             return problems  # the anchors are headings, which edgartools' text may leave out
         if squash(label["start"]) not in squash(text[:2_000]):
             note = anchor_note(label["start"], text)
@@ -101,21 +177,49 @@ def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str
 
 
 def compare_document(
-    doc_id: str, items: dict[str, dict[str, Any]], texts: dict[str, str | None]
+    doc_id: str,
+    items: dict[str, dict[str, Any]],
+    texts: dict[str, str | None],
+    spans: dict[str, Span] | None = None,
 ) -> list[Disagreement]:
     """Compare every labelled Item of one document with edgartools' texts, keyed by our codes.
 
-    Labels with `required: false` and Items labelled `not_labelled` are not asserted, so what they
-    produce is prefixed `info:`.
+    `spans` holds, by code, where each present label and edgartools' text sit in our text. Labels
+    with `required: false` and Items labelled `not_labelled` are not asserted, so what they produce
+    is prefixed `info:`.
     """
     found: list[Disagreement] = []
     for code, label in items.items():
         not_asserted = label.get("required", True) is False or label["status"] == "not_labelled"
-        for kind, detail in compare_item(label, texts.get(code)):
+        for kind, detail in compare_item(label, texts.get(code), (spans or {}).get(code)):
             found.append(
                 Disagreement(doc_id, code, f"info:{kind}" if not_asserted else kind, detail)
             )
     return found
+
+
+def document_spans(
+    text: str,
+    items: dict[str, dict[str, Any]],
+    texts: dict[str, str | None],
+    locate: Callable[[str, dict[str, Any]], tuple[int, int] | None],
+) -> dict[str, Span]:
+    """Where each present heading-convention label, and edgartools' text for it, sit in `text`.
+
+    `text` is the fixture's visible_text and `locate` finds a label's boundaries in it
+    (tests.helpers.locate_label). A label edgartools has no text for gets no span.
+    """
+    squashed = squash(text)
+    spans: dict[str, Span] = {}
+    for code, label in items.items():
+        if label["status"] != "present" or label.get("anchors") == "body":
+            continue
+        bounds, item_text = locate(text, label), texts.get(code)
+        if bounds is None or not item_text:
+            continue
+        start, end = (squashed_offset(text, at) for at in bounds)
+        spans[code] = Span(start, end, locate_text(squashed, item_text))
+    return spans
 
 
 def pick_section(sections: dict[str, Any], part: str, item: str) -> Any | None:
@@ -147,9 +251,15 @@ def edgartools_texts(document: bytes, form: str) -> dict[str, str | None]:
     return texts
 
 
+def offsets(span: Span) -> str:
+    """edgartools' start and end minus ours, signed, for the report."""
+    assert span.found is not None
+    return f"{span.found[0] - span.start:+} {span.found[1] - span.end:+}"
+
+
 def run(doc_ids: list[str] | None, show_all: bool) -> int:
     sys.path.insert(0, str(ROOT))
-    from tests.helpers import FilingDocuments, ItemLabels
+    from tests.helpers import FilingDocuments, ItemLabels, locate_label
 
     documents, labels = FilingDocuments(), ItemLabels().documents
     selected = doc_ids or sorted(labels)
@@ -158,8 +268,9 @@ def run(doc_ids: list[str] | None, show_all: bool) -> int:
         sys.stderr.write(f"error: unknown fixture ids {unknown}\n")
         return 2
     everything: list[Disagreement] = []
+    located: list[tuple[str, str, Span]] = []
     for doc_id in selected:
-        form = labels[doc_id]["form"]
+        form, items = labels[doc_id]["form"], labels[doc_id]["items"]
         started = time.perf_counter()
         try:
             texts = edgartools_texts(documents.read(doc_id), form)
@@ -167,11 +278,21 @@ def run(doc_ids: list[str] | None, show_all: bool) -> int:
             everything.append(Disagreement(doc_id, "-", "error", f"{type(exc).__name__}: {exc}"))
             continue
         took = time.perf_counter() - started
-        found = compare_document(doc_id, labels[doc_id]["items"], texts)
+        spans = document_spans(documents.text(doc_id), items, texts, locate_label)
+        located.extend((doc_id, code, span) for code, span in spans.items())
+        found = compare_document(doc_id, items, texts, spans)
         sys.stdout.write(f"{doc_id}: {len(found)} differences ({took:.1f}s)\n")
         everything.extend(found)
+    sys.stdout.write("\nedgartools' boundaries minus ours, in letters and digits (start, end):\n")
+    for doc_id, code, span in located:
+        where = "unlocated" if span.found is None else offsets(span)
+        sys.stdout.write(f"{doc_id:22} {code:6} {where}\n")
     shown = [d for d in everything if show_all or not d.kind.startswith("info:")]
-    sys.stdout.write(f"\n{len(shown)} disagreements with expected_items.yaml\n")
+    unlocated = sum(d.kind.endswith("unlocated") for d in shown)
+    sys.stdout.write(
+        f"\n{len(shown) - unlocated} disagreements with expected_items.yaml,"
+        f" and {unlocated} labels whose edgartools text could not be located\n"
+    )
     for d in shown:
         sys.stdout.write(f"{d.doc_id:22} {d.code:6} {d.kind:18} {d.detail}\n")
     counts = Counter(d.kind for d in shown)

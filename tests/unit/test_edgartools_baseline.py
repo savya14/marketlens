@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from marketlens.ingestion.parsers.models import ITEM_CODES
+from marketlens.ingestion.parsers.text import squash
 from tests.helpers import ROOT
 
 SCRIPT = ROOT / "scripts" / "edgartools_baseline.py"
@@ -38,8 +39,8 @@ LABEL: dict[str, Any] = {  # anchors are body text, as in an `anchors: body` lab
 }
 
 
-def kinds(label: dict[str, Any], text: str | None) -> list[str]:
-    return [kind for kind, _ in baseline.compare_item(label, text)]
+def kinds(label: dict[str, Any], text: str | None, span: Any = None) -> list[str]:
+    return [kind for kind, _ in baseline.compare_item(label, text, span)]
 
 
 def body(length: int = 1_000) -> str:
@@ -129,6 +130,23 @@ def test_a_heading_label_is_compared_on_length_only() -> None:
     assert kinds({**label, "anchors": "body"}, "x " * 500) == ["start", "end"]  # body anchors
 
 
+def test_a_located_heading_label_is_compared_by_its_boundaries_not_its_length() -> None:
+    label = {key: value for key, value in LABEL.items() if key != "anchors"}
+    label |= {"start": "Item 1A. Risk Factors", "end": "Item 1B. Next"}
+    short = "x " * 100  # a length the length check would report
+
+    assert kinds(label, short, baseline.Span(1_000, 5_000, (1_000, 5_000))) == []
+    assert kinds(label, short, baseline.Span(1_000, 5_000, (900, 5_000))) == ["start"]
+
+
+def test_a_heading_label_whose_text_is_not_located_is_unlocated_and_compared_on_length() -> None:
+    label = {key: value for key, value in LABEL.items() if key != "anchors"}
+    not_found = baseline.Span(1_000, 5_000, None)
+
+    assert kinds(label, "x " * 500, not_found) == ["unlocated"]
+    assert kinds(label, "x " * 100, not_found) == ["length", "unlocated"]
+
+
 def test_anchors_are_compared_without_punctuation_or_case() -> None:
     text = "WE FACE MANY RISKS " + "x " * 450 + "AND OTHER RISKS, AS WELL"
 
@@ -175,6 +193,15 @@ def test_items_that_are_not_asserted_are_marked_info() -> None:
     assert {d.doc_id for d in found} == {"doc"}
 
 
+def test_the_spans_reach_the_items_they_belong_to() -> None:
+    heading = {key: value for key, value in LABEL.items() if key != "anchors"}
+    spans = {"1A": baseline.Span(0, 100, (500, 600))}
+
+    found = baseline.compare_document("doc", {"1A": heading}, {"1A": "x " * 500}, spans)
+
+    assert [d.kind for d in found] == ["start", "end"]
+
+
 def test_an_item_edgartools_did_not_return_at_all_counts_as_no_text() -> None:
     found = baseline.compare_document("doc", {"1A": LABEL}, {})
 
@@ -205,6 +232,112 @@ def test_the_anchor_note_says_where_the_anchor_is() -> None:
     assert baseline.anchor_note("Risk Factors", "Nothing here.").endswith(
         "not anywhere in its text"
     )
+
+
+# --------------------------------------------------------------------------------------
+# Locating edgartools' text in ours, and its boundaries against ours
+# --------------------------------------------------------------------------------------
+
+# Words that never repeat, so any window of their squashed text occurs once.
+SECTION = " ".join(f"Word{n}q" for n in range(300))
+DOCUMENT = f"Contents page. {SECTION} The next section, not in the Item."
+
+
+def test_a_squashed_offset_counts_the_letters_and_digits_before_it() -> None:
+    assert baseline.squashed_offset("A-b c", 3) == 2
+    assert baseline.squashed_offset("A-b c", 0) == 0
+
+
+def test_find_once_finds_only_a_needle_that_occurs_once() -> None:
+    assert baseline.find_once("abcabd", "abd") == 3
+    assert baseline.find_once("abcabd", "ab") is None
+    assert baseline.find_once("abcabd", "xyz") is None
+
+
+def test_edgartools_text_is_located_ignoring_case_and_punctuation() -> None:
+    start = DOCUMENT.index(SECTION)
+    expected = (
+        baseline.squashed_offset(DOCUMENT, start),
+        baseline.squashed_offset(DOCUMENT, start + len(SECTION)),
+    )
+    rendered = "| " + SECTION.upper().replace(" ", " | ") + " |"  # as a Markdown table
+
+    assert baseline.locate_text(squash(DOCUMENT), rendered) == expected
+
+
+def test_a_smaller_window_is_tried_when_the_first_200_characters_are_not_ours() -> None:
+    words = SECTION.split()
+    text = " ".join([*words[:15], "Inserted", *words[15:]])  # about 120 squashed characters in
+
+    found = baseline.locate_text(squash(DOCUMENT), text)
+
+    assert found is not None
+    assert found[0] == baseline.squashed_offset(DOCUMENT, DOCUMENT.index(SECTION))
+
+
+def test_text_that_cannot_be_placed_once_is_not_located() -> None:
+    squashed = squash(DOCUMENT)
+    words = SECTION.split()
+
+    assert baseline.locate_text(squash(DOCUMENT + SECTION), SECTION) is None  # occurs twice
+    assert baseline.locate_text(squashed, "Word1q Word2q") is None  # shorter than every window
+    assert baseline.locate_text(squashed, "Something else entirely. " * 20) is None
+    back_to_front = " ".join(words[200:] + words[:100])  # its end comes before its start
+    assert baseline.locate_text(squashed, back_to_front) is None
+
+
+HEADINGS = {"start": "Item 7. MD&A", "end": "Item 8. Statements"}  # 8 and 15 squashed
+
+
+@pytest.mark.parametrize(
+    ("found", "expected"),
+    [
+        ((1_000, 5_000), []),  # exactly ours
+        ((1_208, 4_800), []),  # left out the heading and 200 of furniture; ended 200 early
+        ((1_000, 5_015), []),  # took in the next heading
+        ((999, 5_000), ["start"]),  # began before our heading
+        ((1_209, 5_000), ["start"]),
+        ((1_000, 4_799), ["end"]),
+        ((1_000, 5_016), ["end"]),
+    ],
+)
+def test_boundaries_agree_within_the_headings_and_200_of_furniture(
+    found: tuple[int, int], expected: list[str]
+) -> None:
+    span = baseline.Span(1_000, 5_000, found)
+
+    problems = baseline.boundary_problems(HEADINGS, span)
+
+    assert [kind for kind, _ in problems] == expected
+
+
+def test_a_boundary_problem_says_how_far_off_it_is() -> None:
+    problems = dict(baseline.boundary_problems(HEADINGS, baseline.Span(1_000, 5_000, (950, 5_400))))
+
+    assert problems["start"].startswith("starts -50 from ours")
+    assert problems["end"].startswith("ends +400 from ours")
+    assert baseline.offsets(baseline.Span(1_000, 5_000, (950, 5_400))) == "-50 +400"
+
+
+def test_spans_are_made_for_present_heading_labels_that_edgartools_has_text_for() -> None:
+    heading = {key: value for key, value in LABEL.items() if key != "anchors"}
+    items = {
+        "1A": heading,
+        "7": heading,  # edgartools has no text for it
+        "7A": {"status": "pointer"},
+        "8": LABEL,  # body anchors
+    }
+    texts = {"1A": SECTION, "7": None, "7A": "x " * 2_000, "8": SECTION}
+    start = DOCUMENT.index(SECTION)
+
+    def locate(text: str, label: dict[str, Any]) -> tuple[int, int]:
+        return start, start + len(SECTION)
+
+    spans = baseline.document_spans(DOCUMENT, items, texts, locate)
+
+    assert set(spans) == {"1A"}
+    ours = (spans["1A"].start, spans["1A"].end)
+    assert spans["1A"].found == ours == baseline.locate_text(squash(DOCUMENT), SECTION)
 
 
 # --------------------------------------------------------------------------------------
