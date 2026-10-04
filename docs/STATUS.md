@@ -6,7 +6,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 - **Week:** 3 of 19 (TRD section 12), step 1 and its follow-ups done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
 - **Next step:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
-- **Numbers (2026-10-04):** 1,200 tests pass and 161 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
+- **Numbers (2026-10-04):** 1,230 tests pass and 163 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
 
 ## Done
 
@@ -23,7 +23,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **Coverage not measured:** headings alone reach 81.4% of 10-Ks and 91.7% of 10-Qs (`scripts/heading_scan.py`, not a parser; run it with the stack up); the fallback is meant to close the gap. The fixtures give 21 of 24 and 5 of 6 by construction.
 - **Remove the `xfail` mark** in `tests/unit/test_item_parser.py` when `items.py` works. The 40 small-page tests there have never run against an implementation.
 - **edgartools baseline:** 22 disagreements with the labels on 12 of the 30 fixtures, not adjudicated (`make baseline`). Some may be label mistakes.
-- **Held labels, for Savya to check:** MSFT and LIN Item 8 (`held: true`, still in the old body convention); GE FY2018, FY2022 and FY2024 Item 7 end and MS 10-K Item 7 end (section_title, unchanged); MS Q1 2019 I.2 end needs a delta of +466 (skips a sentence and a page header, over the 200 limit), not written. MS Q1 2019 I.2 start is cleared. Check too that Microsoft's Item 1 starts at the page header `Item 1`, 1,800 characters before `ITEM 1. BUSINESS`: that follows spec 4.2, not a reading of mine. Use `scripts/show_boundary.py FIXTURE ITEM`.
+- **Held labels, for Savya to check:** MSFT and LIN Item 8 (`held: true`, still in the old body convention); GE FY2018, FY2022 and FY2024 Item 7 end and MS 10-K Item 7 end (section_title, unchanged); MS Q1 2019 I.2 end needs a delta of +466 (skips a sentence and a page header, over the 200 limit), not written. MS Q1 2019 I.2 start is cleared. MSFT 1, 1A, 7, 7A and 8 now start at their titled headings (running-header rule, spec 4.2); MSFT 8 is rewritten but held, LIN 8 is held and still in the body convention (`anchors: body`). Use `scripts/show_boundary.py FIXTURE ITEM`.
 - **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
 - **`section_kind`** (design note, built in W5): 10-Q codes are `I.2` and `II.1A`, so retrieval filters must use a `section_kind` column, not `item_code`.
 - **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay not labelled.

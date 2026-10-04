@@ -124,7 +124,7 @@ def test_a_heading_label_is_compared_on_length_only() -> None:
 
     assert baseline.compare_item(label, "Risk Factors " + "x " * 480) == []  # no heading anchors
     assert kinds(label, "x " * 100) == ["length"]
-    assert kinds({**label, "held": True}, "x " * 500) == ["start", "end"]  # held: body anchors
+    assert kinds({**label, "anchors": "body"}, "x " * 500) == ["start", "end"]  # body anchors
 
 
 def test_anchors_are_compared_without_punctuation_or_case() -> None:

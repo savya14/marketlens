@@ -71,7 +71,7 @@ def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str
     """
     found = len(text or "")
     status = label["status"]
-    heading_anchors = label.get("via") == "heading" and not label.get("held", False)
+    heading_anchors = label.get("via") == "heading" and label.get("anchors") != "body"
     if status == "present":
         if not text or not text.strip():
             return [

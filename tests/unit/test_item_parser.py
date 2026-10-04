@@ -207,6 +207,7 @@ def test_labelled_items_are_found_and_match(
         for code, label in LABELS[doc_id]["items"].items()
         if label["status"] == "present"
         and label.get("required", True)
+        and not label.get("held", False)
         and (found := problems_with_present_item(sections.get(code), label, visible))
     }
     assert not problems, f"{doc_id}: {problems}"
@@ -442,6 +443,37 @@ def test_a_heading_repeated_as_a_page_header_does_not_split_the_item() -> None:
     _, sections = parse_page(page(html))
 
     assert "MDASECONDPAGE" in sections["7"].text
+    assert begins(sections["7A"], MARKET, "MARKETBODY")
+
+
+def test_a_title_less_page_header_in_front_of_a_heading_belongs_to_the_section_before() -> None:
+    html = annual_report().replace(
+        heading("Item 1A. Risk Factors"), body("PART I Item 1A") + heading("Item 1A. Risk Factors")
+    )
+    html = html.replace(
+        heading("Item 1B. Unresolved Staff Comments"),
+        body("PART I Item 1B, 2, 3, 4") + heading("Item 1B. Unresolved Staff Comments"),
+    )
+
+    _, sections = parse_page(page(html))
+
+    assert begins(sections["1A"], "Item 1A. Risk Factors", "RISKBODY")  # not at the header
+    assert sections["1"].text.rstrip().endswith("PART I Item 1A")
+    assert sections["1A"].text.rstrip().endswith("PART I Item 1B, 2, 3, 4")
+
+
+def test_a_title_less_page_header_inside_a_section_is_not_a_boundary() -> None:
+    html = annual_report().replace(
+        body(prose("MDABODY")),
+        body(prose("MDABODY", 2_000))
+        + body("PART II Item 7")
+        + body(prose("MDASECONDPAGE", 2_000)),
+    )
+
+    _, sections = parse_page(page(html))
+
+    assert "MDASECONDPAGE" in sections["7"].text
+    assert begins(sections["7"], MDA, "MDABODY")
     assert begins(sections["7A"], MARKET, "MARKETBODY")
 
 

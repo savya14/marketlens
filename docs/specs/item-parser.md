@@ -155,11 +155,14 @@ TRD steps 1 to 5 apply. What the fixtures add:
 
 - Skip the contents page (TRD step 3). In every fixture it comes before the body, except in cross-reference layouts, where
   the index is at the end (4.6).
-- Some filings repeat an Item heading as a page header (Welltower's Item 7 title 26 times, Mastercard's 18; Microsoft's page
-  headers read "PART I Item 1A" with no title). Repeats with no other Item heading between them are one run: the section
-  starts at the first and the repeats are not boundaries. A title-less page header counts as the first heading of its Item, so
-  Microsoft's Item 1A starts at the header `Item 1A`, eight characters before `ITEM 1A. RISK FACTORS`, and its Item 1 at the
-  header `Item 1` in front of the forward-looking-statements note.
+- Some filings repeat an Item heading as a page header (Welltower's Item 7 title 26 times, Mastercard's 18). Repeats of a
+  **titled** heading with no other Item heading between them are one run: the section starts at the first and the repeats are not
+  boundaries.
+- **Running headers.** A title-less Item header, such as Microsoft's `PART I Item 1A` or `Item 1B, 2, 3, 4`, is page furniture, not a
+  heading. It never starts or ends a section: boundaries sit at titled headings. A running header in front of the titled
+  heading therefore belongs to the section before it (Microsoft's Item 1A starts at `ITEM 1A. RISK FACTORS`, and the
+  `Item 1A` header 8 characters earlier is the tail of Item 1), and a running header inside a section is not a boundary. A header
+  counts as title-less when nothing follows the Item number but other Item numbers.
 - A body may begin with the heading again (`ITEM 1. BUSINESS Item 1. Business Overview ...`); that is fine.
 
 ### 4.3 Boundaries

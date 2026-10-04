@@ -34,18 +34,21 @@
 #          anchor, so the section runs from this heading to the next heading, page furniture included.
 #          `chars` is the distance between the two boundaries, and with the anchors it picks the one place in the
 #          document the label means (the contents page has the same headings). The parser's char_start and char_end
-#          must equal the boundaries, ignoring whitespace at the edges. Where the page has a title-less page header
-#          in front of a heading ("Item 1A ITEM 1A. RISK FACTORS"), the anchor starts at the header (spec 4.2).
-# start, end, chars (via: section_title, and held labels, the body convention): `start` is the first words of the body
+#          must equal the boundaries, ignoring whitespace at the edges. A title-less running header in front of a
+#          heading ("Item 1A ITEM 1A. RISK FACTORS") is furniture of the section before: the anchor starts at the titled
+#          heading (spec 4.2). A heading anchor always has a title.
+# start, end, chars (via: section_title, and `anchors: body` labels, the body convention): `start` is the first words of the body
 #          (prose where possible), `end` the last words, before page numbers and trailing tables; the section's
 #          text must contain them in its first 2,000 and last 1,500 characters, and `chars` is the length of that
-#          body, which the parser's char_count must be within 0.5x and 2.5x of (0.8x and 1.25x for held ones).
+#          body, which the parser's char_count must be within 0.5x and 2.5x of (0.8x and 1.25x for `anchors: body`).
 # start_delta, end_delta: optional signed integers, default 0, for an anchor that cannot sit exactly on its boundary:
 #          boundary = anchor position + delta (a body-convention end anchor counts at its end). For exceptions
 #          only: none are written today. A delta that skips more than 200 characters, or text that is not page
 #          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end needs +466 and is held.
-# held     true: a heading label that has not been rewritten to the heading convention yet, because it is being
-#          checked (MSFT and LIN Item 8). It is in the body convention until then. Every such label has a note.
+# anchors  body: a `via: heading` label still in the body convention because it has not been rewritten yet (LIN Item 8).
+# held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it. It
+#          says nothing about the convention (MSFT Item 8 is held and in the heading convention). Every such label has
+#          a note.
 #
 # Everything is in one text space: `visible_text` in src/marketlens/ingestion/parsers/text.py. Anchors are
 # compared after dropping everything except letters and digits and ignoring case (`squash` in the same
@@ -236,39 +239,39 @@ documents:
         status: present
         via: heading
         title: BUSINESS
-        chars: 55977
-        start: Item 1
-        end: Item 1A ITEM 1A. RISK FACTORS
+        chars: 54207
+        start: ITEM 1. BUSINESS
+        end: ITEM 1A. RISK FACTORS
       1A:
         status: present
         via: heading
         title: RISK FACTORS
-        chars: 59520
-        start: Item 1A ITEM 1A. RISK FACTORS
-        end: Item 1B, 2, 3, 4 ITEM 1B. UNRESOLVED STAFF COMMENTS
+        chars: 59529
+        start: ITEM 1A. RISK FACTORS
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS
       '7':
         status: present
         via: heading
         title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
-        chars: 62379
-        start: Item 7 ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
-        end: Item 7A ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 62380
+        start: ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
       7A:
         status: present
         via: heading
         title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
-        chars: 1921
-        start: Item 7A ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
-        end: Item 8 ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 1920
+        start: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        end: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
       '8':
         status: present
         via: heading
         title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
-        chars: 115351
-        start: INCOME STATEMENTS (In millions, except per share amounts)
-        end: regulations and case law, impacted management’s judgments.
+        chars: 115404
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
         held: true
-        note: 'Held: under review, so it is still in the older body convention (start anchor is the first words of the body, end anchor the last words). Rewrite it to the heading convention once checked.'
+        note: 'Held for review. Written under the running-header rule (spec 4.2): the start is the titled heading, not the title-less page header Item 8 in front of it. The earlier body anchors are replaced.'
   rtx-10k-2020-02-06:
     form: 10-K
     items:
@@ -392,8 +395,9 @@ documents:
         chars: 213551
         start: INDEX TO CONSOLIDATED FINANCIAL STATEMENTS Page Management’s
         end: equal the earnings per share amount calculated for the year.
+        anchors: body
         held: true
-        note: 'Held: under review, so it is still in the older body convention (start anchor is the first words of the body, end anchor the last words). Rewrite it to the heading convention once checked.'
+        note: 'Held for review and still in the body convention (`anchors: body`): the start anchor is the first words of the body and the end anchor the last words. Rewrite it to the heading convention once checked.'
   cop-10k-2021-02-16:
     form: 10-K
     items:

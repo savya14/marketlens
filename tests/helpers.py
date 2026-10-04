@@ -95,11 +95,11 @@ class ItemLabels:
         """The status the parser must give this Item, or None when the labels do not assert one.
 
         `present` must be found unless `required: false`; the other statuses name themselves.
-        Anything else (`not_labelled`, an unrequired `present`) is not asserted.
+        Anything else (`not_labelled`, an unrequired `present`, a `held` label) is not asserted.
         """
         label = self.documents[doc_id]["items"][code]
         match label["status"]:
-            case "present" if label.get("required", True):
+            case "present" if label.get("required", True) and not label.get("held", False):
                 return "found"
             case "pointer" | "by_reference" | "combined" as status:
                 return status
@@ -138,11 +138,11 @@ def uses_heading_anchors(label: dict[str, Any]) -> bool:
     """Whether a label is in the heading convention (docs/specs/item-parser.md, section 4.3).
 
     The start anchor is this Item's heading and the end anchor is the next Item's heading; each
-    boundary is the start of its anchor. `held` labels are still in the older body convention
-    until they have been checked: the start anchor is the first words of the body and the end
-    anchor the last words. Labels found by `section_title` use the body convention too.
+    boundary is the start of its anchor. A label marked `anchors: body` is still in the older body
+    convention: the start anchor is the first words of the body and the end anchor the last words.
+    Labels found by `section_title` use the body convention too.
     """
-    return label.get("via") == "heading" and not label.get("held", False)
+    return label.get("via") == "heading" and label.get("anchors") != "body"
 
 
 @dataclass(frozen=True)

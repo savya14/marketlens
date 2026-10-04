@@ -106,10 +106,10 @@ def test_a_body_label_delta_moves_the_end_past_page_furniture() -> None:
     assert locate_label(text, body) == (9, text.index("THE END.") + len("THE END.") + 9)
 
 
-def test_a_held_heading_label_is_still_a_body_label() -> None:
-    held = {"via": "heading", "held": True, "start": "BODY", "end": "THE END.", "chars": 20}
+def test_a_heading_label_marked_anchors_body_is_still_a_body_label() -> None:
+    body = {"via": "heading", "anchors": "body", "start": "BODY", "end": "THE END.", "chars": 20}
 
-    assert not uses_heading_anchors(held)
+    assert not uses_heading_anchors(body)
     assert uses_heading_anchors({"via": "heading"})
     assert not uses_heading_anchors({"via": "section_title"})
 

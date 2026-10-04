@@ -13,10 +13,10 @@ the same space as `Section.char_start` and `Section.char_end`. Offsets are print
 separators so they can be pasted into a slice. Only Items labelled `present` have a boundary.
 
 For a `via: heading` label the start boundary is the start of this Item's heading and the end
-boundary is the start of the next Item's heading (spec 4.3). For a `via: section_title` or `held`
-label the start boundary is the start of the body's first words and the end boundary is the end of
-its last words. When a label has a `start_delta` or `end_delta`, the anchor's own offset and the
-delta are printed too.
+boundary is the start of the next Item's heading (spec 4.3). For a `via: section_title` or
+`anchors: body` label the start boundary is the start of the body's first words and the end
+boundary is the end of its last words. When a label has a `start_delta` or `end_delta`, the
+anchor's own offset and the delta are printed too.
 """
 
 import argparse

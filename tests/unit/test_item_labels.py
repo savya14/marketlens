@@ -59,9 +59,10 @@ NOT_REQUIRED = {
     ("jpm-10k-2020-02-25", "8"),
     ("nvda-10k-2025-02-26", "8"),
 }
-# Heading labels still in the older body convention until they have been checked (see the header of
-# expected_items.yaml).
+# Labels the parser tests do not assert while Savya checks them, and the one of them still in the
+# older body convention (see the header of expected_items.yaml).
 HELD = {("msft-10k-2019-08-01", "8"), ("lin-10k-2020-03-02", "8")}
+BODY_ANCHORS = {("lin-10k-2020-03-02", "8")}
 POINTER = {
     ("pm-10k-2019-02-07", "7A"),
     ("brk-b-10k-2019-02-25", "7A"),
@@ -128,12 +129,15 @@ def test_each_label_has_the_fields_its_status_needs(
             "start_delta",
             "end_delta",
             "held",
+            "anchors",
         }.isdisjoint(label)
     for delta in ("start_delta", "end_delta"):
         assert type(label.get(delta, 0)) is int, delta
     if label.get("held"):
         assert label["status"] == "present" and label["via"] == "heading"
         assert label["note"].strip()
+    if "anchors" in label:
+        assert label["anchors"] == "body" and label["via"] == "heading"
     if label["status"] == "combined":
         assert label["combined_into"] in ITEM_CODES[form]
         assert ITEM_CODES[form].index(label["combined_into"]) < ITEM_CODES[form].index(code)
@@ -214,10 +218,30 @@ def test_a_nonzero_delta_skips_only_a_little_text(
     assert not too_long, f"{doc_id}: {too_long}"
 
 
-def test_only_the_known_labels_are_held() -> None:
-    found = {(doc_id, code) for doc_id, code, label in labelled_items() if label.get("held")}
+def test_only_the_known_labels_are_held_or_in_the_body_convention() -> None:
+    held = {(doc_id, code) for doc_id, code, label in labelled_items() if label.get("held")}
+    body = {(doc_id, code) for doc_id, code, label in labelled_items() if "anchors" in label}
 
-    assert found == HELD
+    assert held == HELD
+    assert body == BODY_ANCHORS
+
+
+@pytest.mark.parametrize("doc_id", sorted(LABELS))
+def test_heading_anchors_are_titled_headings_not_running_headers(
+    doc_id: str, filing_documents: FilingDocuments
+) -> None:
+    """A title-less running header ("Item 1A", "Item 1B, 2, 3, 4") is never an anchor (4.2)."""
+    problems = []
+    for code, label in LABELS[doc_id]["items"].items():
+        if label["status"] != "present" or not uses_heading_anchors(label):
+            continue
+        for side in ("start", "end"):
+            anchor = label[side]
+            heading = ITEM_HEADING.match(anchor)
+            rest = anchor[heading.end() :] if heading else anchor
+            if sum(ch.isalpha() for ch in rest) < 3:
+                problems.append(f"{code}: the {side} anchor {anchor!r} has no title")
+    assert not problems, f"{doc_id}: {problems}"
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))
@@ -338,11 +362,13 @@ def test_the_status_the_parser_must_give_follows_the_label() -> None:
 def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
     asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
 
-    assert asserted.count("found") == 93
+    assert (
+        asserted.count("found") == 91
+    )  # 93 present and required, less the 2 held (MSFT, LIN Item 8)
     assert asserted.count("pointer") == 7
     assert asserted.count("by_reference") == 9
     assert asserted.count("combined") == 0
-    assert asserted.count(None) == 23  # 20 not_labelled and the 3 present Items not required
+    assert asserted.count(None) == 25  # 20 not_labelled, 3 present not required, 2 held
 
 
 def test_part_ii_item_1a_has_no_title_fallback() -> None:
