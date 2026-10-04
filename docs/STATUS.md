@@ -15,6 +15,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **Item parser** (Claude implements it, Savya's decision 2026-10-05, overriding the earlier "Savya writes items.py" rule; CLAUDE.md says so):
   - **Stage 1, done** (2026-10-05): Items found by their "Item N" headings (spec 3, 4.1 to 4.5, 4.7). Headings are blocks that begin with "Item N" (`visible_text_and_blocks`). 21 fixtures pass both fixture tests (BAC except its Item 7 title); all 33 are well formed and parse in 1.1 s or less (10 s for all). Run the parser tests with `--runxfail` to see every real result.
   - **BAC FY2020 Item 7's title** (Savya, 2026-10-05): `Section.title` is the heading as printed, company name included; the label says so and passes. Chunk headers, filters and the UI take the Item's name from `item_code` (the W5 `section_kind` mapping), never from the title (spec 2).
+  - **Coverage after stage 1** (`scripts/item_coverage.py`, 2026-10-05, all downloaded filings): 10-K 304 of 392 covered (77.6%; 78.4% without the 4 by-reference filings), Item 1A found 92.1%, Item 7 77.6%; 10-Q I.2 967 of 1,149 (84.2%). The heading scan reached 81.4% and 91.7%: the parser misses some filings the scan covers. Misses: 10-K GE, INTC, MS 8 each and MCD 7 (no headings; title fallback), ETN 8, JPM 8, DE 7 and CVX 4 `pointer` plus CVX 4 and SO 7 `not_found` (pointer layout; title fallback), NEM 8 and COST 7 Item 7 (parser misses: NEM's heading block carries "(dollars in millions ...)" and fails the 150-character title rule), RTX 2 and VZ 2 `by_reference`; 10-Q GE, INTC, JPM, MS 23 each and SO 3 (title fallback), BAC 23 (no body Item 2 heading), LIN 23, NFLX 23, NEM 16, PLTR 2 (parser misses: the contents page ends in Part II and the body has no PART I heading, so its Item 2 is read as Part II). Outliers: sections over 40% of their document, 10-K 144 (Item 8 134, 1A 7, 1 2, 7 1), 10-Q 419 (I.2 298, II.1A 121), mostly normal for those Items; Item order broken in 1 filing (COP 10-Q 2021-05-06).
   - **Stage 2, next:** the section-title fallback (4.6) for the 13 fixtures marked `NEEDS_TITLE_FALLBACK`; their xfail marks are strict, so they fail once stage 2 makes them pass.
 
 ## Done
@@ -59,8 +60,10 @@ Where we are now. Read this first in every session; update it at the end of ever
 Week 3, Item parser stage 2: the section-title fallback (spec 4.6). Read CLAUDE.md and
 docs/STATUS.md first. Stage 1 (Item headings) is done; the 13 fixtures in NEEDS_TITLE_FALLBACK in
 tests/unit/test_item_parser.py need 10-K 1A and 7 and 10-Q I.2 found by their titles, ending at
-the headings the spec 4.6 table names. Apply my decisions on BAC Item 7's title and ETN Item 7's
-end first if I have given them. Plan first: the functions, their order, which tests should pass.
+the headings the spec 4.6 table names, and the stage-1 parser misses in STATUS (10-Q Part
+tracking, NEM's long heading block) need fixing. Claude's stage-2 plan is in the conversation of
+2026-10-05; if I have approved it, implement it. Plan first: the functions, their order, which
+tests should pass, and the coverage expected from scripts/item_coverage.py.
 Small typed functions, docstrings naming the spec section. Run tests with --runxfail. Use the Edit
 tool for file changes. Commit locally; I push.
 ```
