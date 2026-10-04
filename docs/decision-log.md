@@ -322,3 +322,4 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 ## W3: ETN Item 7's end, BAC Item 7's title, the coverage metric (2026-10-05)
 
 - Decided (Savya): ETN FY2025 Item 7 ends before FORWARD-LOOKING STATEMENTS. That section's first sentence, "This Annual Report on Form 10-K contains forward-looking statements", makes it a disclaimer for the whole 10-K, not part of the MD&A. The label is no longer held, so no label is held. Its Item 7 is now asserted and needs the title fallback, so ETN joins the stage-2 fixtures (13).
+- Decided (Savya): `Section.title` is the heading as printed. BAC FY2020 Item 7's label title now includes "Bank of America Corporation and Subsidiaries", which is what its heading block says, and its expected failure is gone. The spec (section 2) adds that chunk headers, retrieval filters and the UI take the Item's name from `item_code` through the planned `section_kind` mapping, never from the title.

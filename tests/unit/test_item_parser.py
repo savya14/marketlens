@@ -58,9 +58,6 @@ NEEDS_TITLE_FALLBACK = {
         "so-10k-2023-02-16",
     )
 }
-# Bank of America's Item 7 heading block reads "Item 7. Bank of America Corporation and
-# Subsidiaries"; the MD&A title is the next block. The section is right, the title is not.
-WAITING_FOR_SAVYA = {"bac-10k-2021-02-24": "Item 7 title: the company name; waiting for Savya"}
 
 
 def fixture_ids(expected_failures: dict[str, str]) -> list[Any]:
@@ -213,7 +210,7 @@ def boundary_problems(section: Section, located: tuple[int, int] | None, visible
 # --------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("doc_id", fixture_ids(NEEDS_TITLE_FALLBACK | WAITING_FOR_SAVYA))
+@pytest.mark.parametrize("doc_id", fixture_ids(NEEDS_TITLE_FALLBACK))
 def test_labelled_items_are_found_and_match(
     doc_id: str, parsed: Parsed, filing_documents: FilingDocuments
 ) -> None:

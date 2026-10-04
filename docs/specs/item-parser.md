@@ -40,7 +40,7 @@ def parse_items(document: bytes, form_type: str) -> ParseResult: ...
 @dataclass(frozen=True)
 class Section:
     item_code: str                 # section 1
-    title: str                     # heading text without "Item N.", e.g. "Risk Factors"
+    title: str                     # heading text as printed, without "Item N.", e.g. "Risk Factors" (see below)
     text: str                      # == visible_text(document)[char_start:char_end]
     char_start: int                # 0-based index into visible_text(document)
     char_end: int                  # exclusive
@@ -77,6 +77,11 @@ class ParseResult:
 `ItemResult`, `ParseWarning` and `ParseResult` refuse a malformed value with `ValueError` when they are built (a section on a
 non-found Item, a found section with confidence under 0.5, `items` that are not one per code in order). That is a bug in the
 parser, not a layout it cannot read. Ordering and overlap are not checked there; the tests check them.
+
+`Section.title` is the heading as printed, whatever it says: Bank of America's Item 7 title begins with "Bank of America
+Corporation and Subsidiaries", Palantir's 7A reverses the SEC's words. It is a record of the document, not a name. **Chunk
+headers, retrieval filters and the UI take the Item's name from `item_code`** (through the `section_kind` mapping planned for
+W5, TRD section 3: `1A` and `II.1A` are both "Risk Factors"), **never from `Section.title`**.
 
 The status of an Item says what the parser concluded:
 

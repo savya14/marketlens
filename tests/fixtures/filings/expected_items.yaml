@@ -464,9 +464,10 @@ documents:
       '7':
         status: present
         via: heading
-        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        title: Bank of America Corporation and Subsidiaries Management's Discussion and Analysis of Financial Condition and Results of Operations
         chars: 352845
         start: Item 7. Bank of America Corporation and Subsidiaries Management's Discussion and Analysis of Financial Condition and Results of Operations
+        note: 'The title is the heading as printed, company name included (Savya, 2026-10-05): the heading block reads "Item 7. Bank of America Corporation and Subsidiaries" and the MD&A title is the next block. Consumers take the Item name from item_code, never from the title (spec 2).'
         end: Item 7A. Quantitative and Qualitative Disclosures about Market Risk
       7A:
         status: pointer
