@@ -318,3 +318,7 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Found on the fixtures and fixed, each with a test: a bare "Item 1" alone in its block is a page header even when a heading follows (MSFT); a block that follows a comma, has a comma after the number, or has a title over 150 characters is a sentence (JPM 10-Q, PM, MA's "Special | Items 2,3" cells); a title cut on "and" goes on in the next block (LLY); a repeat must start with the first heading's title, so Conoco's sentence "Items 1 and 2—Business and Properties, contain ..." is not merged with the heading after it, while Mastercard's "... - NOTES TO ..." headers are.
 - Added: floors for 7A (500) and 8 (2,000), beyond the spec's suggestion, so a contents entry never passes as a section.
 - Result: 21 fixtures pass both fixture tests (BAC except its Item 7 title, held for Savya), 12 wait for stage 2 as strict expected failures, every fixture is well formed and parses in at most 1.1 s. Two small-page tests passed shortened headings to `begins()`; corrected to the headings the pages print.
+
+## W3: ETN Item 7's end, BAC Item 7's title, the coverage metric (2026-10-05)
+
+- Decided (Savya): ETN FY2025 Item 7 ends before FORWARD-LOOKING STATEMENTS. That section's first sentence, "This Annual Report on Form 10-K contains forward-looking statements", makes it a disclaimer for the whole 10-K, not part of the MD&A. The label is no longer held, so no label is held. Its Item 7 is now asserted and needs the title fallback, so ETN joins the stage-2 fixtures (13).

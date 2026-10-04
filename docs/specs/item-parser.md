@@ -252,7 +252,7 @@ included (4.3). The labelled fixtures show where that is:
 | JPMorgan Q3 2019 (`required: false`) | I.2 | `INTRODUCTION` | `Consolidated statements of income` |
 | Chevron FY2025 | 7 | `Management’s Discussion and Analysis of Financial Condition and Results of Operations` (page 35; repeated as a page header) | `Management’s Responsibility for Financial Statements` (Chevron's Financial Table of Contents: MD&A pages 35-60, Reports of Management page 61) |
 | Chevron FY2025 (`required: false`) | 8 | `Management’s Responsibility for Financial Statements` | `PART IV` |
-| Eaton FY2025 (held) | 7 | `MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS` (page 78, after the statements) | `FORWARD-LOOKING STATEMENTS` (page 96). Eaton gives no MD&A pages; the end waits for Savya |
+| Eaton FY2025 | 7 | `MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS` (page 78, after the statements) | `FORWARD-LOOKING STATEMENTS` (page 96). Eaton gives no MD&A pages; that section's first sentence ("This Annual Report on Form 10-K contains ...") makes it a disclaimer for the whole 10-K (Savya) |
 | Eaton FY2025 (`required: false`) | 8 | `REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM` (Item 15) | the MD&A title |
 | Deere FY2025 | 7 | `MANAGEMENT’S DISCUSSION AND ANALYSIS` (after Item 16) | `DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME` (Deere's FY2019 pointer: MD&A pages 22-32, and page 33 opens with this heading) |
 | Deere FY2025 (`required: false`) | 8 | `DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME` | `Index to Exhibits` |
@@ -340,7 +340,7 @@ For a `present` Item: the offsets obey section 3 (checked against `visible_text`
   in exactly one place. For `via: heading` each anchor must match the Item heading pattern at its offset (the start anchor is this
   Item's number, the end anchor another's); for `via: section_title` the start anchor must be the title and the end anchor must
   contain the heading the table in 4.6 names.
-- **`held` labels** (none today; MSFT Item 8 and LIN Item 8 were checked on 2026-10-05) are not asserted by the parser tests
+- **`held` labels** (none today; MSFT Item 8, LIN Item 8 and ETN Item 7 were cleared on 2026-10-05) are not asserted by the parser tests
   while they are being checked.
 
 The older body convention (anchors that were the first and last words of a body, checked loosely) is gone: LIN Item 8, the

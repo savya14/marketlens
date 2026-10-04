@@ -74,7 +74,7 @@ NOT_REQUIRED = {
 }
 # Labels the parser tests do not assert while Savya checks them (see the header of
 # expected_items.yaml).
-HELD = {("etn-10k-2026-02-26", "7")}  # Eaton gives no MD&A pages: its end waits for Savya
+HELD: set[tuple[str, str]] = set()  # ETN 7, the last, was decided on 2026-10-05
 
 # docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
 # A label's end anchor must contain it.
