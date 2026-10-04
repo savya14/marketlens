@@ -162,7 +162,13 @@ TRD steps 1 to 5 apply. What the fixtures add:
   the index is at the end (4.6).
 - Some filings repeat an Item heading as a page header (Welltower's Item 7 title 26 times, Mastercard's 18). Repeats of a
   **titled** heading with no other Item heading between them are one run: the section starts at the first and the repeats are not
-  boundaries.
+  boundaries. A repeat names the same Item with a title that begins with the first one's (Mastercard's header adds "- NOTES TO
+  CONSOLIDATED FINANCIAL STATEMENTS"); a block with a different title is not a repeat (Conoco's sentence "Items 1 and 2—Business
+  and Properties, contain ..." before its heading).
+- A block that begins with an Item number can still be a sentence, not a heading: it continues a sentence from the block before
+  (it follows a comma), a comma follows the number ("Item 8, Note 2"), its title is lower case with no separator, or its title
+  runs past 150 characters (the longest real one in the fixtures is 86). A title that ends on "and", "of" and the like goes on
+  in the next block (Lilly).
 - **Running headers.** A title-less Item header, such as Microsoft's `PART I Item 1A` or `Item 1B, 2, 3, 4`, is page furniture, not a
   heading. It never starts or ends a section: boundaries sit at titled headings. A running header in front of the titled
   heading therefore belongs to the section before it (Microsoft's Item 1A starts at `ITEM 1A. RISK FACTORS`, and the
@@ -273,7 +279,8 @@ There is no fallback for Items `1`, `7A` and `8`, nor for 10-Q `II.1A`. A missin
 that fails validation is not returned: the Item is `not_found` and a warning (`too_short` or `out_of_order`) carries its offsets
 and the score it got. Suggested numbers: 0.9 for a validated `heading` section, 0.7 for a validated `section_title` one. Suggested validation (TRD step 5): Items appear in order within the
 chosen run; 10-K Items `1` and `1A` at least 2,000 characters, `7` at least 3,000, `7A` and `8` not a pointer; 10-Q `I.2` at
-least 3,000 and `II.1A` at least 50. Measured on the labels, the smallest present bodies are: 10-K `1` 18,890, `1A` 17,624, `7`
+least 3,000 and `II.1A` at least 50. Built (stage 1): those floors, plus `7A` at least 500 and `8` at least 2,000 so that a
+contents entry never passes as a section. Measured on the labels, the smallest present bodies are: 10-K `1` 18,890, `1A` 17,624, `7`
 37,693, `7A` 1,556; 10-Q `I.2` 15,724, `II.1A` 209 (a short "no material changes" statement is a real Item 1A).
 
 `ParseResult.status` is derived from the Items' statuses (a property of `ParseResult`, tested in `test_parser_models.py`): `ok` if

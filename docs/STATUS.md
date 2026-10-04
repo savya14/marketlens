@@ -11,8 +11,11 @@ Where we are now. Read this first in every session; update it at the end of ever
   3. **Pointer-layout fixtures (CVX, ETN, DE): done** (2026-10-05). Chevron, Eaton and Deere FY2025 10-Ks, 0.67 MB compressed (33 fixtures, 7.71 MB). `heading_scan` shows the same shape in every year of all three, so no older year was added. Item 7 ends from the filer's own evidence: Chevron's Financial Table of Contents (MD&A pages 35-60), Deere's FY2019 pointer (pages 22-32, then the statements of consolidated income). 7A targets are inside Item 7. Test counts are derived from the manifest and labels.
   4. **LIN Item 8: done** (2026-10-05), Item 8 heading to Item 9 heading; MSFT 8 and LIN 8 checked by Savya and cleared.
   5. **Goal:** zero held labels and zero `anchors: body`. Now: 0 `anchors: body`; 1 held, ETN FY2025 Item 7 (Eaton gives no MD&A pages; its end, `FORWARD-LOOKING STATEMENTS`, waits for Savya).
-- **Numbers (2026-10-05, after pending step 3):** `make test` with Docker up: 1,309 passed (997 unit, 312 integration) and 175 expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.73%; lint clean, with mypy strict on `src/` and non-strict on `tests/` and `scripts/`. ADRs 001, 002, 008 and 013 are written.
-- **Then:** Claude implements `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md` (Savya's decision, 2026-10-05, overriding the earlier "Savya writes items.py" rule; CLAUDE.md says so). Stage 1: plain Item headings (spec 3, 4.1 to 4.5, 4.7). Stage 2: the section-title fallback (4.6).
+- **Numbers (2026-10-05, after parser stage 1):** `make test` with Docker up: 1,504 passed and 29 strict expected failures (the stage-2 cases in `test_item_parser.py`, plus BAC Item 7's title); coverage 99.78%, `items.py` 100%; lint clean, with mypy strict on `src/` and non-strict on `tests/` and `scripts/`. ADRs 001, 002, 008 and 013 are written.
+- **Item parser** (Claude implements it, Savya's decision 2026-10-05, overriding the earlier "Savya writes items.py" rule; CLAUDE.md says so):
+  - **Stage 1, done** (2026-10-05): Items found by their "Item N" headings (spec 3, 4.1 to 4.5, 4.7). Headings are blocks that begin with "Item N" (`visible_text_and_blocks`). 21 fixtures pass both fixture tests (BAC except its Item 7 title); all 33 are well formed and parse in 1.1 s or less (10 s for all). Run the parser tests with `--runxfail` to see every real result.
+  - **Waiting for Savya:** BAC FY2020 Item 7's title. Its heading block is "Item 7. Bank of America Corporation and Subsidiaries" and the MD&A title is the next block, so the parser's title is the company name; the section itself is right. Either the label's title becomes the heading as printed (company name and MD&A title), or the parser joins the next block. Also still waiting: ETN FY2025 Item 7's end.
+  - **Stage 2, next:** the section-title fallback (4.6) for the 12 fixtures marked `NEEDS_TITLE_FALLBACK`; their xfail marks are strict, so they fail once stage 2 makes them pass.
 
 ## Done
 
@@ -27,7 +30,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **8-K use in v1** is an open PRD question. 5,130 8-Ks are discovered but not downloaded; `--forms` enables them.
 - **Fiscal year and period** are NULL until W3b reads the cover-page XBRL tags. Add a CHECK on `fiscal_period` once real values are known.
 - **Coverage not measured:** headings alone reach 81.4% of 10-Ks and 91.7% of 10-Qs (`scripts/heading_scan.py`, not a parser; run it with the stack up); the fallback is meant to close the gap. The 73 10-K misses: no headings or an index 31 (GE, INTC, MS 8 each, MCD 7), a pointer Item 7 38 (JPM 8, SO 7, CVX 8, ETN 8, DE 7), by reference 4 (RTX 2, VZ 2); a perfect fallback tops out at 99.0%. CVX, ETN and DE have one fixture each since 2026-10-05. The fixtures give 24 of 27 10-Ks and 5 of 6 10-Qs by construction.
-- **Remove the `xfail` mark** in `tests/unit/test_item_parser.py` when `items.py` works. The 40 small-page tests there have never run against an implementation.
+- **Strict xfail marks** in `tests/unit/test_item_parser.py`: 12 fixtures for stage 2, BAC's title, the coverage test and two small-page title tests. Remove each when it passes (strict marks fail loudly then). Two small-page tests had shortened headings and were corrected; the rest ran unchanged.
 - **edgartools baseline:** 15 boundary disagreements on 12 labels (`make baseline`, 2026-10-05, page furniture allowed on both sides of our start), all layouts edgartools reads differently; listed in spec section 6. No label changed for them.
 - **Held labels: ETN FY2025 Item 7** (2026-10-05). Eaton's pointer gives no MD&A pages and its MD&A is the last part of the document: the label ends at `FORWARD-LOOKING STATEMENTS` (page 96, about the whole report); the alternative, the end of the document, needs a convention for a section with no next heading. Savya checked MSFT Item 8 and LIN Item 8: both start at the titled ITEM 8 heading, with the furniture before it staying with the previous section, and end at the ITEM 9 heading. No label is in the body convention. GE FY2022 Item 7 is cleared: it ends at `OTHER FINANCIAL DATA`, outside Item 7 by GE's own index (2026-10-05). MS Q1 2019 I.2 start is cleared and its end is now the next heading (no delta). MSFT 1, 1A, 7 and 7A start at their titled headings (spec 4.2). Every other `section_title` label has heading anchors and exact tests. Use `scripts/show_boundary.py FIXTURE ITEM`.
 - **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16, and the pointer-layout labels cvx-10k-2026-02-24, etn-10k-2026-02-26, de-10k-2025-12-18 (Items 7 and 8; Deere's Item 7 now takes in SUPPLEMENTAL CONSOLIDATING DATA, which FY2019 placed after the notes).
@@ -53,23 +56,11 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Next prompt
 
 ```
-Week 3, before items.py: the one held label. Read CLAUDE.md and docs/STATUS.md first. ETN FY2025
-Item 7 is held: Eaton gives no MD&A pages and its MD&A is the last part of the document. I have
-decided its end (see my message). Apply that decision, with spec, label header and tests as
-needed, plan first and wait for my approval. Change no other label. Use the Edit tool for file
-changes. Commit locally; ask before pushing.
-```
-
-When `items.py` is written:
-
-```
-Week 3, step 2: review my Item parser. I wrote src/marketlens/ingestion/parsers/items.py against
-docs/specs/item-parser.md; the tests are tests/unit/test_item_parser.py and test_item_labels.py.
-The result is ParseResult(form_type, items, warnings, parser_version): one ItemResult per code with
-a status, structured ParseWarnings, status derived. A heading section starts at its own heading.
-Read CLAUDE.md and docs/STATUS.md first. Do not rewrite or fix the parser. Run the tests and tell me
-which fail and why, review the code for bugs and edge cases, say where it departs from the spec,
-and suggest tests I am missing. Then measure strict coverage over all downloaded 10-Ks and 10-Qs in
-data/raw with a throwaway script (not committed): overall and per company, for both forms, with the
-by-reference filings listed separately. Plan first.
+Week 3, Item parser stage 2: the section-title fallback (spec 4.6). Read CLAUDE.md and
+docs/STATUS.md first. Stage 1 (Item headings) is done; the 12 fixtures in NEEDS_TITLE_FALLBACK in
+tests/unit/test_item_parser.py need 10-K 1A and 7 and 10-Q I.2 found by their titles, ending at
+the headings the spec 4.6 table names. Apply my decisions on BAC Item 7's title and ETN Item 7's
+end first if I have given them. Plan first: the functions, their order, which tests should pass.
+Small typed functions, docstrings naming the spec section. Run tests with --runxfail. Use the Edit
+tool for file changes. Commit locally; I push.
 ```
