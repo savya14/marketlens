@@ -4,45 +4,51 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-- **Week:** 2 finished and merged (PR #2); 3 not started (TRD section 12). **Branch:** `week-3-parser`, from the merged `main` (checked 2026-10-03).
-- **Next step:** the Item parser spec and failing tests (`ingestion/parsers/` is empty; `items.py` is written by Savya).
-- **Numbers:** 739 tests pass, coverage 99.7%, lint and mypy clean. ADRs 001, 002 and 008 are written; 013 (Item parser) is due in Week 3.
+- **Week:** 3 of 19 (TRD section 12), step 1 done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
+- **Next step:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
+- **Numbers (2026-10-04):** 1,004 tests pass and 160 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
 
 ## Done
 
 - **W1 (merged, PR #1):** uv, ruff, mypy and pre-commit scaffold; Docker and Compose with Postgres 16 (pgvector 0.8.6, TimescaleDB 2.30.2) and Redis; Settings and logging; Alembic; `companies` table; 50-company `universe.yaml`; CI.
 - **W2 (merged, PR #2):** EDGAR client with a shared Redis token bucket and disk cache; company sync (50 companies, XOM replaced by MPC); `filings` table (migrations 0002, 0003); discover found 6,676 filings; download fetched 1,541 10-K and 10-Q documents (5.99 GB) with 0 failures and idempotent re-runs; Celery `io` worker and opt-in beat (profile `scheduler`); 30 compressed parser fixtures (7.04 MB, in git); ADR-008.
+- **W3 step 1 (Item parser spec):** `docs/specs/item-parser.md`; `parsers/models.py`, `parsers/text.py` (tested) and a stub `parsers/items.py`; 132 expected Item labels (94 present, 9 pointer, 9 by reference, 20 unresolved); `test_item_labels.py` (205 passing); `test_item_parser.py` (160 expected failures); `tests/helpers.py`; ADR-013; `make baseline` (edgartools, group `baseline`); the plan is now 19 weeks with W3b.
 
 ## Open decisions and known issues
 
+- **By-reference filings (RTX, VZ) have no MD&A** until Exhibit 13 (or the annual report) is fetched. They count as coverage misses.
 - **8-K use in v1** is an open PRD question. 5,130 8-Ks are discovered but not downloaded; `--forms` enables them.
-- **Fiscal year and period** are NULL until the W3 parse step reads the cover-page XBRL tags. Add a CHECK on `fiscal_period` once real values are known.
+- **Fiscal year and period** are NULL until W3b reads the cover-page XBRL tags. Add a CHECK on `fiscal_period` once real values are known.
+- **Coverage not measured:** headings alone reach about 81% of 10-Ks and 92% of 10-Qs (my line scanner, not a parser); the fallback is meant to close the gap. The fixtures give 21 of 24 and 5 of 6 by construction.
+- **Remove the `xfail` mark** in `tests/unit/test_item_parser.py` when `items.py` works. The 40 small-page tests there have never run against an implementation.
+- **edgartools baseline:** 22 disagreements with the labels on 12 of the 30 fixtures, not adjudicated (`make baseline`). Some may be label mistakes.
+- **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
+- **`section_kind`** (design note, built in W5): 10-Q codes are `I.2` and `II.1A`, so retrieval filters must use a `section_kind` column, not `item_code`.
+- **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay unresolved.
 - **Rate limit** is not proven across OS processes, and no real 403 or 429 has been seen; those rules are a guess.
-- **CI time** is 2m44s to 3m05s per run; the suite takes about 90 s locally.
+- **CI time** is 2m44s to 3m05s per run, plus about 10 s for the label tests.
 - **Production volume:** Compose bind-mounts `./data/raw`; the production VM needs its own override (Linux user ids).
 - **Beat gap:** with `acks_late`, a crashed worker's task is skipped until the next schedule because its lock is still held.
-- **Not handled:** co-registrant filings, predecessor CIKs, 10-K/A amendments. No `job_runs` yet: failures are in `filings.error`.
+- **Not handled:** co-registrant filings, predecessor CIKs, 10-K/A amendments. No `job_runs` yet (W3b): failures are in `filings.error`.
 - **redis is pinned** below 6.5 for kombu; lift when kombu supports redis 8.
-- **Housekeeping:** the W1 and W2 boxes in TRD section 12 are not ticked.
 
-## Week 3 hard cases (fixtures in `tests/fixtures/filings/`)
+## Week 3 hard cases (labels in `expected_items.yaml`, table in the spec)
 
-- **MS:** no Item headings in any year (3 mentions, no Item 1A). Hardest case for a heading-based parser.
-- **INTC, GE, MCD:** cross-reference layout (MCD switched between FY2018 and FY2019).
-- **VZ and RTX FY2018:** the smallest 10-Ks (0.64 and 0.57 MB), by reference to an annual report; RTX cites Exhibit 13.
-- **SO:** one filing for several registrants.
-- **MA:** names Items about 200 times inside its text.
-- **BRK-B:** two eras of layout. **PM:** the "wrap" 10-K with an Item index and by-reference phrases.
-- **JPM, BAC, WELL:** over 15 MB each. Target: Items 1A and 7 found in 95% of 10-Ks. Expected labels per fixture are not written yet.
+- **VZ, RTX FY2018 and FY2019:** Items 7, 7A, 8 are by reference: expected misses.
+- **MS:** no Item headings at all. **INTC, GE (3 years), MCD:** Items only in an index at the end. All found by title.
+- **SO:** several registrants; Item 7 heading, then Item 7A heading, then the MD&A. **JPM:** Items 7, 7A, 8 are pointers; its Q3 2019 10-Q has no MD&A title (`required: false`).
+- **MA, WELL:** Item headings repeated as page headers and mentioned in the text. **MSFT:** "PART I Item 1A" page headers.
+- **PLTR:** Item 7A heading in reversed words. **LLY:** Item 7 title split. **COP:** combined "Items 1 and 2". **BAC:** company name inside the Item 7 heading.
+- **BRK-B, PM:** two layouts; the "wrap" 10-K. **JPM, BAC, WELL:** 16 to 21 MB each (time budget 30 s per filing).
 
 ## Next prompt
 
 ```
-Week 3, step 1: the Item parser spec and failing tests (TRD section 12, W3). Read CLAUDE.md and
-docs/STATUS.md first. I write ingestion/parsers/items.py myself, so do not implement it. Then:
-1. Write the spec: public interface, output for 10-Ks and 10-Qs, behaviour on documents without
-   Item headings (MS), cross-reference layouts (INTC, GE, MCD), by-reference 10-Ks (VZ, RTX FY2018)
-   and multi-registrant filings (SO), and how the 95% coverage metric for Items 1A and 7 is counted.
-2. Write expected Item labels for the 30 fixtures and failing tests that use the filing_documents fixture.
-3. Say which parts you are unsure of. Plan first.
+Week 3, step 2: review my Item parser. I wrote src/marketlens/ingestion/parsers/items.py against
+docs/specs/item-parser.md; the tests are tests/unit/test_item_parser.py and test_item_labels.py.
+Read CLAUDE.md and docs/STATUS.md first. Do not rewrite or fix the parser. Run the tests and tell me
+which fail and why, review the code for bugs and edge cases, say where it departs from the spec,
+and suggest tests I am missing. Then measure strict coverage over all downloaded 10-Ks and 10-Qs in
+data/raw with a throwaway script (not committed): overall and per company, for both forms, with the
+by-reference filings listed separately. Plan first.
 ```

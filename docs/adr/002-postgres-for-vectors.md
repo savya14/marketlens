@@ -49,7 +49,7 @@ Use one PostgreSQL 16 database with the pgvector and TimescaleDB extensions, via
 ## Evidence
 
 - **Verified:** pgvector 0.8.6 and TimescaleDB 2.30.2 on PostgreSQL 16.15, running natively on arm64. The migration test `test_pgvector_is_0_8_or_later_after_upgrade` passes locally and in GitHub Actions. A persistence test confirmed the data volume survives a restart.
-- **Not yet verified:** the `chunks` table, the HNSW index, filtered-search recall, query latency and all size figures. The 180,000-vector, 280 MB and under-3 GB numbers are TRD estimates, to be replaced with measurements after Week 4.
+- **Not yet verified:** the `chunks` table, the HNSW index, filtered-search recall, query latency and all size figures. The 180,000-vector, 280 MB and under-3 GB numbers are TRD estimates, to be replaced with measurements after Week 5.
 
 ## Revisit when
 
