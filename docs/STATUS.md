@@ -12,8 +12,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 - **W1 (merged, PR #1):** uv, ruff, mypy and pre-commit scaffold; Docker and Compose with Postgres 16 (pgvector 0.8.6, TimescaleDB 2.30.2) and Redis; Settings and logging; Alembic; `companies` table; 50-company `universe.yaml`; CI.
 - **W2 (merged, PR #2):** EDGAR client with a shared Redis token bucket and disk cache; company sync (50 companies, XOM replaced by MPC); `filings` table (migrations 0002, 0003); discover found 6,676 filings; download fetched 1,541 10-K and 10-Q documents (5.99 GB) with 0 failures and idempotent re-runs; Celery `io` worker and opt-in beat (profile `scheduler`); 30 compressed parser fixtures (7.04 MB, in git); ADR-008.
-- **W3 step 1 (Item parser spec):** `docs/specs/item-parser.md`; `parsers/models.py`, `parsers/text.py` (tested) and a stub `parsers/items.py`; 132 expected Item labels (94 present, 9 pointer, 9 by reference, 20 unresolved); `test_item_labels.py` (205 passing); `test_item_parser.py` (160 expected failures); `tests/helpers.py`; ADR-013; `make baseline` (edgartools, group `baseline`); the plan is now 19 weeks with W3b.
-- **W3 follow-ups (in progress, 5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM` (done); (2) per-Item status in `ParseResult` and structured warnings (done); (3) label rule, JPM and NVDA Item 8 relabelled, `unresolved` renamed `not_labelled`; (4) anchor convention and deltas; (5) `scripts/heading_scan.py`.
+- **W3 step 1 (Item parser spec):** `docs/specs/item-parser.md`; `parsers/models.py`, `parsers/text.py` (tested) and a stub `parsers/items.py`; 132 expected Item labels (now 96 present, 7 pointer, 9 by reference, 20 not labelled; first cut was 94/9/9/20); `test_item_labels.py` (205 passing); `test_item_parser.py` (160 expected failures); `tests/helpers.py`; ADR-013; `make baseline` (edgartools, group `baseline`); the plan is now 19 weeks with W3b.
+- **W3 follow-ups (in progress, 5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM` (done); (2) per-Item status in `ParseResult` and structured warnings (done); (3) label rule, JPM and NVDA Item 8 relabelled, `unresolved` renamed `not_labelled` (done); (4) anchor convention and deltas; (5) `scripts/heading_scan.py`.
 
 ## Open decisions and known issues
 
@@ -25,7 +25,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **edgartools baseline:** 22 disagreements with the labels on 12 of the 30 fixtures, not adjudicated (`make baseline`). Some may be label mistakes.
 - **Labels are my reading**, not parser output. Spot-check ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13, and the newest boundaries: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
 - **`section_kind`** (design note, built in W5): 10-Q codes are `I.2` and `II.1A`, so retrieval filters must use a `section_kind` column, not `item_code`.
-- **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay unresolved.
+- **No 10-Q II.1A fallback:** the Part II risk factors of the MS and GE 10-Q fixtures stay not labelled.
 - **Rate limit** is not proven across OS processes, and no real 403 or 429 has been seen; those rules are a guess.
 - **CI time** is 2m44s to 3m05s per run, plus about 10 s for the label tests.
 - **Production volume:** Compose bind-mounts `./data/raw`; the production VM needs its own override (Linux user ids).

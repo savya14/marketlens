@@ -5,19 +5,29 @@
 # One entry per document id from manifest.json, one label per Item the parser extracts.
 # Item codes: 10-K: 1, 1A, 7, 7A, 8.  10-Q: I.2 (Part I, MD&A) and II.1A (Part II, Risk Factors).
 #
-# status   present      The Item has a body. The parser must return it with confidence >= VALID_MIN_CONFIDENCE.
-#          pointer      The Item heading is there but its text only points elsewhere in the same document.
-#          by_reference Same, but the content is in Exhibit 13 or the annual report, not in this document.
-#          combined     The Item shares a heading with a lower Item ("Items 7 and 7A"). It has no section of
-#                       its own; `combined_into` names the Item that got the body. Not in coverage.
-#                       (No fixture has one; the small-page tests cover it.)
-#          unresolved   No Item heading in the body (index only, or no Item numbers). Not asserted.
-#          For pointer and by_reference the parser must not return a valid section for the Item.
+# The label rule: `status` records the truth about the document; `required` records what the parser
+# must find. Where the two differ (an Item whose body exists but that no heading leads to), the label
+# says what is there and `required: false` says the parser is not tested on it.
+#
+# status   present        The Item has a body in this document, under its own Item heading or not. The parser
+#                         must return it as found unless `required: false`.
+#          pointer        The Item heading is there but its text only points elsewhere in the same document,
+#                         and the content sits inside another Item's body (a 7A that points into Item 7).
+#                         A pointer whose content is its own block elsewhere is `present`, `required: false`.
+#          by_reference   Same, but the content is in Exhibit 13 or the annual report, not in this document.
+#          combined       The Item shares a heading with a lower Item ("Items 7 and 7A"). It has no section of
+#                         its own; `combined_into` names the Item that got the body. Not in coverage.
+#                         (No fixture has one; the small-page tests cover it.)
+#          not_labelled   Not labelled. This is a scoping choice, not a claim about the document: the Item may
+#                         well exist (GE's financial statements do). Never asserted, and it has no anchors.
+#          For pointer and by_reference the parser must give exactly that status and no section.
 # via      heading        found by its 'Item N' heading.
 #          section_title  no usable Item heading (10-K Items 1A and 7, 10-Q Item I.2): found by its own title,
 #                         such as 'Risk Factors' or 'Management's Discussion and Analysis'. Needed to reach 95%.
+#                         On a `required: false` label it only says how the body could be found.
 # required false: the label is data only. The tests do not assert it, and the fixture coverage figures count
-#          it as a miss. Default true. (JPM 10-Q I.2: no title heading anywhere, see its note.)
+#          it as a miss. Default true. Every such label has a note saying why. (JPM 10-Q I.2: no title heading
+#          anywhere. JPM and NVDA 10-K Item 8: the statements are there, no Item heading leads to them.)
 # title    the heading text as printed, without 'Item N.'. Compared ignoring case and punctuation.
 # chars    length of the body in visible text, heading excluded. The parser's char_count must be within
 #          0.8x and 1.25x of it for `via: heading`, and 0.5x and 2.5x for `via: section_title`.
@@ -34,7 +44,8 @@
 # the section by eye, and cut the anchors from the text with a script. They are my reading, not parser
 # output. test_item_labels.py checks that every anchor occurs in its document, in order. Worth a spot check
 # in a browser: ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13,
-# and the boundaries added later: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16.
+# and the boundaries added later: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16,
+# jpm-10k-2020-02-25 (Item 8) and nvda-10k-2025-02-26 (Item 8).
 #
 # Section boundaries for via: section_title are judgement calls (for example, GE's MD&A ends before
 # 'OTHER FINANCIAL DATA'); the char range and the end window are deliberately loose for them.
@@ -164,7 +175,7 @@ documents:
     form: 10-K
     items:
       '1':
-        status: unresolved
+        status: not_labelled
       1A:
         status: present
         via: section_title
@@ -180,14 +191,14 @@ documents:
         start: The consolidated financial statements of General Electric
         end: the credit rating agencies measure GE industrial leverage.
       7A:
-        status: unresolved
+        status: not_labelled
       '8':
-        status: unresolved
+        status: not_labelled
   ms-10k-2019-02-26:
     form: 10-K
     items:
       '1':
-        status: unresolved
+        status: not_labelled
       1A:
         status: present
         via: section_title
@@ -203,9 +214,9 @@ documents:
         start: Introduction Morgan Stanley is a global financial services
         end: and analytics for one or more alternative reference rates.
       7A:
-        status: unresolved
+        status: not_labelled
       '8':
-        status: unresolved
+        status: not_labelled
   msft-10k-2019-08-01:
     form: 10-K
     items:
@@ -298,13 +309,19 @@ documents:
         status: pointer
         title: Quantitative and Qualitative Disclosures About Market Risk
       '8':
-        status: pointer
+        status: present
+        via: section_title
+        required: false
         title: Financial Statements and Supplementary Data
+        chars: 521538
+        start: 'Report of Independent Registered Public Accounting Firm To the Board of Directors and Shareholders of JPMorgan Chase & Co.:'
+        end: which the Parent company contributed to the IHC.
+        note: 'The Item 8 heading is a pointer (the statements appear on pages 143 to 286), but the statements are in the document as their own block, after Item 7 and Item 9A, from the auditor''s report to the end of the notes. No Item heading starts it. Not asserted.'
   mcd-10k-2020-02-26:
     form: 10-K
     items:
       '1':
-        status: unresolved
+        status: not_labelled
       1A:
         status: present
         via: section_title
@@ -320,9 +337,9 @@ documents:
         start: MANAGEMENT'S VIEW OF THE BUSINESS In analyzing business
         end: outstanding common stock with no specified expiration date.
       7A:
-        status: unresolved
+        status: not_labelled
       '8':
-        status: unresolved
+        status: not_labelled
   lin-10k-2020-03-02:
     form: 10-K
     items:
@@ -548,7 +565,7 @@ documents:
     form: 10-K
     items:
       '1':
-        status: unresolved
+        status: not_labelled
       1A:
         status: present
         via: section_title
@@ -564,9 +581,9 @@ documents:
         start: The consolidated financial statements of General Electric
         end: total company and increases period-to-period comparability.
       7A:
-        status: unresolved
+        status: not_labelled
       '8':
-        status: unresolved
+        status: not_labelled
   so-10k-2023-02-16:
     form: 10-K
     items:
@@ -715,7 +732,7 @@ documents:
     form: 10-K
     items:
       '1':
-        status: unresolved
+        status: not_labelled
       1A:
         status: present
         via: section_title
@@ -731,9 +748,9 @@ documents:
         start: The consolidated financial statements of GE Aerospace are
         end: the capacity of our operations to generate free cash flow.
       7A:
-        status: unresolved
+        status: not_labelled
       '8':
-        status: unresolved
+        status: not_labelled
   nvda-10k-2025-02-26:
     form: 10-K
     items:
@@ -766,13 +783,19 @@ documents:
         start: Investment and Interest Rate Risk We are exposed to interest
         end: this Annual Report on Form 10-K for additional information.
       '8':
-        status: pointer
+        status: present
+        via: section_title
+        required: false
         title: Financial Statements and Supplementary Data
+        chars: 98778
+        start: Report of Independent Registered Public Accounting Firm To the Board of Directors and Shareholders of NVIDIA Corporation
+        end: and a weighted average discount rate of 3.76%.
+        note: 'The Item 8 heading says the statements are in this report, and they are: under Part IV Item 15, from the auditor''s report to the end of the notes (Schedule II and the exhibits follow). No Item 8 heading starts it. Not asserted.'
   intc-10k-2026-01-23:
     form: 10-K
     items:
       '1':
-        status: unresolved
+        status: not_labelled
       1A:
         status: present
         via: section_title
@@ -788,9 +811,9 @@ documents:
         start: Overview Our MD&A begins with an overview of significant
         end: financial condition could be materially adversely affected.
       7A:
-        status: unresolved
+        status: not_labelled
       '8':
-        status: unresolved
+        status: not_labelled
   ms-10q-2019-05-03:
     form: 10-Q
     items:
@@ -802,7 +825,7 @@ documents:
         start: Introduction Morgan Stanley is a global financial services
         end: such as EURIBOR and EONIA (collectively, the “IBORs”).
       II.1A:
-        status: unresolved
+        status: not_labelled
   hd-10q-2019-05-29:
     form: 10-Q
     items:
@@ -850,7 +873,7 @@ documents:
         start: Our consolidated financial statements are prepared in
         end: the capacity of our operations to generate free cash flows.
       II.1A:
-        status: unresolved
+        status: not_labelled
   cost-10q-2024-12-19:
     form: 10-Q
     items:

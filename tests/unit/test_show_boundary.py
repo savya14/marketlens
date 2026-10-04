@@ -83,7 +83,7 @@ def test_the_command_prints_both_boundaries(capsys: pytest.CaptureFixture[str]) 
         (["no-such-fixture", "1A"], 2),
         (["pm-10k-2019-02-07", "I.2"], 2),  # a 10-K has no I.2
         (["rtx-10k-2019-02-07", "7"], 1),  # by_reference: no boundary
-        (["ge-10k-2019-02-26", "1"], 1),  # unresolved: no boundary
+        (["ge-10k-2019-02-26", "1"], 1),  # not_labelled: no boundary
     ],
 )
 def test_the_command_refuses_what_it_cannot_show(

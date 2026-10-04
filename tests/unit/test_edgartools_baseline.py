@@ -134,10 +134,10 @@ def test_a_long_body_for_a_pointer_is_reported(status: str) -> None:
     assert kinds(label, None) == []
 
 
-def test_an_unresolved_item_is_reported_only_when_edgartools_finds_a_lot() -> None:
-    label = {"status": "unresolved"}
+def test_a_not_labelled_item_is_reported_only_when_edgartools_finds_a_lot() -> None:
+    label = {"status": "not_labelled"}
 
-    assert kinds(label, "x " * 2_000) == ["unresolved_found"]
+    assert kinds(label, "x " * 2_000) == ["not_labelled_found"]
     assert kinds(label, "x " * 100) == []
     assert kinds(label, None) == []
 
@@ -150,7 +150,7 @@ def test_an_unresolved_item_is_reported_only_when_edgartools_finds_a_lot() -> No
 def test_items_that_are_not_asserted_are_marked_info() -> None:
     items = {
         "1A": LABEL,
-        "7": {"status": "unresolved"},
+        "7": {"status": "not_labelled"},
         "I.2": {**LABEL, "required": False},
     }
     texts: dict[str, str | None] = {"1A": None, "7": "x " * 2_000, "I.2": None}
@@ -159,7 +159,7 @@ def test_items_that_are_not_asserted_are_marked_info() -> None:
 
     assert [(d.code, d.kind) for d in found] == [
         ("1A", "missing"),
-        ("7", "info:unresolved_found"),
+        ("7", "info:not_labelled_found"),
         ("I.2", "info:missing"),
     ]
     assert {d.doc_id for d in found} == {"doc"}

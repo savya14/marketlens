@@ -17,7 +17,7 @@ from tests.helpers import FilingDocuments, ItemLabels, locate_label
 ITEMS = ItemLabels()
 LABELS = ITEMS.documents
 
-STATUSES = {"present", "pointer", "by_reference", "combined", "unresolved"}
+STATUSES = {"present", "pointer", "by_reference", "combined", "not_labelled"}
 VIAS = {"heading", "section_title"}
 SECTION_TITLE_ITEMS = {("10-K", "1A"), ("10-K", "7"), ("10-Q", "I.2")}
 
@@ -41,9 +41,15 @@ SECTION_TITLE = {
     ("ms-10q-2019-05-03", "I.2"),
     ("ge-10q-2024-04-23", "I.2"),
     ("jpm-10q-2019-11-04", "I.2"),
+    ("jpm-10k-2020-02-25", "8"),  # required: false; the statements, found by their own block
+    ("nvda-10k-2025-02-26", "8"),  # required: false; the same
+}
+NOT_REQUIRED = {
+    ("jpm-10q-2019-11-04", "I.2"),
+    ("jpm-10k-2020-02-25", "8"),
+    ("nvda-10k-2025-02-26", "8"),
 }
 POINTER = {
-    ("nvda-10k-2025-02-26", "8"),
     ("pm-10k-2019-02-07", "7A"),
     ("brk-b-10k-2019-02-25", "7A"),
     ("brk-b-10k-2024-02-26", "7A"),
@@ -51,7 +57,6 @@ POINTER = {
     ("bac-10k-2021-02-24", "7A"),
     ("so-10k-2023-02-16", "7A"),
     ("jpm-10k-2020-02-25", "7A"),
-    ("jpm-10k-2020-02-25", "8"),
 }
 
 
@@ -98,7 +103,7 @@ def test_each_label_has_the_fields_its_status_needs(
         assert label["title"].strip()
         assert isinstance(label["chars"], int) and label["chars"] > 0
         assert label["start"].strip() and label["end"].strip()
-        if label["via"] == "section_title":
+        if label["via"] == "section_title" and label.get("required", True):
             assert (form, code) in SECTION_TITLE_ITEMS
     else:
         assert {"via", "chars", "start", "end", "required"}.isdisjoint(label)
@@ -181,19 +186,27 @@ def test_only_the_known_items_are_pointers() -> None:
     assert found == POINTER
 
 
-def test_unresolved_items_are_never_a_required_item() -> None:
-    for doc_id, code, _ in labelled_items("unresolved"):
+def test_not_labelled_items_are_never_a_required_item() -> None:
+    for doc_id, code, _ in labelled_items("not_labelled"):
         if LABELS[doc_id]["form"] == "10-K":
             assert code in {"1", "7A", "8"}, (doc_id, code)
         else:
             assert code == "II.1A", (doc_id, code)
 
 
-def test_only_one_label_is_marked_not_required() -> None:
+def test_only_the_known_labels_are_marked_not_required() -> None:
     found = {(doc_id, code) for doc_id, code, label in labelled_items() if "required" in label}
 
-    assert found == {("jpm-10q-2019-11-04", "I.2")}
-    assert LABELS["jpm-10q-2019-11-04"]["items"]["I.2"]["required"] is False
+    assert found == NOT_REQUIRED
+    for doc_id, code in NOT_REQUIRED:
+        label = LABELS[doc_id]["items"][code]
+        assert label["status"] == "present" and label["required"] is False, (doc_id, code)
+        assert label["note"].strip(), f"{doc_id} {code}: say why it is not required"
+
+
+def test_a_not_labelled_item_has_no_anchors() -> None:
+    for doc_id, code, label in labelled_items("not_labelled"):
+        assert set(label) == {"status"}, (doc_id, code)
 
 
 def test_the_labels_expect_21_of_24_10ks_to_be_covered() -> None:
@@ -230,19 +243,20 @@ def test_the_status_the_parser_must_give_follows_the_label() -> None:
     assert ITEMS.expected_status("pm-10k-2019-02-07", "7A") == "pointer"
     assert ITEMS.expected_status("rtx-10k-2019-02-07", "7") == "by_reference"
     assert ITEMS.expected_status("jpm-10q-2019-11-04", "I.2") is None  # present, not required
-    assert ITEMS.expected_status("ge-10k-2019-02-26", "1") is None  # unresolved
+    assert ITEMS.expected_status("ge-10k-2019-02-26", "1") is None  # not labelled
+    assert ITEMS.expected_status("nvda-10k-2025-02-26", "8") is None  # present, not required
 
 
 def test_the_labels_assert_a_status_for_all_but_the_unasserted_ones() -> None:
     asserted = [ITEMS.expected_status(doc_id, code) for doc_id, code, _ in labelled_items()]
 
     assert asserted.count("found") == 93
-    assert asserted.count("pointer") == 9
+    assert asserted.count("pointer") == 7
     assert asserted.count("by_reference") == 9
     assert asserted.count("combined") == 0
-    assert asserted.count(None) == 21  # 20 unresolved and the not-required JPM 10-Q I.2
+    assert asserted.count(None) == 23  # 20 not_labelled and the 3 present Items not required
 
 
 def test_part_ii_item_1a_has_no_title_fallback() -> None:
     for doc_id in ("ms-10q-2019-05-03", "ge-10q-2024-04-23"):
-        assert LABELS[doc_id]["items"]["II.1A"]["status"] == "unresolved"
+        assert LABELS[doc_id]["items"]["II.1A"]["status"] == "not_labelled"

@@ -93,7 +93,7 @@ class ItemLabels:
         """The status the parser must give this Item, or None when the labels do not assert one.
 
         `present` must be found unless `required: false`; the other statuses name themselves.
-        Anything else (`unresolved`, an unrequired `present`) is not asserted.
+        Anything else (`not_labelled`, an unrequired `present`) is not asserted.
         """
         label = self.documents[doc_id]["items"][code]
         match label["status"]:

@@ -228,7 +228,7 @@ anchors and `required: false`: the tests do not assert it, and the fixture cover
 parser finds it, good; nothing in the spec says how.
 
 There is no fallback for Items `1`, `7A` and `8`, nor for 10-Q `II.1A`. A missing heading there means no section (label
-`unresolved`, not asserted).
+`not_labelled`, not asserted).
 
 ### 4.7 Validation, confidence and status
 
@@ -250,10 +250,10 @@ every Item in `REQUIRED_ITEMS[form_type]` is `found`; `partial` if some Item is 
 | VZ FY2018, RTX FY2018 and FY2019 | Items 1 and 1A real; 7, 7A, 8 `by_reference`; status `partial` |
 | PM FY2018 ("wrap") | Real Item index and bodies; 7A is a one-line pointer to Item 7 |
 | MS FY2018, MS Q1 2019 | No Item headings; 10-K 1A and 7 and 10-Q I.2 by title |
-| GE (3 years and Q1 2024), INTC, MCD | Index at the end; 1A and 7 (10-Q: I.2) by title; 1, 7A, 8 unresolved |
+| GE (3 years and Q1 2024), INTC, MCD | Index at the end; 1A and 7 (10-Q: I.2) by title; 1, 7A, 8 not labelled |
 | SO FY2022 | One filing for several registrants; Item 7 heading, then Item 7A heading, then the MD&A |
 | MA FY2023 | Names Items about 200 times inside its text; running page headers |
-| JPM FY2019, BAC FY2020 | 16 to 21 MB; JPM 7, 7A, 8 are pointers (7 resolved by title); BAC's Item 7 heading has the company name inside it |
+| JPM FY2019, BAC FY2020 | 16 to 21 MB; JPM 7, 7A, 8 headings are pointers: 7 is found by title, 7A points into Item 7, and the statements under 8 are a block of their own (`present`, `required: false`); BAC's Item 7 heading has the company name inside it |
 | PLTR FY2020 | Item 7A heading in reversed words |
 | LLY FY2021 | Item 7 title split across two blocks |
 | COP FY2020 | "Items 1 and 2. Business and Properties" combined: Item 1 present, title "Business and Properties" |
@@ -264,12 +264,25 @@ every Item in `REQUIRED_ITEMS[form_type]` is `found`; `partial` if some Item is 
 
 `expected_items.yaml` has one label per Item per fixture (its header defines the fields).
 
+**The label rule.** `status` records the truth about the document; `required` records what the parser must find. They are two
+questions, and a label answers both:
+
+- `present` means the Item's body is in the document, whether or not an Item heading leads to it. Whether the parser is tested on
+  it is `required` (default true).
+- `pointer` means the heading's text points elsewhere in the document **and the content sits inside another Item's body**: a 7A that
+  points into Item 7 (PM, Berkshire, Lilly, BofA, Southern Company, JPMorgan). A pointer whose content is a block of its own
+  elsewhere is `present` with `required: false`: JPMorgan's and NVIDIA's Item 8, whose statements sit after Item 9A with no Item
+  heading in front of them. The parser may report either; the tests do not assert it.
+- `by_reference` means the content is not in the document at all.
+- `not_labelled` is a scoping choice, not a claim about the document: the Item may well exist (GE's financial statements do), and
+  nobody has labelled it. It has no anchors and is never asserted.
+
 | Label status | The parser's result for that Item |
 |---|---|
 | `present` | Status `found`, with `parse_method` equal to the label's `via` and `title` matching the label's (case and punctuation ignored; either may contain the other) |
 | `present` with `required: false` | Not asserted |
 | `pointer`, `by_reference`, `combined` | Exactly that status, and no section |
-| `unresolved` | Not asserted |
+| `not_labelled` | Not asserted |
 
 Every Item that is not `found` also has a warning (section 2), and every result's offsets, order and status obey the rules above.
 

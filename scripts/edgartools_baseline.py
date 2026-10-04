@@ -91,8 +91,8 @@ def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str
         return problems
     if status in {"pointer", "by_reference"} and found >= SUBSTANTIAL:
         return [("body_for_pointer", f"labelled {status}; edgartools returns {found} chars")]
-    if status == "unresolved" and found >= SUBSTANTIAL:
-        return [("unresolved_found", f"not asserted; edgartools returns {found} chars")]
+    if status == "not_labelled" and found >= SUBSTANTIAL:
+        return [("not_labelled_found", f"not asserted; edgartools returns {found} chars")]
     return []
 
 
@@ -101,12 +101,12 @@ def compare_document(
 ) -> list[Disagreement]:
     """Compare every labelled Item of one document with edgartools' texts, keyed by our codes.
 
-    Labels with `required: false` and Items labelled `unresolved` are not asserted, so what they
+    Labels with `required: false` and Items labelled `not_labelled` are not asserted, so what they
     produce is prefixed `info:`.
     """
     found: list[Disagreement] = []
     for code, label in items.items():
-        not_asserted = label.get("required", True) is False or label["status"] == "unresolved"
+        not_asserted = label.get("required", True) is False or label["status"] == "not_labelled"
         for kind, detail in compare_item(label, texts.get(code)):
             found.append(
                 Disagreement(doc_id, code, f"info:{kind}" if not_asserted else kind, detail)
