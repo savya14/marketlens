@@ -29,7 +29,7 @@ from marketlens.ingestion.parsers.models import (
     Section,
 )
 from marketlens.ingestion.parsers.text import squash, visible_text
-from tests.helpers import FilingDocuments, ItemLabels, locate_label, uses_heading_anchors
+from tests.helpers import FilingDocuments, ItemLabels, locate_label
 
 pytestmark = pytest.mark.xfail(
     raises=NotImplementedError, strict=False, reason="items.py is not written yet"
@@ -86,11 +86,6 @@ def is_valid(section: Section | None) -> bool:
 def titles_match(found: str, expected: str) -> bool:
     a, b = squash(found), squash(expected)
     return a in b or b in a
-
-
-def length_range(via: str) -> tuple[float, float]:
-    """How far char_count may be from the label's `chars`. Boundaries found by title are looser."""
-    return (0.8, 1.25) if via == "heading" else (0.5, 2.5)
 
 
 def offset_problems(section: Section, visible: str) -> list[str]:
@@ -157,19 +152,8 @@ def problems_with_present_item(
         problems.append(f"parse_method {section.parse_method!r}, expected {label['via']!r}")
     if not titles_match(section.title, label["title"]):
         problems.append(f"title {section.title!r}, expected {label['title']!r}")
-    located = locate_label(visible, label)
-    if uses_heading_anchors(label):  # exact, for Item headings and title headings alike
-        problems += boundary_problems(section, located, visible)
-        return problems
-    low, high = length_range(label["via"])
-    if not low * label["chars"] <= section.char_count <= high * label["chars"]:
-        problems.append(f"{section.char_count} characters, labelled about {label['chars']}")
-    if squash(label["start"]) not in squash(section.text[:2_000]):
-        problems.append(f"does not begin with {label['start']!r}")
-    if squash(label["end"]) not in squash(section.text[-1_500:]):
-        problems.append(f"does not end with {label['end']!r}")
-    if located and not (section.char_start <= located[0] and located[1] <= section.char_end):
-        problems.append("the labelled body is not inside the returned span")
+    # exact, for Item headings and title headings alike
+    problems += boundary_problems(section, locate_label(visible, label), visible)
     return problems
 
 

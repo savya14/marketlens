@@ -10,7 +10,6 @@ from tests.helpers import (
     locate_all,
     locate_label,
     skipped_text,
-    uses_heading_anchors,
 )
 
 # The contents entry for 1A and the real heading both read "Item 1A. Risk Factors".
@@ -84,34 +83,6 @@ def test_a_delta_of_zero_skips_nothing() -> None:
     start, end = real_span()
 
     assert skipped_text(TEXT, locate_all(TEXT, label(chars=end - start))[0]) == ("", "")
-
-
-def test_a_body_label_runs_from_its_start_anchor_to_the_end_of_its_end_anchor() -> None:
-    text = "Heading. BODY one two three THE END. Page 14 Next heading"
-    body = {"anchors": "body", "start": "BODY one", "end": "THE END.", "chars": 28}
-
-    assert locate_label(text, body) == (9, text.index("THE END.") + len("THE END."))
-
-
-def test_a_body_label_delta_moves_the_end_past_page_furniture() -> None:
-    text = "Heading. BODY one two three THE END. Page 14 Next heading"
-    body = {
-        "anchors": "body",
-        "start": "BODY one",
-        "end": "THE END.",
-        "chars": 28,
-        "end_delta": 9,
-    }
-
-    assert locate_label(text, body) == (9, text.index("THE END.") + len("THE END.") + 9)
-
-
-def test_a_heading_label_marked_anchors_body_is_still_a_body_label() -> None:
-    body = {"via": "heading", "anchors": "body", "start": "BODY", "end": "THE END.", "chars": 20}
-
-    assert not uses_heading_anchors(body)
-    assert uses_heading_anchors({"via": "heading"})
-    assert uses_heading_anchors({"via": "section_title"})  # a title heading is a heading too
 
 
 @pytest.mark.parametrize(

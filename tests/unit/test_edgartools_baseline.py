@@ -28,14 +28,13 @@ def load_script() -> ModuleType:
 
 baseline = load_script()
 
-LABEL: dict[str, Any] = {  # anchors are body text, as in an `anchors: body` label
+LABEL: dict[str, Any] = {  # anchors are headings, as in every label
     "status": "present",
     "via": "heading",
-    "anchors": "body",
     "title": "Risk Factors",
     "chars": 1_000,
-    "start": "We face many risks",
-    "end": "and other risks as well.",
+    "start": "Item 1A. Risk Factors",
+    "end": "Item 1B. Next",
 }
 
 
@@ -44,8 +43,7 @@ def kinds(label: dict[str, Any], text: str | None, span: Any = None) -> list[str
 
 
 def body(length: int = 1_000) -> str:
-    middle = "x " * ((length - len(LABEL["start"]) - len(LABEL["end"])) // 2)
-    return f"{LABEL['start']} {middle}{LABEL['end']}"
+    return "x " * (length // 2)
 
 
 def test_importing_the_script_does_not_import_edgartools() -> None:
@@ -97,60 +95,23 @@ def test_lengths_inside_half_to_double_are_accepted() -> None:
     assert baseline.compare_item(LABEL, body(1_900)) == []
 
 
-def test_a_start_that_is_late_in_the_text_is_reported_with_where_it_is() -> None:
-    label = {**LABEL, "chars": 3_000}
-    text = "y " * 1_100 + body(1_000)  # our start is about 2,200 characters in, past the window
-
-    results = dict(baseline.compare_item(label, text))
-
-    assert set(results) == {"start"}
-    assert "found" in results["start"]
+def test_without_a_span_a_label_is_compared_on_length_only() -> None:
+    assert baseline.compare_item(LABEL, "Risk Factors " + "x " * 480) == []
+    assert kinds(LABEL, "x " * 100) == ["length"]
 
 
-def test_a_start_that_is_nowhere_in_the_text_says_so() -> None:
-    text = "A different section. " + "x " * 500 + LABEL["end"]
-
-    results = dict(baseline.compare_item(LABEL, text))
-
-    assert results["start"].endswith("not anywhere in its text")
-
-
-def test_a_different_end_is_reported() -> None:
-    text = body() + " " + "trailing words " * 200
-
-    assert "end" in kinds(LABEL, text)
-
-
-def test_a_heading_label_is_compared_on_length_only() -> None:
-    label = {key: value for key, value in LABEL.items() if key != "anchors"}
-    label |= {"start": "Item 1A. Risk Factors", "end": "Item 1B. Next"}
-
-    assert baseline.compare_item(label, "Risk Factors " + "x " * 480) == []  # no heading anchors
-    assert kinds(label, "x " * 100) == ["length"]
-    assert kinds({**label, "anchors": "body"}, "x " * 500) == ["start", "end"]  # body anchors
-
-
-def test_a_located_heading_label_is_compared_by_its_boundaries_not_its_length() -> None:
-    label = {key: value for key, value in LABEL.items() if key != "anchors"}
-    label |= {"start": "Item 1A. Risk Factors", "end": "Item 1B. Next"}
+def test_a_located_label_is_compared_by_its_boundaries_not_its_length() -> None:
     short = "x " * 100  # a length the length check would report
 
-    assert kinds(label, short, baseline.Span(1_000, 5_000, (1_000, 5_000))) == []
-    assert kinds(label, short, baseline.Span(1_000, 5_000, (700, 5_000))) == ["start"]
+    assert kinds(LABEL, short, baseline.Span(1_000, 5_000, (1_000, 5_000))) == []
+    assert kinds(LABEL, short, baseline.Span(1_000, 5_000, (700, 5_000))) == ["start"]
 
 
-def test_a_heading_label_whose_text_is_not_located_is_unlocated_and_compared_on_length() -> None:
-    label = {key: value for key, value in LABEL.items() if key != "anchors"}
+def test_a_label_whose_text_is_not_located_is_unlocated_and_compared_on_length() -> None:
     not_found = baseline.Span(1_000, 5_000, None)
 
-    assert kinds(label, "x " * 500, not_found) == ["unlocated"]
-    assert kinds(label, "x " * 100, not_found) == ["length", "unlocated"]
-
-
-def test_anchors_are_compared_without_punctuation_or_case() -> None:
-    text = "WE FACE MANY RISKS " + "x " * 450 + "AND OTHER RISKS, AS WELL"
-
-    assert baseline.compare_item(LABEL, text) == []
+    assert kinds(LABEL, "x " * 500, not_found) == ["unlocated"]
+    assert kinds(LABEL, "x " * 100, not_found) == ["length", "unlocated"]
 
 
 @pytest.mark.parametrize("status", ["pointer", "by_reference"])
@@ -171,7 +132,7 @@ def test_a_not_labelled_item_is_reported_only_when_edgartools_finds_a_lot() -> N
 
 
 # --------------------------------------------------------------------------------------
-# compare_document, pick_section, anchor_note
+# compare_document, pick_section
 # --------------------------------------------------------------------------------------
 
 
@@ -194,10 +155,9 @@ def test_items_that_are_not_asserted_are_marked_info() -> None:
 
 
 def test_the_spans_reach_the_items_they_belong_to() -> None:
-    heading = {key: value for key, value in LABEL.items() if key != "anchors"}
     spans = {"1A": baseline.Span(0, 100, (500, 600))}
 
-    found = baseline.compare_document("doc", {"1A": heading}, {"1A": "x " * 500}, spans)
+    found = baseline.compare_document("doc", {"1A": LABEL}, {"1A": "x " * 500}, spans)
 
     assert [d.kind for d in found] == ["start", "end"]
 
@@ -225,13 +185,6 @@ def test_a_section_is_found_by_part_and_item_when_the_key_differs() -> None:
     assert baseline.pick_section({"Item 7": wanted}, "II", "7") is wanted
     assert baseline.pick_section({"Item 7": wanted}, "II", "8") is None
     assert baseline.pick_section({}, "I", "1") is None
-
-
-def test_the_anchor_note_says_where_the_anchor_is() -> None:
-    assert baseline.anchor_note("Risk Factors", "Intro. RISK, factors follow.").startswith("found")
-    assert baseline.anchor_note("Risk Factors", "Nothing here.").endswith(
-        "not anywhere in its text"
-    )
 
 
 # --------------------------------------------------------------------------------------
@@ -320,15 +273,13 @@ def test_a_boundary_problem_says_how_far_off_it_is() -> None:
     assert baseline.offsets(baseline.Span(1_000, 5_000, (700, 5_400))) == "-300 +400"
 
 
-def test_spans_are_made_for_present_heading_labels_that_edgartools_has_text_for() -> None:
-    heading = {key: value for key, value in LABEL.items() if key != "anchors"}
+def test_spans_are_made_for_present_labels_that_edgartools_has_text_for() -> None:
     items = {
-        "1A": heading,
-        "7": heading,  # edgartools has no text for it
+        "1A": LABEL,
+        "7": LABEL,  # edgartools has no text for it
         "7A": {"status": "pointer"},
-        "8": LABEL,  # body anchors
     }
-    texts = {"1A": SECTION, "7": None, "7A": "x " * 2_000, "8": SECTION}
+    texts = {"1A": SECTION, "7": None, "7A": "x " * 2_000}
     start = DOCUMENT.index(SECTION)
 
     def locate(text: str, label: dict[str, Any]) -> tuple[int, int]:

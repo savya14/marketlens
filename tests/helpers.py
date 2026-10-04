@@ -117,32 +117,16 @@ class ItemLabels:
 
 
 # An Item heading as the parser must read it: "Item 1A", "ITEM 7.", "Items 1 and 2". The group is
-# the Item number. Labels in the heading convention (see `uses_heading_anchors`) are checked
-# against this at the offset of each anchor.
+# the Item number. `via: heading` labels are checked against this at the offset of each anchor.
 ITEM_HEADING = re.compile(r"Items?\s*(\d{1,2}[A-C]?)\b", re.IGNORECASE)
 
 # A nonzero delta may skip at most this much text. A larger one is held for review, not written.
 MAX_DELTA_SKIP = 200
 
-# A body-convention start anchor may skip up to 3,000 characters of index-like text at the top of a
-# body, and an end anchor sits before up to 1,500 characters of page furniture or a trailing table.
-MAX_ANCHOR_SLACK = 5_000
-
 
 def item_number(code: str) -> str:
     """The number printed in an Item heading for one of our codes: `I.2` is 2, `II.1A` is 1A."""
     return code.rpartition(".")[2]
-
-
-def uses_heading_anchors(label: dict[str, Any]) -> bool:
-    """Whether a label is in the heading convention (docs/specs/item-parser.md, 4.3 and 4.6).
-
-    The start anchor is this section's heading (the Item heading, or for `via: section_title` the
-    title) and the end anchor is the next section's heading; each boundary is the start of its
-    anchor. A label marked `anchors: body` is still in the older body convention: the start anchor
-    is the first words of the body and the end anchor the last words.
-    """
-    return label.get("anchors") != "body"
 
 
 @dataclass(frozen=True)
@@ -152,7 +136,7 @@ class Located:
     start: int  # the section's start boundary: anchor position plus `start_delta`
     end: int  # the section's end boundary (exclusive): anchor position plus `end_delta`
     start_at: int  # index of the start anchor's first character
-    end_at: int  # heading convention: index of the end anchor's first character; body: its end
+    end_at: int  # index of the end anchor's first character
 
 
 def _occurrences(text: str, needle: str) -> Iterator[int]:
@@ -163,33 +147,20 @@ def _occurrences(text: str, needle: str) -> Iterator[int]:
 
 
 def locate_all(text: str, label: dict[str, Any]) -> list[Located]:
-    """Every place in `text` where the label fits, best first.
+    """Every place in `text` where the label fits.
 
-    Heading convention: the boundaries are the starts of the two anchors (each plus its delta) and
-    the distance between them is exactly the label's `chars`; a label should fit once. Body
-    convention: the pair whose span best matches `chars`, as before; the end boundary is the end
-    of the end anchor plus its delta. `text` is the document's `visible_text`.
+    The anchors are headings (docs/specs/item-parser.md, 4.3 and 4.6): this section's heading and
+    the next section's. The boundaries are the starts of the two anchors (each plus its delta) and
+    the distance between them is exactly the label's `chars`; a label should fit once. `text` is
+    the document's `visible_text`.
     """
     start_delta, end_delta = label.get("start_delta", 0), label.get("end_delta", 0)
     found: list[Located] = []
-    if uses_heading_anchors(label):
-        for start_at in _occurrences(text, label["start"]):
-            for end_at in _occurrences(text, label["end"]):
-                start, end = start_at + start_delta, end_at + end_delta
-                if end - start == label["chars"]:
-                    found.append(Located(start, end, start_at, end_at))
-        return found
     for start_at in _occurrences(text, label["start"]):
         for end_at in _occurrences(text, label["end"]):
-            if end_at < start_at:
-                continue
-            span_end = end_at + len(label["end"])
-            slack = label["chars"] - (span_end - start_at)
-            if 0 <= slack <= MAX_ANCHOR_SLACK:
-                found.append(
-                    Located(start_at + start_delta, span_end + end_delta, start_at, span_end)
-                )
-    found.sort(key=lambda at: label["chars"] - (at.end - at.start))
+            start, end = start_at + start_delta, end_at + end_delta
+            if end - start == label["chars"]:
+                found.append(Located(start, end, start_at, end_at))
     return found
 
 

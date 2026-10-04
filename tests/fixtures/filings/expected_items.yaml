@@ -29,7 +29,7 @@
 #          it as a miss. Default true. Every such label has a note saying why. (JPM 10-Q I.2: no title heading
 #          anywhere. JPM and NVDA 10-K Item 8: the statements are there, no Item heading leads to them.)
 # title    the heading text as printed, without 'Item N.'. Compared ignoring case and punctuation.
-# start, end, chars (the heading convention, spec 4.3 and 4.6): `start` is this section's heading text and `end`
+# start, end, chars (headings, spec 4.3 and 4.6): `start` is this section's heading text and `end`
 #          is the next section's heading text, as printed in the visible text: Item headings for `via: heading`,
 #          the title heading and the heading the spec table names for `via: section_title`. Each boundary is the start of its
 #          anchor, so the section runs from this heading to the next heading, page furniture included.
@@ -37,20 +37,15 @@
 #          document the label means (the contents page has the same headings). The parser's char_start and char_end
 #          must equal the boundaries, ignoring whitespace at the edges. A title-less running header in front of a
 #          heading ("Item 1A ITEM 1A. RISK FACTORS") is furniture of the section before: the anchor starts at the titled
-#          heading (spec 4.2). A heading anchor always has a title.
-# start, end, chars (`anchors: body` labels, the body convention): `start` is the first words of the body
-#          (prose where possible), `end` the last words, before page numbers and trailing tables; the section's
-#          text must contain them in its first 2,000 and last 1,500 characters, and `chars` is the length of that
-#          body, which the parser's char_count must be within 0.8x and 1.25x of (0.5x and 2.5x for `via: section_title`).
+#          heading (spec 4.2). A heading anchor always has a title. (The older body convention, with the first and
+#          last words of a body for anchors, is gone: LIN Item 8, the last, was rewritten on 2026-10-05.)
 # start_delta, end_delta: optional signed integers, default 0, for an anchor that cannot sit exactly on its boundary:
-#          boundary = anchor position + delta (a body-convention end anchor counts at its end). For exceptions
+#          boundary = anchor position + delta. For exceptions
 #          only: none are written today. A delta that skips more than 200 characters, or text that is not page
 #          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end needs +466 and is held.
-# anchors  body: a label still in the body convention because it has not been rewritten yet. None today: LIN Item 8, the last, was
-#          rewritten on 2026-10-05.
-# held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it. It
-#          says nothing about the convention. Every such label has a note. Held: none today (MSFT Item 8 and LIN
-#          Item 8, the last, were checked on 2026-10-05).
+# held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it.
+#          Every such label has a note. Held: none today (MSFT Item 8 and LIN Item 8, the last, were checked on
+#          2026-10-05).
 # index_pages  the pages the filer's own cross-reference index gives the Item, exactly as printed (topic order
 #          kept, the word "Pages" left out), for the filings that have an index instead of Item headings (GE, INTC,
 #          MCD). Every label the tests assert in such a filing has it. Data for checking the label by hand: a
@@ -69,7 +64,7 @@
 # jpm-10k-2020-02-25 (Item 8) and nvda-10k-2025-02-26 (Item 8).
 #
 # Section boundaries for via: section_title are judgement calls (for example, GE's MD&A ends before
-# 'OTHER FINANCIAL DATA'); the char range and the end window are deliberately loose for them.
+# 'OTHER FINANCIAL DATA'), written down in the spec 4.6 table; the tests are exact for them too.
 
 documents:
   pm-10k-2019-02-07:

@@ -314,22 +314,20 @@ Every Item that is not `found` also has a warning (section 2), and every result'
 
 For a `present` Item: the offsets obey section 3 (checked against `visible_text` of the fixture), and then:
 
-- **Heading anchors (exact), `via: heading` and `via: section_title` alike.** `char_start` is the start of the label's start anchor
+- **Heading anchors (exact), `via: heading` and `via: section_title` alike; every label has them.** `char_start` is the start of the label's start anchor
   plus `start_delta`, and `char_end` is the start of its end anchor plus `end_delta`; the label's `chars` is the distance between
   them. Whitespace at either edge of the section
   does not count, because the parser may or may not trim it. `test_item_labels.py` checks that each such label fits its document
   in exactly one place. For `via: heading` each anchor must match the Item heading pattern at its offset (the start anchor is this
   Item's number, the end anchor another's); for `via: section_title` the start anchor must be the title and the end anchor must
   contain the heading the table in 4.6 names.
-- **`anchors: body` (loose).** A label not yet rewritten to the heading convention (none today; LIN Item 8 was the last) has body
-  text for anchors, the first and last words of the body, the end anchor ending at its boundary: `char_count` is within 0.8 and
-  1.25 times `chars` (0.5 and 2.5 for `via: section_title`), `start` is inside the first 2,000 characters of `text` and `end`
-  inside the last 1,500, and the labelled body lies inside `[char_start, char_end)`.
 - **`held` labels** (none today; MSFT Item 8 and LIN Item 8 were checked on 2026-10-05) are not asserted by the parser tests
-  while they are being checked; `held` says nothing about the convention.
+  while they are being checked.
 
-**Deltas.** `start_delta` and `end_delta` are optional signed integers, default 0, with boundary = anchor position + delta (for a
-body-convention end anchor, its end). They are for an anchor that cannot sit exactly on its boundary, and for nothing else. No
+The older body convention (anchors that were the first and last words of a body, checked loosely) is gone: LIN Item 8, the
+last such label, was rewritten on 2026-10-05, and the label tests reject an `anchors` field.
+
+**Deltas.** `start_delta` and `end_delta` are optional signed integers, default 0, with boundary = anchor position + delta. They are for an anchor that cannot sit exactly on its boundary, and for nothing else. No
 label needs one. A delta that skips more than 200 characters, or text that is not page furniture, is held for review and not
 written (`test_item_labels.py` fails a longer skip). Morgan Stanley's Q1 2019 I.2 end, which first looked like +466, is the start
 of the next heading instead, so it needs none.

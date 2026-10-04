@@ -26,7 +26,6 @@ from tests.helpers import (
     locate_all,
     locate_label,
     skipped_text,
-    uses_heading_anchors,
 )
 
 ITEMS = ItemLabels()
@@ -64,10 +63,9 @@ NOT_REQUIRED = {
     ("jpm-10k-2020-02-25", "8"),
     ("nvda-10k-2025-02-26", "8"),
 }
-# Labels the parser tests do not assert while Savya checks them, and the labels still in the older
-# body convention: none today for either (see the header of expected_items.yaml).
+# Labels the parser tests do not assert while Savya checks them (see the header of
+# expected_items.yaml).
 HELD: set[tuple[str, str]] = set()  # MSFT 8 and LIN 8, the last, were checked on 2026-10-05
-BODY_ANCHORS: set[tuple[str, str]] = set()
 
 # docs/specs/item-parser.md 4.6, "Ends before": the heading that ends each section found by title.
 # A label's end anchor must contain it.
@@ -158,15 +156,13 @@ def test_each_label_has_the_fields_its_status_needs(
             "start_delta",
             "end_delta",
             "held",
-            "anchors",
         }.isdisjoint(label)
+    assert "anchors" not in label  # the body convention is gone: every anchor is a heading
     for delta in ("start_delta", "end_delta"):
         assert type(label.get(delta, 0)) is int, delta
     if label.get("held"):
         assert label["status"] == "present"
         assert label["note"].strip()
-    if "anchors" in label:
-        assert label["anchors"] == "body" and label["status"] == "present"
     if label["status"] == "combined":
         assert label["combined_into"] in ITEM_CODES[form]
         assert ITEM_CODES[form].index(label["combined_into"]) < ITEM_CODES[form].index(code)
@@ -193,17 +189,15 @@ def test_every_anchor_occurs_in_its_document_with_a_matching_length(
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))
-def test_every_label_fits_its_document_in_one_place_only_if_it_is_a_heading_label(
+def test_every_label_fits_its_document_in_one_place(
     doc_id: str, filing_documents: FilingDocuments
 ) -> None:
-    """Heading labels give exact boundaries, so exactly one start and end pair may fit."""
+    """Heading anchors give exact boundaries, so exactly one start and end pair may fit."""
     text = filing_documents.text(doc_id)
     ambiguous = [
         f"{code}: fits {len(locate_all(text, label))} times"
         for code, label in LABELS[doc_id]["items"].items()
-        if label["status"] == "present"
-        and uses_heading_anchors(label)
-        and len(locate_all(text, label)) != 1
+        if label["status"] == "present" and len(locate_all(text, label)) != 1
     ]
     assert not ambiguous, f"{doc_id}: {ambiguous}"
 
@@ -217,8 +211,6 @@ def test_heading_anchors_are_item_headings_at_their_offsets(
     problems = []
     for code, label in LABELS[doc_id]["items"].items():
         if label["status"] != "present" or label["via"] != "heading":
-            continue
-        if not uses_heading_anchors(label):
             continue
         located = locate_all(text, label)[0]
         start, end = (ITEM_HEADING.match(text, at) for at in (located.start_at, located.end_at))
@@ -240,9 +232,6 @@ def test_title_anchors_are_the_title_and_the_heading_the_spec_says_ends_it(doc_i
     for code, label in LABELS[doc_id]["items"].items():
         if label["status"] != "present" or label["via"] != "section_title":
             continue
-        if not uses_heading_anchors(label):
-            assert (doc_id, code) in BODY_ANCHORS
-            continue
         title, start = squash(label["title"]), squash(label["start"])
         required = label.get(
             "required", True
@@ -255,11 +244,11 @@ def test_title_anchors_are_the_title_and_the_heading_the_spec_says_ends_it(doc_i
     assert not problems, f"{doc_id}: {problems}"
 
 
-def test_the_ends_before_table_names_every_title_label_that_is_not_held() -> None:
+def test_the_ends_before_table_names_every_title_label() -> None:
     titled = {
         (doc_id, code)
         for doc_id, code, label in labelled_items("present")
-        if label["via"] == "section_title" and uses_heading_anchors(label)
+        if label["via"] == "section_title"
     }
 
     assert titled == set(ENDS_BEFORE)
@@ -281,12 +270,10 @@ def test_a_nonzero_delta_skips_only_a_little_text(
     assert not too_long, f"{doc_id}: {too_long}"
 
 
-def test_only_the_known_labels_are_held_or_in_the_body_convention() -> None:
+def test_only_the_known_labels_are_held() -> None:
     held = {(doc_id, code) for doc_id, code, label in labelled_items() if label.get("held")}
-    body = {(doc_id, code) for doc_id, code, label in labelled_items() if "anchors" in label}
 
     assert held == HELD
-    assert body == BODY_ANCHORS
 
 
 def test_index_pages_are_printed_page_ranges_on_every_present_label_of_an_index_filing() -> None:
@@ -317,7 +304,7 @@ def test_heading_anchors_are_titled_headings_not_running_headers(
     """A title-less running header ("Item 1A", "Item 1B, 2, 3, 4") is never an anchor (4.2)."""
     problems = []
     for code, label in LABELS[doc_id]["items"].items():
-        if label["status"] != "present" or not uses_heading_anchors(label):
+        if label["status"] != "present":
             continue
         for side in ("start", "end"):
             anchor = label[side]

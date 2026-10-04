@@ -125,33 +125,24 @@ def boundary_problems(label: dict[str, Any], span: Span) -> list[tuple[str, str]
     return problems
 
 
-def anchor_note(anchor: str, text: str) -> str:
-    """Where our anchor is in edgartools' text: a different boundary, or a different section."""
-    squashed = squash(text)
-    at = squashed.find(squash(anchor))
-    if at == -1:
-        return "not anywhere in its text"
-    return f"found {at} of {len(squashed)} letters and digits into its text"
-
-
 def compare_item(
     label: dict[str, Any], text: str | None, span: Span | None = None
 ) -> list[tuple[str, str]]:
     """What differs between one label and what edgartools returned for the Item, as (kind, detail).
 
-    `text` is edgartools' text for the Item, or None when it has no such section. A label in the
-    heading convention (spec 4.3) is compared by its boundaries when `span` locates edgartools'
-    text in ours, and by its length otherwise (`unlocated` when the text was looked for in vain).
+    `text` is edgartools' text for the Item, or None when it has no such section. A present label
+    (its anchors are headings, spec 4.3) is compared by its boundaries when `span` locates
+    edgartools' text in ours, and by its length otherwise (`unlocated` when the text was looked for
+    in vain).
     """
     found = len(text or "")
     status = label["status"]
-    heading_anchors = label.get("anchors") != "body"
     if status == "present":
         if not text or not text.strip():
             return [
                 ("missing", f"labelled present ({label['chars']} chars); edgartools has no text")
             ]
-        if heading_anchors and span is not None and span.found is not None:
+        if span is not None and span.found is not None:
             return boundary_problems(label, span)
         problems = []
         low, high = LENGTH_RANGE
@@ -160,16 +151,8 @@ def compare_item(
             problems.append(
                 ("length", f"{found} chars against {label['chars']} labelled ({ratio:.2f}x)")
             )
-        if heading_anchors:
-            if span is not None:
-                problems.append(("unlocated", "its first or last characters are not in our text"))
-            return problems  # the anchors are headings, which edgartools' text may leave out
-        if squash(label["start"]) not in squash(text[:2_000]):
-            note = anchor_note(label["start"], text)
-            problems.append(("start", f"does not begin with {label['start']!r}: {note}"))
-        if squash(label["end"]) not in squash(text[-1_500:]):
-            note = anchor_note(label["end"], text)
-            problems.append(("end", f"does not end with {label['end']!r}: {note}"))
+        if span is not None:
+            problems.append(("unlocated", "its first or last characters are not in our text"))
         return problems
     if status in {"pointer", "by_reference"} and found >= SUBSTANTIAL:
         return [("body_for_pointer", f"labelled {status}; edgartools returns {found} chars")]
@@ -206,7 +189,7 @@ def document_spans(
     texts: dict[str, str | None],
     locate: Callable[[str, dict[str, Any]], tuple[int, int] | None],
 ) -> dict[str, Span]:
-    """Where each present heading-convention label, and edgartools' text for it, sit in `text`.
+    """Where each present label, and edgartools' text for it, sit in `text`.
 
     `text` is the fixture's visible_text and `locate` finds a label's boundaries in it
     (tests.helpers.locate_label). A label edgartools has no text for gets no span.
@@ -214,7 +197,7 @@ def document_spans(
     squashed = squash(text)
     spans: dict[str, Span] = {}
     for code, label in items.items():
-        if label["status"] != "present" or label.get("anchors") == "body":
+        if label["status"] != "present":
             continue
         bounds, item_text = locate(text, label), texts.get(code)
         if bounds is None or not item_text:

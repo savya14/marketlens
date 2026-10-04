@@ -62,7 +62,7 @@ def test_describe_reports_the_offsets_the_labels_locate(filing_documents: Filing
     assert text[end - 50 : end] + show.MARK in report
 
 
-def test_describe_says_which_convention_and_prints_the_deltas() -> None:
+def test_describe_names_the_label_and_prints_the_deltas() -> None:
     text = "Item 2. A body one. Item 3. B tail page 4. Item 3. B"
     label = {
         "via": "heading",
@@ -74,7 +74,7 @@ def test_describe_says_which_convention_and_prints_the_deltas() -> None:
 
     report = show.describe("x", "2", label, text, 5)
 
-    assert "(heading anchors)" in report
+    assert report.startswith("x  Item 2  via heading  labelled 18 characters")
     assert "end anchor at 20, end_delta -2" in report
     assert "start_delta" not in report
     assert "START at offset 0\n<<HERE>>Item " in report
