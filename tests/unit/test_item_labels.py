@@ -12,7 +12,17 @@ from typing import Any
 import pytest
 
 from marketlens.ingestion.parsers.models import ITEM_CODES
-from tests.helpers import FilingDocuments, ItemLabels, locate_label
+from tests.helpers import (
+    ITEM_HEADING,
+    MAX_DELTA_SKIP,
+    FilingDocuments,
+    ItemLabels,
+    item_number,
+    locate_all,
+    locate_label,
+    skipped_text,
+    uses_heading_anchors,
+)
 
 ITEMS = ItemLabels()
 LABELS = ITEMS.documents
@@ -49,6 +59,9 @@ NOT_REQUIRED = {
     ("jpm-10k-2020-02-25", "8"),
     ("nvda-10k-2025-02-26", "8"),
 }
+# Heading labels still in the older body convention until they have been checked (see the header of
+# expected_items.yaml).
+HELD = {("msft-10k-2019-08-01", "8"), ("lin-10k-2020-03-02", "8")}
 POINTER = {
     ("pm-10k-2019-02-07", "7A"),
     ("brk-b-10k-2019-02-25", "7A"),
@@ -106,7 +119,21 @@ def test_each_label_has_the_fields_its_status_needs(
         if label["via"] == "section_title" and label.get("required", True):
             assert (form, code) in SECTION_TITLE_ITEMS
     else:
-        assert {"via", "chars", "start", "end", "required"}.isdisjoint(label)
+        assert {
+            "via",
+            "chars",
+            "start",
+            "end",
+            "required",
+            "start_delta",
+            "end_delta",
+            "held",
+        }.isdisjoint(label)
+    for delta in ("start_delta", "end_delta"):
+        assert type(label.get(delta, 0)) is int, delta
+    if label.get("held"):
+        assert label["status"] == "present" and label["via"] == "heading"
+        assert label["note"].strip()
     if label["status"] == "combined":
         assert label["combined_into"] in ITEM_CODES[form]
         assert ITEM_CODES[form].index(label["combined_into"]) < ITEM_CODES[form].index(code)
@@ -130,6 +157,67 @@ def test_every_anchor_occurs_in_its_document_with_a_matching_length(
         if label["status"] == "present" and locate_label(text, label) is None
     ]
     assert not problems, f"{doc_id}: {problems}"
+
+
+@pytest.mark.parametrize("doc_id", sorted(LABELS))
+def test_every_label_fits_its_document_in_one_place_only_if_it_is_a_heading_label(
+    doc_id: str, filing_documents: FilingDocuments
+) -> None:
+    """Heading labels give exact boundaries, so exactly one start and end pair may fit."""
+    text = filing_documents.text(doc_id)
+    ambiguous = [
+        f"{code}: fits {len(locate_all(text, label))} times"
+        for code, label in LABELS[doc_id]["items"].items()
+        if label["status"] == "present"
+        and uses_heading_anchors(label)
+        and len(locate_all(text, label)) != 1
+    ]
+    assert not ambiguous, f"{doc_id}: {ambiguous}"
+
+
+@pytest.mark.parametrize("doc_id", sorted(LABELS))
+def test_heading_anchors_are_item_headings_at_their_offsets(
+    doc_id: str, filing_documents: FilingDocuments
+) -> None:
+    """The start anchor is this Item's heading and the end anchor is another Item's heading."""
+    text = filing_documents.text(doc_id)
+    problems = []
+    for code, label in LABELS[doc_id]["items"].items():
+        if label["status"] != "present" or not uses_heading_anchors(label):
+            continue
+        located = locate_all(text, label)[0]
+        start, end = (ITEM_HEADING.match(text, at) for at in (located.start_at, located.end_at))
+        if start is None or start.group(1).upper() != item_number(code):
+            problems.append(
+                f"{code}: the start anchor is not the heading of Item {item_number(code)}"
+            )
+        if end is None:
+            problems.append(f"{code}: the end anchor is not an Item heading")
+        elif end.group(1).upper() == item_number(code):
+            problems.append(f"{code}: the end anchor is this Item's own heading")
+    assert not problems, f"{doc_id}: {problems}"
+
+
+@pytest.mark.parametrize("doc_id", sorted(LABELS))
+def test_a_nonzero_delta_skips_only_a_little_text(
+    doc_id: str, filing_documents: FilingDocuments
+) -> None:
+    """Deltas are for exceptions. A longer skip is held for review, not written."""
+    text = filing_documents.text(doc_id)
+    too_long = []
+    for code, label in LABELS[doc_id]["items"].items():
+        if label["status"] != "present" or not (label.get("start_delta") or label.get("end_delta")):
+            continue
+        for skipped in skipped_text(text, locate_all(text, label)[0]):
+            if len(skipped) > MAX_DELTA_SKIP:
+                too_long.append(f"{code}: skips {len(skipped)} characters")
+    assert not too_long, f"{doc_id}: {too_long}"
+
+
+def test_only_the_known_labels_are_held() -> None:
+    found = {(doc_id, code) for doc_id, code, label in labelled_items() if label.get("held")}
+
+    assert found == HELD
 
 
 @pytest.mark.parametrize("doc_id", sorted(LABELS))

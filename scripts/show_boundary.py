@@ -11,6 +11,12 @@ seconds whether the label sits where you would draw the line.
 The boundary is marked <<HERE>>. Offsets are 0-based indexes into `visible_text` of the fixture,
 the same space as `Section.char_start` and `Section.char_end`. Offsets are printed without
 separators so they can be pasted into a slice. Only Items labelled `present` have a boundary.
+
+For a `via: heading` label the start boundary is the start of this Item's heading and the end
+boundary is the start of the next Item's heading (spec 4.3). For a `via: section_title` or `held`
+label the start boundary is the start of the body's first words and the end boundary is the end of
+its last words. When a label has a `start_delta` or `end_delta`, the anchor's own offset and the
+delta are printed too.
 """
 
 import argparse
@@ -35,17 +41,24 @@ def render_boundary(text: str, offset: int, width: int = DEFAULT_WIDTH) -> str:
 
 def describe(doc_id: str, code: str, label: dict[str, Any], text: str, width: int) -> str | None:
     """The report for one label, or None when its anchors are not in `text`."""
-    from tests.helpers import locate_label
+    from tests.helpers import locate_all, uses_heading_anchors
 
-    located = locate_label(text, label)
-    if located is None:
+    found = locate_all(text, label)
+    if not found:
         return None
-    start, end = located
+    at = found[0]
+    convention = "heading" if uses_heading_anchors(label) else "body"
+    notes = [
+        f"{side} anchor at {anchor}, {side}_delta {label[f'{side}_delta']:+d}"
+        for side, anchor in (("start", at.start_at), ("end", at.end_at))
+        if label.get(f"{side}_delta")
+    ]
     return (
-        f"{doc_id}  Item {code}  via {label['via']}  labelled {label['chars']} characters "
-        f"(document has {len(text)})\n"
-        f"\nSTART at offset {start}\n{render_boundary(text, start, width)}\n"
-        f"\nEND at offset {end}\n{render_boundary(text, end, width)}\n"
+        f"{doc_id}  Item {code}  via {label['via']} ({convention} anchors)  "
+        f"labelled {label['chars']} characters (document has {len(text)})\n"
+        + "".join(f"{note}\n" for note in notes)
+        + f"\nSTART at offset {at.start}\n{render_boundary(text, at.start, width)}\n"
+        f"\nEND at offset {at.end}\n{render_boundary(text, at.end, width)}\n"
     )
 
 

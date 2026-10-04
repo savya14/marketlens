@@ -123,8 +123,11 @@ The result is one `str`. Everything the parser returns is in it:
   indexes into that one string, and `char_end` is exclusive. A caller can recompute `visible_text` and slice.
 - `text` is plain visible text. There is no Markdown and no heading markup: a table is its cell text in row order
   (`Revenue 100 Costs 60`). Markdown tables are `tables.py`'s job (TRD), not this module's.
-- The heading itself is outside `[char_start, char_end)`.
-- Sections are ordered by `char_start` and do not overlap: `earlier.char_end <= later.char_start`. That is document
+- **A section begins at the start of its own heading.** `text` starts with `Item 1A. Risk Factors` (or, for a section found by
+  title, with the title) and runs to the start of the next Item's heading, so the heading is inside `[char_start, char_end)`
+  and page furniture before the next heading is too (4.3). `title` is still the heading text without `Item N.`.
+- Sections are ordered by `char_start` and do not overlap: `earlier.char_end <= later.char_start` (equal when one Item's
+  next heading is the next kept Item's own). That is document
   order, which is not always Item order (McDonald's puts its MD&A before its Risk Factors).
 
 `expected_items.yaml` is cut from the same string, so a change to `visible_text` changes what every label means.
@@ -154,13 +157,18 @@ TRD steps 1 to 5 apply. What the fixtures add:
   the index is at the end (4.6).
 - Some filings repeat an Item heading as a page header (Welltower's Item 7 title 26 times, Mastercard's 18; Microsoft's page
   headers read "PART I Item 1A" with no title). Repeats with no other Item heading between them are one run: the section
-  starts at the first and the repeats are not boundaries.
+  starts at the first and the repeats are not boundaries. A title-less page header counts as the first heading of its Item, so
+  Microsoft's Item 1A starts at the header `Item 1A`, eight characters before `ITEM 1A. RISK FACTORS`, and its Item 1 at the
+  header `Item 1` in front of the forward-looking-statements note.
 - A body may begin with the heading again (`ITEM 1. BUSINESS Item 1. Business Overview ...`); that is fine.
 
 ### 4.3 Boundaries
 
-A section runs from its heading to the next Item heading of **any** Item (1B, 2, 3, 9, ...), not only the ones we keep. Page
-numbers, running headers and a trailing table may sit at the end of the body.
+A section runs from the start of its heading to the start of the next Item heading of **any** Item (1B, 2, 3, 9, ...), not only
+the ones we keep. Page numbers, running headers and a trailing table at the end of the body are part of the section: the parser
+does not trim them. This is also how the labels are written (section 6): for a `via: heading` label the start anchor is this
+Item's heading text, the end anchor is the next Item's heading text, and each boundary is the start of its anchor. When the
+next heading is preceded by `PART II` or a similar block that is not an Item heading, that block stays in the earlier section.
 
 ### 4.4 10-Q parts
 
@@ -286,10 +294,27 @@ questions, and a label answers both:
 
 Every Item that is not `found` also has a warning (section 2), and every result's offsets, order and status obey the rules above.
 
-For a `present` Item: the offsets obey section 3 (checked against `visible_text` of the fixture); `char_count` is within 0.8 and
-1.25 times the label's `chars` for `via: heading`, and 0.5 and 2.5 for `via: section_title`; the label's `start` is inside the
-first 2,000 characters of `text` and its `end` inside the last 1,500; and the labelled body lies inside
-`[char_start, char_end)`. Anchors and text are compared after dropping everything but letters and digits and ignoring case
+For a `present` Item: the offsets obey section 3 (checked against `visible_text` of the fixture), and then:
+
+- **`via: heading` (exact).** `char_start` is the start of the label's start anchor plus `start_delta`, and `char_end` is the start of
+  its end anchor plus `end_delta`; the label's `chars` is the distance between them. Whitespace at either edge of the section
+  does not count, because the parser may or may not trim it. `test_item_labels.py` checks that each such label fits its document
+  in exactly one place and that each anchor matches the Item heading pattern at its offset (the start anchor is this Item's
+  number, the end anchor another's).
+- **`via: section_title` (loose).** Their boundaries are judgement calls (4.6): `char_count` is within 0.5 and 2.5 times the
+  label's `chars`, the label's `start` is inside the first 2,000 characters of `text` and its `end` inside the last 1,500, and
+  the labelled body lies inside `[char_start, char_end)`. Their anchors are body text, not headings: the first and last words
+  of the body, the end anchor ending at its boundary.
+- **`held` labels** are `via: heading` labels that have not been rewritten to the heading convention yet; they are compared as
+  `via: section_title` is, except that `char_count` stays within 0.8 and 1.25 times `chars`.
+
+**Deltas.** `start_delta` and `end_delta` are optional signed integers, default 0, with boundary = anchor position + delta (for a
+body-convention end anchor, its end). They are for an anchor that cannot sit exactly on its boundary, and for nothing else. No
+heading label needs one. A delta that skips more than 200 characters, or text that is not page furniture, is held for review and
+not written (`test_item_labels.py` fails a longer skip). Held at present: Morgan Stanley's Q1 2019 I.2 end needs +466, which
+skips the last sentence of its final paragraph and the page header before `Quantitative and Qualitative Disclosures about Risk`.
+
+Anchors and text are compared after dropping everything but letters and digits and ignoring case
 (`squash`). For every result: sections ordered and not overlapping, one section per code, codes allowed for the form, `status`
 as defined in 4.7, `parse_method` never `llm_assisted`, `section_title` only for the fallback Items. Every fixture has to parse
 in under 30 seconds (stdlib `html.parser` alone reads the 21 MB JPMorgan filing in about 1 second).

@@ -6,14 +6,14 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 - **Week:** 3 of 19 (TRD section 12), step 1 done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
 - **Next step:** Savya writes `src/marketlens/ingestion/parsers/items.py` against `docs/specs/item-parser.md`; Claude then reviews it (CLAUDE.md).
-- **Numbers (2026-10-04):** 1,051 tests pass and 161 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
+- **Numbers (2026-10-04):** 1,168 tests pass and 161 are expected failures (`test_item_parser.py`, until `items.py` exists); coverage 99.7%; lint and mypy clean. ADRs 001, 002, 008 and 013 are written.
 
 ## Done
 
 - **W1 (merged, PR #1):** uv, ruff, mypy and pre-commit scaffold; Docker and Compose with Postgres 16 (pgvector 0.8.6, TimescaleDB 2.30.2) and Redis; Settings and logging; Alembic; `companies` table; 50-company `universe.yaml`; CI.
 - **W2 (merged, PR #2):** EDGAR client with a shared Redis token bucket and disk cache; company sync (50 companies, XOM replaced by MPC); `filings` table (migrations 0002, 0003); discover found 6,676 filings; download fetched 1,541 10-K and 10-Q documents (5.99 GB) with 0 failures and idempotent re-runs; Celery `io` worker and opt-in beat (profile `scheduler`); 30 compressed parser fixtures (7.04 MB, in git); ADR-008.
 - **W3 step 1 (Item parser spec):** `docs/specs/item-parser.md`; `parsers/models.py`, `parsers/text.py` (tested) and a stub `parsers/items.py`; 132 expected Item labels (now 96 present, 7 pointer, 9 by reference, 20 not labelled; first cut was 94/9/9/20); `test_item_labels.py` (205 passing); `test_item_parser.py` (160 expected failures); `tests/helpers.py`; ADR-013; `make baseline` (edgartools, group `baseline`); the plan is now 19 weeks with W3b.
-- **W3 follow-ups (in progress, 5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM` (done); (2) per-Item status in `ParseResult` and structured warnings (done); (3) label rule, JPM and NVDA Item 8 relabelled, `unresolved` renamed `not_labelled` (done); (4) anchor convention and deltas; (5) `scripts/heading_scan.py`.
+- **W3 follow-ups (in progress, 5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM` (done); (2) per-Item status in `ParseResult` and structured warnings (done); (3) label rule, JPM and NVDA Item 8 relabelled, `unresolved` renamed `not_labelled` (done); (4) anchor convention and deltas (done); (5) `scripts/heading_scan.py`.
 
 ## Open decisions and known issues
 

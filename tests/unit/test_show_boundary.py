@@ -62,6 +62,25 @@ def test_describe_reports_the_offsets_the_labels_locate(filing_documents: Filing
     assert text[end - 50 : end] + show.MARK in report
 
 
+def test_describe_says_which_convention_and_prints_the_deltas() -> None:
+    text = "Item 2. A body one. Item 3. B tail page 4. Item 3. B"
+    label = {
+        "via": "heading",
+        "chars": 18,
+        "start": "Item 2. A",
+        "end": "Item 3. B",
+        "end_delta": -2,
+    }
+
+    report = show.describe("x", "2", label, text, 5)
+
+    assert "(heading anchors)" in report
+    assert "end anchor at 20, end_delta -2" in report
+    assert "start_delta" not in report
+    assert "START at offset 0\n<<HERE>>Item " in report
+    assert "END at offset 18\n" in report
+
+
 def test_describe_gives_none_when_the_anchors_are_not_in_the_text() -> None:
     label = {"via": "heading", "chars": 100, "start": "not there", "end": "nor this"}
 

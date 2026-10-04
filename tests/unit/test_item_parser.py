@@ -11,6 +11,7 @@ implementation; if one contradicts the spec, the spec wins and the test is wrong
 # The test data contains typographic quotes and dashes on purpose.
 # ruff: noqa: RUF001
 
+import html
 import re
 import time
 from typing import Any
@@ -28,7 +29,7 @@ from marketlens.ingestion.parsers.models import (
     Section,
 )
 from marketlens.ingestion.parsers.text import squash, visible_text
-from tests.helpers import FilingDocuments, ItemLabels, locate_label
+from tests.helpers import FilingDocuments, ItemLabels, locate_label, uses_heading_anchors
 
 pytestmark = pytest.mark.xfail(
     raises=NotImplementedError, strict=False, reason="items.py is not written yet"
@@ -156,6 +157,10 @@ def problems_with_present_item(
         problems.append(f"parse_method {section.parse_method!r}, expected {label['via']!r}")
     if not titles_match(section.title, label["title"]):
         problems.append(f"title {section.title!r}, expected {label['title']!r}")
+    located = locate_label(visible, label)
+    if uses_heading_anchors(label):
+        problems += boundary_problems(section, located, visible)
+        return problems
     low, high = length_range(label["via"])
     if not low * label["chars"] <= section.char_count <= high * label["chars"]:
         problems.append(f"{section.char_count} characters, labelled about {label['chars']}")
@@ -163,9 +168,26 @@ def problems_with_present_item(
         problems.append(f"does not begin with {label['start']!r}")
     if squash(label["end"]) not in squash(section.text[-1_500:]):
         problems.append(f"does not end with {label['end']!r}")
-    located = locate_label(visible, label)
     if located and not (section.char_start <= located[0] and located[1] <= section.char_end):
         problems.append("the labelled body is not inside the returned span")
+    return problems
+
+
+def boundary_problems(section: Section, located: tuple[int, int] | None, visible: str) -> list[str]:
+    """A heading label gives exact boundaries: the start of this heading, the start of the next.
+
+    Whitespace at the edges of the section does not count: the parser may or may not trim it.
+    """
+    if located is None:
+        return ["the label is not in the document (test_item_labels.py says why)"]
+    start = section.char_start + len(section.text) - len(section.text.lstrip())
+    end = section.char_start + len(section.text.rstrip())
+    expected_end = len(visible[: located[1]].rstrip())
+    problems = []
+    if start != located[0]:
+        problems.append(f"starts at {start}, its heading is at {located[0]}")
+    if end != expected_end:
+        problems.append(f"ends at {end}, the next heading is at {expected_end}")
     return problems
 
 
@@ -268,6 +290,15 @@ def body(text: str) -> str:
     return f"<p>{text}</p>"
 
 
+def begins(section: Section, heading: str, marker: str) -> bool:
+    """The section starts with its own heading, then the first word of its body."""
+    return squash(section.text).startswith(squash(html.unescape(heading) + marker))
+
+
+MDA = "Item 7. Management's Discussion and Analysis of Financial Condition and Results"
+MARKET = "Item 7A. Quantitative and Qualitative Disclosures About Market Risk"
+
+
 def parse_page(document: bytes, form: str = "10-K") -> tuple[ParseResult, dict[str, Section]]:
     """Parse a page and check the rules that hold for every result, whatever the page says."""
     result = parse_items(document, form)
@@ -323,16 +354,17 @@ def test_a_plain_10k_gives_each_item_its_own_body() -> None:
     _, sections = parse_page(page(annual_report()))
 
     assert set(sections) == {"1", "1A", "7", "7A", "8"}
-    for code, marker in [
-        ("1", "BUSINESSBODY"),
-        ("1A", "RISKBODY"),
-        ("7", "MDABODY"),
-        ("7A", "MARKETBODY"),
-        ("8", "STATEMENTSBODY"),
+    for code, heading, marker in [
+        ("1", "Item 1. Business", "BUSINESSBODY"),
+        ("1A", "Item 1A. Risk Factors", "RISKBODY"),
+        ("7", MDA, "MDABODY"),
+        ("7A", MARKET, "MARKETBODY"),
+        ("8", "Item 8. Financial Statements and Supplementary Data", "STATEMENTSBODY"),
     ]:
-        assert sections[code].text.lstrip().startswith(marker), code
+        assert begins(sections[code], heading, marker), code
         assert is_valid(sections[code]) and sections[code].parse_method == "heading"
     assert "UNRESOLVEDBODY" not in sections["1A"].text  # Item 1B ends it, though 1B is not kept
+    assert "Item 1B" not in sections["1A"].text  # the next heading starts the next section
     assert "NINEBODY" not in sections["8"].text
 
 
@@ -346,9 +378,9 @@ def test_a_result_with_every_required_item_has_status_ok() -> None:
 def test_the_contents_page_is_skipped() -> None:
     _, sections = parse_page(page(annual_report(contents=True)))
 
-    assert sections["1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["1A"], "Item 1A. Risk Factors", "RISKBODY")
     assert "Unresolved Staff Comments" not in sections["1A"].text
-    assert sections["7"].text.lstrip().startswith("MDABODY")
+    assert begins(sections["7"], MDA, "MDABODY")
 
 
 @pytest.mark.parametrize(
@@ -367,7 +399,7 @@ def test_heading_spellings(risk_heading: str) -> None:
     _, sections = parse_page(page(annual_report(risk_heading=risk_heading)))
 
     assert is_valid(sections["1A"])
-    assert sections["1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["1A"], risk_heading, "RISKBODY")
     assert squash(sections["1A"].title) == "riskfactors"
 
 
@@ -381,7 +413,7 @@ def test_a_heading_split_across_table_cells() -> None:
 
     _, sections = parse_page(page(html))
 
-    assert sections["1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["1A"], "Item 1A. Risk Factors", "RISKBODY")
 
 
 def test_a_mention_of_an_item_is_not_a_heading() -> None:
@@ -395,7 +427,7 @@ def test_a_mention_of_an_item_is_not_a_heading() -> None:
     _, sections = parse_page(page(html))
 
     assert "MOREBUSINESS" in sections["1"].text
-    assert sections["1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["1A"], "Item 1A. Risk Factors", "RISKBODY")
 
 
 def test_a_heading_repeated_as_a_page_header_does_not_split_the_item() -> None:
@@ -410,7 +442,7 @@ def test_a_heading_repeated_as_a_page_header_does_not_split_the_item() -> None:
     _, sections = parse_page(page(html))
 
     assert "MDASECONDPAGE" in sections["7"].text
-    assert sections["7A"].text.lstrip().startswith("MARKETBODY")
+    assert begins(sections["7A"], MARKET, "MARKETBODY")
 
 
 def test_a_10q_keeps_part_i_item_2_and_part_ii_item_1a() -> None:
@@ -436,9 +468,9 @@ def test_a_10q_keeps_part_i_item_2_and_part_ii_item_1a() -> None:
     result, sections = parse_page(document, "10-Q")
 
     assert set(sections) == {"I.2", "II.1A"}
-    assert sections["I.2"].text.lstrip().startswith("MDABODY")
+    assert begins(sections["I.2"], "Item 2. Management's Discussion and Analysis", "MDABODY")
     assert "CONTROLSBODY" not in sections["I.2"].text
-    assert sections["II.1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["II.1A"], "Item 1A. Risk Factors", "RISKBODY")
     assert "SALESBODY" not in sections["II.1A"].text
     assert is_valid(sections["II.1A"])  # a short statement is a real Item 1A
     assert result.status == "ok"
@@ -515,10 +547,11 @@ def test_items_1_and_2_share_one_heading_and_the_body_goes_to_item_1() -> None:
 
     _, sections = parse_page(document)
 
-    assert is_valid(sections["1"]) and sections["1"].text.lstrip().startswith("BUSINESSBODY")
+    assert is_valid(sections["1"])
+    assert begins(sections["1"], "Items 1 and 2. Business and Properties", "BUSINESSBODY")
     assert squash(sections["1"].title) == "businessandproperties"
     assert "2" not in sections  # Item 2 is not one of the Items the parser keeps
-    assert sections["1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["1A"], "Item 1A. Risk Factors", "RISKBODY")
 
 
 def test_items_7_and_7a_share_one_heading_and_7a_is_reported_as_combined() -> None:
@@ -538,12 +571,15 @@ def test_items_7_and_7a_share_one_heading_and_7a_is_reported_as_combined() -> No
 
     result, sections = parse_page(document)
 
-    assert is_valid(sections["7"]) and sections["7"].text.lstrip().startswith("MDABODY")
+    assert is_valid(sections["7"])
+    assert begins(sections["7"], "Items 7 and 7A. Management's Discussion and Analysis", "MDABODY")
     assert "7A" not in sections
     combined = next(item for item in result.items if item.item_code == "7A")
     assert (combined.status, combined.combined_into) == ("combined", "7")
     assert [w.code for w in warnings_for(result, "7A")] == ["combined"]
-    assert sections["8"].text.lstrip().startswith("STATEMENTSBODY")
+    assert begins(
+        sections["8"], "Item 8. Financial Statements and Supplementary Data", "STATEMENTSBODY"
+    )
 
 
 # --- the title fallback ---------------------------------------------------------------
@@ -570,10 +606,10 @@ def test_a_10k_without_item_headings_gets_1a_and_7_by_title() -> None:
     result, sections = parse_page(headless_filing())
 
     assert is_valid(sections["1A"]) and sections["1A"].parse_method == "section_title"
-    assert sections["1A"].text.lstrip().startswith("RISKBODY")
+    assert begins(sections["1A"], "Risk Factors", "RISKBODY")
     assert "LEGALBODY" not in sections["1A"].text
     assert is_valid(sections["7"]) and sections["7"].parse_method == "section_title"
-    assert sections["7"].text.lstrip().startswith("MDABODY")
+    assert begins(sections["7"], "Management's Discussion and Analysis of Financial", "MDABODY")
     assert "MARKETBODY" not in sections["7"].text
     assert result.status == "ok"
 
@@ -592,7 +628,7 @@ def test_a_10q_without_item_headings_gets_i_2_by_title_but_not_ii_1a() -> None:
 
     assert set(sections) == {"I.2"}
     assert sections["I.2"].parse_method == "section_title"
-    assert sections["I.2"].text.lstrip().startswith("MDABODY")
+    assert begins(sections["I.2"], "Management's Discussion and Analysis of Financial", "MDABODY")
     assert "CONTROLSBODY" not in sections["I.2"].text
 
 
@@ -629,7 +665,7 @@ def test_windows_1252_bytes_are_accepted() -> None:
 
     _, sections = parse_page(document)
 
-    assert sections["1A"].text.lstrip().startswith("RISKBODY it’s")
+    assert begins(sections["1A"], "Item 1A. Risk Factors", "RISKBODY it’s")
 
 
 def test_the_same_input_gives_equal_results() -> None:

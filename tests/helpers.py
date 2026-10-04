@@ -3,6 +3,8 @@
 import hashlib
 import json
 import lzma
+import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,7 +12,7 @@ from typing import Any
 import yaml
 
 from marketlens.ingestion.parsers.models import REQUIRED_ITEMS, ItemStatus
-from marketlens.ingestion.parsers.text import visible_text
+from marketlens.ingestion.parsers.text import squash, visible_text
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = ROOT / "docker-compose.yml"
@@ -114,28 +116,95 @@ class ItemLabels:
         )
 
 
-# A start anchor may skip up to 3,000 characters of index-like text at the top of a body, and an
-# end anchor sits before up to 1,500 characters of page furniture or a trailing table.
+# An Item heading as the parser must read it: "Item 1A", "ITEM 7.", "Items 1 and 2". The group is
+# the Item number. Labels in the heading convention (see `uses_heading_anchors`) are checked
+# against this at the offset of each anchor.
+ITEM_HEADING = re.compile(r"Items?\s*(\d{1,2}[A-C]?)\b", re.IGNORECASE)
+
+# A nonzero delta may skip at most this much text. A larger one is held for review, not written.
+MAX_DELTA_SKIP = 200
+
+# A body-convention start anchor may skip up to 3,000 characters of index-like text at the top of a
+# body, and an end anchor sits before up to 1,500 characters of page furniture or a trailing table.
 MAX_ANCHOR_SLACK = 5_000
 
 
-def locate_label(text: str, label: dict[str, Any]) -> tuple[int, int] | None:
-    """Where in `text` a labelled body sits: (start of the start anchor, end of the end anchor).
+def item_number(code: str) -> str:
+    """The number printed in an Item heading for one of our codes: `I.2` is 2, `II.1A` is 1A."""
+    return code.rpartition(".")[2]
 
-    The anchors may also occur elsewhere (in the contents, say), so the pair whose span best matches
-    the label's `chars` is taken. `text` is the document's `visible_text`.
+
+def uses_heading_anchors(label: dict[str, Any]) -> bool:
+    """Whether a label is in the heading convention (docs/specs/item-parser.md, section 4.3).
+
+    The start anchor is this Item's heading and the end anchor is the next Item's heading; each
+    boundary is the start of its anchor. `held` labels are still in the older body convention
+    until they have been checked: the start anchor is the first words of the body and the end
+    anchor the last words. Labels found by `section_title` use the body convention too.
     """
-    best: tuple[int, int] | None = None
-    start_at = text.find(label["start"])
-    while start_at != -1:
-        end_at = text.find(label["end"], start_at)
-        while end_at != -1:
+    return label.get("via") == "heading" and not label.get("held", False)
+
+
+@dataclass(frozen=True)
+class Located:
+    """One place a label fits in a document: the boundaries, and where its anchors sit."""
+
+    start: int  # the section's start boundary: anchor position plus `start_delta`
+    end: int  # the section's end boundary (exclusive): anchor position plus `end_delta`
+    start_at: int  # index of the start anchor's first character
+    end_at: int  # heading convention: index of the end anchor's first character; body: its end
+
+
+def _occurrences(text: str, needle: str) -> Iterator[int]:
+    at = text.find(needle)
+    while at != -1:
+        yield at
+        at = text.find(needle, at + 1)
+
+
+def locate_all(text: str, label: dict[str, Any]) -> list[Located]:
+    """Every place in `text` where the label fits, best first.
+
+    Heading convention: the boundaries are the starts of the two anchors (each plus its delta) and
+    the distance between them is exactly the label's `chars`; a label should fit once. Body
+    convention: the pair whose span best matches `chars`, as before; the end boundary is the end
+    of the end anchor plus its delta. `text` is the document's `visible_text`.
+    """
+    start_delta, end_delta = label.get("start_delta", 0), label.get("end_delta", 0)
+    found: list[Located] = []
+    if uses_heading_anchors(label):
+        for start_at in _occurrences(text, label["start"]):
+            for end_at in _occurrences(text, label["end"]):
+                start, end = start_at + start_delta, end_at + end_delta
+                if end - start == label["chars"]:
+                    found.append(Located(start, end, start_at, end_at))
+        return found
+    for start_at in _occurrences(text, label["start"]):
+        for end_at in _occurrences(text, label["end"]):
+            if end_at < start_at:
+                continue
             span_end = end_at + len(label["end"])
             slack = label["chars"] - (span_end - start_at)
-            if 0 <= slack <= MAX_ANCHOR_SLACK and (
-                best is None or slack < label["chars"] - (best[1] - best[0])
-            ):
-                best = (start_at, span_end)
-            end_at = text.find(label["end"], end_at + 1)
-        start_at = text.find(label["start"], start_at + 1)
-    return best
+            if 0 <= slack <= MAX_ANCHOR_SLACK:
+                found.append(
+                    Located(start_at + start_delta, span_end + end_delta, start_at, span_end)
+                )
+    found.sort(key=lambda at: label["chars"] - (at.end - at.start))
+    return found
+
+
+def locate_label(text: str, label: dict[str, Any]) -> tuple[int, int] | None:
+    """The boundaries of a labelled section in `text`: (start, end), or None if it does not fit."""
+    found = locate_all(text, label)
+    return (found[0].start, found[0].end) if found else None
+
+
+def skipped_text(text: str, located: Located) -> tuple[str, str]:
+    """The text each nonzero delta steps over, squashed: (at the start, at the end).
+
+    A delta moves a boundary away from its anchor, so the text between them is what it skips. A
+    zero delta skips nothing.
+    """
+    start_skip = text[min(located.start_at, located.start) : max(located.start_at, located.start)]
+    end_skip = text[min(located.end_at, located.end) : max(located.end_at, located.end)]
+    return squash(start_skip), squash(end_skip)

@@ -66,10 +66,12 @@ def anchor_note(anchor: str, text: str) -> str:
 def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str]]:
     """What differs between one label and what edgartools returned for the Item, as (kind, detail).
 
-    `text` is edgartools' text for the Item, or None when it has no such section.
+    `text` is edgartools' text for the Item, or None when it has no such section. A label in the
+    heading convention (spec 4.3) has headings for anchors, so only its length is compared.
     """
     found = len(text or "")
     status = label["status"]
+    heading_anchors = label.get("via") == "heading" and not label.get("held", False)
     if status == "present":
         if not text or not text.strip():
             return [
@@ -82,6 +84,8 @@ def compare_item(label: dict[str, Any], text: str | None) -> list[tuple[str, str
             problems.append(
                 ("length", f"{found} chars against {label['chars']} labelled ({ratio:.2f}x)")
             )
+        if heading_anchors:
+            return problems  # the anchors are headings, which edgartools' text may leave out
         if squash(label["start"]) not in squash(text[:2_000]):
             note = anchor_note(label["start"], text)
             problems.append(("start", f"does not begin with {label['start']!r}: {note}"))
