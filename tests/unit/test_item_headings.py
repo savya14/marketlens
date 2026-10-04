@@ -154,6 +154,17 @@ def test_is_sentence_on_its_four_signs() -> None:
     assert not is_sentence("Item 1A. risk factors", 0, "risk factors", separated=True)
 
 
+def test_a_note_in_brackets_does_not_make_a_title_a_sentence() -> None:
+    title = (
+        "MANAGEMENT’S DISCUSSION AND ANALYSIS OF CONSOLIDATED FINANCIAL CONDITION AND RESULTS OF "
+    )
+    title += "OPERATIONS (dollars in millions, except per share, per ounce and per pound amounts)"
+
+    assert len(title) > 150
+    assert not is_sentence("Item 7. " + title, 0, title, separated=True)
+    assert headings_of(f"<p>ITEM 7. {title}</p>") == [(("7",), title)]  # the title as printed
+
+
 def test_char_before_skips_spaces() -> None:
     assert char_before("Part I, Item 1A", 8) == ","
     assert char_before("Item 1A", 0) == ""

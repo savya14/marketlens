@@ -172,7 +172,8 @@ TRD steps 1 to 5 apply. What the fixtures add:
   and Properties, contain ..." before its heading).
 - A block that begins with an Item number can still be a sentence, not a heading: it continues a sentence from the block before
   (it follows a comma), a comma follows the number ("Item 8, Note 2"), its title is lower case with no separator, or its title
-  runs past 150 characters (the longest real one in the fixtures is 86). A title that ends on "and", "of" and the like goes on
+  runs past 150 characters (the longest real one in the fixtures is 86), not counting a note in brackets after it ("(dollars in
+  millions, except per share amounts)", Newmont and Costco). A title that ends on "and", "of" and the like goes on
   in the next block (Lilly).
 - **Running headers.** A title-less Item header, such as Microsoft's `PART I Item 1A` or `Item 1B, 2, 3, 4`, is page furniture, not a
   heading. It never starts or ends a section: boundaries sit at titled headings. A running header in front of the titled

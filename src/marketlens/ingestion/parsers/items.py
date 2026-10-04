@@ -225,7 +225,8 @@ def is_sentence(text: str, start: int, title: str, separated: bool) -> bool:
     ("detailed in Part I, | Item 1A: Risk Factors in ..."); a comma follows the number ("Item 8,
     Note 2"); the title is lower case with no separator ("Item 7 of this report"); or the title
     runs on like prose ("Items 1 and 2—Business and Properties, contain forward-looking ...").
-    The longest real title in the fixtures is 86 characters.
+    The longest real title in the fixtures is 86 characters. A note in brackets after the title
+    ("(dollars in millions, except per share amounts)", Newmont and Costco) is not counted.
     """
     if char_before(text, start) == ",":
         return True
@@ -233,7 +234,9 @@ def is_sentence(text: str, start: int, title: str, separated: bool) -> bool:
         return True
     if title[:1].islower() and not separated:
         return True
-    return len(title) > MAX_TITLE_CHARS
+    return (
+        len(title.split(" (", 1)[0]) > MAX_TITLE_CHARS
+    )  # "(dollars in millions ...)" is not prose
 
 
 def char_before(text: str, position: int) -> str:
