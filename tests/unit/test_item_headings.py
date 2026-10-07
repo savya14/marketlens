@@ -19,6 +19,7 @@ from marketlens.ingestion.parsers.items import (
     classify,
     drop_running_headers,
     find_headings,
+    is_contents_entry,
     is_sentence,
     is_too_short,
     item_codes,
@@ -311,6 +312,65 @@ def test_the_longest_candidate_wins_so_the_contents_entry_loses() -> None:
     body = Candidate(heading(500, "1A"), 9_000)
 
     assert choose("10-K", [contents, body]) == {"1A": body}
+
+
+def candidate_of(html: str, index: int = 0) -> tuple[str, Candidate]:
+    text, starts = visible_text_and_blocks(html.encode())
+    return text, spans(find_headings(text, starts), len(text))[index]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>Item 1A. Risk Factors ......................................... 57</p>",
+        "<p>Item 1A. Risk Factors . . . . . . . . . 57</p>",
+        "<p>Item 7. Management’s Discussion and Analysis 30</p>",
+        "<td>Item 7 Management’s Discussion and Analysis</td><td>Pages 3-33</td>",
+    ],
+)
+def test_a_contents_line_is_a_contents_entry(html: str) -> None:
+    text, candidate = candidate_of(html + "<p>Item 1B. Unresolved Staff Comments</p>")
+
+    assert is_contents_entry(text, candidate)
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        # COP's 10-Q of 2021-05-06: a real Part II Item 1A, shorter than its contents line
+        "<p>Item 1A. Risk Factors There have been no material changes from the risk factors "
+        "disclosed in Item 1A of our 2020 Annual Report on Form 10-K. 58</p>",
+        # statements with dot leaders in their tables, but not straight after the title
+        "<p>Item 8. Financial Statements</p><p>Revenues ........ 100</p><p>" + "Notes. " * 50,
+        # a short pointer that ends in pages is a pointer, not a contents line
+        "<p>Item 7A. Market Risk</p><p>Refer to the Market Risk section on pages 119 to 126.</p>",
+    ],
+)
+def test_a_real_section_is_not_a_contents_entry(html: str) -> None:
+    text, candidate = candidate_of(html + "<p>Item 9. Changes</p>")
+
+    assert not is_contents_entry(text, candidate)
+
+
+def test_a_dot_leader_contents_line_longer_than_the_body_loses_to_the_body() -> None:
+    contents = (
+        "<p>PART II</p><p>Item 1. Legal Proceedings " + "." * 40 + " 57</p>"
+        "<p>Item 1A. Risk Factors " + "." * 110 + " 57</p>"
+        "<p>Item 2. Unregistered Sales " + "." * 40 + " 58</p>"
+    )
+    body = (
+        "<p>PART II</p><p>Item 1. Legal Proceedings</p><p>None.</p>"
+        "<p>Item 1A. Risk Factors</p><p>There have been no material changes from the risk "
+        "factors disclosed in our 2020 Annual Report on Form 10-K.</p>"
+        "<p>Item 2. Unregistered Sales of Equity Securities</p><p>None.</p>"
+    )
+
+    result = parse_items((contents + body).encode(), "10-Q")
+
+    found = {s.item_code: s for s in result.sections}
+    assert "II.1A" in found
+    assert "no material changes" in found["II.1A"].text
+    assert not any(w.code == "out_of_order" for w in result.warnings)
 
 
 def test_a_combined_heading_is_a_candidate_for_each_item_it_names() -> None:

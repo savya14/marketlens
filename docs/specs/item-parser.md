@@ -164,7 +164,10 @@ TRD steps 1 to 5 apply. What the fixtures add:
 ### 4.2 Contents, running headers
 
 - Skip the contents page (TRD step 3). In every fixture it comes before the body, except in cross-reference layouts, where
-  the index is at the end (4.6).
+  the index is at the end (4.6). Built: a contents line (shorter than 300 characters, its title followed by dot leaders or only
+  a page reference such as "57" or "Pages 3-33") is no candidate; of the rest, the longest span wins. Longest alone failed on
+  ConocoPhillips' 10-Q of 2021-05-06, whose dot-leader contents line (151 characters) is longer than its real Part II Item 1A
+  (144).
 - Some filings repeat an Item heading as a page header (Welltower's Item 7 title 26 times, Mastercard's 18). Repeats of a
   **titled** heading with no other Item heading between them are one run: the section starts at the first and the repeats are not
   boundaries. A repeat names the same Item with a title that begins with the first one's (Mastercard's header adds "- NOTES TO

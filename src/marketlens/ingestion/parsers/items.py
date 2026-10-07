@@ -59,6 +59,15 @@ MAX_TITLE_CHARS = 150
 # A block that ends on one of these words is cut mid-phrase: the title goes on in the next block.
 _DANGLING = re.compile(r"\b(?:and|of|the|for|to|in|on|&)\s*$", re.IGNORECASE)
 
+# A contents line (spec 4.2) is shorter than this, and has dot leaders (an ellipsis character,
+# U+2026, counts) or ends in a page reference ("57", "Pages 3-33").
+CONTENTS_MAX_CHARS = 300
+_ELLIPSIS = chr(0x2026)
+_DOT_LEADERS = re.compile(rf"\s*(?:(?:\.\s?){{5,}}|{_ELLIPSIS}{{2,}})")
+_PAGE_REFERENCE = re.compile(
+    rf"\s+(?:pages?\s*)?\d{{1,3}}(?:\s*[-{_DASHES}]\s*\d{{1,3}})?\s*$", re.IGNORECASE
+)
+
 # Punctuation and dashes at the end of a title: "Risk Factors." reads "Risk Factors".
 _TRAILING_PUNCTUATION = re.compile(rf"[\s.:;,{_DASHES}-]+$")
 
@@ -121,6 +130,7 @@ class Heading:
     numbers: tuple[str, ...]  # upper case; ("1A",), or ("7", "7A") for a combined heading
     title: str  # the heading's words after the number; "" for a title-less page header
     part: str | None = None  # "I" or "II" in a 10-Q (spec 4.4); None in a 10-K
+    title_end: int = 0  # offset just after the title in the visible text; 0 when not known
 
 
 @dataclass(frozen=True)
@@ -146,7 +156,8 @@ def parse_items(document: bytes, form_type: str) -> ParseResult:
     headings = merge_repeats(drop_running_headers(headings))
     if not headings:
         return _unreadable(form_type)
-    chosen = choose(form_type, spans(headings, len(text)))
+    candidates = spans(headings, len(text))
+    chosen = choose(form_type, [c for c in candidates if not is_contents_entry(text, c)])
     codes = ITEM_CODES[form_type]
     reasons = {code: precheck(form_type, code, chosen.get(code), text) for code in codes}
     passed = {code: chosen[code] for code, reason in reasons.items() if reason is None}
@@ -184,8 +195,9 @@ def find_headings(text: str, block_starts: tuple[int, ...]) -> list[Heading]:
         title = read_title(text, start, match.end(), block_starts, separated)
         if is_sentence(text, start, title, separated):
             continue
-        numbers = re.findall(_NUMBER, match.group("numbers"), re.IGNORECASE)
-        headings.append(Heading(start, tuple(number.upper() for number in numbers), title))
+        numbers = tuple(n.upper() for n in re.findall(_NUMBER, match.group("numbers"), re.I))
+        title_end = text.find(title, match.end()) + len(title) if title else match.end()
+        headings.append(Heading(start, numbers, title, title_end=title_end))
     return headings
 
 
@@ -357,11 +369,27 @@ def owner(form_type: str, candidate: Candidate) -> str:
     return min(item_codes(form_type, candidate.heading), key=ITEM_CODES[form_type].index)
 
 
+def is_contents_entry(text: str, candidate: Candidate) -> bool:
+    """Whether a candidate is a line of a contents page, not a section (spec 4.2).
+
+    A contents line is short and, after its title, has only dot leaders or a page reference ("57",
+    "Pages 3-33"); in a one-block line the page number ends the title itself. A real short Item
+    has words after its title ("There have been no material changes ... Form 10-K. 58"), and a
+    page number after a full stop is a page footer, not a contents reference.
+    """
+    if candidate.length >= CONTENTS_MAX_CHARS:
+        return False
+    rest = text[max(candidate.heading.title_end, candidate.heading.start) : candidate.end]
+    if _DOT_LEADERS.match(rest) or _PAGE_REFERENCE.fullmatch(rest):
+        return True
+    return not rest.strip() and _PAGE_REFERENCE.search(candidate.heading.title) is not None
+
+
 def choose(form_type: str, candidates: list[Candidate]) -> dict[str, Candidate]:
     """Per Item code, the longest candidate (spec 4.2, TRD step 3).
 
-    A contents entry runs to the next entry, a line; the body runs for pages. So the longest
-    candidate is the body, and the contents page is skipped without being detected.
+    `candidates` exclude contents entries (`is_contents_entry`). The body runs for pages, so the
+    longest is the body; the length also settles a candidate the contents check misses.
     """
     chosen: dict[str, Candidate] = {}
     for candidate in candidates:
