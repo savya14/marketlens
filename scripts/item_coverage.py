@@ -20,9 +20,10 @@ import argparse
 import asyncio
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from multiprocessing import Pool
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +39,10 @@ from marketlens.ingestion.parsers.text import visible_text  # noqa: E402
 
 FORMS = ("10-K", "10-Q")
 LARGEST_SHARE = 0.40  # a section over this share of its document is an outlier
+# A section under half or over twice its company's median for the same Item and form is an
+# outlier, when the company has at least MEDIAN_MIN_FILINGS of them to take a median of.
+MEDIAN_LOW, MEDIAN_HIGH = 0.5, 2.0
+MEDIAN_MIN_FILINGS = 3
 
 
 @dataclass(frozen=True)
@@ -51,6 +56,7 @@ class Measured:
     statuses: dict[str, str]  # each required Item code: its status
     largest: tuple[str, float] | None  # the section over LARGEST_SHARE of the document, if any
     order_broken: bool
+    lengths: dict[str, int] = field(default_factory=dict)  # each found Item: its char_count
 
 
 def largest_section(result: ParseResult, text_length: int) -> tuple[str, float] | None:
@@ -81,6 +87,7 @@ def measure_result(filing: Any, result: ParseResult, text_length: int) -> Measur
         statuses={code: statuses[code] for code in REQUIRED_ITEMS[result.form_type]},
         largest=largest_section(result, text_length),
         order_broken=is_order_broken(result),
+        lengths={section.item_code: section.char_count for section in result.sections},
     )
 
 
@@ -124,6 +131,7 @@ def report(form: str, rows: list[Measured]) -> str:
     )
     lines += misses_by_company(rows)
     lines += outliers(rows)
+    lines += length_outliers(rows)
     return "\n".join(lines)
 
 
@@ -160,6 +168,31 @@ def outliers(rows: list[Measured]) -> list[str]:
     lines.append(f"  filings with Item order broken: {len(broken)}")
     lines += [f"    {row.ticker:6} {row.filed} {row.accession}" for row in broken]
     return lines
+
+
+def length_outliers(rows: list[Measured]) -> list[str]:
+    """Sections under half or over twice their company's median for the same Item.
+
+    `rows` are one form's filings, so the median is per company, Item and form. A company with
+    fewer than MEDIAN_MIN_FILINGS sections for an Item has no median to compare with.
+    """
+    by_item: dict[tuple[str, str], list[tuple[Measured, int]]] = defaultdict(list)
+    for row in rows:
+        for code, length in row.lengths.items():
+            by_item[(row.ticker, code)].append((row, length))
+    flagged = []
+    for (ticker, code), entries in sorted(by_item.items()):
+        if len(entries) < MEDIAN_MIN_FILINGS:
+            continue
+        middle = median(length for _, length in entries)
+        for row, length in entries:
+            if not MEDIAN_LOW * middle <= length <= MEDIAN_HIGH * middle:
+                flagged.append(
+                    f"    {ticker:6} {row.filed} {row.accession}  Item {code} {length:,} "
+                    f"characters, company median {middle:,.0f}"
+                )
+    header = f"  sections under half or over twice their company's median: {len(flagged)}"
+    return [header, *flagged]
 
 
 def run(forms: tuple[str, ...], workers: int, limit: int | None) -> int:

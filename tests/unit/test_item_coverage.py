@@ -143,6 +143,33 @@ def test_outliers_are_counted_by_item_and_listed() -> None:
     assert "BBB" in lines[3]
 
 
+def sized(ticker: str, accession: str, **lengths: int) -> Any:
+    return coverage.Measured(ticker, "10-K", "2024", accession, {}, None, False, lengths)
+
+
+def test_sections_far_from_their_company_median_are_flagged() -> None:
+    rows = [
+        sized("AAA", "a1", **{"7": 40_000, "1A": 20_000}),
+        sized("AAA", "a2", **{"7": 42_000, "1A": 21_000}),
+        sized("AAA", "a3", **{"7": 9_000, "1A": 22_000}),  # 7 under half of the median 40,000
+        sized("AAA", "a4", **{"7": 41_000, "1A": 50_000}),  # 1A over twice the median 21,500
+        sized("BBB", "b1", **{"7": 1_000}),  # BBB has too few filings for a median
+        sized("BBB", "b2", **{"7": 90_000}),
+    ]
+
+    lines = coverage.length_outliers(rows)
+
+    assert lines[0] == "  sections under half or over twice their company's median: 2"
+    assert "a4  Item 1A 50,000 characters, company median 21,500" in lines[1]
+    assert "a3  Item 7 9,000 characters, company median 40,500" in lines[2]
+
+
+def test_a_measured_row_records_every_found_sections_length() -> None:
+    result = result_10k(section("1A", 0, 100), section("8", 100, 350))
+
+    assert coverage.measure_result(FakeFiling(), result, 1_000).lengths == {"1A": 100, "8": 250}
+
+
 def test_a_10q_report_names_its_required_item() -> None:
     assert "Item I.2 found: 1 of 1 (100.0%)" in coverage.report(
         "10-Q", [row(form="10-Q", **{"I.2": "found"})]
