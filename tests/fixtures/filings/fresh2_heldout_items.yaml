@@ -1,0 +1,77 @@
+# Second fresh held-out set for the section-title fallback (docs/specs/item-parser.md 4.6), Savya's answer 1 of the
+# report of 2026-10-08: six required title-found sections from filer-years and quarters outside the 29 labels the
+# end rules were tuned on (the 19 title labels of expected_items.yaml and the 10 of heldout_items.yaml) and outside
+# the six of fresh_heldout_items.yaml: one MCD (another year), one INTC 10-Q I.2, and four spread over GE, JPM, SO
+# and MS. Chosen and read by hand on 2026-10-08, before the first fix of that day was written and before any start or
+# end rule was run on these documents; committed before the index-format, furniture and run-in-title changes.
+# They are scored once, after those changes, as the clean generalization number, and no rule is changed after
+# that; a miss is a known miss in docs/STATUS.md.
+#
+# Same format and conventions as heldout_items.yaml: the documents are the downloaded primary documents in
+# data/raw, found by accession number; offsets in the `visible_text` space; start: the title heading, end: the
+# heading that ends the section, boundary = the start of each anchor. `filed` comes from the filings table.
+sections:
+  - accession: 0000063908-26-000035
+    ticker: MCD
+    form: 10-K
+    filed: '2026-02-24'
+    code: 1A
+    title: RISK FACTORS
+    start: RISK FACTORS
+    end: CYBERSECURITY
+    chars: 46968
+    index_pages: '27'
+    note: 'FY2025. The Form 10-K cross-reference index gives Item 1A "Page 27" (its first page only), and Item 1B and Item 1C both "Page 34"; the RISK FACTORS heading opens page 27 and CYBERSECURITY (Item 1C; Item 1B is "Not applicable" and has no heading) opens page 34. The Cautionary Statement Regarding Forward-Looking Statements sub-heading is inside the section.'
+  - accession: 0000050863-24-000149
+    ticker: INTC
+    form: 10-Q
+    filed: '2024-11-01'
+    code: I.2
+    title: Management's Discussion and Analysis
+    start: Management's Discussion and Analysis
+    end: Risk Factors and Other Key Information
+    chars: 51286
+    index_pages: '3, 27-42, 43-44'
+    note: 'Q3 2024. The Form 10-Q Cross-Reference Index lists Item 2 as topics (results of operations "Pages 3, 27 - 42", liquidity 43 - 44, critical accounting estimates 27; index_pages has the spaces taken out); Items 3 and 4 and Part II Item 1A are on page 48. The MD&A title (18 pt) opens page 27 and the "MD&A" footer runs to page 47; page 48 opens with the Risk Factors and Other Key Information heading (18 pt), which holds the Item 3, Item 4 and Item 1A headings (14 pt). As for the other INTC labels, the label is the contiguous MD&A section (page 3 is a summary).'
+  - accession: 0000040545-22-000008
+    ticker: GE
+    form: 10-K
+    filed: '2022-02-11'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+    end: OTHER FINANCIAL DATA
+    chars: 164321
+    index_pages: '6-34'
+    note: 'FY2021. The index gives Item 7 pages 6-34 (the heading opens page 6, a run-in title: "... (MD&A). The consolidated ..."); OTHER FINANCIAL DATA (the five-year performance graph, Item 5 material) opens page 35, as in the other GE years.'
+  - accession: 0000019617-25-000270
+    ticker: JPM
+    form: 10-K
+    filed: '2025-02-14'
+    code: '7'
+    title: Management’s discussion and analysis
+    start: Management’s discussion and analysis
+    end: Management’s report on internal control over financial reporting
+    chars: 397040
+    index_pages: '52-167'
+    note: 'FY2024. The Item 7 heading is a pointer to the MD&A; the table of contents (page 49) lists it from Introduction on page 52 to Forward-Looking Statements on page 167. Page 52 opens with the MD&A heading, which is also the header of every following MD&A page; page 168 opens with management''s report on internal control. The forward-looking statements (page 167) are inside JPMorgan''s range, as in the FY2022 label.'
+  - accession: 0000092122-24-000009
+    ticker: SO
+    form: 10-K
+    filed: '2024-02-15'
+    code: '7'
+    title: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+    start: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+    end: Item 8.FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+    chars: 284225
+    note: 'FY2023. As in the FY2020 and FY2022 labels: the Item 7 heading, then the Item 7A heading, then the combined MD&A (page II-3, its title the header of every page) up to the Item 8 heading.'
+  - accession: 0000895421-22-000400
+    ticker: MS
+    form: 10-K
+    filed: '2022-02-24'
+    code: 1A
+    title: Risk Factors
+    start: Risk Factors
+    end: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+    chars: 71009
+    note: 'FY2021. Morgan Stanley prints no Item headings. The Risk Factors heading opens page 9 and the MD&A title opens page 21 (no Selected Financial Data in this year, unlike the FY2018 fixture).'

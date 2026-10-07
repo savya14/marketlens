@@ -60,6 +60,8 @@ Calls Claude made without asking, under the rule that only label changes no agre
 - 2026-10-08: two small-page tests passed shortened headings to `begins()` (the same test bug corrected for two others in stage 1); corrected to the headings the pages print.
 - 2026-10-08: no rule was changed after the fresh held-out was scored, nor after the coverage sweep showed MCD FY2023 7 short (that filing is in the fresh set); the sweep's other flags are reported, not acted on.
 
+- 2026-10-08 (unattended run, Savya's answers to the report of 2026-10-08): fresh set 2 picks, chosen and read before any rule ran on them: MCD FY2025 Item 1A (0000063908-26-000035; the first-page-only index layout of FY2023-2025, on a different Item than the first fresh MCD miss), INTC Q3 2024 I.2 (0000050863-24-000149; a 10-Q from a year not yet used, the layout whose long footer broke the fresh INTC), GE FY2021 Item 7 (run-in title), JPM FY2024 Item 7 (pointer layout, newest year), SO FY2023 Item 7 (combined MD&A), MS FY2021 Item 1A (no Item headings; Item 1A, since MS Item 7 is already in the sets). Labels in `tests/fixtures/filings/fresh2_heldout_items.yaml`, every anchor fits its document once (`scratch/heldout_check.py`). One filer-year per pick, none in the 29, the old held-out 10 or the fresh 6.
+
 ## Open decisions and known issues
 
 - **By-reference filings (RTX, VZ) have no MD&A** until Exhibit 13 (or the annual report) is fetched. They count as coverage misses.
