@@ -1,10 +1,10 @@
-"""The Item parser, stage 1: Items found by their "Item N" headings (docs/specs/item-parser.md).
+"""The Item parser: Items found by "Item N" headings, else by title (docs/specs/item-parser.md).
 
 `parse_items` reads one filing and returns one `ItemResult` per Item code. Claude implements this
-module in two stages (Savya's decision, 2026-10-05; CLAUDE.md); the section-title fallback of spec
-4.6 is stage 2. The steps, in the order `parse_items` runs them:
+module in two stages (Savya's decision, 2026-10-05; CLAUDE.md): Item headings (stage 1) and the
+section-title fallback of spec 4.6 (stage 2). The steps, in the order `parse_items` runs them:
 
-1. `visible_text_and_blocks`: the text space, and where its blocks start (spec 3).
+1. `visible_layout`: the text space, its blocks, their looks and the pages (spec 3, 4.6).
 2. `find_headings`: blocks that begin with "Item N", with their titles (4.1).
 3. `assign_parts`: for a 10-Q, the Part each heading is in (4.4).
 4. `drop_running_headers`, `merge_repeats`: page headers are not boundaries (4.2).
@@ -12,6 +12,9 @@ module in two stages (Savya's decision, 2026-10-05; CLAUDE.md); the section-titl
 6. `choose`: per Item, the longest span, which skips the contents page (4.2).
 7. `classify`: a pointer or a by-reference Item, by its wording (4.5).
 8. `is_too_short`, `out_of_order`: validation (4.7).
+9. `find_by_title`: 10-K 1A and 7 and 10-Q I.2 that no heading gave, found by their own title
+   (`title_start`) and ended by the filer's index (`end_by_index`) or the first top-level end
+   heading (`end_by_vocabulary`, `top_level`) (4.6).
 
 A pure function: no database, no network. It never raises on odd input (spec 2).
 """
@@ -29,7 +32,7 @@ from marketlens.ingestion.parsers.models import (
     Section,
     WarningCode,
 )
-from marketlens.ingestion.parsers.text import squash, visible_text_and_blocks
+from marketlens.ingestion.parsers.text import Layout, Look, squash, visible_layout
 
 PARSER_VERSION = "1"  # recorded in filings.parser_version; bump it when the output changes
 
@@ -121,6 +124,155 @@ _POINTER = re.compile(
 
 Kind = Literal["pointer", "by_reference"]
 
+# --- the section-title fallback (spec 4.6) -------------------------------------------------
+
+TITLE_CONFIDENCE = 0.7  # a section_title section that passed validation (spec 4.7)
+
+# The Items found by their own title when no heading finds them, and that title (spec 4.6): case
+# ignored, "(MD&A)" and trailing punctuation allowed.
+_RIGHT_QUOTE = chr(0x2019)  # the typographic apostrophe, by code point (no look-alike in source)
+_APOSTROPHE = f"['{_RIGHT_QUOTE}]"
+_TITLE_TAIL = r"(?:\s*\(MD&A\))?\s*[.:]?"
+_MDA_TITLE = (  # the long form may stop after any of its word groups, or say "Operation"
+    rf"management{_APOSTROPHE}s\s+discussion\s+and\s+analysis"
+    r"(?:\s+of\s+financial\s+condition(?:\s+and\s+results(?:\s+of\s+operations?)?)?)?"
+)
+_TITLES: dict[tuple[str, str], re.Pattern[str]] = {
+    ("10-K", "1A"): re.compile(rf"risk\s+factors{_TITLE_TAIL}", re.IGNORECASE),
+    ("10-K", "7"): re.compile(_MDA_TITLE + _TITLE_TAIL, re.IGNORECASE),
+    ("10-Q", "I.2"): re.compile(_MDA_TITLE + _TITLE_TAIL, re.IGNORECASE),
+}
+
+# Up to two capitalised words may come before the title in an all-capitals heading (Southern
+# Company's "COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS").
+_LEAD_WORD = re.compile(rf"[A-Z&{_RIGHT_QUOTE}']+ ")
+MAX_LEAD_WORDS = 2
+
+# A contents cell: a page or Part reference alone in its block ("29", "II-2", "1A", "I", "Pages
+# 3-33"). A title with one after it, or with two among the next six blocks, is on a contents page.
+_PAGE_CELL = re.compile(
+    rf"(?:Part\s+)?[IVX]{{1,4}}|(?:[IVX]+-)?\d{{1,3}}|\d{{1,2}}[A-C]"
+    rf"|pages?\s+\d{{1,3}}(?:\s*[-{_DASHES}]\s*\d{{1,3}})?",
+    re.IGNORECASE,
+)
+CONTENTS_LOOKAHEAD_BLOCKS = 6
+CONTENTS_GROUP_CELLS = 2
+
+# A page's footer is its last 40 characters: its printed number is there, and a title there is
+# furniture ("Risk Factors 39").
+FOOTER_CHARS = 40
+_PAGE_NUMBER = re.compile(r"(?<![\w.,$-])(\d{1,3})(?![\w.,%-])")
+
+# What can end a section found by its title (spec 4.6): an Item heading, or a block that begins
+# with an SEC Item title, a financial-statement heading or Forward-Looking Statements.
+_END_VOCABULARY = re.compile(
+    "|".join(
+        (
+            r"risk factors",
+            r"unresolved staff comments",
+            r"cybersecurity",
+            r"legal proceedings",
+            r"mine safety disclosures",
+            r"market for (?:the )?registrant",
+            r"selected financial data",
+            rf"management{_APOSTROPHE}s discussion and analysis",
+            r"quantitative and qualitative disclosures",
+            r"qualitative and quantitative disclosures",
+            r"financial statements and supplementary data",
+            r"changes in and disagreements",
+            r"controls and procedures",
+            r"directors, executive officers",
+            r"executive compensation",
+            r"security ownership",
+            r"certain relationships",
+            r"principal account\w+ fees",
+            r"exhibits(?:,| and) financial statement schedules",
+            r"report of independent registered public accounting firm",
+            rf"management{_APOSTROPHE}s report on internal control",
+            rf"management{_APOSTROPHE}s responsibility for",
+            r"(?:\S+ (?:& \S+ )?)?(?:consolidated )?statements? of (?:consolidated )?"
+            r"(?:income|earnings|operations)",
+            r"forward-looking statements",
+        )
+    ),
+    re.IGNORECASE,
+)
+HEADING_BLOCK_CHARS = 120  # a block this short, or in capitals, or cut at ". ", reads as a heading
+
+# Form 10-K's and 10-Q's Item titles, matched against a whole block: such a block is a top-level
+# heading like an "Item N" one, unless it is nested (Savya's decision 3, 2026-10-07).
+_SEC_TITLES: dict[str, re.Pattern[str]] = {
+    form: re.compile(rf"(?:{'|'.join(titles)})[.:]?", re.IGNORECASE)
+    for form, titles in (
+        (
+            "10-K",
+            (
+                r"business",
+                r"risk factors",
+                r"unresolved staff comments",
+                r"cybersecurity",
+                r"properties",
+                r"legal proceedings",
+                r"mine safety disclosures",
+                rf"market for (?:the )?registrant{_APOSTROPHE}?s common equity,? related"
+                r" stockholder matters and issuer purchases of equity securities",
+                r"\[?reserved\]?",
+                r"selected financial data",
+                rf"management{_APOSTROPHE}s discussion and analysis of financial condition and"
+                r" results of operations",
+                r"quantitative and qualitative disclosures? about market risk",
+                r"financial statements and supplementary data",
+                r"changes in and disagreements with accountants on accounting and financial"
+                r" disclosure",
+                r"controls and procedures",
+                r"other information",
+                r"disclosure regarding foreign jurisdictions that prevent inspections",
+                r"directors, executive officers and corporate governance",
+                r"executive compensation",
+                r"security ownership of certain beneficial owners and management and related"
+                r" stockholder matters",
+                r"certain relationships and related transactions, and director independence",
+                r"principal accountant fees and services",
+                r"exhibits(?:,| and) financial statement schedules",
+                r"form 10-k summary",
+            ),
+        ),
+        (
+            "10-Q",
+            (
+                r"financial statements",
+                rf"management{_APOSTROPHE}s discussion and analysis of financial condition and"
+                r" results of operations",
+                r"quantitative and qualitative disclosures? about market risk",
+                r"controls and procedures",
+                r"legal proceedings",
+                r"risk factors",
+                r"unregistered sales of equity securities and use of proceeds",
+                r"defaults upon senior securities",
+                r"mine safety disclosures",
+                r"other information",
+                r"exhibits",
+            ),
+        ),
+    )
+}
+
+# A section is nested under its own title when that title repeats as a page header within this
+# many characters after a candidate end, on a later page (Savya's decision 2, 2026-10-07).
+NESTING_WINDOW = 20_000
+OWN_TITLE_KEY = 25  # squashed characters of the section's title that identify its page headers
+
+# The filer's cross-reference index (GE, Intel, McDonald's): Item numbers and their pages.
+_INDEX_TITLE = re.compile(r"cross[- ]?reference index", re.IGNORECASE)
+INDEX_REGION_CHARS = 6_000
+_INDEX_ITEM = re.compile(r"Item\s*(\d{1,2}[A-C]?)\b\.?")
+_INDEX_PART_II = re.compile(r"Part II")
+_INDEX_NOTE_LETTER = re.compile(r"\(\w\)")
+_PAGE_RANGE = re.compile(rf"(?<![\w-])(\d{{1,3}})(?:\s*[-{_DASHES}]\s*(\d{{1,3}}))?(?![\w-])")
+MAX_INDEX_GAP_PAGES = 1  # Intel's MD&A topics are merged across its one nested 7A page
+_FIRST_NINE_ITEMS = re.compile(r"(?:I+\.)?[1-9][A-C]?")
+_CONTENTS_HEADER = "Table of Contents"
+
 
 @dataclass(frozen=True)
 class Heading:
@@ -145,26 +297,54 @@ class Candidate:
         return self.end - self.heading.start
 
 
+@dataclass(frozen=True)
+class Pages:
+    """The filing's pages: where each starts, and the number printed on those that show one."""
+
+    starts: tuple[int, ...]  # 0, then the first block of each later page
+    numbers: dict[int, int]  # page index -> printed page number
+
+    def index_at(self, offset: int) -> int:
+        """The page (counted from 0) that holds `offset`."""
+        return bisect_right(self.starts, offset) - 1
+
+    def number_at(self, offset: int) -> int | None:
+        """The printed number of the last numbered page that starts at or before `offset`."""
+        before = [i for i in self.numbers if self.starts[i] <= offset]
+        return self.numbers[max(before)] if before else None
+
+    def start_of(self, number: int) -> int | None:
+        """Where the first page printed `number` starts; None if no page shows it."""
+        found = [self.starts[i] for i, n in self.numbers.items() if n == number]
+        return min(found) if found else None
+
+
 def parse_items(document: bytes, form_type: str) -> ParseResult:
     """Split one filing (raw bytes, as downloaded) into the Items we index (spec 2)."""
     if form_type not in ITEM_CODES:
         raise ValueError(f"form_type must be '10-K' or '10-Q', not {form_type!r}")
-    text, block_starts = visible_text_and_blocks(document)
-    headings = find_headings(text, block_starts)
+    layout = visible_layout(document)
+    text, block_starts = layout.text, layout.block_starts
+    found_headings = find_headings(text, block_starts)
+    headings = found_headings
     if form_type == "10-Q":
         headings = assign_parts(text, block_starts, headings)
     headings = merge_repeats(drop_running_headers(headings))
-    if not headings:
-        return _unreadable(form_type)
     candidates = spans(headings, len(text))
     chosen = choose(form_type, [c for c in candidates if not is_contents_entry(text, c)])
     codes = ITEM_CODES[form_type]
-    reasons = {code: precheck(form_type, code, chosen.get(code), text) for code in codes}
-    passed = {code: chosen[code] for code, reason in reasons.items() if reason is None}
-    for code in out_of_order(form_type, passed):
-        reasons[code] = "out_of_order"
+    reasons = validate(form_type, chosen, text)
+    by_title = find_by_title(form_type, layout, found_headings, reasons)
+    if not headings and not by_title:
+        return _unreadable(form_type)
+    if by_title:
+        chosen = cut_at_titles(chosen, by_title)
+        reasons = validate(form_type, chosen, text)
+    for code, candidate in by_title.items():
+        chosen[code], reasons[code] = candidate, None
     items = tuple(
-        item_result(form_type, code, chosen.get(code), reasons[code], text) for code in codes
+        item_result(form_type, code, chosen.get(code), reasons[code], text, code in by_title)
+        for code in codes
     )
     warnings = tuple(
         found
@@ -351,7 +531,7 @@ def repeats(earlier: Heading, later: Heading) -> bool:
 def spans(headings: list[Heading], text_length: int) -> list[Candidate]:
     """Each heading runs to the start of the next heading of any Item, or to the end (4.3)."""
     ends = [heading.start for heading in headings[1:]] + [text_length]
-    return [Candidate(heading, end) for heading, end in zip(headings, ends, strict=True)]
+    return [Candidate(heading, end) for heading, end in zip(headings, ends, strict=False)]
 
 
 def item_codes(form_type: str, heading: Heading) -> tuple[str, ...]:
@@ -444,6 +624,36 @@ def out_of_order(form_type: str, passed: dict[str, Candidate]) -> set[str]:
     return late
 
 
+def validate(
+    form_type: str, chosen: dict[str, Candidate], text: str
+) -> dict[str, WarningCode | None]:
+    """Why each Item's candidate is not a section, None where it passes (spec 4.5, 4.7)."""
+    reasons = {
+        code: precheck(form_type, code, chosen.get(code), text) for code in ITEM_CODES[form_type]
+    }
+    passed = {code: chosen[code] for code, reason in reasons.items() if reason is None}
+    for code in out_of_order(form_type, passed):
+        reasons[code] = "out_of_order"
+    return reasons
+
+
+def cut_at_titles(
+    chosen: dict[str, Candidate], by_title: dict[str, Candidate]
+) -> dict[str, Candidate]:
+    """End each heading section at a section found by its title that starts inside it (4.3, 4.6).
+
+    A section runs to the next major section heading, and a title heading is one: Southern
+    Company's Item 7A heading is followed by the whole combined MD&A, which is Item 7's, so Item 7A
+    is only its own short pointer.
+    """
+    title_starts = sorted(candidate.heading.start for candidate in by_title.values())
+    cut = {}
+    for code, candidate in chosen.items():
+        inside = [s for s in title_starts if candidate.heading.start < s < candidate.end]
+        cut[code] = replace(candidate, end=inside[0]) if inside else candidate
+    return cut
+
+
 def precheck(
     form_type: str, code: str, candidate: Candidate | None, text: str
 ) -> WarningCode | None:
@@ -461,16 +671,463 @@ def precheck(
 
 
 # --------------------------------------------------------------------------------------
+# The section-title fallback (spec 4.6)
+# --------------------------------------------------------------------------------------
+
+
+def find_by_title(
+    form_type: str,
+    layout: Layout,
+    headings: list[Heading],
+    reasons: dict[str, WarningCode | None],
+) -> dict[str, Candidate]:
+    """Required Items no heading found, found by their own title instead (spec 4.6).
+
+    Only for 10-K 1A and 7 and 10-Q I.2, and only when the heading gave no section or a pointer;
+    a by-reference or combined Item stays as it is. A title section must pass its Item's floor
+    (4.7); it is not in the order check, because filers print these sections out of Item order
+    (Eaton's and Deere's MD&A come after Item 8 or Item 16).
+    """
+    found: dict[str, Candidate] = {}
+    pages: Pages | None = None
+    for (form, code), pattern in _TITLES.items():
+        if form != form_type or reasons.get(code) in (None, "by_reference", "combined"):
+            continue
+        start = title_start(layout, pattern, headings)
+        if start is None:
+            continue
+        pages = pages or read_pages(layout)
+        end = title_end(form_type, code, layout, pages, headings, start)
+        candidate = Candidate(Heading(start.offset, (), start.title), end)
+        if not is_too_short(code, candidate.length):
+            found[code] = candidate
+    return found
+
+
+@dataclass(frozen=True)
+class TitleStart:
+    """Where a section found by its title starts, and the title as printed (spec 4.6)."""
+
+    offset: int
+    title: str
+
+
+# --- the start -----------------------------------------------------------------------------
+
+
+def title_start(
+    layout: Layout, pattern: re.Pattern[str], headings: list[Heading]
+) -> TitleStart | None:
+    """The first title heading in the body (spec 4.6): the section starts there.
+
+    Contents rows and contents group headings, page footers and the title part of an "Item N"
+    heading (Deere's "ITEM 7." | "MANAGEMENT'S DISCUSSION ..." | "See the information ...") are
+    not title headings. The first one left is the body's: a later one is the section's own page
+    header (Chevron, JPMorgan, Morgan Stanley repeat the title on every page).
+    """
+    text, starts = layout.text, layout.block_starts
+    pages = Pages((0, *layout.page_starts), {})
+    for block in starts:
+        title_block_end = match_title(layout, block, pattern)
+        if title_block_end is None or in_item_heading(block, headings):
+            continue
+        if is_contents_title(layout, block, title_block_end):
+            continue
+        if in_footer(pages, block, len(text)):
+            continue
+        title = _TRAILING_PUNCTUATION.sub("", text[block:title_block_end].strip())
+        return TitleStart(block, title)
+    return None
+
+
+def match_title(layout: Layout, block: int, pattern: re.Pattern[str]) -> int | None:
+    """Where the title heading at `block` ends (its last block's end), or None if it is not one.
+
+    The block holds the title and nothing else, or the title and a full stop before the text runs
+    on ("FORWARD-LOOKING STATEMENTS. Our ..."). The title may run over blocks of the same look
+    (Morgan Stanley's "Management's " | "Discussion and Analysis ..."), and in an all-capitals
+    block up to two words may come before it (`_LEAD_WORD`).
+    """
+    text, starts = layout.text, layout.block_starts
+    end = block_end(starts, block, len(text))
+    for at in lead_positions(text[block:end], block):
+        match = pattern.match(text, at)
+        if match is None:
+            continue
+        last = starts[bisect_right(starts, match.end() - 1) - 1]
+        if any(
+            layout.looks.get(b) != layout.looks.get(block)
+            for b in starts_between(starts, block, last)
+        ):
+            continue
+        last_end = block_end(starts, last, len(text))
+        rest = text[match.end() : last_end]
+        if not rest.strip() or text[match.end() - 1] == "." or rest.startswith(". "):
+            return last_end
+    return None
+
+
+def lead_positions(block_text: str, block: int) -> list[int]:
+    """Where a title may begin in a block: its start, then after each of up to two lead words."""
+    positions = [block]
+    if not block_text.isupper():
+        return positions
+    at = 0
+    for _ in range(MAX_LEAD_WORDS):
+        lead = _LEAD_WORD.match(block_text, at)
+        if lead is None:
+            break
+        at = lead.end()
+        positions.append(block + at)
+    return positions
+
+
+def starts_between(block_starts: tuple[int, ...], first: int, last: int) -> tuple[int, ...]:
+    """The block starts after `first`, up to and including `last`."""
+    return block_starts[bisect_right(block_starts, first) : bisect_right(block_starts, last)]
+
+
+def in_item_heading(block: int, headings: list[Heading]) -> bool:
+    """Whether `block` is an "Item N" heading or a block of its title (spec 4.1)."""
+    index = bisect_right([h.start for h in headings], block) - 1
+    if index < 0:
+        return False
+    heading = headings[index]
+    return block < max(heading.title_end, heading.start + 1)
+
+
+def is_contents_title(layout: Layout, block: int, title_block_end: int) -> bool:
+    """Whether a title heading is on a contents page (spec 4.2), not in the body.
+
+    A contents row: the title then a page or Part cell ("Risk Factors" | "79"); a page number in
+    the title's own block already keeps it from being a title heading (`match_title`). A contents
+    group: page cells in the next blocks (Chevron's Financial Table of Contents puts its MD&A
+    title over a list of topics and pages).
+    """
+    text, starts = layout.text, layout.block_starts
+    following = starts[bisect_right(starts, title_block_end - 1) :][:CONTENTS_LOOKAHEAD_BLOCKS]
+    cells = [is_page_cell(text, starts, b) for b in following]
+    return bool(cells) and (cells[0] or sum(cells) >= CONTENTS_GROUP_CELLS)
+
+
+def is_page_cell(text: str, block_starts: tuple[int, ...], block: int) -> bool:
+    """Whether a block holds only a page or Part reference (`_PAGE_CELL`)."""
+    end = block_end(block_starts, block, len(text))
+    return _PAGE_CELL.fullmatch(text[block:end].strip()) is not None
+
+
+def in_footer(pages: Pages, offset: int, text_length: int) -> bool:
+    """Whether `offset` is in its page's last `FOOTER_CHARS` characters (spec 4.6)."""
+    index = pages.index_at(offset)
+    page_end = pages.starts[index + 1] if index + 1 < len(pages.starts) else text_length
+    return offset >= page_end - FOOTER_CHARS
+
+
+# --- pages ---------------------------------------------------------------------------------
+
+
+def read_pages(layout: Layout) -> Pages:
+    """The pages and their printed numbers (spec 4.6, for the cross-reference index).
+
+    A page's number is a 1-3 digit number in its footer (its last 40 characters: "2022 FORM
+    10-K 3", "8 2024 FORM 10-K"), kept only when the page before or after shows the number that
+    continues the sequence (+1, or +2 over an unnumbered page), so a contents page that ends in
+    "Signatures 91" is not page 91.
+    """
+    starts = (0, *layout.page_starts)
+    ends = (*layout.page_starts, len(layout.text))
+    footers = [
+        footer_numbers(layout.text, max(a, b - FOOTER_CHARS), b)
+        for a, b in zip(starts, ends, strict=True)
+    ]
+    numbers = {}
+    for index, candidates in enumerate(footers):
+        kept = [n for n in candidates if continues_sequence(footers, index, n)]
+        if len(kept) == 1:
+            numbers[index] = kept[0]
+    return Pages(starts, numbers)
+
+
+def footer_numbers(text: str, start: int, end: int) -> set[int]:
+    """The 1-3 digit numbers standing alone in text[start:end]."""
+    return {int(match.group(1)) for match in _PAGE_NUMBER.finditer(text[start:end])}
+
+
+def continues_sequence(footers: list[set[int]], index: int, number: int) -> bool:
+    """Whether a page within two of `index` shows the number that continues `number`."""
+    return any(
+        0 <= other < len(footers) and number + other - index in footers[other]
+        for other in (index - 2, index - 1, index + 1, index + 2)
+    )
+
+
+# --- the end -------------------------------------------------------------------------------
+
+
+def title_end(
+    form_type: str,
+    code: str,
+    layout: Layout,
+    pages: Pages,
+    headings: list[Heading],
+    start: TitleStart,
+) -> int:
+    """Where a section found by its title ends (spec 4.6; Savya's decisions of 2026-10-07).
+
+    By the filer's cross-reference index where it has one that places the section (`end_by_index`),
+    else at the first top-level end heading (`end_by_vocabulary`), else at the end of the text.
+    """
+    ends = EndContext(form_type, layout, pages, headings, start)
+    return end_by_index(ends, code) or end_by_vocabulary(ends) or len(layout.text)
+
+
+@dataclass(frozen=True)
+class EndContext:
+    """What the end rules read: the filing, its pages, its Item headings, the section's start."""
+
+    form_type: str
+    layout: Layout
+    pages: Pages
+    headings: list[Heading]
+    start: TitleStart
+
+    @property
+    def own_key(self) -> str:
+        """The section's title, squashed and cut: what its own page headers begin with."""
+        return squash(self.start.title)[:OWN_TITLE_KEY]
+
+    @property
+    def item_starts(self) -> set[int]:
+        """Where the titled "Item N" headings start."""
+        return {heading.start for heading in drop_running_headers(self.headings)}
+
+
+def end_by_vocabulary(ends: EndContext) -> int | None:
+    """The first end heading after the start that is top-level (spec 4.6, rule A).
+
+    An end heading is an Item heading or a heading-like block that begins with the end vocabulary
+    (`_END_VOCABULARY`); the section's own title repeated as a page header is not one.
+    """
+    item_starts = ends.item_starts
+    for block in end_headings(ends, item_starts):
+        if top_level(ends, block, item_starts):
+            return block
+    return None
+
+
+def end_headings(ends: EndContext, item_starts: set[int]) -> list[int]:
+    """The blocks after the start that could end the section, in order (spec 4.6)."""
+    text, starts = ends.layout.text, ends.layout.block_starts
+    found = []
+    for block in starts[bisect_right(starts, ends.start.offset) :]:
+        if squash(text[block : block + 60]).startswith(ends.own_key):
+            continue
+        if block in item_starts or (
+            _END_VOCABULARY.match(text, block) and is_heading_like(text, starts, block)
+        ):
+            found.append(block)
+    return found
+
+
+def is_heading_like(text: str, block_starts: tuple[int, ...], block: int) -> bool:
+    """Whether a block reads as a heading: short, in capitals, or a run-in title ("X. Text")."""
+    content = text[block : block_end(block_starts, block, len(text))]
+    return (
+        len(content) <= HEADING_BLOCK_CHARS
+        or content[:40].isupper()
+        or content.split(". ", 1)[0][:HEADING_BLOCK_CHARS] != content[:HEADING_BLOCK_CHARS]
+    )
+
+
+def top_level(ends: EndContext, block: int, item_starts: set[int]) -> bool:
+    """Whether an end heading ends the section, not a part of it (Savya, 2026-10-07).
+
+    In this order, and the order matters: (1) nested, when the section's own title repeats as a
+    page header after it, is never top-level, whatever else holds (Intel's 7A block sits under
+    MD&A page headers); (2) an "Item N" heading is top-level; (3) so is a block that is exactly an
+    SEC Item title (McDonald's SELECTED FINANCIAL DATA); (4) otherwise a heading is top-level when
+    it is printed at least as prominently as the section's own title.
+    """
+    if is_nested(ends, block):
+        return False
+    if block in item_starts:
+        return True
+    if is_sec_title(ends.form_type, ends.layout, block):
+        return True
+    looks = ends.layout.looks
+    return is_prominent(looks.get(block), looks.get(ends.start.offset))
+
+
+def is_nested(ends: EndContext, block: int) -> bool:
+    """Whether the section's own title repeats as a page header after `block` (decision 2).
+
+    Only a repeat on a page after `block`'s page counts, within `NESTING_WINDOW` characters.
+    """
+    text, starts = ends.layout.text, ends.layout.block_starts
+    page = ends.pages.index_at(block)
+    window = starts[bisect_right(starts, block) : bisect_right(starts, block + NESTING_WINDOW - 1)]
+    return any(
+        ends.pages.index_at(b) > page and squash(text[b : b + 60]).startswith(ends.own_key)
+        for b in window
+    )
+
+
+def is_sec_title(form_type: str, layout: Layout, block: int) -> bool:
+    """Whether a block is exactly one of the form's Item titles (decision 3, 2026-10-07)."""
+    content = layout.text[block : block_end(layout.block_starts, block, len(layout.text))]
+    return _SEC_TITLES[form_type].fullmatch(content.strip()) is not None
+
+
+def is_prominent(candidate: Look | None, start: Look | None) -> bool:
+    """Whether a heading is printed at least as prominently as the section's title (spec 4.6).
+
+    Not smaller, and not plainer: bold and capitals where the title has them. An unknown look
+    does not count against a heading.
+    """
+    if candidate is None or start is None:
+        return True
+    if candidate.size is not None and start.size is not None and candidate.size + 0.01 < start.size:
+        return False
+    return candidate.bold >= start.bold and candidate.caps >= start.caps
+
+
+def end_by_index(ends: EndContext, code: str) -> int | None:
+    """The end from the filer's cross-reference index (spec 4.6, rule C*), or None.
+
+    The index's page range for the Item holding the start page chooses the last page; the end is
+    the first end heading or prominent heading on it, or the next page's first block. A range that
+    begins before the start page is the filer's span for several things (McDonald's "Pages 3-33"):
+    it is cut at the next of Items 1-9 the index puts inside it whose heading is top-level.
+    """
+    pages, text = ends.pages, ends.layout.text
+    index = index_ranges(text, ends.form_type)
+    start_page = pages.number_at(ends.start.offset)
+    if code not in index or start_page is None:
+        return None
+    run = merged_range(index[code], start_page)
+    if run is None:
+        return None
+    first, last = run
+    if first < start_page and (capped := cap_wide_range(ends, index, code, start_page, last)):
+        return capped
+    found = end_on_page(ends, last, both=True)
+    if found is not None:
+        return found
+    following = pages.start_of(last + 1)
+    return page_top(ends.layout, following) if following is not None else None
+
+
+def cap_wide_range(
+    ends: EndContext,
+    index: dict[str, list[tuple[int, int]]],
+    code: str,
+    start_page: int,
+    last: int,
+) -> int | None:
+    """The first top-level heading of a later Item that the index puts inside a wide range."""
+    later = sorted(
+        (min(a for a, _ in ranges if a > start_page), other)
+        for other, ranges in index.items()
+        if other != code
+        and _FIRST_NINE_ITEMS.fullmatch(other)
+        and any(start_page < a <= last for a, _ in ranges)
+    )
+    item_starts = ends.item_starts
+    for page, _ in later:
+        found = end_on_page(ends, page, both=False)
+        if found is not None and top_level(ends, found, item_starts):
+            return found
+    return None
+
+
+def end_on_page(ends: EndContext, number: int, *, both: bool) -> int | None:
+    """The end heading on page `number`, up to the first block of the next page (rule C*).
+
+    The first end heading there; with `both`, the earlier of that and the first block printed at
+    least as prominently as the section's title.
+    """
+    layout, pages, start = ends.layout, ends.pages, ends.start.offset
+    begin = pages.start_of(number) or start
+    following = pages.start_of(number + 1)
+    stop = following if following is not None else len(layout.text)
+    item_starts = ends.item_starts
+    vocabulary = [b for b in end_headings(ends, item_starts) if begin <= b <= stop]
+    found = vocabulary[:1]
+    if both:
+        start_look = layout.looks.get(start)
+        prominent = [
+            b
+            for b in starts_between(layout.block_starts, max(begin, start + 1) - 1, stop)
+            if b > start
+            and is_prominent(layout.looks.get(b), start_look)
+            and not layout.text.startswith(_CONTENTS_HEADER, b)
+        ]
+        found += prominent[:1]
+    return min(found) if found else None
+
+
+def page_top(layout: Layout, position: int) -> int | None:
+    """The first block at or after `position` that is not a "Table of Contents" page header."""
+    starts = layout.block_starts
+    for block in starts[bisect_right(starts, position - 1) :]:
+        if not layout.text.startswith(_CONTENTS_HEADER, block):
+            return block
+    return None
+
+
+def index_ranges(text: str, form_type: str) -> dict[str, list[tuple[int, int]]]:
+    """Every Item's page ranges in the filing's cross-reference index (the last one in the text).
+
+    "Item 1A. Risk Factors 26-33" gives 1A [(26, 33)]; in a 10-Q, the Items after "Part II" are
+    Part II's. Letters in brackets ("(a)") are dropped so they are not read as pages.
+    """
+    marks = [match.start() for match in _INDEX_TITLE.finditer(text)]
+    if not marks:
+        return {}
+    region = text[marks[-1] : marks[-1] + INDEX_REGION_CHARS]
+    entries = list(_INDEX_ITEM.finditer(region))
+    part = "I"
+    ranges: dict[str, list[tuple[int, int]]] = {}
+    for position, entry in enumerate(entries):
+        before = region[(entries[position - 1].end() if position else 0) : entry.start()]
+        if form_type == "10-Q" and _INDEX_PART_II.search(before):
+            part = "II"
+        number = entry.group(1).upper()
+        code = number if form_type == "10-K" else f"{part}.{number}"
+        end = entries[position + 1].start() if position + 1 < len(entries) else len(region)
+        segment = _INDEX_NOTE_LETTER.sub(" ", region[entry.end() : end])
+        found = [(int(a), int(b or a)) for a, b in _PAGE_RANGE.findall(segment)]
+        ranges.setdefault(code, []).extend(found)
+    return ranges
+
+
+def merged_range(ranges: list[tuple[int, int]], start_page: int) -> tuple[int, int] | None:
+    """The run of an Item's ranges, gaps of at most one page merged, that holds the start page."""
+    runs: list[list[int]] = []
+    for first, last in sorted(ranges):
+        if runs and first <= runs[-1][1] + MAX_INDEX_GAP_PAGES + 1:
+            runs[-1][1] = max(runs[-1][1], last)
+        else:
+            runs.append([first, last])
+    return next(((a, b) for a, b in runs if a <= start_page <= b), None)
+
+
+# --------------------------------------------------------------------------------------
 # The result (spec 2)
 # --------------------------------------------------------------------------------------
 
 
 def item_result(
-    form_type: str, code: str, candidate: Candidate | None, reason: WarningCode | None, text: str
+    form_type: str,
+    code: str,
+    candidate: Candidate | None,
+    reason: WarningCode | None,
+    text: str,
+    by_title: bool = False,
 ) -> ItemResult:
     """The ItemResult for one code: found with its section, or the status the reason names."""
     if reason is None and candidate is not None:
-        return ItemResult(code, "found", section(code, candidate, text))
+        return ItemResult(code, "found", section(code, candidate, text, by_title))
     if reason == "combined" and candidate is not None:
         return ItemResult(code, "combined", combined_into=owner(form_type, candidate))
     if reason == "pointer" or reason == "by_reference":
@@ -478,8 +1135,11 @@ def item_result(
     return ItemResult(code, "not_found")
 
 
-def section(code: str, candidate: Candidate, text: str) -> Section:
-    """A found section: the slice of the visible text from its heading to the next (spec 3)."""
+def section(code: str, candidate: Candidate, text: str, by_title: bool = False) -> Section:
+    """A found section: the slice of the visible text from its heading to the next (spec 3).
+
+    A section found by its title (spec 4.6) says so in `parse_method` and scores lower (4.7).
+    """
     start, end = candidate.heading.start, candidate.end
     return Section(
         item_code=code,
@@ -488,8 +1148,8 @@ def section(code: str, candidate: Candidate, text: str) -> Section:
         char_start=start,
         char_end=end,
         char_count=end - start,
-        parse_method="heading",
-        parse_confidence=HEADING_CONFIDENCE,
+        parse_method="section_title" if by_title else "heading",
+        parse_confidence=TITLE_CONFIDENCE if by_title else HEADING_CONFIDENCE,
     )
 
 

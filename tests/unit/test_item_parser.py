@@ -5,9 +5,9 @@ document against expected_items.yaml. The small-page tests pin one rule each, so
 20 MB filing can be reproduced on a page you can read. If one contradicts the spec, the spec wins
 and the test is wrong.
 
-Stage 1 of the parser finds Items by their headings only. The cases that need the section-title
-fallback (stage 2, spec 4.6) are marked as strict expected failures, so they fail loudly once
-stage 2 makes them pass and the mark has to go. Run with --runxfail to see every real result.
+The known misses of the section-title fallback (spec 4.6; docs/STATUS.md) are marked as strict
+expected failures, so they fail loudly if a change makes them pass and the mark has to go. Run
+with --runxfail to see every real result.
 """
 
 # The test data contains typographic quotes and dashes on purpose.
@@ -37,26 +37,12 @@ ITEMS = ItemLabels()
 LABELS = ITEMS.documents
 MAX_SECONDS_PER_FILING = 30
 
-STAGE_2 = "stage 2: an Item found by its title (spec 4.6)"
-STAGE_2_MARK = pytest.mark.xfail(strict=True, reason=STAGE_2)
-# The fixtures whose asserted Items include one found by its title, not by an Item heading.
-NEEDS_TITLE_FALLBACK = {
-    doc_id: STAGE_2
-    for doc_id in (
-        "cvx-10k-2026-02-24",
-        "de-10k-2025-12-18",
-        "etn-10k-2026-02-26",
-        "ge-10k-2019-02-26",
-        "ge-10k-2023-02-10",
-        "ge-10k-2025-02-03",
-        "ge-10q-2024-04-23",
-        "intc-10k-2026-01-23",
-        "jpm-10k-2020-02-25",
-        "mcd-10k-2020-02-26",
-        "ms-10k-2019-02-26",
-        "ms-10q-2019-05-03",
-        "so-10k-2023-02-16",
-    )
+# The fixtures whose title-found section has a known wrong boundary (Savya, 2026-10-07; STATUS).
+KNOWN_MISSES = {
+    "de-10k-2025-12-18": (
+        "known miss: Item 7 ends at the MD&A's own FORWARD-LOOKING STATEMENTS heading, as"
+        " prominent as the MD&A title, 32,605 characters early; nothing else marks the end"
+    ),
 }
 
 
@@ -210,7 +196,7 @@ def boundary_problems(section: Section, located: tuple[int, int] | None, visible
 # --------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("doc_id", fixture_ids(NEEDS_TITLE_FALLBACK))
+@pytest.mark.parametrize("doc_id", fixture_ids(KNOWN_MISSES))
 def test_labelled_items_are_found_and_match(
     doc_id: str, parsed: Parsed, filing_documents: FilingDocuments
 ) -> None:
@@ -227,7 +213,7 @@ def test_labelled_items_are_found_and_match(
     assert not problems, f"{doc_id}: {problems}"
 
 
-@pytest.mark.parametrize("doc_id", fixture_ids(NEEDS_TITLE_FALLBACK))
+@pytest.mark.parametrize("doc_id", fixture_ids({}))
 def test_each_items_status_is_the_one_the_label_asserts(doc_id: str, parsed: Parsed) -> None:
     found = statuses(parsed.get(doc_id))
     wrong = {
@@ -268,7 +254,6 @@ def test_every_fixture_parses_in_time(doc_id: str, parsed: Parsed) -> None:
     assert parsed.seconds[doc_id] < MAX_SECONDS_PER_FILING
 
 
-@STAGE_2_MARK
 @pytest.mark.parametrize("form", ["10-K", "10-Q"])
 def test_the_filings_the_labels_expect_to_be_covered_are(form: str, parsed: Parsed) -> None:
     docs = sorted(doc_id for doc_id, document in LABELS.items() if document["form"] == form)
@@ -657,7 +642,6 @@ def headless_filing() -> bytes:
     )
 
 
-@STAGE_2_MARK
 def test_a_10k_without_item_headings_gets_1a_and_7_by_title() -> None:
     result, sections = parse_page(headless_filing())
 
@@ -665,12 +649,12 @@ def test_a_10k_without_item_headings_gets_1a_and_7_by_title() -> None:
     assert begins(sections["1A"], "Risk Factors", "RISKBODY")
     assert "LEGALBODY" not in sections["1A"].text
     assert is_valid(sections["7"]) and sections["7"].parse_method == "section_title"
-    assert begins(sections["7"], "Management's Discussion and Analysis of Financial", "MDABODY")
+    title = "Management's Discussion and Analysis of Financial Condition and Results of Operations"
+    assert begins(sections["7"], title, "MDABODY")  # the whole heading, then the body
     assert "MARKETBODY" not in sections["7"].text
     assert result.status == "ok"
 
 
-@STAGE_2_MARK
 def test_a_10q_without_item_headings_gets_i_2_by_title_but_not_ii_1a() -> None:
     document = page(
         "<h2>Management's Discussion and Analysis of Financial Condition and Results</h2>",
@@ -685,7 +669,8 @@ def test_a_10q_without_item_headings_gets_i_2_by_title_but_not_ii_1a() -> None:
 
     assert set(sections) == {"I.2"}
     assert sections["I.2"].parse_method == "section_title"
-    assert begins(sections["I.2"], "Management's Discussion and Analysis of Financial", "MDABODY")
+    title = "Management's Discussion and Analysis of Financial Condition and Results"
+    assert begins(sections["I.2"], title, "MDABODY")  # the whole heading, then the body
     assert "CONTROLSBODY" not in sections["I.2"].text
 
 

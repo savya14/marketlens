@@ -290,6 +290,30 @@ FY2019 pages put inside the MD&A.
 anchors and `required: false`: the tests do not assert it, and the fixture coverage figures count it as a miss. If the
 parser finds it, good; nothing in the spec says how.
 
+**Built (2026-10-08, Savya's round-2 decisions of 2026-10-07).** The fallback runs for a required title Item whose heading
+gave no section or a pointer (not for `by_reference` or `combined`).
+
+- *Start:* the first title heading. That is a block that is the title (alone, or run in before a full stop). The title may
+  run over blocks printed the same way, and up to two capitalised words may come before it in an all-capitals block. A
+  title heading is not an "Item N" heading's own title, not a contents row or group (a page or Part cell after it, or two
+  among the next six blocks), and not in a page footer (the page's last 40 characters).
+- *Pages:* a page starts at the first block after an inline `page-break-before`/`-after`. Its printed number is a 1-3 digit
+  number in its last 40 characters, kept when a neighbouring page continues the sequence.
+- *End, where the filer's cross-reference index places the section (rule C\*):* the index range holding the start page
+  chooses the last page. A range that begins before the start page is cut at the next of Items 1-9 inside it whose heading
+  is top-level. On the last page, the end is the earlier of the first end heading and the first block printed at least as
+  prominently as the title, else the next page's first block.
+- *End otherwise (rule A++):* the first top-level end heading. An end heading is an Item heading, or a heading-like block
+  that begins with an SEC Item title, a statement heading or Forward-Looking Statements.
+- *Top-level,* in this order: nested (the section's own title repeats as a page header on a later page within 20,000
+  characters) is never top-level; an Item heading is; a block that is exactly an SEC Item title is; otherwise it must be
+  printed at least as prominently as the title (size, bold, capitals).
+- *Validation:* a title section must pass its Item's floor (4.7). It is not in the order check, because filers print these
+  sections out of Item order. A heading section that a title section starts inside ends there (Southern Company's Item 7A).
+
+Known misses (Savya): Deere FY2025 7 (its MD&A's own FORWARD-LOOKING STATEMENTS heading is as prominent as the MD&A title)
+and the Deere FY2021 held-out (a split end heading).
+
 There is no fallback for Items `1`, `7A` and `8`, nor for 10-Q `II.1A`. A missing heading there means no section (label
 `not_labelled`, not asserted).
 
