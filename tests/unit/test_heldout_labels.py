@@ -1,7 +1,9 @@
-"""tests/fixtures/filings/heldout_items.yaml: the held-out labels are well formed and held out.
+"""The held-out label files are well formed and held out.
 
-The documents are in data/raw, not in git, so the anchors were checked against them by hand (each
-fits its document exactly once, 2026-10-07); these tests check what CI can see.
+heldout_items.yaml (10 sections, 2026-10-07) and fresh_heldout_items.yaml (6 sections,
+2026-10-08, scored once after the title fallback is built). The documents are in data/raw, not
+in git, so the anchors were checked against them by hand (each fits its document exactly once);
+these tests check what CI can see.
 """
 
 import re
@@ -13,13 +15,22 @@ import yaml
 from marketlens.ingestion.parsers.models import REQUIRED_ITEMS
 from tests.helpers import FILINGS_FIXTURES, FilingDocuments
 
-HELDOUT: list[dict[str, Any]] = yaml.safe_load(
-    (FILINGS_FIXTURES / "heldout_items.yaml").read_text()
-)["sections"]
+
+def _load(name: str) -> list[dict[str, Any]]:
+    document = yaml.safe_load((FILINGS_FIXTURES / name).read_text())
+    sections: list[dict[str, Any]] = document["sections"]
+    return sections
+
+
+HELDOUT = _load("heldout_items.yaml")
+FRESH = _load("fresh_heldout_items.yaml")
 FIELDS = {"accession", "ticker", "form", "filed", "code", "title", "start", "end", "chars", "note"}
+FILERS = {"CVX", "DE", "JPM", "SO", "ETN", "GE", "INTC", "MS", "MCD"}  # the title-fallback filers
 
 
-@pytest.mark.parametrize("label", HELDOUT, ids=lambda label: f"{label['ticker']}-{label['code']}")
+@pytest.mark.parametrize(
+    "label", HELDOUT + FRESH, ids=lambda label: f"{label['ticker']}-{label['form']}-{label['code']}"
+)
 def test_each_heldout_label_has_its_fields(label: dict[str, Any]) -> None:
     assert FIELDS <= set(label) <= FIELDS | {"index_pages"}
     assert re.fullmatch(r"\d{10}-\d{2}-\d{6}", label["accession"])
@@ -32,14 +43,20 @@ def test_each_heldout_label_has_its_fields(label: dict[str, Any]) -> None:
 
 
 def test_the_heldout_set_is_8_to_10_sections_from_the_title_fallback_filers() -> None:
-    filers = {"CVX", "DE", "JPM", "SO", "ETN", "GE", "INTC", "MS", "MCD"}
-
     assert 8 <= len(HELDOUT) <= 10
-    assert {label["ticker"] for label in HELDOUT} <= filers
+    assert {label["ticker"] for label in HELDOUT} <= FILERS
     assert len({(label["accession"], label["code"]) for label in HELDOUT}) == len(HELDOUT)
+
+
+def test_the_fresh_set_is_6_sections_with_two_10q_mdas_and_new_documents() -> None:
+    assert len(FRESH) == 6
+    assert {label["ticker"] for label in FRESH} <= FILERS
+    assert len({label["ticker"] for label in FRESH}) == 6  # spread: one per filer
+    assert sum(label["form"] == "10-Q" and label["code"] == "I.2" for label in FRESH) >= 2
+    assert not {label["accession"] for label in FRESH} & {label["accession"] for label in HELDOUT}
 
 
 def test_no_heldout_document_is_a_fixture(filing_documents: FilingDocuments) -> None:
     fixtures = {entry["accession_no"] for entry in filing_documents.entries.values()}
 
-    assert not fixtures & {label["accession"] for label in HELDOUT}
+    assert not fixtures & {label["accession"] for label in HELDOUT + FRESH}

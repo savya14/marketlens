@@ -1,0 +1,75 @@
+# Fresh held-out labels for the section-title fallback (docs/specs/item-parser.md 4.6), Savya's decision of
+# 2026-10-07: six required title-found sections from filer-years and quarters outside the 29 labels the end rules
+# were tuned on (the 19 title labels of expected_items.yaml and the 10 of heldout_items.yaml), spread over the
+# stage-2 filers, two of them 10-Q I.2. Written by reading each filing's text before any start or end rule was run
+# on it (2026-10-08), and committed before the fallback was built. They are scored once, after it is built, and no
+# rule is changed after that; a miss is a known miss in docs/STATUS.md.
+#
+# Same format and conventions as heldout_items.yaml: the documents are the downloaded primary documents in
+# data/raw, found by accession number; offsets in the `visible_text` space; start: the title heading, end: the
+# heading that ends the section, boundary = the start of each anchor. `filed` is the date the filing was signed
+# (the database was down when these were written; for each, the signature or report date in the document).
+sections:
+  - accession: 0000050863-23-000069
+    ticker: INTC
+    form: 10-Q
+    filed: '2023-07-27'
+    code: I.2
+    title: Management's Discussion and Analysis
+    start: Management's Discussion and Analysis
+    end: Other Key Information
+    chars: 41644
+    index_pages: '3, 23-34, 35-36'
+    note: 'Q2 2023. The Form 10-Q Cross-Reference Index lists Item 2 as topics ("Results of operations: Pages 3, 23 - 34", liquidity 35 - 36, critical accounting estimates 23; index_pages has the spaces taken out); Item 3 and Item 4 are on page 40. The MD&A title opens page 23 and the "MD&A" footer runs to page 39; page 40 opens with the Other Key Information heading (Items 3 and 4). As for the FY2025 fixture, the label is the contiguous MD&A section.'
+  - accession: 0000895421-24-000491
+    ticker: MS
+    form: 10-Q
+    filed: '2024-11-04'
+    code: I.2
+    title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+    start: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+    end: Quantitative and Qualitative Disclosures about Risk
+    chars: 109308
+    note: 'Q3 2024. The contents put the MD&A in Part I Item 2 from page 4; the body title opens page 4 and Quantitative and Qualitative Disclosures about Risk (Item 3) opens page 29, as in the Q1 2019 fixture. The MD&A title then repeats as the header of every MD&A page.'
+  - accession: 0000063908-24-000072
+    ticker: MCD
+    form: 10-K
+    filed: '2024-02-22'
+    code: '7'
+    title: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+    start: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+    end: Other Key Information
+    chars: 63803
+    index_pages: '8'
+    note: 'FY2023. The index gives Item 7 "Page 8" (its first page only) and Item 7A page 23, inside the MD&A (nested). The MD&A title opens page 8; page 26 opens with an Other Key Information heading (printed once, not a running header), then STOCK PERFORMANCE GRAPH and the market for the common equity, which are Item 5 material. No Item 6 in this year.'
+  - accession: 0000093410-24-000013
+    ticker: CVX
+    form: 10-K
+    filed: '2024-02-26'
+    code: '7'
+    title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+    start: Management's Discussion and Analysis of Financial Condition and Results of Operations
+    end: Management’s Responsibility for Financial Statements
+    chars: 93763
+    index_pages: '34-58'
+    note: 'FY2023. The Financial Table of Contents (page 33) lists the MD&A from Key Financial Results on page 34 to Quarterly Results on page 58, then Reports of Management on page 59, whose heading is Management''s Responsibility for Financial Statements. The MD&A title is the header of every MD&A page; the section starts at the first (page 34). Filed: the date of management''s and the auditor''s reports.'
+  - accession: 0001551182-20-000050
+    ticker: ETN
+    form: 10-K
+    filed: '2020-02-26'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS.
+    end: FORWARD-LOOKING STATEMENTS
+    chars: 60037
+    note: 'FY2019. The Item 7 heading is a pointer to the MD&A, which follows the financial statements (page 80). It ends before FORWARD-LOOKING STATEMENTS (page 93), whose first sentence ("This Annual Report to Shareholders contains forward-looking statements") makes it a disclaimer for the whole report (the rule decided for the FY2025 fixture).'
+  - accession: 0001558370-23-019812
+    ticker: DE
+    form: 10-K
+    filed: '2023-12-15'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS
+    end: DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME
+    chars: 65649
+    note: 'FY2023. The Item 7 heading is a pointer ("See the information under the caption Management''s Discussion and Analysis"); the MD&A title opens page 29. As in the FY2025 fixture, the MD&A takes in FORWARD-LOOKING STATEMENTS (page 37), SUPPLEMENTAL CONSOLIDATING DATA (pages 39-41) and SELECTED FINANCIAL DATA (page 42), which is nested: FINANCIAL INSTRUMENT MARKET RISK INFORMATION (page 43) follows it. Page 44 opens with DEERE & COMPANY | STATEMENTS OF CONSOLIDATED INCOME.'
