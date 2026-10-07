@@ -20,6 +20,7 @@ Where we are now. Read this first in every session; update it at the end of ever
   - **Step 1b, title length** (2026-10-05): the 150-character test stops at a note in brackets ("(dollars in millions ...)"); the title itself stays as printed. Newmont and Costco's Item 7 headings had such notes. Coverage now equals the heading scan: 10-K 319 of 392 (81.4%; 82.2% without by-reference), Item 1A 92.1%, Item 7 81.4%; 10-Q 1,054 of 1,149 (91.7%). Every miss left is a title-fallback layout (10-K GE, INTC, MS 8 each, MCD 7, CVX 8, ETN 8, JPM 8, DE 7, SO 7; 10-Q GE, INTC, JPM, MS 23 each, SO 3) or by reference (RTX 2, VZ 2).
   - **Outliers read with `scripts/show_section.py`** (2026-10-07): MCD and PG 10-Q I.2 (60% and 61% of the document), PLTR 10-K 1A (54%) and VZ FY2018 Item 1 (57%) are real boundaries, each from its Item heading to the next (MCD prints its risk factors inside Item 2; Palantir's risk factors are 272,562 characters). COP's 10-Q of 2021-05-06 has I.2 right; its order break is II.1A: the body's "Item 1A. Risk Factors There have been no material changes ..." is 144 characters, shorter than the contents entry with its dot leaders (151), so the longest-wins rule picked the contents entry and the order check rejected it. A real stage-1 weakness for short Items (II.1A only, not required); fixed on 2026-10-07: contents lines (a title followed by dot leaders or only a page reference) are left out before the longest-span comparison. COP's II.1A is now its 144-character statement, no filing has Item order broken, coverage unchanged. All 332 found sections under 300 characters are 10-Q II.1A statements ("no material changes ...", "see Part I, Item 1A of our Form 10-K"); none is required (the floors make that impossible) and none is a contents line.
   - **Label rule** (Savya, 2026-10-07): an embedded Item ends a section only if adjacent; nested stays in. MS FY2018 1A now ends at Selected Financial Data, MCD FY2019 7 at SELECTED FINANCIAL DATA (pages 23-24 are Item 5 material, so Item 6 is adjacent). Nested, unchanged: INTC 7 (7A block), GE FY2018 7 (Mine Safety Disclosures), DE FY2025 7 (SELECTED FINANCIAL DATA). Per-company median check: 10-K 10 sections (7A at AAPL, AVGO, META, NFLX; PG 2019 Item 1; PM's wrap 10-K 1A), 10-Q 166 (165 of them II.1A, whose size moves with the news, and ETN's short 2019 Q1 MD&A); none read so far is a wrong boundary. Outliers: sections over 40% of their document, 10-K 144 (Item 8 134, 1A 7, 1 2, 7 1), 10-Q 419 (I.2 298, II.1A 121), mostly normal for those Items; Item order broken in 1 filing (COP 10-Q 2021-05-06).
+  - **End-rule prototype, round 2** (2026-10-07, `scratch/end_rules.py`, not committed; 19 fixture labels + 10 held-out): the combined rule as specified (refined index rule C where a cross-reference index exists, vocabulary A filtered by prominence elsewhere) gets 20 of 29 exact ends, 6 of 10 held-out. With two fixture-motivated variants (Item headings exempt from prominence; nested when the section's title repeats as a page header after the candidate) and C* (on the boundary page, the earlier of vocabulary and prominence), 26 of 29, 9 of 10 held-out, but the held-out had been seen by then. Left: DE FY2025 7 (FORWARD-LOOKING STATEMENTS inside its MD&A), MCD FY2019 7 (SELECTED FINANCIAL DATA is 10 pt bold, the MD&A title 12 pt plain: no order by size and weight together), DE FY2021 held-out (+16, a heading split across two blocks). Refined C ends at the next page's first block, so the four 1-character-early footer cases are exact. Coverage unchanged (10-K 81.4%, 10-Q 91.7%): the parser itself did not change in this step.
   - **Stage 2, next:** the section-title fallback (4.6) for the 13 fixtures marked `NEEDS_TITLE_FALLBACK`; their xfail marks are strict, so they fail once stage 2 makes them pass.
 
 ## Done
@@ -37,6 +38,10 @@ Calls Claude made without asking, under the rule that only label changes no agre
 - 2026-10-07: the held-out set is 10 sections, one per filer plus GE's FY2020 10-K and Q2 2022 10-Q, from years outside the 19 labels, picking a year where the filer prints the pages where it can (CVX, DE, JPM, GE, INTC, MCD), so the end rests on the filer's own evidence.
 - 2026-10-07: GE FY2020 Item 7 ends at OTHER FINANCIAL DATA although GE's index gives Item 7 page 43, where that heading starts: the five-year performance graph is Item 5 material, as in the other GE years.
 - 2026-10-07: JPM FY2022 Item 7 keeps its forward-looking statements (page 154), and ETN FY2021 Item 7 ends before them: JPMorgan's own range includes page 154, Eaton's statement is a disclaimer for the whole report (the ETN FY2025 rule).
+- 2026-10-07: in the end-rule prototype, an index range that starts before the section's own title page counts as "too wide" (MCD 7, pages 3-33 for a title on page 6), and the cap is the next Item whose heading on its page is at least as prominent as the section's; a less prominent one is nested. Without it the index alone cannot tell nested from adjacent (GE FY2018's Mine Safety page 68 is nested, MCD's Item 6 page 22 adjacent).
+- 2026-10-07: INTC topic ranges are merged across gaps of at most one page (the gap is the nested 7A page 33); the 65-72 range in the notes stays out.
+- 2026-10-07: two variants were added to the prototype after its first run, from fixture failures: an Item heading counts as top-level whatever its look (SO prints Item 8 smaller than its MD&A title), and a candidate is nested when the section's own title repeats as a page header after it (CVX, JPM). The second stands in for the contents-page tiebreak, which was not built (see the open questions in the report of 2026-10-07).
+- 2026-10-07: the held-out set was first scored under the rules as specified; numbers after the variants are reported apart, because the variants were made after that first run.
 
 ## Open decisions and known issues
 
@@ -71,12 +76,14 @@ Calls Claude made without asking, under the rule that only label changes no agre
 
 ```
 Week 3, Item parser stage 2: the section-title fallback (spec 4.6). Read CLAUDE.md and
-docs/STATUS.md first. Stage 1 (Item headings) is done; the 13 fixtures in NEEDS_TITLE_FALLBACK in
-tests/unit/test_item_parser.py need 10-K 1A and 7 and 10-Q I.2 found by their titles, ending at
-the headings the spec 4.6 table names, and the stage-1 parser misses in STATUS (10-Q Part
-tracking, NEM's long heading block) need fixing. Claude's stage-2 plan is in the conversation of
-2026-10-05; if I have approved it, implement it. Plan first: the functions, their order, which
-tests should pass, and the coverage expected from scripts/item_coverage.py.
+docs/STATUS.md first. Stage 1 (Item headings) is done, including the 10-Q Part and title-length
+fixes. The end-rule prototype (round 2, 2026-10-07) is in STATUS: the combined rule as specified
+scores 20 of 29 exact ends, the variant combined* 26 of 29. Do not write the fallback until I have
+chosen the end rule and answered the open questions of the report of 2026-10-07 (prominence for
+MCD 7, DE FY2025 7, the split DE FY2021 heading, the page-header continuation). Then plan first:
+the functions, their order, which of the 13 NEEDS_TITLE_FALLBACK fixtures and the 10 held-out
+labels (tests/fixtures/filings/heldout_items.yaml) should pass, and the expected coverage from
+scripts/item_coverage.py.
 Small typed functions, docstrings naming the spec section. Run tests with --runxfail. Use the Edit
 tool for file changes. Commit locally; I push.
 ```
