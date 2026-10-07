@@ -225,9 +225,10 @@ documents:
         status: present
         via: section_title
         title: Risk Factors
-        chars: 71890
+        chars: 67735
         start: Risk Factors
-        end: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Selected Financial Data
+        note: 'Ends at Selected Financial Data (Item 6), which comes right after the risk factors: no risk-factor text follows it, so it is adjacent and ends the section (spec 4.6, Savya 2026-10-07). It used to end at the MD&A title and take in the selected data.'
       '7':
         status: present
         via: section_title
@@ -357,11 +358,11 @@ documents:
         status: present
         via: section_title
         title: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
-        chars: 79025
+        chars: 71854
         start: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
-        end: RISK FACTORS
+        end: SELECTED FINANCIAL DATA
         index_pages: '3-33'
-        note: 'McDonald''s index gives Item 7 pages 3-33, a span that also covers the cover page, Items 1, 1A, 2 and 3 and the executive officers, so it marks no boundary. The label is the MD&A block, pages 6-24.'
+        note: 'McDonald''s index gives Item 7 pages 3-33, a span that also covers the cover page, Items 1, 1A, 2 and 3 and the executive officers, so it marks no boundary. The label is the MD&A block, pages 6-21: page 22 opens with SELECTED FINANCIAL DATA (Item 6, which the index puts on page 22), and pages 23-24 are the stock performance graph and MARKET FOR REGISTRANT''S COMMON EQUITY (Item 5). No MD&A text follows Item 6, so it is adjacent and ends the section (spec 4.6, Savya 2026-10-07); the "Other Key Information" banner before it stays in the MD&A, like a PART heading (4.3). It used to end at RISK FACTORS and take in pages 22-24.'
       7A:
         status: not_labelled
       '8':

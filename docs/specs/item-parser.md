@@ -250,11 +250,11 @@ included (4.3). The labelled fixtures show where that is:
 |---|---|---|---|
 | GE FY2018, 2022, 2024 | 7 | `MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION ... (MD&A)` | `OTHER FINANCIAL DATA` |
 | GE FY2018, 2022, 2024 | 1A | `RISK FACTORS` | `LEGAL PROCEEDINGS` |
-| McDonald's FY2019 | 7 | `MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION ...` | `RISK FACTORS` |
+| McDonald's FY2019 | 7 | `MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION ...` | `SELECTED FINANCIAL DATA` (Item 6, adjacent) |
 | McDonald's FY2019 | 1A | `RISK FACTORS` | `LEGAL PROCEEDINGS` |
 | Intel FY2025 | 7 | `Management's Discussion and Analysis` | `Risk Factors` |
 | Intel FY2025 | 1A | `Risk Factors` | `Other Key Information` |
-| Morgan Stanley FY2018 | 1A | `Risk Factors` (page 11) | `Management's Discussion and Analysis ...` |
+| Morgan Stanley FY2018 | 1A | `Risk Factors` (page 11) | `Selected Financial Data` (Item 6, adjacent) |
 | Morgan Stanley FY2018 | 7 | `Management's Discussion and Analysis ...` | `Quantitative and Qualitative Disclosures about Risk` |
 | JPMorgan FY2019 | 7 | `Management's discussion and analysis` (page 42) | `Management's report on internal control` |
 | Southern Company FY2022 | 7 | `COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS` | the Item 8 heading |
@@ -277,6 +277,13 @@ the page footer. For Morgan Stanley Q1 2019 that is the last sentence of the fin
 Contents`. Intel's own index lists its MD&A as scattered pages; the label is the contiguous "Management's Discussion and
 Analysis" section. GE FY2022 Item 7 ends at `OTHER FINANCIAL DATA`, the first heading on
 page 30; GE's own index gives Item 7 pages 6-29.
+
+**An embedded Item ends a section only if no content of that section comes after it** (Savya, 2026-10-07). An adjacent Item
+ends it: Morgan Stanley FY2018's Selected Financial Data right after its risk factors, McDonald's FY2019 Selected Financial Data
+(page 22, followed by Item 5 material) after its MD&A. A nested Item stays in: Intel's Quantitative and Qualitative Disclosures
+block (page 33) is followed by its Critical accounting estimates, GE FY2018's Mine Safety Disclosures (page 68) by more MD&A
+through page 77, and Deere FY2025's SELECTED FINANCIAL DATA by FINANCIAL INSTRUMENT MARKET RISK INFORMATION, which Deere's own
+FY2019 pages put inside the MD&A.
 
 **No rule is built from one filer's phrasing.** JPMorgan's Q3 2019 10-Q has no title heading anywhere: its MD&A opens under
 `INTRODUCTION` and ends before the financial statements, which come after it in the file. It is labelled `present` with
