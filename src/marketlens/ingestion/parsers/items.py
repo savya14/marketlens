@@ -997,7 +997,8 @@ def end_by_index(ends: EndContext, code: str) -> int | None:
     The index's page range for the Item holding the start page chooses the last page; the end is
     the first end heading or prominent heading on it, or the next page's first block. A range that
     begins before the start page is the filer's span for several things (McDonald's "Pages 3-33"):
-    it is cut at the next of Items 1-9 the index puts inside it whose heading is top-level.
+    it is cut at the next of Items 1-9 the index puts inside it whose heading is top-level. An
+    entry that is one page and no range ("Page 8") is a start page only (`end_at_next_item`).
     """
     pages, text = ends.pages, ends.layout.text
     index = index_ranges(text, ends.form_type)
@@ -1007,6 +1008,8 @@ def end_by_index(ends: EndContext, code: str) -> int | None:
     run = merged_range(index[code], start_page)
     if run is None:
         return None
+    if is_start_page_only(index[code]):
+        return end_at_next_item(ends, index, code, start_page)
     first, last = run
     if first < start_page and (capped := cap_wide_range(ends, index, code, start_page, last)):
         return capped
@@ -1036,6 +1039,39 @@ def cap_wide_range(
     for page, _ in later:
         found = end_on_page(ends, page, both=False)
         if found is not None and top_level(ends, found, item_starts):
+            return found
+    return None
+
+
+def is_start_page_only(ranges: list[tuple[int, int]]) -> bool:
+    """Whether an Item's index entry is one page and no range (McDonald's "Page 8").
+
+    The filer then says where the Item starts, not where it stops: the page is a start page only.
+    """
+    return len(set(ranges)) == 1 and ranges[0][0] == ranges[0][1]
+
+
+def end_at_next_item(
+    ends: EndContext, index: dict[str, list[tuple[int, int]]], code: str, start_page: int
+) -> int | None:
+    """The end of a section whose index entry is a start page only (spec 4.6, Savya 2026-10-08).
+
+    The section ends at the start of the next of Items 1-9 in page order, found on that Item's
+    start page as rule C* does (`end_on_page`). An Item whose page has no end heading is nested in
+    the section (McDonald's Item 7A is a part of its MD&A), so the next Item's page is tried.
+    """
+    pages = sorted(
+        {
+            min(a for a, _ in ranges if a > start_page)
+            for other, ranges in index.items()
+            if other != code
+            and _FIRST_NINE_ITEMS.fullmatch(other)
+            and any(a > start_page for a, _ in ranges)
+        }
+    )
+    for page in pages:
+        found = end_on_page(ends, page, both=True)
+        if found is not None:
             return found
     return None
 

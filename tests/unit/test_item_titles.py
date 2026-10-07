@@ -32,6 +32,7 @@ from marketlens.ingestion.parsers.items import (
     is_nested,
     is_prominent,
     is_sec_title,
+    is_start_page_only,
     lead_positions,
     match_title,
     merged_range,
@@ -514,6 +515,55 @@ def test_a_wide_range_with_no_top_level_item_inside_ends_on_its_last_page() -> N
     )
 
     assert end_by_index(context(layout, "MANAGEMENT’S"), "7") == at(layout, "OTHER")
+
+
+def test_an_index_entry_of_one_page_and_no_range_is_a_start_page_only() -> None:
+    assert is_start_page_only([(8, 8)])
+    assert is_start_page_only([(8, 8), (8, 8)])  # the same page twice is still one page
+    assert not is_start_page_only([(8, 9)])
+    assert not is_start_page_only([(3, 3), (27, 27)])  # a list of topics, not a single page
+
+
+def test_a_start_page_only_entry_ends_at_the_next_items_start_page() -> None:
+    layout = layout_of(
+        *numbered_pages(
+            "<p><b>MANAGEMENT’S DISCUSSION AND ANALYSIS</b></p>" + prose("MDA"),
+            prose("STILL MDA"),
+            prose("MORE MDA"),
+            "<p><b>OTHER FINANCIAL DATA</b></p>" + prose("GRAPH"),
+            "<p>Cross-Reference Index</p><p>Item 7. MD&amp;A Page 1</p>"
+            "<p>Item 8. Financial Statements Page 4</p>",
+        )
+    )
+
+    assert end_by_index(context(layout, "MANAGEMENT’S"), "7") == at(layout, "OTHER")
+
+
+def test_an_item_on_a_page_without_an_end_heading_is_nested_in_a_start_page_only_section() -> None:
+    layout = layout_of(
+        *numbered_pages(
+            "<p><b>MANAGEMENT’S DISCUSSION AND ANALYSIS</b></p>" + prose("MDA"),
+            prose("THE MARKET RISK DISCUSSION IS HERE WITHOUT A HEADING"),
+            "<p><b>LEGAL PROCEEDINGS</b></p>" + prose("LEGAL"),
+            "<p>Cross-Reference Index</p><p>Item 7. MD&amp;A Page 1</p>"
+            "<p>Item 7A. Market Risk Page 2</p><p>Item 8. Statements Page 3</p>",
+        )
+    )
+
+    assert end_by_index(context(layout, "MANAGEMENT’S"), "7") == at(layout, "LEGAL")
+
+
+def test_a_start_page_only_entry_with_no_later_item_heading_gives_no_end() -> None:
+    layout = layout_of(
+        *numbered_pages(
+            "<p><b>MANAGEMENT’S DISCUSSION AND ANALYSIS</b></p>" + prose("MDA"),
+            prose("MORE"),
+            "<p>Cross-Reference Index</p><p>Item 7. MD&amp;A Page 1</p>"
+            "<p>Item 8. Statements Page 2</p>",
+        )
+    )
+
+    assert end_by_index(context(layout, "MANAGEMENT’S"), "7") is None
 
 
 def test_a_heading_section_is_cut_where_a_title_section_starts_inside_it() -> None:
