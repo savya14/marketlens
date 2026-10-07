@@ -20,6 +20,10 @@
 
 \- Never push, and never open, update or merge a PR, without my explicit approval for that specific action.
 
+\## Working habits
+
+\- No inline Python heredocs (`uv run python - <<'EOF'`). Write throwaway checks to scratch/<name>.py (gitignored) and run them with `uv run python scratch/<name>.py`. Put each step's checks into one script instead of several separate commands.
+
 \## Code rules
 
 \- Python 3.12, uv, ruff, mypy --strict on src/, pytest. Type hints everywhere.

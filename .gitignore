@@ -19,6 +19,10 @@ htmlcov/
 .env
 .env.*
 !.env.example
+.claude/settings.local.json
+
+# Throwaway checks (CLAUDE.md, Working habits)
+scratch/
 
 # Runtime data
 data/
