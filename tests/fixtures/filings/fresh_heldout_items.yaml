@@ -7,13 +7,13 @@
 #
 # Same format and conventions as heldout_items.yaml: the documents are the downloaded primary documents in
 # data/raw, found by accession number; offsets in the `visible_text` space; start: the title heading, end: the
-# heading that ends the section, boundary = the start of each anchor. `filed` is the date the filing was signed
-# (the database was down when these were written; for each, the signature or report date in the document).
+# heading that ends the section, boundary = the start of each anchor. `filed` was first written from the signature
+# date (the database was down) and then checked against the filings table: INTC's was a day late and is corrected.
 sections:
   - accession: 0000050863-23-000069
     ticker: INTC
     form: 10-Q
-    filed: '2023-07-27'
+    filed: '2023-07-28'
     code: I.2
     title: Management's Discussion and Analysis
     start: Management's Discussion and Analysis
