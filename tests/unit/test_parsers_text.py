@@ -6,8 +6,11 @@
 import pytest
 
 from marketlens.ingestion.parsers.text import (
+    Layout,
+    Look,
     decode_document,
     squash,
+    visible_layout,
     visible_text,
     visible_text_and_blocks,
 )
@@ -174,6 +177,76 @@ def test_the_text_is_exactly_visible_text() -> None:
     html = "<html><head><title>T</title></head><body><p>a <b>b</b>c</p>\n<td> d </td></body></html>"
 
     assert visible_text_and_blocks(html.encode())[0] == text_of(html) == "a bc d"
+
+
+# --------------------------------------------------------------------------------------
+# visible_layout: looks and pages
+# --------------------------------------------------------------------------------------
+
+
+def layout_of(html: str) -> Layout:
+    return visible_layout(html.encode("utf-8"))
+
+
+def look_at(html: str, words: str) -> Look | None:
+    layout = layout_of(html)
+    return layout.looks.get(layout.text.index(words))
+
+
+def test_the_layout_text_and_blocks_are_visible_text_and_its_blocks() -> None:
+    html = '<p style="font-size:12pt">A <b>b</b></p><hr style="page-break-after:always"/><p>c</p>'
+    layout = layout_of(html)
+
+    assert (layout.text, layout.block_starts) == visible_text_and_blocks(html.encode())
+    assert layout.text == text_of(html)
+
+
+def test_a_look_has_the_font_size_in_points() -> None:
+    assert look_at('<p style="font-size:12pt">Big</p>', "Big") == Look(12.0, False, False)
+    assert look_at('<p style="font-size: 16px">Px</p>', "Px") == Look(12.0, False, False)
+    assert look_at('<p style="font-size:1.2em">Em</p>', "Em") == Look(None, False, False)
+
+
+def test_bold_comes_from_bold_tags_and_font_weight() -> None:
+    assert look_at("<p><b>Strong words</b></p>", "Strong") == Look(None, True, False)
+    assert look_at("<h2>Heading</h2>", "Heading") == Look(None, True, False)
+    assert look_at('<p style="font-weight:700">Heavy</p>', "Heavy") == Look(None, True, False)
+    assert look_at('<b><span style="font-weight:normal">Plain</span></b>', "Plain") == Look(
+        None, False, False
+    )
+
+
+def test_a_style_is_inherited_until_its_tag_closes() -> None:
+    html = '<div style="font-size:9pt;font-weight:bold"><p><span>Inner</span></p></div><p>After</p>'
+
+    assert look_at(html, "Inner") == Look(9.0, True, False)
+    assert look_at(html, "After") == Look(None, False, False)
+
+
+def test_caps_means_the_first_letters_are_capitals() -> None:
+    assert look_at("<p>RISK FACTORS</p>", "RISK") == Look(None, False, True)
+    assert look_at("<p>MANAGEMENT’S DISCUSSION and more</p>", "MANAGEMENT") == Look(
+        None, False, True
+    )
+    assert look_at("<p>Risk Factors</p>", "Risk") == Look(None, False, False)
+    assert look_at("<p>2023 2022</p>", "2023") == Look(None, False, False)  # no letters
+
+
+def test_a_page_starts_at_the_first_block_after_a_page_break() -> None:
+    html = (
+        "<p>one</p><p>1</p>"
+        '<hr style="page-break-after: always"/>'
+        '<div></div><p>two</p><p style="page-break-before:always"></p><p>three</p>'
+    )
+    layout = layout_of(html)
+
+    assert layout.page_starts == (layout.text.index("two"), layout.text.index("three"))
+
+
+def test_a_page_break_before_any_text_does_not_start_a_page() -> None:
+    layout = layout_of('<p style="page-break-before:always">first</p><p>second</p>')
+
+    assert layout.page_starts == ()
 
 
 # --------------------------------------------------------------------------------------
