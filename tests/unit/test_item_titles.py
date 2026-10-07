@@ -83,16 +83,36 @@ def context(layout: Layout, start: str, form: str = "10-K") -> EndContext:
 # --------------------------------------------------------------------------------------
 
 
+def title_block_end(layout: Layout, pattern: re.Pattern[str]) -> int | None:
+    """Where the title heading at the first block ends (its last block), if it is one."""
+    found = match_title(layout, 0, pattern)
+    return None if found is None else found.block_end
+
+
 def test_a_block_that_is_the_title_is_a_title_heading() -> None:
     layout = layout_of("<p>Risk Factors</p>", "<p>Our business is risky.</p>")
 
-    assert match_title(layout, 0, RISK) == at(layout, "Our")
+    assert title_block_end(layout, RISK) == at(layout, "Our")
 
 
 def test_a_run_in_title_ends_at_its_full_stop() -> None:
     layout = layout_of("<p>RISK FACTORS. Our business is risky.</p>")
+    found = match_title(layout, 0, RISK)
 
-    assert match_title(layout, 0, RISK) == len(layout.text)
+    assert found is not None and found.block_end == len(layout.text)
+    assert layout.text[: found.title_end].strip() == "RISK FACTORS."  # the words only
+
+
+def test_the_title_of_a_run_in_heading_is_the_heading_not_the_rest_of_its_block() -> None:
+    layout = layout_of(
+        "<p><b>MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF "
+        "OPERATIONS (MD&amp;A).</b> The consolidated results are discussed below.</p>"
+    )
+    start = title_start(layout, MDA, [])
+
+    assert start is not None
+    assert start.title.endswith("RESULTS OF OPERATIONS (MD&A)")
+    assert "consolidated" not in start.title
 
 
 def test_a_title_followed_by_words_in_its_block_is_a_sentence_not_a_heading() -> None:
@@ -105,7 +125,7 @@ def test_a_title_may_run_over_blocks_printed_the_same_way() -> None:
     same = layout_of("<p><b>Management’s </b></p><p><b>Discussion and Analysis</b></p><p>Text</p>")
     different = layout_of("<p><b>Management’s </b></p><p>Discussion and Analysis</p><p>Text</p>")
 
-    assert match_title(same, 0, MDA) == at(same, "Text")
+    assert title_block_end(same, MDA) == at(same, "Text")
     assert match_title(different, 0, MDA) is None
 
 
@@ -113,7 +133,7 @@ def test_two_capitalised_words_may_lead_an_all_capitals_title() -> None:
     layout = layout_of("<p>COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS</p><p>Text</p>")
     mixed = layout_of("<p>Combined Management's Discussion and Analysis</p><p>Text</p>")
 
-    assert match_title(layout, 0, MDA) == at(layout, "Text")
+    assert title_block_end(layout, MDA) == at(layout, "Text")
     assert match_title(mixed, 0, MDA) is None
 
 
@@ -174,10 +194,10 @@ def test_the_title_blocks_of_an_item_heading_are_not_a_title_start() -> None:
 )
 def test_a_title_on_a_contents_page_is_not_a_title_start(blocks: tuple[str, ...]) -> None:
     layout = layout_of(*blocks, "<p>The end of the contents.</p>")
-    title_block_end = match_title(layout, 0, RISK)
+    block_end = title_block_end(layout, RISK)
 
-    assert title_block_end is not None
-    assert is_contents_title(layout, 0, title_block_end)
+    assert block_end is not None
+    assert is_contents_title(layout, 0, block_end)
 
 
 def test_a_title_with_its_page_number_in_the_block_is_not_a_title_heading() -> None:

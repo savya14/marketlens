@@ -23,7 +23,7 @@ import re
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
 from itertools import pairwise
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from marketlens.ingestion.parsers.models import (
     ITEM_CODES,
@@ -736,27 +736,36 @@ def title_start(
     pages = Pages((0, *layout.page_starts), {})
     furniture = repeated_footers(layout)
     for block in starts:
-        title_block_end = match_title(layout, block, pattern)
-        if title_block_end is None or in_item_heading(block, headings):
+        found = match_title(layout, block, pattern)
+        if found is None or in_item_heading(block, headings):
             continue
-        if is_contents_title(layout, block, title_block_end):
+        if is_contents_title(layout, block, found.block_end):
             continue
-        if is_glossary_row(layout, block, text[block:title_block_end]):
+        title = _TRAILING_PUNCTUATION.sub("", text[block : found.title_end].strip())
+        if is_glossary_row(layout, block, title):
             continue
         if block in furniture or in_footer(pages, block, len(text)):
             continue
-        title = _TRAILING_PUNCTUATION.sub("", text[block:title_block_end].strip())
         return TitleStart(block, title)
     return None
 
 
-def match_title(layout: Layout, block: int, pattern: re.Pattern[str]) -> int | None:
-    """Where the title heading at `block` ends (its last block's end), or None if it is not one.
+class TitleMatch(NamedTuple):
+    """A title heading found at a block: where its words end, and where its last block ends."""
+
+    title_end: int
+    block_end: int
+
+
+def match_title(layout: Layout, block: int, pattern: re.Pattern[str]) -> TitleMatch | None:
+    """The title heading at `block`, or None if the block does not hold one.
 
     The block holds the title and nothing else, or the title and a full stop before the text runs
     on ("FORWARD-LOOKING STATEMENTS. Our ..."). The title may run over blocks of the same look
     (Morgan Stanley's "Management's " | "Discussion and Analysis ..."), and in an all-capitals
-    block up to two words may come before it (`_LEAD_WORD`).
+    block up to two words may come before it (`_LEAD_WORD`). The title is the heading's words
+    only: for a run-in heading ("... (MD&A). The consolidated ...") it ends before the text that
+    runs on in the block, which `block_end` includes.
     """
     text, starts = layout.text, layout.block_starts
     end = block_end(starts, block, len(text))
@@ -773,7 +782,7 @@ def match_title(layout: Layout, block: int, pattern: re.Pattern[str]) -> int | N
         last_end = block_end(starts, last, len(text))
         rest = text[match.end() : last_end]
         if not rest.strip() or text[match.end() - 1] == "." or rest.startswith(". "):
-            return last_end
+            return TitleMatch(match.end(), last_end)
     return None
 
 

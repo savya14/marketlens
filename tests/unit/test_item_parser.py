@@ -166,7 +166,12 @@ def problems_with_present_item(
         problems.append(f"confidence {section.parse_confidence} is below {VALID_MIN_CONFIDENCE}")
     if section.parse_method != label["via"]:
         problems.append(f"parse_method {section.parse_method!r}, expected {label['via']!r}")
-    if not titles_match(section.title, label["title"]):
+    # a title-found section's title is the title heading only, not the rest of a run-in block
+    if label["via"] == "section_title":
+        same_title = squash(section.title) == squash(label["title"])
+    else:
+        same_title = titles_match(section.title, label["title"])
+    if not same_title:
         problems.append(f"title {section.title!r}, expected {label['title']!r}")
     # exact, for Item headings and title headings alike
     problems += boundary_problems(section, locate_label(visible, label), visible)
