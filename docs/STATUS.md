@@ -29,6 +29,15 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **W3 step 1 (Item parser spec):** `docs/specs/item-parser.md`; `parsers/models.py`, `parsers/text.py` (tested) and a stub `parsers/items.py`; 132 expected Item labels (now 96 present, 7 pointer, 9 by reference, 20 not labelled; first cut was 94/9/9/20); `test_item_labels.py` (205 passing); `test_item_parser.py` (160 expected failures); `tests/helpers.py`; ADR-013; `make baseline` (edgartools, group `baseline`); the plan is now 19 weeks with W3b.
 - **W3 follow-ups (5 commits):** (1) `scripts/show_boundary.py FIXTURE ITEM`; (2) per-Item status (`found`, `pointer`, `by_reference`, `combined`, `not_found`) in `ParseResult`, status derived, structured `ParseWarning`s; (3) the label rule (status is the truth, `required` is what the parser must find), JPM and NVDA Item 8 `present, required: false`, `unresolved` renamed `not_labelled`; (4) the anchor convention: `via: heading` labels use the Item heading and the next Item heading as anchors, a section starts at its own heading and runs to the next one, exact offsets in the tests, optional `start_delta` and `end_delta` (none written); (5) `scripts/heading_scan.py`, which prints 73 of 392 10-Ks and 95 of 1,149 10-Qs as misses, as the spec says.
 
+## Decisions made
+
+Calls Claude made without asking, under the rule that only label changes no agreed rule settles, deletions outside scratch/, schema or API changes and anything touching the remote need Savya first (2026-10-07). One line of reasoning each.
+
+- 2026-10-07: held-out labels live in `tests/fixtures/filings/heldout_items.yaml`, keyed by accession number, because the documents are not fixtures (they stay in data/raw); CI checks the file's form, the anchors were checked against the documents by hand.
+- 2026-10-07: the held-out set is 10 sections, one per filer plus GE's FY2020 10-K and Q2 2022 10-Q, from years outside the 19 labels, picking a year where the filer prints the pages where it can (CVX, DE, JPM, GE, INTC, MCD), so the end rests on the filer's own evidence.
+- 2026-10-07: GE FY2020 Item 7 ends at OTHER FINANCIAL DATA although GE's index gives Item 7 page 43, where that heading starts: the five-year performance graph is Item 5 material, as in the other GE years.
+- 2026-10-07: JPM FY2022 Item 7 keeps its forward-looking statements (page 154), and ETN FY2021 Item 7 ends before them: JPMorgan's own range includes page 154, Eaton's statement is a disclaimer for the whole report (the ETN FY2025 rule).
+
 ## Open decisions and known issues
 
 - **By-reference filings (RTX, VZ) have no MD&A** until Exhibit 13 (or the annual report) is fetched. They count as coverage misses.
