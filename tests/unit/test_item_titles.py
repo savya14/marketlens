@@ -7,6 +7,8 @@ Page breaks are `<hr style="page-break-after:always">`, as Workiva and Donnelley
 # The test data contains typographic quotes on purpose: filings print them.
 # ruff: noqa: RUF001
 
+import re
+
 import pytest
 
 from marketlens.ingestion.parsers.items import (
@@ -17,6 +19,7 @@ from marketlens.ingestion.parsers.items import (
     Heading,
     Pages,
     TitleStart,
+    acronym,
     continues_sequence,
     cut_at_titles,
     end_by_index,
@@ -28,6 +31,7 @@ from marketlens.ingestion.parsers.items import (
     in_item_heading,
     index_ranges,
     is_contents_title,
+    is_glossary_row,
     is_heading_like,
     is_nested,
     is_prominent,
@@ -39,6 +43,7 @@ from marketlens.ingestion.parsers.items import (
     page_top,
     parse_items,
     read_pages,
+    repeated_footers,
     starts_between,
     title_start,
     top_level,
@@ -117,6 +122,37 @@ def test_lead_positions_are_the_block_start_and_after_up_to_two_words() -> None:
     assert lead_positions("Combined Management's", 10) == [10]
 
 
+def test_a_lead_word_needs_the_title_after_it_in_the_same_block() -> None:
+    assert lead_positions("MD&A ", 10) == [10]  # a block of its own is a cell, not a lead word
+    assert lead_positions("COMBINED MD&A ", 10) == [10, 19]
+    layout = layout_of("<p>MD&amp;A</p><p>Management's Discussion and Analysis</p><p>Text</p>")
+
+    assert match_title(layout, 0, MDA) is None
+
+
+def test_the_acronym_is_the_initials_with_and_as_an_ampersand() -> None:
+    assert acronym("Management’s Discussion and Analysis") == "MD&A"
+    assert acronym("Management's Discussion and Analysis of Financial Condition") == "MD&AFC"
+    assert acronym("Risk Factors") == "RF"
+
+
+def test_a_title_after_its_own_acronym_is_a_glossary_row_not_a_heading() -> None:
+    layout = layout_of(
+        "<p>MD&amp;A</p><p>Management's Discussion and Analysis</p><p>MG&amp;A</p>",
+        "<p>Marketing, general, and administrative</p>",
+        "<p>Management's Discussion and Analysis</p>",
+        prose("Text"),
+    )
+    glossary, heading = (m.start() for m in re.finditer("Management's", layout.text))
+
+    assert is_glossary_row(layout, glossary, "Management's Discussion and Analysis")
+    assert not is_glossary_row(layout, heading, "Management's Discussion and Analysis")
+    assert not is_glossary_row(layout, 0, "MD&A")  # nothing before the first block
+    headings = find_headings(layout.text, layout.block_starts)
+    start = title_start(layout, MDA, headings)
+    assert start is not None and start.offset == heading
+
+
 def test_the_title_blocks_of_an_item_heading_are_not_a_title_start() -> None:
     layout = layout_of(
         "<p>ITEM 7.</p><p>MANAGEMENT’S DISCUSSION AND ANALYSIS</p><p>See the information below.</p>"
@@ -162,6 +198,53 @@ def test_a_title_in_a_page_footer_is_furniture() -> None:
 
     assert in_footer(pages, at(layout, "Risk Factors"), len(layout.text))
     assert not in_footer(pages, 0, len(layout.text))
+
+
+LONG_FOOTER = "<p>Example Company, Inc. and Subsidiaries Annual Report for the Year Ended</p>"
+
+
+def footed_pages(count: int, footer: str, *, first_body: str = "") -> list[str]:
+    """`count` pages, each ending in the footer block, a long block and its page number."""
+    blocks = []
+    for number in range(1, count + 1):
+        body = first_body if number == 1 else prose(f"PAGE {number}", 300)
+        blocks += [body, footer, LONG_FOOTER, f"<p>{number}</p>", BREAK]
+    return blocks
+
+
+def test_a_block_that_recurs_at_the_bottom_of_many_pages_is_furniture_whatever_its_length() -> None:
+    layout = layout_of(*footed_pages(5, "<p>Risk Factors</p>"), prose("The last page", 300))
+
+    furniture = repeated_footers(layout)
+
+    assert len([b for b in furniture if layout.text.startswith("Risk Factors", b)]) == 5
+    assert len([b for b in furniture if layout.text.startswith("Example Company", b)]) == 5
+    assert not any(layout.text.startswith("PAGE", b) for b in furniture)  # the body is not
+    assert not in_footer(Pages((0, *layout.page_starts), {}), at(layout, "Risk Factors"), 10**9)
+
+
+def test_a_block_that_recurs_on_too_few_pages_is_not_furniture() -> None:
+    layout = layout_of(*footed_pages(4, "<p>Risk Factors</p>"))
+
+    assert repeated_footers(layout) == frozenset()
+
+
+def test_digits_do_not_make_footers_differ() -> None:
+    footers = "".join(
+        f"<p>MD&amp;A | Management's Discussion and Analysis | {n}</p>{BREAK}" for n in range(1, 7)
+    )
+
+    assert len(repeated_footers(layout_of(footers))) == 6
+
+
+def test_a_title_in_a_long_repeated_footer_is_not_the_title_start() -> None:
+    body = "<p><b>Risk Factors</b></p>" + prose("Our business") + prose("More") * 3
+    layout = layout_of(*footed_pages(5, "<p>Risk Factors</p>"), body)
+    headings = find_headings(layout.text, layout.block_starts)
+
+    start = title_start(layout, RISK, headings)
+
+    assert start is not None and start.offset == at(layout, "Risk Factors Our business")
 
 
 def test_the_title_start_is_the_first_body_title_not_the_contents_or_a_page_header() -> None:

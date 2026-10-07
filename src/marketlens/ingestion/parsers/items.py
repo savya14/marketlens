@@ -20,8 +20,9 @@ A pure function: no database, no network. It never raises on odd input (spec 2).
 """
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import Literal
 
 from marketlens.ingestion.parsers.models import (
@@ -155,12 +156,18 @@ _PAGE_CELL = re.compile(
     rf"|pages?\s+\d{{1,3}}(?:\s*[-{_DASHES}]\s*\d{{1,3}})?",
     re.IGNORECASE,
 )
+MIN_ACRONYM_CHARS = 2  # "RF" for Risk Factors; one letter is not an acronym
 CONTENTS_LOOKAHEAD_BLOCKS = 6
 CONTENTS_GROUP_CELLS = 2
 
 # A page's footer is its last 40 characters: its printed number is there, and a title there is
 # furniture ("Risk Factors 39").
 FOOTER_CHARS = 40
+# A block that recurs at the bottom of many pages, identical apart from its digits, is furniture
+# whatever its length (Savya, 2026-10-08); the 40-character zone stays as the fallback.
+FURNITURE_BLOCKS = 3  # how many of a page's last blocks can be furniture
+FURNITURE_MIN_PAGES = 5  # on how many pages a block must recur
+_DIGITS = re.compile(r"\d+")
 _PAGE_NUMBER = re.compile(r"(?<![\w.,$-])(\d{1,3})(?![\w.,%-])")
 
 # What can end a section found by its title (spec 4.6): an Item heading, or a block that begins
@@ -727,13 +734,16 @@ def title_start(
     """
     text, starts = layout.text, layout.block_starts
     pages = Pages((0, *layout.page_starts), {})
+    furniture = repeated_footers(layout)
     for block in starts:
         title_block_end = match_title(layout, block, pattern)
         if title_block_end is None or in_item_heading(block, headings):
             continue
         if is_contents_title(layout, block, title_block_end):
             continue
-        if in_footer(pages, block, len(text)):
+        if is_glossary_row(layout, block, text[block:title_block_end]):
+            continue
+        if block in furniture or in_footer(pages, block, len(text)):
             continue
         title = _TRAILING_PUNCTUATION.sub("", text[block:title_block_end].strip())
         return TitleStart(block, title)
@@ -768,14 +778,18 @@ def match_title(layout: Layout, block: int, pattern: re.Pattern[str]) -> int | N
 
 
 def lead_positions(block_text: str, block: int) -> list[int]:
-    """Where a title may begin in a block: its start, then after each of up to two lead words."""
+    """Where a title may begin in a block: its start, then after each of up to two lead words.
+
+    A lead word must have the title after it in the same block: Intel's glossary row "MD&A" |
+    "Management's Discussion and Analysis" is two blocks, and the first is not a lead word.
+    """
     positions = [block]
     if not block_text.isupper():
         return positions
     at = 0
     for _ in range(MAX_LEAD_WORDS):
         lead = _LEAD_WORD.match(block_text, at)
-        if lead is None:
+        if lead is None or not block_text[lead.end() :].strip():
             break
         at = lead.end()
         positions.append(block + at)
@@ -810,6 +824,29 @@ def is_contents_title(layout: Layout, block: int, title_block_end: int) -> bool:
     return bool(cells) and (cells[0] or sum(cells) >= CONTENTS_GROUP_CELLS)
 
 
+def is_glossary_row(layout: Layout, block: int, title: str) -> bool:
+    """Whether a title is the definition cell of an abbreviation table row (spec 4.6).
+
+    Intel's glossary lists "MD&A" | "Management's Discussion and Analysis" among a hundred other
+    terms: the block before the title is the title's acronym, which no heading has.
+    """
+    before = bisect_left(layout.block_starts, block) - 1
+    if before < 0:
+        return False
+    previous = layout.text[layout.block_starts[before] : block].strip()
+    return len(previous) >= MIN_ACRONYM_CHARS and acronym(title).startswith(previous)
+
+
+def acronym(title: str) -> str:
+    """The initials of a title's words, "and" as "&" and "of" and "the" left out ("MD&A")."""
+    words = re.findall(rf"[A-Za-z]+(?:{_APOSTROPHE}s)?|&", title)
+    return "".join(
+        "&" if word.lower() == "and" else word[0].upper()
+        for word in words
+        if word.lower() not in ("of", "the")
+    )
+
+
 def is_page_cell(text: str, block_starts: tuple[int, ...], block: int) -> bool:
     """Whether a block holds only a page or Part reference (`_PAGE_CELL`)."""
     end = block_end(block_starts, block, len(text))
@@ -821,6 +858,34 @@ def in_footer(pages: Pages, offset: int, text_length: int) -> bool:
     index = pages.index_at(offset)
     page_end = pages.starts[index + 1] if index + 1 < len(pages.starts) else text_length
     return offset >= page_end - FOOTER_CHARS
+
+
+def repeated_footers(layout: Layout) -> frozenset[int]:
+    """The blocks at the bottom of pages that recur there, whatever their length (spec 4.6).
+
+    A page's last `FURNITURE_BLOCKS` blocks are compared across pages with their digits blanked
+    ("MD&A | Management's Discussion and Analysis | 22" is three footer blocks, the page number
+    changing); one that recurs on `FURNITURE_MIN_PAGES` pages is page furniture, not a heading.
+    Only the bottom is read: a page header that repeats the section's title is, at its first
+    page, the title heading itself.
+    """
+    text, starts = layout.text, layout.block_starts
+    bounds = (0, *layout.page_starts, len(text))
+    pages_of: dict[str, set[int]] = {}
+    blocks_of: dict[str, list[int]] = {}
+    for page, (first, last) in enumerate(pairwise(bounds)):
+        for block in starts[bisect_left(starts, first) : bisect_left(starts, last)][
+            -FURNITURE_BLOCKS:
+        ]:
+            key = _DIGITS.sub("#", squash(text[block : block_end(starts, block, len(text))]))
+            pages_of.setdefault(key, set()).add(page)
+            blocks_of.setdefault(key, []).append(block)
+    return frozenset(
+        block
+        for key, pages in pages_of.items()
+        if len(pages) >= FURNITURE_MIN_PAGES
+        for block in blocks_of[key]
+    )
 
 
 # --- pages ---------------------------------------------------------------------------------
