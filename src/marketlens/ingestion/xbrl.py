@@ -1,0 +1,234 @@
+"""Company facts: the SEC's `companyfacts` payload into `financial_facts` (spec xbrl-facts.md 4).
+
+`flatten_company_facts` is pure: a payload in, `Fact` rows and counters of what was skipped out.
+`store_facts` upserts them for one company. A period appears once per filing that reports it and
+every one is kept; choosing among them is `ingestion/metrics.py`'s job (spec 6).
+"""
+
+import re
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Any, NamedTuple
+
+from sqlalchemy import Boolean, literal_column
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import func
+
+from marketlens.core.errors import MarketLensError
+from marketlens.db.models import FinancialFact
+from marketlens.db.models.financial_fact import FACT_FORMS
+
+FACT_TAXONOMIES = ("us-gaap", "dei")
+DEFAULT_START_YEAR = 2019  # the year `filings` discovery starts (filings.DISCOVER_FROM)
+STORE_BATCH_ROWS = 2_000  # asyncpg binds at most 32,767 parameters; a row binds 13
+NATURAL_KEY = "uq_financial_facts_company_id"  # the unique constraint of 3.1
+
+_ACCESSION = re.compile(r"\d{10}-\d{2}-\d{6}")
+
+
+class FactsPayloadError(MarketLensError):
+    """The payload is not a company-facts document (no `facts` mapping)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Fact:
+    """One value of the payload, flattened (spec 2); the filing_fy/fp label the filing."""
+
+    taxonomy: str
+    concept: str
+    unit: str
+    value: Decimal
+    period_start: date | None  # None = an instant
+    period_end: date
+    accession_no: str
+    form: str
+    filed_on: date
+    filing_fy: int | None
+    filing_fp: str | None
+    frame: str | None
+
+    @property
+    def key(self) -> tuple[str, str, str, date | None, date, str]:
+        """The natural key of 3.1, without the company."""
+        return (
+            self.taxonomy,
+            self.concept,
+            self.unit,
+            self.period_start,
+            self.period_end,
+            self.accession_no,
+        )
+
+
+class FlattenResult(NamedTuple):
+    facts: list[Fact]
+    skipped: Counter[str]  # by reason: taxonomy, form, malformed, before_start, duplicate
+
+
+class StoreResult(NamedTuple):
+    inserted: int
+    updated: int  # an existing row whose value or frame had changed
+    unchanged: int
+
+
+def start_cutoff(start_year: int) -> date:
+    """Facts ending before this are not kept: January 1 of the year before `start_year` (4.2)."""
+    return date(start_year - 1, 1, 1)
+
+
+def flatten_company_facts(payload: Mapping[str, Any], *, ended_on_or_after: date) -> FlattenResult:
+    """Flatten a `companyfacts` payload into the rows we keep (spec 4.2).
+
+    Kept: taxonomies in `FACT_TAXONOMIES`, forms in `FACT_FORMS`, periods ending on or after
+    `ended_on_or_after`. A row without a numeric value, an ISO end date, an accession number, a
+    form or a filing date is `malformed` and skipped, never an error. Only a payload without a
+    `facts` mapping raises `FactsPayloadError`.
+    """
+    facts_by_taxonomy = payload.get("facts") if isinstance(payload, Mapping) else None
+    if not isinstance(facts_by_taxonomy, Mapping):
+        raise FactsPayloadError("company facts payload has no 'facts' mapping")
+    kept: dict[tuple[Any, ...], Fact] = {}
+    skipped: Counter[str] = Counter()
+    for taxonomy, concepts in facts_by_taxonomy.items():
+        if taxonomy not in FACT_TAXONOMIES or not isinstance(concepts, Mapping):
+            skipped["taxonomy"] += _count_rows(concepts)
+            continue
+        for concept, body in concepts.items():
+            units = body.get("units") if isinstance(body, Mapping) else None
+            if not isinstance(units, Mapping):
+                skipped["malformed"] += 1
+                continue
+            for unit, rows in units.items():
+                for raw in rows if isinstance(rows, list) else ():
+                    fact = _read_row(taxonomy, concept, unit, raw, ended_on_or_after, skipped)
+                    if fact is None:
+                        continue
+                    if fact.key in kept:
+                        skipped["duplicate"] += 1
+                    kept[fact.key] = fact
+    return FlattenResult(list(kept.values()), skipped)
+
+
+def _count_rows(concepts: Any) -> int:
+    if not isinstance(concepts, Mapping):
+        return 1
+    return sum(
+        len(rows)
+        for body in concepts.values()
+        if isinstance(body, Mapping) and isinstance(body.get("units"), Mapping)
+        for rows in body["units"].values()
+        if isinstance(rows, list)
+    )
+
+
+def _read_row(
+    taxonomy: str,
+    concept: str,
+    unit: str,
+    raw: Any,
+    cutoff: date,
+    skipped: Counter[str],
+) -> Fact | None:
+    if not isinstance(raw, Mapping):
+        skipped["malformed"] += 1
+        return None
+    if raw.get("form") not in FACT_FORMS:
+        skipped["form"] += 1
+        return None
+    try:
+        value = _decimal(raw["val"])
+        end = date.fromisoformat(raw["end"])
+        start = date.fromisoformat(raw["start"]) if raw.get("start") else None
+        filed = date.fromisoformat(raw["filed"])
+        accession = raw["accn"]
+    except (KeyError, TypeError, ValueError):
+        skipped["malformed"] += 1
+        return None
+    if not isinstance(accession, str) or _ACCESSION.fullmatch(accession) is None:
+        skipped["malformed"] += 1
+        return None
+    if start is not None and start > end:
+        skipped["malformed"] += 1
+        return None
+    if end < cutoff:
+        skipped["before_start"] += 1
+        return None
+    fiscal_year, fiscal_period, frame = raw.get("fy"), raw.get("fp"), raw.get("frame")
+    return Fact(
+        taxonomy=taxonomy,
+        concept=concept,
+        unit=unit,
+        value=value,
+        period_start=start,
+        period_end=end,
+        accession_no=accession,
+        form=raw["form"],
+        filed_on=filed,
+        filing_fy=fiscal_year if isinstance(fiscal_year, int) else None,
+        filing_fp=fiscal_period if isinstance(fiscal_period, str) else None,
+        frame=frame if isinstance(frame, str) else None,
+    )
+
+
+def _decimal(value: Any) -> Decimal:
+    """`Decimal(str(x))` for a float (never the binary expansion), `Decimal(x)` for an int."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError("not a number")
+    number = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+    if not number.is_finite():
+        raise ValueError("not finite")
+    return number
+
+
+async def store_facts(session: AsyncSession, company_id: int, facts: Sequence[Fact]) -> StoreResult:
+    """Upsert one company's facts (spec 4.3); the caller owns the transaction.
+
+    A new key is inserted; an existing one is rewritten only if its `value` or `frame` changed (the
+    SEC attaches a frame to an old row later). Nothing is deleted. Batches of `STORE_BATCH_ROWS`.
+    """
+    inserted = updated = 0
+    for first in range(0, len(facts), STORE_BATCH_ROWS):
+        batch = facts[first : first + STORE_BATCH_ROWS]
+        plain = insert(FinancialFact).values([_row(company_id, fact) for fact in batch])
+        excluded = plain.excluded
+        upsert = plain.on_conflict_do_update(
+            constraint=NATURAL_KEY,
+            set_={
+                "value": excluded.value,
+                "frame": excluded.frame,
+                "filing_fy": excluded.filing_fy,
+                "filing_fp": excluded.filing_fp,
+                "updated_at": func.now(),
+            },
+            where=(
+                FinancialFact.value.is_distinct_from(excluded.value)
+                | FinancialFact.frame.is_distinct_from(excluded.frame)
+            ),
+        )
+        returning = upsert.returning(literal_column("(xmax = 0)", Boolean).label("inserted"))
+        flags = (await session.execute(returning)).scalars().all()
+        inserted += sum(1 for flag in flags if flag)
+        updated += sum(1 for flag in flags if not flag)
+    return StoreResult(inserted, updated, len(facts) - inserted - updated)
+
+
+def _row(company_id: int, fact: Fact) -> dict[str, Any]:
+    return {
+        "company_id": company_id,
+        "taxonomy": fact.taxonomy,
+        "concept": fact.concept,
+        "unit": fact.unit,
+        "value": fact.value,
+        "period_start": fact.period_start,
+        "period_end": fact.period_end,
+        "accession_no": fact.accession_no,
+        "form": fact.form,
+        "filed_on": fact.filed_on,
+        "filing_fy": fact.filing_fy,
+        "filing_fp": fact.filing_fp,
+        "frame": fact.frame,
+    }
