@@ -28,11 +28,11 @@
 
 ## 1. Architecture and tech stack
 
-MarketLens is a Python monorepo with five runtime services: a FastAPI API, Celery workers, a Celery beat scheduler, a Streamlit UI and an MCP server. One PostgreSQL database holds relational data, time series and vectors; Redis is the broker, cache and rate limiter.
+MarketLens is a Python monorepo with five runtime services: a FastAPI API, Celery workers, a Celery beat scheduler, a Next.js web app and an MCP server. One PostgreSQL database holds relational data, time series and vectors; Redis is the broker, cache and rate limiter.
 
 ```mermaid
 flowchart TB
-  UI["Streamlit UI<br/>10 pages, Python only"] --> API
+  WEB["Next.js web app<br/>9 pages, same origin"] --> API
   MCP["MCP server<br/>read-only tools for agents"] --> API
   API["FastAPI API<br/>auth, rate limits, answer pipeline"] --> LLM[("LLM provider<br/>Groq or Claude")]
   API --> PG[("PostgreSQL 16<br/>TimescaleDB + pgvector")]
@@ -46,18 +46,18 @@ flowchart TB
   W --> FH["Finnhub"]
 ```
 
-The UI and MCP server reach data only through the API. Beat enqueues jobs in Redis, workers pull them, call the external sources and write to Postgres.
+The web app and MCP server reach data only through the API. Beat enqueues jobs in Redis, workers pull them, call the external sources and write to Postgres.
 
 ### Two paths through the system
 
 - **Write path (background).** Beat schedules jobs; workers fetch from SEC, Yahoo and Finnhub, store raw documents on disk, parse, chunk, embed, score and write to Postgres. Nothing on this path runs inside an API request.
-- **Read path (request).** The UI or MCP server calls the API. The API reads Postgres, embeds the query, reranks candidates in-process and calls the LLM provider. Redis caches answers and enforces rate limits.
+- **Read path (request).** The web app or MCP server calls the API. The API reads Postgres, embeds the query, reranks candidates in-process and calls the LLM provider. Redis caches answers and enforces rate limits.
 
 ### Tech stack
 
 | Layer                      | Choice                                                                         | Why                                                                                   | Rejected alternative                                                 |
 |----------------------------|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|----------------------------------------------------------------------|
-| Language                   | Python 3.12                                                                    | One language across API, pipelines, ML and UI                                         | —                                                                    |
+| Language                   | Python 3.12; TypeScript for `web/`                                             | One language across API, pipelines and ML; the web UI is the one exception (ADR-014) | —                                                                    |
 | Environment and packaging  | uv with `pyproject.toml` and `uv.lock`                                         | Fast installs, reproducible lockfile                                                  | Poetry, pip-tools                                                    |
 | API                        | FastAPI, Pydantic v2, Uvicorn                                                  | Async, typed request and response models, OpenAPI docs for free                       | Flask (no typing or async by default)                                |
 | Database access            | SQLAlchemy 2.0 (async, asyncpg), Alembic migrations                            | Typed ORM plus raw SQL where needed                                                   | Raw psycopg only                                                     |
@@ -74,7 +74,7 @@ The UI and MCP server reach data only through the API. Beat enqueues jobs in Red
 | Classifier training        | Hugging Face Transformers, Datasets, Evaluate; MLflow tracking                 | Standard fine-tuning stack                                                            | Writing a training loop from scratch                                 |
 | Anomaly detection          | scikit-learn IsolationForest                                                   | Unsupervised, explainable features, no labels needed                                  | Autoencoders (overkill)                                              |
 | Data processing            | pandas, NumPy                                                                  | Familiar, enough at this scale                                                        | Spark                                                                |
-| UI                         | Streamlit with Plotly                                                          | Python-only, fast to build                                                            | A JavaScript frontend (out of scope, ADR-006)                        |
+| UI                         | Next.js App Router, TypeScript, Tailwind, shadcn/ui; Vitest and Playwright     | Crawlable company pages, full design control, a typed client from the OpenAPI schema  | Streamlit (ADR-006, superseded by ADR-014); a Vite React SPA (ADR-014) |
 | Agent interface            | Official Python MCP SDK (FastMCP)                                              | Standard way for agents to call tools                                                 | Custom plugin formats                                                |
 | Testing                    | pytest, pytest-asyncio, testcontainers, pytest-recording (VCR), Hypothesis     | Real Postgres in tests; no live network calls in CI                                   | Mocking the database                                                 |
 | Code quality               | ruff (lint and format), mypy (strict on `src/`), pre-commit                    | Catch errors before review                                                            | —                                                                    |
@@ -123,8 +123,8 @@ marketlens/
 │   ├── llm/                  # LLMClient interface, Groq and Claude adapters, cost tracking
 │   ├── api/                  # FastAPI app, routers, dependencies, auth
 │   ├── workers/              # Celery app, tasks, beat schedule
-│   ├── mcp_server/           # MCP tools over the API
-│   └── ui/                   # Streamlit app and pages
+│   └── mcp_server/           # MCP tools over the API
+├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests
 ├── evals/
 │   ├── datasets/             # golden_v1.jsonl, risk_pairs_v1.jsonl
 │   ├── run_retrieval_eval.py
@@ -147,7 +147,7 @@ marketlens/
 
 ### Conventions
 
-- **Dependency direction.** `core` and `db` depend on nothing internal. Domain packages depend on `core` and `db`. `api`, `workers`, `mcp_server` and `ui` sit on top. Enforce it with import-linter in CI.
+- **Dependency direction.** `core` and `db` depend on nothing internal. Domain packages depend on `core` and `db`. `api`, `workers` and `mcp_server` sit on top. Enforce it with import-linter in CI. `web/` is outside the Python package: it talks only to `/v1` and shares no code, like `mcp_server`.
 - **Typing.** Type hints everywhere; `mypy --strict` on `src/`. Pydantic models at every boundary (API, LLM output, config, external payloads).
 - **Configuration.** One `Settings` class (pydantic-settings) read from environment variables. No secrets in code or in the repo.
 - **Errors.** Domain errors subclass `MarketLensError`. External failures are wrapped (`EdgarUnavailable`, `ProviderRateLimited`) so callers can decide whether to retry.
@@ -389,7 +389,7 @@ If nothing passes the reranker threshold, the answer is "not found in the filing
 ### Caching and streaming
 
 - **Answer cache.** Redis key = hash of the normalised question, parsed filters, the company's index version, prompt version and model; 24-hour expiry. A new filing raises that company's index version, so its cached answers expire automatically.
-- **Streaming.** `POST /v1/qa/stream` sends server-sent events: stage updates (parsing, retrieving, reranking, generating), then answer tokens, then the final citations. Streamlit shows the stages and writes the answer as it streams.
+- **Streaming.** `POST /v1/qa/stream` sends server-sent events: stage updates (parsing, retrieving, reranking, generating), then answer tokens, then the final citations. The web app reads the stream with `fetch` and shows the stages, then writes the answer as it streams.
 
 ### Latency budget (p95, estimates to verify with Locust)
 
@@ -524,21 +524,28 @@ Delivery in v1 is the in-app feed. A daily email digest is P2.
 - It is a thin client of the MarketLens API, authenticated with the user's API key. It has no database access, so authentication, rate limits and logging stay in one place.
 - Every tool is read-only and returns compact JSON with source links, truncated to stay small in an agent's context.
 
+Rows marked **After v1.0** are designs only; nothing in v1 builds them (section 12, After v1.0). The v1 tools are `search_companies`, `ask_filings`, `get_financials` and `get_risk_changes`.
+
 | Tool                   | Arguments                                               | Returns                                               |
 |------------------------|---------------------------------------------------------|-------------------------------------------------------|
 | `search_companies`     | query                                                   | Matching companies with ticker and sector             |
 | `ask_filings`          | question, tickers, optional fiscal years                | Answer, citations with links, route used              |
 | `get_financials`       | ticker, metrics, annual or quarterly, years (default 5) | Metric series with source accession numbers           |
 | `get_risk_changes`     | ticker, optional fiscal year                            | Counts and lists of new, removed and modified factors |
-| `get_watchlist_alerts` | unread_only (default true)                              | The user's recent alerts                              |
-| `run_screen`           | preset name or conditions                               | Matching companies with the fields used               |
+| `get_watchlist_alerts` | unread_only (default true)                              | After v1.0. The user's recent alerts                  |
+| `run_screen`           | preset name or conditions                               | After v1.0. Matching companies with the fields used   |
 
-### UI (Streamlit)
+### UI (Next.js)
 
-- Multipage app (`ui/pages/`) that talks only to the API through `ui/api_client.py`. It never imports domain code, which keeps the API the real product surface.
-- The JWT lives in Streamlit session state; GET responses are cached with `st.cache_data` for 60 seconds.
-- Charts use Plotly: candlesticks with indicator overlays, anomaly markers and filing-date markers.
-- The Ask page consumes the streaming endpoint and shows stage updates, then the answer, then the sources.
+Decided in ADR-014. Code lives in `web/`.
+
+- App Router, TypeScript strict, Tailwind and shadcn/ui components copied into the repo. It talks only to `/v1`: server components call `http://api:8000` over the Docker network, the browser calls the same-origin `/v1`. It has no database access and shares no code with the backend, which keeps the API the real product surface.
+- Types come from the OpenAPI schema through `openapi-typescript`, and CI checks they are current. The SSE event union is typed by hand.
+- Public pages (landing, company, risk changes, filing viewer) are SSR or ISR and anonymous, so they can be cached. Authenticated pages (watchlist, account) render on the client after the session is restored. There is no per-user SSR.
+- The access token (15-minute JWT) lives in memory only. The refresh token is an `HttpOnly` cookie; a page load calls `/v1/auth/refresh`, and the client refreshes single-flight across tabs.
+- The Ask page reads `POST /v1/qa/stream` with `fetch` and `ReadableStream` (`EventSource` is GET-only), shows stage updates, then the answer as Markdown with raw HTML disabled, then the sources.
+- The filing viewer asks the section endpoint for a window of text (a range or an anchor), not the whole section.
+- Charts show XBRL financial series. The chart library and the Markdown renderer are not chosen yet; each needs Savya's approval as a dependency.
 
 ## 8. API specification
 
@@ -554,6 +561,8 @@ A versioned REST API under `/v1`, documented automatically by FastAPI's OpenAPI 
 - **Idempotency.** `POST /v1/admin/ingest` accepts an `Idempotency-Key` header; repeating the key returns the original job IDs.
 
 ### Endpoints
+
+Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and alert rules, and the Evaluation page's eval report) are kept as designs; nothing in v1 builds them.
 
 | Method            | Path                                                               | Auth                             | Purpose                                                      |
 |-------------------|--------------------------------------------------------------------|----------------------------------|--------------------------------------------------------------|
@@ -571,18 +580,18 @@ A versioned REST API under `/v1`, documented automatically by FastAPI's OpenAPI 
 | POST              | `/v1/qa/stream`                                                    | User or anonymous (rate limited) | Same, as server-sent events                                  |
 | POST              | `/v1/qa/{id}/feedback`                                             | User or anonymous                | Thumbs up or down with an optional comment                   |
 | GET               | `/v1/companies/{ticker}/risk-changes?from_fy=&to_fy=`              | Public                           | Change summary and items with diffs                          |
-| GET               | `/v1/companies/{ticker}/prices?from=&to=`                          | Public                           | Daily bars with indicators                                   |
-| GET               | `/v1/companies/{ticker}/sentiment?days=30`                         | Public                           | Daily sentiment series and recent headlines                  |
-| GET               | `/v1/anomalies?date=`                                              | Public                           | Flags for a day with top features                            |
-| POST              | `/v1/screens/run`                                                  | Public                           | Run a screen definition                                      |
-| GET               | `/v1/screens/presets`                                              | Public                           | Preset screens                                               |
+| GET               | `/v1/companies/{ticker}/prices?from=&to=`                          | Public                           | After v1.0. Daily bars with indicators                       |
+| GET               | `/v1/companies/{ticker}/sentiment?days=30`                         | Public                           | After v1.0. Daily sentiment series and recent headlines      |
+| GET               | `/v1/anomalies?date=`                                              | Public                           | After v1.0. Flags for a day with top features                |
+| POST              | `/v1/screens/run`                                                  | Public                           | After v1.0. Run a screen definition                          |
+| GET               | `/v1/screens/presets`                                              | Public                           | After v1.0. Preset screens                                   |
 | GET, POST, DELETE | `/v1/me/watchlist`                                                 | User                             | Manage the watchlist                                         |
-| GET, PATCH        | `/v1/me/alerts`                                                    | User                             | List alerts; mark as read                                    |
-| GET, PUT          | `/v1/me/alert-rules`                                               | User                             | View and change alert rules                                  |
+| GET, PATCH        | `/v1/me/alerts`                                                    | User                             | After v1.0. List alerts; mark as read                        |
+| GET, PUT          | `/v1/me/alert-rules`                                               | User                             | After v1.0. View and change alert rules                      |
 | POST              | `/v1/admin/ingest`                                                 | Admin                            | Queue ingestion for tickers and a start year                 |
 | GET               | `/v1/admin/jobs?status=` and `/v1/admin/jobs/{id}`                 | Admin                            | Job status and errors                                        |
 | POST              | `/v1/admin/jobs/{id}/retry`                                        | Admin                            | Retry a failed job                                           |
-| GET               | `/v1/evals/latest`                                                 | Public                           | Latest eval report, for the Evaluation page                  |
+| GET               | `/v1/evals/latest`                                                 | Public                           | After v1.0. Latest eval report, for the Evaluation page      |
 | GET               | `/metrics`                                                         | Internal network only            | Prometheus metrics                                           |
 
 ### Example: `POST /v1/qa`
@@ -732,7 +741,7 @@ Line coverage of at least 75% on `src/` is enforced in CI. For load tests, keep 
 - **Input.** Pydantic validation on every request; questions capped at 500 characters; tickers checked against the universe.
 - **SQL.** ORM or bound parameters everywhere; the screener uses an allow-list of fields and operators.
 - **Prompt injection.** Filing and news text is wrapped in delimiters and labelled as data. The generation step has no tools. Answers render as Markdown with raw HTML disabled, so injected links or scripts cannot run. Citations are validated, and the MCP tools are read-only.
-- **Network.** HTTPS through Caddy with security headers; CORS limited to the UI's origin; Postgres and Redis reachable only on the internal Docker network, Redis with a password; admin endpoints need the admin role.
+- **Network.** HTTPS through Caddy with security headers. Production is same-origin: Caddy serves `/v1/*` and `/health` from `api` and everything else from `web`, so no CORS is involved. `ALLOWED_ORIGINS` stays for local development (`http://localhost:3000`) and any split hosting, with an exact origin, never `*`. The refresh cookie is read only by `/v1/auth/refresh` and `/v1/auth/logout`, which need a custom header and an `Origin` check. The API trusts the forwarded client IP from Caddy only. Postgres and Redis reachable only on the internal Docker network, Redis with a password; admin endpoints need the admin role.
 - **Supply chain.** pip-audit in CI and Dependabot updates; containers run as a non-root user on a `python:3.12-slim` base pinned by digest.
 - **Logs.** Never log passwords, tokens or keys. Questions are logged for quality review, and the privacy note says so.
 
@@ -774,11 +783,11 @@ One Docker image, one Compose file with profiles, and one Linux VM in production
 | `worker-cpu`            | `celery ... -Q cpu -c <cores>`                                                           | default    | Hugging Face cache on a named volume so models download once                                    |
 | `worker-default`        | `celery ... -Q default -c 2`                                                             | default    |                                                                                                 |
 | `beat`                  | `celery -A marketlens.workers.celery_app beat`                                           | scheduler  | Exactly one instance. Not started by `make up`; `make scheduler-up` and `make scheduler-down` start and stop it |
-| `ui`                    | `streamlit run src/marketlens/ui/app.py`                                                 | default    |                                                                                                 |
+| `web`                   | Next.js production server (`next start`) from `web/`                                     | default    | Stateless Node container; measure its memory on the VM (ADR-014)                                |
 | `mcp`                   | `python -m marketlens.mcp_server --http`                                                 | mcp        | Optional hosted MCP endpoint                                                                    |
 | `mlflow`                | MLflow tracking server with a SQLite or Postgres backend                                 | dev        | Local training and evaluation runs                                                              |
 | `prometheus`, `grafana` | Official images                                                                          | monitoring | Dashboards provisioned from `ops/grafana/`                                                      |
-| `caddy`                 | `caddy:2`                                                                                | prod       | HTTPS and reverse proxy for `ui` and `api`                                                      |
+| `caddy`                 | `caddy:2`                                                                                | prod       | HTTPS and reverse proxy: `/v1/*` and `/health` to `api`, the rest to `web`. Check response buffering for SSE (`flush_interval -1`) |
 
 **Dockerfile.** Multi-stage: a builder stage runs `uv sync --frozen --no-dev`; the runtime stage copies the virtual environment onto `python:3.12-slim`, runs as a non-root user, and each service picks its entrypoint by command.
 
@@ -801,7 +810,8 @@ One Docker image, one Compose file with profiles, and one Linux VM in production
 | `lint`           | Every PR                         | ruff check and format, mypy strict, import-linter                                                                                              | Yes          |
 | `test`           | Every PR                         | Unit and integration tests with Postgres and Redis services; coverage ≥ 75%                                                                    | Yes          |
 | `retrieval-eval` | Every PR                         | Restore the cached 5-company index; run the retrieval suite; compare to baseline                                                               | Yes          |
-| `security`       | Every PR and weekly              | pip-audit, gitleaks                                                                                                                            | Yes          |
+| `web`            | Every PR                         | Typecheck, eslint, Vitest, build, a check that the generated API types are current, a Playwright smoke test against Compose                    | Yes          |
+| `security`       | Every PR and weekly              | pip-audit, npm audit, gitleaks (Dependabot covers Python and npm)                                                                              | Yes          |
 | `build`          | Merge to main and tags           | Docker buildx with layer cache; push to GHCR tagged with the commit SHA                                                                        | —            |
 | `deploy`         | Tags `v*`, after manual approval | SSH to the VM; `docker compose pull`; `alembic upgrade head`; `docker compose up -d`; poll `/ready`; roll back to the previous tag if it fails | —            |
 
@@ -827,13 +837,13 @@ All settings come from environment variables through one pydantic-settings class
 | `RAW_DATA_DIR`                      | `/data/raw`                                            | Downloaded filings                                               |
 | `MLFLOW_TRACKING_URI`               | `http://mlflow:5000`                                   | Training and model registry                                      |
 | `LOG_LEVEL`                         | `INFO`                                                 |                                                                  |
-| `ALLOWED_ORIGINS`                   | `https://marketlens.example`                           | CORS                                                             |
+| `ALLOWED_ORIGINS`                   | `http://localhost:3000`                                | CORS for local development; production is same-origin            |
 
 Model names in the table are examples; confirm the exact model IDs your providers offer when you set up the keys.
 
 ## 12. Decisions, build plan and technical risks
 
-Thirteen architecture decisions frame the build, a 19-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
+Fourteen architecture decisions frame the build, a 21-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
 
 ### Architecture decision records
 
@@ -844,7 +854,7 @@ Thirteen architecture decisions frame the build, a 19-week task plan delivers it
 | 003 | Financial numbers through an XBRL facts tool  | Letting the LLM read numbers from text             | Exact, auditable numbers; ablation A6 measures the difference                                                                        |
 | 004 | Section-aware chunks with contextual headers  | Fixed token windows                                | Clean citations by section; ablations A2 and A3                                                                                      |
 | 005 | Celery with beat                              | RQ, arq, Prefect, Airflow                          | Chains, queue routing, retries and scheduling in one widely used tool                                                                |
-| 006 | Streamlit UI                                  | React or Next.js                                   | Python-only scope; the API is the real product surface and the UI can be replaced later                                              |
+| 006 | Streamlit UI (superseded by 014, 2026-10-08)  | React or Next.js                                   | Python-only scope; the API is the real product surface and the UI can be replaced later                                              |
 | 007 | Evidence, not verdicts                        | Buy, sell or hold calls                            | Honest, legally simpler, and measurable                                                                                              |
 | 008 | Own EDGAR client                              | edgartools, sec-edgar-downloader, paid filing APIs | Shared Redis rate limit, block handling and offline tests are ours to control; written in W2 (docs/adr/008-own-edgar-client.md)      |
 | 009 | Hybrid retrieval with RRF and a cross-encoder | Dense-only search                                  | Exact terms (product names, tickers, legal phrases) matter in filings; ablation A1                                                   |
@@ -852,6 +862,7 @@ Thirteen architecture decisions frame the build, a 19-week task plan delivers it
 | 011 | Outbox table for domain events                | Direct calls, Redis pub/sub                        | Events cannot be lost between saving data and sending alerts                                                                         |
 | 012 | LLM behind an interface, Groq by default      | One vendor's SDK throughout                        | Cost now; ablation A7 decides the final generator                                                                                    |
 | 013 | Own Item parser                               | edgartools, paid filing APIs                       | The hard part worth owning; edgartools is the coverage baseline (docs/adr/013-own-item-parser.md)                                    |
+| 014 | Next.js web frontend, on the VM behind Caddy  | Streamlit; Vite React SPA; Vercel for `web`        | A public site needs crawlable pages, design control and a real sign-up flow; same origin keeps cookies simple (docs/adr/014-nextjs-frontend.md) |
 
 ### Build plan
 
@@ -861,35 +872,46 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 
 - [x] W1: scaffold with uv, ruff, mypy and pre-commit; Dockerfile; Compose with Postgres and Redis; Settings and logging; Alembic; `companies` table and `universe.yaml`; CI lint and test jobs; ADR-001 and ADR-002
 - [x] W2: EDGAR client with shared token bucket, disk cache and tests; discover and download tasks; `filings` table; collect 30 fixture filings
-- [ ] W3: Item parser with named-section fallback and coverage metric (`parse_items`, `models.py`, `text.py`, expected Items for the 30 fixtures; spec in `docs/specs/item-parser.md`); edgartools baseline; ADR-013
+- [x] W3: Item parser with named-section fallback and coverage metric (`parse_items`, `models.py`, `text.py`, expected Items for the 30 fixtures; spec in `docs/specs/item-parser.md`); edgartools baseline; ADR-013
 - [ ] W3b (week 4): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
+- [ ] W3 follow-up (week 4, alongside W3b, before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
 
-**v0.2 Filing Q&A (weeks 5–8)**
+**v0.2 Filing Q&A (weeks 5–12)**
 
 - [ ] W5: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes; dense and sparse search
 - [ ] W6: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
 - [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging
-- [ ] W8: Streamlit Ask, filing viewer and company page; golden set to 200 including peer-written questions; answer eval with a validated judge; README with first results
+- [ ] W7b (week 8): frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes and a first staging deploy that shows SSE is not buffered; trusted forwarded IP for the anonymous Q&A limit
+- [ ] W7c (week 9): auth backend, moved here from W16. Users, register, login, refresh and logout; refresh token in an `HttpOnly` cookie, stored hashed, rotated, with reuse detection and a grace window; access token in memory; tests. Web sign-up, login and session restore. Checkpoint: re-estimate the rest of the plan from the real hours of W7b and W7c
+- [ ] W8 (2.5 weeks): web Ask with streaming stages and `[n]` citation chips; filing viewer with windowed text (the section range or anchor parameter) and highlight; company page with key financials and latest filings; golden set to 200 including peer-written questions; answer eval with a validated judge; README with first results
 
-**v0.3 Risk changes (weeks 9–12)**
+**v0.3 Risk changes (weeks 12–17)**
 
 - [ ] W9: risk-factor splitter checked on 20 filings; matcher with Hungarian assignment; label 100 factor pairs
-- [ ] W10: diffs, `risk_factor_changes`, Risk changes page; threshold tuning; change-detection eval
+- [ ] W10 (2 weeks): diffs, `risk_factor_changes`, the latest-risk-changes endpoint; web Risk changes page with counts, word-level diff and a deep link to Ask; threshold tuning; change-detection eval
 - [ ] W11: taxonomy and labeling rubric; LLM silver labels; hand-label 800 gold items; baselines
-- [ ] W12: fine-tune deberta-v3-small; MLflow tracking and registry; ONNX export; batch inference; category summaries in the UI
+- [ ] W12 (1.25 weeks): fine-tune deberta-v3-small; MLflow tracking and registry; ONNX export; batch inference; category summaries and badges in the web app
 
-**v0.4 Market signals (weeks 13–15)**
+**v1.0 Launch (weeks 17–21)**
 
-- [ ] W13: price provider with validation; indicators with reference tests; price pipeline; charts
-- [ ] W14: screener models, snapshot view, presets and page; news fetching, FinBERT scoring and sentiment view; hand-check 200 headlines
-- [ ] W15: anomaly features, Isolation Forest and SHAP; synthetic, event-alignment and top-50 evaluation
+- [ ] W16 (0.25 week): API keys, watchlist and its page, account delete. Auth is already done in W7c, and the alert rules, outbox and alert engine are After v1.0
+- [ ] W17: MCP server (a thin client of `/v1`: `search_companies`, `ask_filings`, `get_financials`, `get_risk_changes`) and Claude Desktop demo; rate limits; security pass
+- [ ] W18: deploy to the VM with Caddy (`web` and `api`) and backups; Locust load test; fix bottlenecks and record before-and-after numbers
+- [ ] W19 (2 weeks): held-out eval run; landing page (live example answer, latest filings and risk-factor changes across the universe), legal pages, SEO and an accessibility pass; README with architecture diagram, results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
 
-**v1.0 Launch (weeks 16–19)**
+**Total: 21 weeks** (was 19). Net change: +1 for W7b, +1 for W7c, +1.5 for W8, +1 for W10, +0.25 for W12, −3 for W13 to W15, −0.75 for W16 (auth moves out, the alert engine goes, the watchlist page comes in) and +1 for W19, which comes to 21. W17 and W18 are unchanged. These are estimates at 10–12 hours a week; the plan is re-estimated after W7c.
 
-- [ ] W16: auth, API keys, watchlist, alert rules; outbox and alert engine; alert feed
-- [ ] W17: MCP server and Claude Desktop demo; rate limits; security pass
-- [ ] W18: deploy to the VM with Caddy and backups; Grafana dashboards; Locust load test; fix bottlenecks and record before-and-after numbers
-- [ ] W19: held-out eval run; README with architecture diagram, results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
+**After v1.0**
+
+Cut from the plan when the frontend was added (ADR-014), not deleted. Designs stay in sections 6 and 7 and requirements in the PRD. Taken together they were about four weeks of backend work in the first plan (W13 to W15, about three; the alert engine, about 0.75; Grafana, 0.25). Their pages are not costed, so re-estimate before starting.
+
+- W13: price provider with validation; indicators with reference tests; price pipeline; charts
+- W14: screener models, snapshot view, presets and page; news fetching, FinBERT scoring and sentiment view; hand-check 200 headlines
+- W15: anomaly features, Isolation Forest and SHAP; synthetic, event-alignment and top-50 evaluation
+- W16 (part): alert rules; outbox and alert engine (ADR-011); alert feed
+- W18 (part): Grafana dashboards
+- The MCP tools `get_watchlist_alerts` and `run_screen`, with their features
+- Precondition: settle the price and news redistribution terms (PRD section 7) before a page that shows prices or news goes public
 
 ### Technical risks
 

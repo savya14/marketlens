@@ -35,8 +35,8 @@ Annual and quarterly reports are long, and the useful signal is buried: a new ri
 - **Filing Q&A:** ask a question about a company and get an answer that cites the exact filing, section and passage.
 - **Grounded numbers:** financial figures come from SEC XBRL structured data, not from an LLM reading text.
 - **Change detection:** new, removed and modified risk factors between consecutive 10-Ks, with diffs.
-- **Market signals:** daily prices, a technical screener, news sentiment (FinBERT) and anomaly flags.
-- **Watchlist and alerts:** notifications when a tracked company files, changes its risk factors, or shows an anomaly.
+- **Watchlist:** a free account keeps a list of companies and shows their latest filings and risk-factor changes. Alerts come after v1.0.
+- **Market signals** (after v1.0): daily prices, a technical screener, news sentiment (FinBERT) and anomaly flags.
 - **Agent access:** an MCP server so Claude or other agents can query MarketLens as a tool.
 
 ### Portfolio goals
@@ -53,7 +53,7 @@ Annual and quarterly reports are long, and the useful signal is buried: a new ri
 
 ### Scope summary
 
-Version 1 covers 50 US large-cap companies with filings from fiscal 2020 onward. Everything is written in Python: backend, pipelines, ML and the UI (Streamlit). The project is not a commercial product and gives no investment advice.
+Version 1 covers 50 US large-cap companies with filings from fiscal 2020 onward. The backend, pipelines and ML are written in Python; the public web UI is Next.js with TypeScript (ADR-014). The project is not a commercial product and gives no investment advice.
 
 ## 2. Goals, non-goals and principles
 
@@ -75,8 +75,7 @@ Version 1 succeeds if it answers filing questions accurately with citations, det
 - **No trading.** No order placement or brokerage integration.
 - **No real-time data.** Daily price bars only; no intraday or tick data.
 - **No Indian markets in v1.** US filings give free, structured text data (see ADR-001).
-- **No monetization.** No payments, subscriptions or pricing tiers.
-- **No JavaScript frontend.** The UI is Streamlit; the API is the real product surface.
+- **No monetization.** No payments, subscriptions or pricing tiers. The site is free; sign-up exists only for the watchlist, and there is no paid tier.
 - **No full-market coverage.** 50 companies prove the system; scale is tested with load tests, not data volume.
 - **No fine-tuning of the answer-generating LLM.** Training effort goes into the classifier.
 
@@ -139,6 +138,8 @@ Twelve feature areas, prioritized P0 (must ship in v1), P1 (should ship) and P2 
 | F10 | MCP server                                | P2       | F2, F4, F9 |
 | F11 | Admin and operations                      | P0       | F1         |
 | F12 | Evaluation suite                          | P0       | F2, F3     |
+
+F5, F6 and F8 move to After v1.0, with the alerts of F9 and the `get_watchlist_alerts` and `run_screen` tools of F10 (section 8). Their requirements stay below unchanged. F11 and F12 have no page: FastAPI `/docs` and the README serve them.
 
 ### F1. Company universe and filing ingestion (P0)
 
@@ -243,22 +244,23 @@ Twelve feature areas, prioritized P0 (must ship in v1), P1 (should ship) and P2 
 
 ## 5. Key user flows and screens
 
-The UI is a multi-page Streamlit app over the FastAPI backend. It has ten pages, and the Ask and Risk Changes pages carry the demo.
+The UI is a public Next.js web app over the FastAPI backend, served from the same origin (ADR-014). It has nine pages, and the Ask and Risk Changes pages carry the demo. Every page except the watchlist and account works without signing in.
 
 ### Screens
 
 | Page                 | What it shows                                                                                                                                                       | Priority |
 |----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
-| Home                 | Company search, the user's latest alerts, links to recent filings                                                                                                   | P0       |
-| Company overview     | Name, sector, last close and change; price chart with indicator toggles; key financials; latest filings; sentiment trend; anomaly markers on the chart              | P0       |
+| Landing page         | Company search, a live example answer, and a feed of the latest filings and risk-factor changes across the universe                                                 | P0       |
+| Company overview     | Name, sector; key financials; latest filings; risk-change summary with links to Ask and Risk changes                                                                | P0       |
 | Ask                  | Question box, scope selectors (tickers, years, forms), answer with inline \[n\] citations, expandable source passages, route badge, response time, feedback buttons | P0       |
 | Filing viewer        | Section navigation for one filing; the cited passage highlighted when opened from a citation                                                                        | P0       |
 | Risk changes         | Two-year selector; counts by change type and category; new, removed and modified risk factors with diffs                                                            | P0       |
 | Financials           | Metric table and chart; compare up to five companies                                                                                                                | P1       |
-| Screener             | Filter builder, saved presets, results table linking to company pages                                                                                               | P1       |
-| Watchlist and alerts | Add or remove companies; alert feed with read and unread state                                                                                                      | P1       |
-| Admin                | Ingestion trigger, job table with status and errors, health of each service                                                                                         | P0       |
-| Evaluation           | Latest eval report and ablation table, for reviewers                                                                                                                | P0       |
+| Watchlist            | Add or remove companies; their latest filings and risk-factor changes. Needs an account                                                                             | P1       |
+| Sign-up and login    | Email and password; account deletion. Exists only for the watchlist                                                                                                 | P1       |
+| Legal                | Privacy note and the research-only, not-investment-advice statement                                                                                                 | P0       |
+
+The Admin and Evaluation pages are dropped. The operator triggers ingestion and reads job status in FastAPI `/docs`, and reviewers read the eval report and ablation tables in the README. The Screener page and the alert feed come after v1.0 (section 8).
 
 ### Flow A — Ask a question
 
@@ -277,7 +279,7 @@ The UI is a multi-page Streamlit app over the FastAPI backend. It has ten pages,
 4. The user expands a modified risk factor to see the word-level diff.
 5. A "what does this mean" button sends the diff to Ask with a prepared question.
 
-### Flow C — New filing to alert
+### Flow C — New filing to alert (after v1.0)
 
 1. The scheduler polls EDGAR for watchlisted companies.
 2. A new filing is found, ingested, parsed and indexed.
@@ -287,10 +289,10 @@ The UI is a multi-page Streamlit app over the FastAPI backend. It has ten pages,
 
 ### Flow D — Operator adds coverage
 
-1. The operator enters tickers and a start year on the Admin page.
+1. The operator sends tickers and a start year to the admin ingest endpoint in FastAPI `/docs`.
 2. The API queues one ingestion job per company and returns job IDs.
-3. The job table shows progress per stage: fetch, parse, chunk, embed, facts.
-4. Failures show the stage, the error and a retry button.
+3. The jobs endpoint shows progress per stage: fetch, parse, chunk, embed, facts.
+4. Failures show the stage and the error, and the retry endpoint re-queues the job.
 
 ### UX rules
 
@@ -371,22 +373,34 @@ All v1 data comes from free sources. The SEC is the backbone; every other source
 
 ## 8. Risks, release plan and open questions
 
-The biggest risk is scope, not technology. The plan ships five releases over roughly 19 weeks at 10–12 hours a week, and v0.2 alone is already a usable portfolio piece if later work slips.
+The biggest risk is scope, not technology. The plan ships four releases over about 21 weeks at 10–12 hours a week, and v0.2 alone is already a usable portfolio piece if later work slips.
 
 ### Release plan
 
 ```mermaid
 flowchart LR
-  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers<br/>weeks 5–8"]
-  B -- "recall@5 at 0.85, eval report out" --> C["v0.3 Risk changes<br/>weeks 9–12"]
-  C -- "precision 0.85, beats baselines" --> D["v0.4 Market signals<br/>weeks 13–15"]
-  D -- "indicator tests, anomaly write-up" --> E["v1.0 Launch<br/>weeks 16–19"]
+  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers<br/>weeks 5–12"]
+  B -- "recall@5 at 0.85, eval report out" --> C["v0.3 Risk changes<br/>weeks 12–17"]
+  C -- "precision 0.85, beats baselines" --> E["v1.0 Launch<br/>weeks 17–21"]
   E -- "load targets met, 10 real users" --> F(["Done"])
 ```
 
-Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12.
+Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12. The first release gate that needs the web app is v0.2, whose plan includes two setup weeks for it (W7b and W7c). Neighbouring releases share a week where the plan has half-weeks.
 
 Weeks are working weeks, not calendar weeks: pause the count during exams. Two buffer weeks follow v1.0.
+
+### After v1.0
+
+These areas were in the first plan as the v0.4 Market signals release and parts of v1.0. They move out when the Next.js frontend is added (ADR-014), because the 21-week plan has no room for them. Nothing is deleted: their requirements stay in section 4 and their designs in the TRD.
+
+- **Market data and the screener (F5).** Daily prices, indicators, the price chart with indicator toggles, the Screener page. User stories US-09 and US-10.
+- **News sentiment (F6).** Headlines scored by FinBERT, the sentiment trend. US-11.
+- **Anomaly detection (F8).** The Isolation Forest, its flags and the markers on the price chart.
+- **Alerts (FR-9.3, FR-9.4).** The outbox, the alert engine, alert rules and the alert feed, with Flow C. The alert half of US-12.
+- **Grafana dashboards.** The `/metrics` endpoint and the logs stay.
+- **MCP tools** `get_watchlist_alerts` and `run_screen`, which arrive with their features.
+
+Before any page that shows prices or news goes public, settle the provider terms in section 7: free-tier data is for non-commercial use, with no redistribution of raw price or news feeds through the public API. The first plan marked `/prices` and `/sentiment` as public endpoints, and a public site makes that worse.
 
 ### Risks
 
@@ -409,4 +423,4 @@ Weeks are working weeks, not calendar weeks: pause the count during exams. Two b
 - [ ] Groq or Claude for answer generation? Decide from the first eval run's quality and cost per question.
 - [ ] Are 8-K filings indexed for Q&A in v1, or used only for alerts?
 - [ ] What is Finnhub's actual daily cap on the free tier after signup?
-- [ ] Is Streamlit enough for the final UI, or does a separate frontend come after v1.0?
+- [x] Is Streamlit enough for the final UI, or does a separate frontend come after v1.0? No: a Next.js frontend replaces Streamlit before W8 (ADR-014, 2026-10-08).
