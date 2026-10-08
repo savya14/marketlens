@@ -4,16 +4,23 @@ The pure parts: `read_cover_tags` reads the dei tags of an inline XBRL document,
 validates them for a form, `label_from_facts` is the fallback that takes the most common label of a
 filing's `companyfacts` rows (the SEC's `fy` and `fp` label the filing, so they are right here and
 wrong for a period), and `nominal_year_end` turns a 52/53-week year end into its month end.
-`fill_fiscal_periods` (the database part) is added with the facts task.
+`fill_fiscal_periods` is the database part: tags first, then the facts, then the repair.
 """
 
 import calendar
 import html
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 from typing import NamedTuple
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from marketlens.db.models import Company, Filing, FinancialFact
 
 TAG_READ_BYTES = 4_000_000  # every tag that exists was inside the first 4 MB of 1,541 documents
 MIN_FISCAL_YEAR = 2000
@@ -239,3 +246,137 @@ def _label_from_neighbour(
         period = _QUARTER_BY_MONTHS_AFTER_YEAR_START.get(months)
         return FiscalLabel(before.label.fiscal_year + 1, period) if period else None
     return None
+
+
+# --------------------------------------------------------------------------------------
+# The fill (spec 7.6): the database part
+# --------------------------------------------------------------------------------------
+
+
+@dataclass
+class FillResult:
+    """What one company's fill did; it goes into `job_runs.stats`."""
+
+    labelled_by_tags: int = 0
+    labelled_by_facts: int = 0
+    repaired: int = 0
+    unlabelled: int = 0
+    missing_document: int = 0
+    rejected: Counter[str] = field(default_factory=Counter)
+    fiscal_year_end_mismatch: int = 0
+
+
+def read_document_head(path: Path) -> bytes | None:
+    """The first `TAG_READ_BYTES` of a downloaded document, or None if the file is missing."""
+    try:
+        with path.open("rb") as handle:
+            return handle.read(TAG_READ_BYTES)
+    except FileNotFoundError:
+        return None
+
+
+async def fill_fiscal_periods(
+    session: AsyncSession, raw_data_dir: Path, company_id: int
+) -> FillResult:
+    """Set `fiscal_year` and `fiscal_period` on a company's 10-Ks and 10-Qs (spec 7).
+
+    First the cover tags of each document that has no label yet (7.2, 7.3); then, for those the
+    tags did not label, the most common label of their facts (7.4); then the 10-Qs labelled from
+    facts are repaired from their neighbouring 10-Ks. The caller owns the transaction. A filing
+    that stays unlabelled is counted, not failed.
+    """
+    company = await session.get(Company, company_id)
+    rows = (
+        await session.scalars(
+            select(Filing)
+            .where(Filing.company_id == company_id, Filing.form_type.in_(("10-K", "10-Q")))
+            .order_by(Filing.period_of_report, Filing.filing_date)
+        )
+    ).all()
+    result = FillResult()
+    from_tags: dict[str, bool] = {}
+    pending: list[Filing] = []
+    for filing in rows:
+        document = read_document_head(raw_data_dir / filing.raw_path) if filing.raw_path else None
+        if filing.raw_path and document is None:
+            result.missing_document += 1
+        tags = read_cover_tags(document) if document is not None else None
+        from_tags[filing.accession_no] = bool(tags and tags.fiscal_year is not None)
+        if filing.fiscal_year is not None:
+            continue
+        label = None
+        if tags is not None:
+            label, reason = fiscal_label(
+                filing.form_type, filing.period_of_report, tags.fiscal_year, tags.fiscal_period
+            )
+            if reason not in (None, "no_label"):
+                result.rejected[reason or ""] += 1
+        if label is not None:
+            filing.fiscal_year, filing.fiscal_period = label
+            result.labelled_by_tags += 1
+            if tags is not None:
+                result.fiscal_year_end_mismatch += _year_end_mismatch(company, tags)
+        else:
+            pending.append(filing)
+    await _label_from_facts(session, company_id, pending, from_tags, result)
+    _repair(rows, from_tags, result)
+    result.unlabelled = sum(1 for f in rows if f.fiscal_year is None)
+    await session.flush()
+    return result
+
+
+def _year_end_mismatch(company: Company | None, tags: CoverTags) -> int:
+    if company is None or company.fiscal_year_end is None or tags.year_end is None:
+        return 0
+    return int(nominal_year_end(tags.year_end) != company.fiscal_year_end)
+
+
+async def _label_from_facts(
+    session: AsyncSession,
+    company_id: int,
+    pending: list[Filing],
+    from_tags: dict[str, bool],
+    result: FillResult,
+) -> None:
+    if not pending:
+        return
+    votes: dict[str, list[tuple[int | None, str | None]]] = {}
+    found = await session.execute(
+        select(FinancialFact.accession_no, FinancialFact.filing_fy, FinancialFact.filing_fp).where(
+            FinancialFact.company_id == company_id,
+            FinancialFact.accession_no.in_([f.accession_no for f in pending]),
+        )
+    )
+    for accession, year, period in found:
+        votes.setdefault(accession, []).append((year, period))
+    for filing in pending:
+        label, reason = label_from_facts(
+            filing.form_type, filing.period_of_report, votes.get(filing.accession_no, [])
+        )
+        if label is None:
+            result.rejected[reason or ""] += 1
+            continue
+        filing.fiscal_year, filing.fiscal_period = label
+        from_tags[filing.accession_no] = False
+        result.labelled_by_facts += 1
+
+
+def _repair(rows: Sequence[Filing], from_tags: dict[str, bool], result: FillResult) -> None:
+    labelled = [
+        LabelledFiling(
+            f.accession_no,
+            f.form_type,
+            f.period_of_report,
+            FiscalLabel(f.fiscal_year, f.fiscal_period)
+            if f.fiscal_year is not None and f.fiscal_period is not None
+            else None,
+            from_tags.get(f.accession_no, False),
+        )
+        for f in rows
+    ]
+    fixed = repair_facts_labels(labelled)
+    for filing in rows:
+        label = fixed.get(filing.accession_no)
+        if label is not None:
+            filing.fiscal_year, filing.fiscal_period = label
+            result.repaired += 1

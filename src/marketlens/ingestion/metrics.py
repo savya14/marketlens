@@ -11,13 +11,16 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 from marketlens.core.errors import MarketLensError
-from marketlens.ingestion.xbrl import FACT_TAXONOMIES, Fact
+from marketlens.db.models.financial_fact import FACT_TAXONOMIES
+
+if TYPE_CHECKING:  # xbrl.py imports this module; the cycle is for the type checker only
+    from marketlens.ingestion.xbrl import Fact
 
 RESOLVER_VERSION = "1"  # recorded on every metrics_resolved row; bump it when the output changes
 
@@ -149,7 +152,7 @@ class IdentifiedFact(NamedTuple):
     """A stored fact and its `financial_facts.id`, for provenance."""
 
     id: int
-    fact: Fact
+    fact: "Fact"
 
 
 class FilingRow(NamedTuple):
@@ -274,7 +277,7 @@ def classify(stored: IdentifiedFact, calendar: Calendar) -> tuple[list[Slot], st
     return slots, None
 
 
-def _duration_slots(fact: Fact, calendar: Calendar, year: FiscalYear, period: str) -> list[Slot]:
+def _duration_slots(fact: "Fact", calendar: Calendar, year: FiscalYear, period: str) -> list[Slot]:
     assert fact.period_start is not None
     slack = timedelta(days=START_TOLERANCE_DAYS)
     previous = calendar.previous_end(year.fiscal_year, period)
@@ -288,7 +291,7 @@ def _duration_slots(fact: Fact, calendar: Calendar, year: FiscalYear, period: st
     return slots
 
 
-def _frame_conflicts(fact: Fact, slots: Sequence[Slot]) -> bool:
+def _frame_conflicts(fact: "Fact", slots: Sequence[Slot]) -> bool:
     """Whether the SEC's frame contradicts the shape the dates gave (spec 6.3)."""
     frame = fact.frame
     if frame is None:

@@ -21,6 +21,7 @@ from marketlens.db.base import Base
 
 # The forms whose facts are kept (spec xbrl-facts.md 4.2).
 FACT_FORMS = ("10-K", "10-Q", "10-K/A", "10-Q/A")
+FACT_TAXONOMIES = ("us-gaap", "dei")
 
 
 class FinancialFact(Base):

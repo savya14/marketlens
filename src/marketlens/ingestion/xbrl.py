@@ -3,6 +3,7 @@
 `flatten_company_facts` is pure: a payload in, `Fact` rows and counters of what was skipped out.
 `store_facts` upserts them for one company. A period appears once per filing that reports it and
 every one is kept; choosing among them is `ingestion/metrics.py`'s job (spec 6).
+`ingest_company_facts` runs one company end to end: fetch, store, fiscal labels, metrics.
 """
 
 import re
@@ -13,16 +14,36 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, NamedTuple
 
-from sqlalchemy import Boolean, literal_column
+import httpx
+import structlog
+from redis.asyncio import Redis
+from sqlalchemy import Boolean, delete, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import func
 
+from marketlens.core.config import Settings
 from marketlens.core.errors import MarketLensError
-from marketlens.db.models import FinancialFact
-from marketlens.db.models.financial_fact import FACT_FORMS
+from marketlens.db.models import Company, Filing, FinancialFact, MetricResolved
+from marketlens.db.models.financial_fact import FACT_FORMS, FACT_TAXONOMIES
+from marketlens.db.session import create_engine, create_session_factory
+from marketlens.ingestion.edgar_client import EdgarClient
+from marketlens.ingestion.fiscal import FillResult, fill_fiscal_periods
+from marketlens.ingestion.metrics import (
+    RESOLVER_VERSION,
+    FilingRow,
+    IdentifiedFact,
+    ResolvedRow,
+    ResolveResult,
+    build_calendar,
+    load_concept_map,
+    resolve_company,
+)
 
-FACT_TAXONOMIES = ("us-gaap", "dei")
+log = structlog.get_logger()
+
+METRIC_BATCH_ROWS = 2_000  # a metrics_resolved row binds 14 parameters
+
 DEFAULT_START_YEAR = 2019  # the year `filings` discovery starts (filings.DISCOVER_FROM)
 STORE_BATCH_ROWS = 2_000  # asyncpg binds at most 32,767 parameters; a row binds 13
 NATURAL_KEY = "uq_financial_facts_company_id"  # the unique constraint of 3.1
@@ -232,3 +253,195 @@ def _row(company_id: int, fact: Fact) -> dict[str, Any]:
         "filing_fp": fact.filing_fp,
         "frame": fact.frame,
     }
+
+
+# --------------------------------------------------------------------------------------
+# One company, end to end (spec 4.4, 7, 6)
+# --------------------------------------------------------------------------------------
+
+
+class UnknownCompanyError(MarketLensError):
+    """No `companies` row has this ticker."""
+
+
+@dataclass
+class FactsResult:
+    """What `ingest_company_facts` did, for `job_runs.stats`."""
+
+    ticker: str
+    facts_in_payload: int
+    skipped: dict[str, int]
+    stored: StoreResult
+    fiscal: FillResult
+    metric_rows: int
+    no_series: list[str]
+    warnings: dict[str, int]
+    concept_usage: dict[str, dict[str, int]]
+
+    def as_stats(self) -> dict[str, Any]:
+        """A JSON-ready dict (ints, strings, lists): what the job row keeps."""
+        return {
+            "ticker": self.ticker,
+            "facts_in_payload": self.facts_in_payload,
+            "skipped": self.skipped,
+            "stored": self.stored._asdict(),
+            "fiscal": {
+                "labelled_by_tags": self.fiscal.labelled_by_tags,
+                "labelled_by_facts": self.fiscal.labelled_by_facts,
+                "repaired": self.fiscal.repaired,
+                "unlabelled": self.fiscal.unlabelled,
+                "missing_document": self.fiscal.missing_document,
+                "rejected": dict(self.fiscal.rejected),
+                "fiscal_year_end_mismatch": self.fiscal.fiscal_year_end_mismatch,
+            },
+            "metric_rows": self.metric_rows,
+            "no_series": self.no_series,
+            "warnings": self.warnings,
+            "concept_usage": self.concept_usage,
+        }
+
+
+async def load_identified_facts(session: AsyncSession, company_id: int) -> list[IdentifiedFact]:
+    """Every stored fact of a company with its id (the resolver's input)."""
+    result = await session.execute(
+        select(FinancialFact).where(FinancialFact.company_id == company_id)
+    )
+    return [
+        IdentifiedFact(
+            row.id,
+            Fact(
+                taxonomy=row.taxonomy,
+                concept=row.concept,
+                unit=row.unit,
+                value=row.value,
+                period_start=row.period_start,
+                period_end=row.period_end,
+                accession_no=row.accession_no,
+                form=row.form,
+                filed_on=row.filed_on,
+                filing_fy=row.filing_fy,
+                filing_fp=row.filing_fp,
+                frame=row.frame,
+            ),
+        )
+        for row in result.scalars()
+    ]
+
+
+async def load_filing_rows(session: AsyncSession, company_id: int) -> list[FilingRow]:
+    """A company's 10-Ks and 10-Qs as the calendar reads them (spec 6.2)."""
+    result = await session.execute(
+        select(
+            Filing.accession_no,
+            Filing.form_type,
+            Filing.filing_date,
+            Filing.period_of_report,
+            Filing.fiscal_year,
+            Filing.fiscal_period,
+        ).where(Filing.company_id == company_id, Filing.form_type.in_(("10-K", "10-Q")))
+    )
+    return [FilingRow(*row) for row in result]
+
+
+async def replace_metrics(
+    session: AsyncSession, company_id: int, rows: Sequence[ResolvedRow]
+) -> int:
+    """Replace a company's `metrics_resolved` rows with `rows` (spec 3.2); idempotent."""
+    await session.execute(delete(MetricResolved).where(MetricResolved.company_id == company_id))
+    for first in range(0, len(rows), METRIC_BATCH_ROWS):
+        batch = rows[first : first + METRIC_BATCH_ROWS]
+        await session.execute(
+            insert(MetricResolved),
+            [
+                {
+                    "company_id": company_id,
+                    "metric": r.metric,
+                    "fiscal_year": r.fiscal_year,
+                    "fiscal_period": r.fiscal_period,
+                    "period_start": r.period_start,
+                    "period_end": r.period_end,
+                    "value": r.value,
+                    "unit": r.unit,
+                    "source_concept": r.source_concept,
+                    "source_accession": r.source_accession,
+                    "source_fact_ids": list(r.source_fact_ids),
+                    "derivation": r.derivation,
+                    "restated": r.restated,
+                    "resolver_version": RESOLVER_VERSION,
+                }
+                for r in batch
+            ],
+        )
+    return len(rows)
+
+
+async def rebuild_company(
+    session: AsyncSession, settings: Settings, company: Company
+) -> tuple[FillResult, ResolveResult, int]:
+    """Fill the fiscal labels of a company's filings, resolve its metrics and replace its rows."""
+    fiscal = await fill_fiscal_periods(session, settings.raw_data_dir, company.id)
+    facts = await load_identified_facts(session, company.id)
+    calendar = build_calendar(await load_filing_rows(session, company.id), facts)
+    concept_map = load_concept_map(settings.concept_map_file)
+    resolved = resolve_company(company.ticker, facts, calendar, concept_map)
+    written = await replace_metrics(session, company.id, resolved.rows)
+    return fiscal, resolved, written
+
+
+async def ingest_company_facts(
+    settings: Settings,
+    ticker: str,
+    *,
+    start_year: int = DEFAULT_START_YEAR,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> FactsResult:
+    """One company: fetch its facts, store them, fill its fiscal labels, rebuild its metrics.
+
+    One transaction for everything after the fetch, so a failure leaves nothing half-done, and a
+    second run changes no row. `transport` replaces the HTTP transport, for tests.
+    """
+    redis = Redis.from_url(str(settings.redis_url))
+    engine = create_engine(str(settings.database_url))
+    try:
+        async with create_session_factory(engine)() as session:
+            company = (
+                await session.scalars(select(Company).where(Company.ticker == ticker))
+            ).one_or_none()
+        if company is None:
+            raise UnknownCompanyError(f"no company with ticker {ticker!r}; run the company sync")
+        async with EdgarClient(
+            user_agent=settings.sec_user_agent,
+            redis=redis,
+            cache_dir=settings.raw_data_dir,
+            max_rps=settings.sec_max_rps,
+            transport=transport,
+        ) as client:
+            payload = await client.get_company_facts(company.cik)
+        flat = flatten_company_facts(payload, ended_on_or_after=start_cutoff(start_year))
+        async with create_session_factory(engine)() as session:
+            stored = await store_facts(session, company.id, flat.facts)
+            fiscal, resolved, written = await rebuild_company(session, settings, company)
+            await session.commit()
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+    log.info(
+        "company_facts_ingested",
+        ticker=ticker,
+        facts=len(flat.facts),
+        inserted=stored.inserted,
+        updated=stored.updated,
+        metric_rows=written,
+        unlabelled=fiscal.unlabelled,
+    )
+    return FactsResult(
+        ticker=ticker,
+        facts_in_payload=len(flat.facts),
+        skipped=dict(flat.skipped),
+        stored=stored,
+        fiscal=fiscal,
+        metric_rows=written,
+        no_series=resolved.no_series,
+        warnings=dict(resolved.warnings),
+        concept_usage={m: dict(c) for m, c in resolved.concept_usage.items()},
+    )
