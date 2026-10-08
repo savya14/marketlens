@@ -32,6 +32,7 @@ from tests.helpers import ROOT, SecFixtures
 
 UNIVERSE_FILE = ROOT / "config" / "universe.yaml"
 TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"
+SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK"
 USER_AGENT = "MarketLens tests@marketlens.test"
 
 
@@ -42,20 +43,42 @@ async def clean_redis(redis_client: Redis) -> AsyncIterator[None]:
 
 
 class FakeSec:
-    """Serves the ticker map fixture and records requests. Any other URL fails the test."""
+    """Serves the ticker map fixture and a submissions file per company; records requests.
 
-    def __init__(self, ticker_map: bytes, *, status: int = 200) -> None:
+    `year_ends` maps a CIK to its submissions body (bytes) or an HTTP status (int); a CIK not in it
+    gets a file with fiscalYearEnd "1231". Any other URL fails the test.
+    """
+
+    def __init__(
+        self,
+        ticker_map: bytes,
+        *,
+        status: int = 200,
+        year_ends: dict[str, bytes | int] | None = None,
+    ) -> None:
         self.requests: list[httpx.Request] = []
         self._ticker_map = ticker_map
         self._status = status
+        self._year_ends = year_ends or {}
         self.transport = httpx.MockTransport(self._handle)
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        assert str(request.url) == TICKER_MAP_URL, f"unexpected request: {request.url}"
-        if self._status != 200:
-            return httpx.Response(self._status, content=b"error page")
-        return httpx.Response(200, content=self._ticker_map)
+        url = str(request.url)
+        if url == TICKER_MAP_URL:
+            if self._status != 200:
+                return httpx.Response(self._status, content=b"error page")
+            return httpx.Response(200, content=self._ticker_map)
+        assert url.startswith(SUBMISSIONS_URL), f"unexpected request: {url}"
+        cik = url.removeprefix(SUBMISSIONS_URL).removesuffix(".json")
+        served = self._year_ends.get(cik, b'{"fiscalYearEnd": "1231", "name": "x"}')
+        if isinstance(served, int):
+            return httpx.Response(served, content=b"error page")
+        return httpx.Response(200, content=served)
+
+    @property
+    def map_requests(self) -> list[httpx.Request]:
+        return [r for r in self.requests if str(r.url) == TICKER_MAP_URL]
 
 
 def forbidden_transport() -> httpx.MockTransport:
@@ -132,7 +155,11 @@ async def test_first_run_stores_the_whole_universe_and_commits(
     )
     assert sorted(await query(migrated_database_url, COMPANIES)) == expected
     assert ("0000320193", "AAPL", "Apple Inc.", "Information Technology", True) in expected
-    assert [r.headers["user-agent"] for r in sec.requests] == [USER_AGENT]
+    assert {r.headers["user-agent"] for r in sec.requests} == {USER_AGENT}
+    assert len(sec.requests) == 51  # the ticker map, then one submissions file per company
+    assert await query(migrated_database_url, "select distinct fiscal_year_end from companies") == [
+        ("1231",)
+    ]
 
 
 async def test_a_second_run_changes_nothing_and_uses_the_cached_ticker_map(
@@ -147,7 +174,9 @@ async def test_a_second_run_changes_nothing_and_uses_the_cached_ticker_map(
 
     assert result == SyncResult(inserted=0, updated=0, unchanged=50, deactivated=0)
     assert await query(migrated_database_url, COMPANIES) == before
-    assert len(sec.requests) == 1
+    assert (
+        len(sec.requests) == 51
+    )  # the second run reads the ticker map and 50 files from the cache
 
 
 async def test_a_company_dropped_from_the_file_is_deactivated_not_deleted(
@@ -256,3 +285,100 @@ async def test_a_database_error_rolls_everything_back(
     assert await query(migrated_database_url, "select cik, ticker from companies") == [
         ("0000000001", "AAPL")
     ]
+
+
+# --------------------------------------------------------------------------------------
+# The fiscal year end from the submissions file (spec xbrl-facts.md 7.5)
+# --------------------------------------------------------------------------------------
+
+AAPL_CIK = "0000320193"
+MSFT_CIK = "0000789019"
+YEAR_ENDS = "select ticker, fiscal_year_end from companies order by 1"
+
+
+def small_universe(tmp_path: Path) -> Path:
+    """Two companies, so a test does not wait for 50 rate-limited requests."""
+    return write_universe(tmp_path, "AAPL", "MSFT", sector="Information Technology")
+
+
+async def test_each_companys_year_end_comes_from_its_submissions_file(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures
+) -> None:
+    sec = FakeSec(
+        sec_fixtures.ticker_map,
+        year_ends={AAPL_CIK: b'{"fiscalYearEnd": "0930"}', MSFT_CIK: b'{"fiscalYearEnd": "0630"}'},
+    )
+
+    await sync_company_master(make_settings(), transport=sec.transport)
+
+    stored = dict(await query(migrated_database_url, YEAR_ENDS))
+    assert (stored["AAPL"], stored["MSFT"]) == ("0930", "0630")
+
+
+@pytest.mark.parametrize(
+    "served",
+    [
+        404,
+        500,
+        b'{"fiscalYearEnd": null}',
+        b'{"fiscalYearEnd": "9999"}',
+        b'{"fiscalYearEnd": "1332"}',
+        b'{"fiscalYearEnd": "0230"}',
+        b'{"fiscalYearEnd": 1231}',
+        b'{"name": "no year end"}',
+    ],
+)
+async def test_a_missing_or_odd_year_end_leaves_null_and_the_sync_still_succeeds(
+    make_settings: Any,
+    migrated_database_url: str,
+    sec_fixtures: SecFixtures,
+    tmp_path: Path,
+    served: bytes | int,
+) -> None:
+    sec = FakeSec(sec_fixtures.ticker_map, year_ends={AAPL_CIK: served})
+
+    with capture_logs() as logs:
+        result = await sync_company_master(
+            make_settings(universe_file=small_universe(tmp_path)), transport=sec.transport
+        )
+
+    assert result.inserted == 2
+    assert await query(migrated_database_url, YEAR_ENDS) == [("AAPL", None), ("MSFT", "1231")]
+    assert [e["ticker"] for e in logs if e["event"].startswith("fiscal_year_end_")] == ["AAPL"]
+
+
+async def test_a_year_end_already_stored_is_not_cleared_when_the_file_is_missing_later(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures, tmp_path: Path
+) -> None:
+    universe = small_universe(tmp_path)
+    first = FakeSec(sec_fixtures.ticker_map, year_ends={AAPL_CIK: b'{"fiscalYearEnd": "0930"}'})
+    await sync_company_master(make_settings(universe_file=universe), transport=first.transport)
+    # A new cache directory, so the second run asks again, and AAPL's file is gone.
+    again = make_settings(universe_file=universe, raw_data_dir=tmp_path / "raw2")
+
+    second = FakeSec(sec_fixtures.ticker_map, year_ends={AAPL_CIK: 404})
+    await sync_company_master(again, transport=second.transport)
+
+    assert await query(migrated_database_url, YEAR_ENDS) == [("AAPL", "0930"), ("MSFT", "1231")]
+
+
+async def test_a_block_while_reading_submissions_changes_nothing(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures, tmp_path: Path
+) -> None:
+    sec = FakeSec(sec_fixtures.ticker_map, year_ends={AAPL_CIK: 403})
+
+    with pytest.raises(EdgarBlocked):
+        await sync_company_master(
+            make_settings(universe_file=small_universe(tmp_path)), transport=sec.transport
+        )
+
+    assert await query(migrated_database_url, "select count(*) from companies") == [(0,)]
+
+
+def test_parse_fiscal_year_end_accepts_only_a_real_month_and_day() -> None:
+    from marketlens.ingestion.company_master import parse_fiscal_year_end
+
+    good = ("0930", "1231", "0229", "0101")
+    bad = ("0230", "1301", "0000", "930", "09301", None, 930, "")
+    assert [parse_fiscal_year_end(v) for v in good] == list(good)
+    assert [parse_fiscal_year_end(v) for v in bad] == [None] * len(bad)

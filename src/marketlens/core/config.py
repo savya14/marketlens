@@ -3,13 +3,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, PostgresDsn, RedisDsn, field_validator
+from pydantic import Field, PostgresDsn, RedisDsn, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 # The SEC asks for a contact address in the User-Agent; this only checks that one is present.
 _EMAIL_LIKE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+MIN_ADMIN_TOKEN_CHARS = 32
 
 
 class Settings(BaseSettings):
@@ -22,6 +23,9 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     universe_file: Path = Path("config/universe.yaml")
     concept_map_file: Path = Path("config/concept_map.yaml")
+    # The static token of /v1/admin/* until accounts exist (W7c). Unset: the routes answer
+    # 503 (they fail closed). At least 32 characters.
+    admin_token: SecretStr | None = None
     # Optional here so the API and migrations start without it; EdgarClient refuses to run without.
     sec_user_agent: str | None = None
     # 10 requests/second is the SEC's own limit; the default stays under it.
@@ -43,6 +47,18 @@ class Settings(BaseSettings):
             return None
         if not _EMAIL_LIKE.search(value):
             raise ValueError("must include a contact email, e.g. 'MarketLens you@example.com'")
+        return value
+
+    @field_validator("admin_token", mode="before")
+    @classmethod
+    def _validate_admin_token(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if not value:
+            return None
+        if len(value) < MIN_ADMIN_TOKEN_CHARS:
+            raise ValueError(f"must be at least {MIN_ADMIN_TOKEN_CHARS} characters")
         return value
 
 

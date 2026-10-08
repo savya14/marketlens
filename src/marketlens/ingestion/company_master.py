@@ -17,10 +17,12 @@ which prints the SyncResult. Scheduling it with Celery beat comes with the Celer
 """
 
 import asyncio
+import calendar
+import re
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -37,7 +39,7 @@ from marketlens.core.errors import MarketLensError
 from marketlens.core.logging import configure_logging
 from marketlens.db.models import Company
 from marketlens.db.session import create_engine, create_session_factory
-from marketlens.ingestion.edgar_client import EdgarClient
+from marketlens.ingestion.edgar_client import EdgarBlocked, EdgarClient, EdgarError
 
 log = structlog.get_logger()
 
@@ -147,6 +149,7 @@ class ResolvedCompany:
     ticker: str
     name: str  # the SEC's title for the company, as given
     sector: str  # from the universe file
+    fiscal_year_end: str | None = None  # "MMDD" from the SEC submissions file, if it gave one
 
 
 def resolve_universe(
@@ -208,6 +211,49 @@ def resolve_universe(
 
 
 # --------------------------------------------------------------------------------------
+# The fiscal year end (spec xbrl-facts.md 7.5, decision 13)
+# --------------------------------------------------------------------------------------
+
+_MMDD = re.compile(r"(\d{2})(\d{2})")
+
+
+def parse_fiscal_year_end(value: Any) -> str | None:
+    """The submissions file's `fiscalYearEnd` ("0930") if it is a real month and day, else None."""
+    match = _MMDD.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        return None
+    month, day = int(match[1]), int(match[2])
+    if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(2000, month)[1]:
+        return None
+    return value if isinstance(value, str) else None
+
+
+async def add_fiscal_year_ends(
+    client: EdgarClient, resolved: Sequence[ResolvedCompany]
+) -> list[ResolvedCompany]:
+    """Give each company the `fiscalYearEnd` of its submissions file (cached by the client).
+
+    A company whose file is missing, unavailable or odd keeps None, and is logged; a block (403)
+    still stops everything.
+    """
+    found: list[ResolvedCompany] = []
+    for company in resolved:
+        year_end = None
+        try:
+            submissions = await client.get_submissions(company.cik)
+        except EdgarBlocked:
+            raise
+        except EdgarError as exc:
+            log.warning("fiscal_year_end_unavailable", ticker=company.ticker, error=str(exc))
+        else:
+            year_end = parse_fiscal_year_end(submissions.get("fiscalYearEnd"))
+            if year_end is None:
+                log.warning("fiscal_year_end_missing", ticker=company.ticker)
+        found.append(replace(company, fiscal_year_end=year_end))
+    return found
+
+
+# --------------------------------------------------------------------------------------
 # The database
 # --------------------------------------------------------------------------------------
 
@@ -227,6 +273,7 @@ def _bring_up_to_date(row: Company, company: ResolvedCompany) -> bool:
         "name": company.name,
         "sector": company.sector,
         "in_universe": True,
+        **({"fiscal_year_end": company.fiscal_year_end} if company.fiscal_year_end else {}),
     }
     changed = False
     for column, value in wanted.items():
@@ -242,8 +289,8 @@ async def upsert_companies(
     """Make `companies` match the resolved universe, writing only what differs.
 
     - A company is found by CIK, so a ticker change (FB to META) updates its row in place.
-    - Only ticker, name, sector and in_universe are written. sic, industry, exchange and
-      fiscal_year_end belong to a later enrichment step and are never overwritten here.
+    - Only ticker, name, sector, in_universe and fiscal_year_end are written; sic, industry and
+      exchange belong to a later enrichment step. fiscal_year_end is written when the SEC gave one.
     - Companies that were in the universe but are no longer listed get in_universe = false.
       Rows are never deleted: filings will refer to them.
     - Running it again changes nothing, and issues no UPDATE.
@@ -273,6 +320,7 @@ async def upsert_companies(
                     ticker=company.ticker,
                     name=company.name,
                     sector=company.sector,
+                    fiscal_year_end=company.fiscal_year_end,
                     in_universe=True,
                 )
             )
@@ -325,7 +373,8 @@ async def sync_company_master(
             transport=transport,
         ) as client:
             ticker_map = await client.get_ticker_map()
-        resolved = resolve_universe(universe, ticker_map)
+            resolved = resolve_universe(universe, ticker_map)
+            resolved = await add_fiscal_year_ends(client, resolved)
 
         async with create_session_factory(engine)() as session:
             result = await upsert_companies(session, resolved)

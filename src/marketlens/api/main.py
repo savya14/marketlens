@@ -6,6 +6,8 @@ import structlog
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from marketlens.api import problems
+from marketlens.api.routers import admin
 from marketlens.core.config import get_settings
 from marketlens.core.logging import configure_logging
 
@@ -25,6 +27,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="MarketLens", lifespan=lifespan)
+    problems.install(app)
+    app.include_router(admin.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["ops"])
     async def health() -> HealthResponse:
