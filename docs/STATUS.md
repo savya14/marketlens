@@ -104,13 +104,16 @@ Calls Claude made without asking, under the rule that only label changes no agre
 ## Next prompt
 
 ```
-Week 3, Item parser: stage 2 and the round-4 answers are built and committed on week-3-parser
-(not pushed). Read CLAUDE.md and docs/STATUS.md first. Results are in STATUS: 27 of 29 on the
-tuning labels, old held-out 6 of 10 clean / 9 of 10 after changes, fresh set 2 5 of 6 (clean),
-old fresh 6 3 of 6 (no longer clean), coverage 10-K 99.0%, 10-Q 98.0%. Do not change a start or
-end rule until I decide on the open item (the contents-page nesting tiebreaker, likely fix for
-the DE, INTC and MCD known misses). Any rule change is scored on the 29 and a new fresh set 3,
-never on fresh 1 or 2 again.
-Small typed functions, docstrings naming the spec section. Run tests with --runxfail. Use the Edit
-tool for file changes. Commit locally; I push.
+Week 4 (TRD section 12), branch week-4-xbrl, from main. Read CLAUDE.md and docs/STATUS.md first,
+then TRD section 12 (W3b and the W3 follow-up) and docs/specs/item-parser.md.
+Two items, in this order:
+1. W3 follow-up, the contents-page nesting tiebreaker (spec 4.6): verify from the DE and INTC
+   contents pages first; a fresh set 3 is committed before any tiebreaker code; score the 29,
+   fresh 2 (no longer clean) and fresh 3 (the clean number) once each; never change a rule after
+   seeing fresh 3 (failures become known misses).
+2. W3b, docs/specs/xbrl-facts.md first (companyfacts ingestion, concept_map.yaml, metrics_resolved,
+   fiscal year and period from the cover-page tags, admin ingest endpoint and job_runs); the
+   implementation starts only after Savya approves the spec.
+Small typed functions, docstrings naming the spec section. Run parser tests with --runxfail.
+Use the Edit tool for file changes. Commit locally; I push.
 ```
