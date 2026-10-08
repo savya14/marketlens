@@ -1,0 +1,186 @@
+"""Coverage of the 18 metrics across the universe (spec xbrl-facts.md 5.2, 5.3 and 11).
+
+A hand-run measurement, not part of the test suite. Two views of the same question, which metrics
+exist for which companies:
+
+    uv run python scripts/facts_coverage.py --cache   # concept presence, from the cached payloads
+    uv run python scripts/facts_coverage.py           # resolved rows, from metrics_resolved
+
+`--cache` reads `companyfacts` payloads already in RAW_DATA_DIR/_json/companyfacts (fetched by the
+facts task or the admin ingest) and the concept map: for each metric, how many companies have a
+value under any of their candidate concepts since 2020, which concept supplies each, and who has
+none. It needs the database only for the list of companies. The default view reads
+`metrics_resolved`: per metric, the companies and fiscal years that resolved, and the FY series
+that jump by more than the continuity threshold (spec 5.3).
+"""
+
+import argparse
+import asyncio
+import json
+import sys
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from marketlens.core.config import get_settings  # noqa: E402
+from marketlens.ingestion.metrics import ConceptMap, load_concept_map  # noqa: E402
+from marketlens.ingestion.xbrl import Fact, flatten_company_facts  # noqa: E402
+
+SINCE = date(2020, 1, 1)  # the PRD covers fiscal 2020 onward
+JUMP_THRESHOLD = (
+    0.60  # an annual figure that moves by more than this is listed (spec 5.3, a first guess)
+)
+CONTINUITY_METRICS = ("revenue", "net_income")
+
+
+def presence(
+    facts: Sequence[Fact], concepts: Sequence[str], unit: str, since: date = SINCE
+) -> dict[str, int]:
+    """For each candidate concept, how many facts in `unit` end on or after `since`."""
+    wanted = {concept: 0 for concept in concepts}
+    for fact in facts:
+        key = f"{fact.taxonomy}:{fact.concept}"
+        if key in wanted and fact.unit == unit and fact.period_end >= since:
+            wanted[key] += 1
+    return {concept: count for concept, count in wanted.items() if count}
+
+
+def cache_report(concept_map: ConceptMap, facts_by_ticker: Mapping[str, Sequence[Fact]]) -> str:
+    """Per metric: companies with a value, the concept that supplies each, and those with none."""
+    lines = [f"{len(facts_by_ticker)} companies, facts ending on or after {SINCE}"]
+    for metric, spec in concept_map.metrics.items():
+        supplied: Counter[str] = Counter()
+        missing: list[str] = []
+        for ticker, facts in sorted(facts_by_ticker.items()):
+            found = presence(facts, concept_map.concepts_for(metric, ticker), spec.unit)
+            if found:
+                # The first candidate with data is the one that wins on its own periods.
+                supplied[next(iter(found))] += 1
+            else:
+                missing.append(ticker)
+        have = len(facts_by_ticker) - len(missing)
+        lines.append(
+            f"{metric:22} {have:>2}/{len(facts_by_ticker)}  {dict(supplied.most_common())}"
+        )
+        if missing:
+            lines.append(f"{'':22} none: {', '.join(missing)}")
+    return "\n".join(lines)
+
+
+def jumps(
+    series: Mapping[int, float], threshold: float = JUMP_THRESHOLD
+) -> list[tuple[int, float]]:
+    """The fiscal years whose value moved by more than `threshold` from the year before."""
+    found = []
+    for year in sorted(series):
+        before = series.get(year - 1)
+        if before:
+            change = (series[year] - before) / abs(before)
+            if abs(change) > threshold:
+                found.append((year, change))
+    return found
+
+
+def resolved_report(
+    rows: Sequence[tuple[str, str, int, str, str]], tickers: Sequence[str], metrics: Sequence[str]
+) -> str:
+    """Coverage of `metrics_resolved`; `rows` are (ticker, metric, year, period, derivation)."""
+    by_metric: dict[str, dict[str, set[tuple[int, str]]]] = defaultdict(lambda: defaultdict(set))
+    derived: Counter[str] = Counter()
+    for ticker, metric, year, period, derivation in rows:
+        by_metric[metric][ticker].add((year, period))
+        if derivation != "reported":
+            derived[metric] += 1
+    lines = [f"{len(tickers)} companies"]
+    for metric in metrics:
+        companies = by_metric[metric]
+        annual = [sum(1 for _, p in periods if p == "FY") for periods in companies.values()]
+        lines.append(
+            f"{metric:22} {len(companies):>2}/{len(tickers)} companies, "
+            f"{sum(len(p) for p in companies.values()):>4} rows, "
+            f"{sum(annual):>3} FY rows, {derived[metric]:>3} derived"
+        )
+        missing = [t for t in tickers if t not in companies]
+        if missing:
+            lines.append(f"{'':22} none: {', '.join(missing)}")
+    return "\n".join(lines)
+
+
+async def _universe() -> list[tuple[str, str]]:
+    from sqlalchemy import text
+
+    from marketlens.db.session import create_engine
+
+    engine = create_engine(str(get_settings().database_url))
+    try:
+        async with engine.connect() as connection:
+            result = await connection.execute(
+                text("select ticker, cik from companies where in_universe order by ticker")
+            )
+            return [(row[0], row[1]) for row in result]
+    finally:
+        await engine.dispose()
+
+
+def _cached_facts(universe: Sequence[tuple[str, str]]) -> dict[str, list[Fact]]:
+    directory = get_settings().raw_data_dir / "_json" / "companyfacts"
+    facts: dict[str, list[Fact]] = {}
+    for ticker, cik in universe:
+        path = directory / f"CIK{cik}.json"
+        if path.exists():
+            payload = json.loads(path.read_text())
+            facts[ticker] = flatten_company_facts(payload, ended_on_or_after=SINCE).facts
+    return facts
+
+
+async def _resolved() -> tuple[list[tuple[str, str, int, str, str]], list[str]]:
+    from sqlalchemy import select
+
+    from marketlens.db.models import Company, MetricResolved
+    from marketlens.db.session import create_engine, create_session_factory
+
+    engine = create_engine(str(get_settings().database_url))
+    try:
+        async with create_session_factory(engine)() as session:
+            result = await session.execute(
+                select(
+                    Company.ticker,
+                    MetricResolved.metric,
+                    MetricResolved.fiscal_year,
+                    MetricResolved.fiscal_period,
+                    MetricResolved.derivation,
+                )
+                .join(Company, Company.id == MetricResolved.company_id)
+                .where(Company.in_universe)
+            )
+            rows = [(r[0], r[1], r[2], r[3], r[4]) for r in result]
+            tickers = list(
+                (await session.scalars(select(Company.ticker).where(Company.in_universe))).all()
+            )
+        return rows, sorted(tickers)
+    finally:
+        await engine.dispose()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    parser.add_argument(
+        "--cache", action="store_true", help="read the cached payloads, not metrics_resolved"
+    )
+    args = parser.parse_args()
+    concept_map = load_concept_map(get_settings().concept_map_file)
+    if args.cache:
+        facts = _cached_facts(asyncio.run(_universe()))
+        sys.stdout.write(cache_report(concept_map, facts) + "\n")
+    else:
+        rows, tickers = asyncio.run(_resolved())
+        sys.stdout.write(resolved_report(rows, tickers, list(concept_map.metrics)) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

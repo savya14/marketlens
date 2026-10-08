@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     redis_url: RedisDsn
     log_level: LogLevel = "INFO"
     universe_file: Path = Path("config/universe.yaml")
+    concept_map_file: Path = Path("config/concept_map.yaml")
     # Optional here so the API and migrations start without it; EdgarClient refuses to run without.
     sec_user_agent: str | None = None
     # 10 requests/second is the SEC's own limit; the default stays under it.
