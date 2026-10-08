@@ -110,6 +110,8 @@ marketlens/
 │   │   ├── filings.py        # discover filings from submissions
 │   │   ├── download.py       # download filing documents into RAW_DATA_DIR
 │   │   ├── xbrl.py           # company facts -> financial_facts
+│   │   ├── fiscal.py         # cover-page tags and facts -> filings.fiscal_year, fiscal_period
+│   │   ├── metrics.py        # financial_facts -> metrics_resolved (pure: periods, dedupe, derived quarters)
 │   │   └── parsers/          # items.py, models.py, text.py, risk_factors.py, tables.py
 │   ├── retrieval/            # chunking, embeddings, hybrid search, rerank
 │   ├── qa/                   # query parsing, router, tools, prompts, generation, verification
@@ -136,7 +138,7 @@ marketlens/
 │   ├── fixtures/             # saved filings, XBRL JSON, recorded HTTP cassettes
 │   ├── helpers.py            # paths and fixture loaders; tests import from here, not conftest
 │   └── conftest.py
-├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline)
+├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline), facts_coverage.py
 ├── load/locustfile.py
 ├── notebooks/                # exploration only
 └── docs/
@@ -161,7 +163,7 @@ marketlens/
 
 ## 3. Data model
 
-Twenty tables, a view and a continuous aggregate in one PostgreSQL database, grouped into five areas. Two are TimescaleDB hypertables (prices and indicators); one holds pgvector embeddings (chunks). Every derived row records the version of the code or model that produced it.
+Twenty tables and a continuous aggregate in one PostgreSQL database, grouped into five areas. Two are TimescaleDB hypertables (prices and indicators); one holds pgvector embeddings (chunks). Every derived row records the version of the code or model that produced it.
 
 ### Filings and financials
 
@@ -171,8 +173,8 @@ Twenty tables, a view and a continuous aggregate in one PostgreSQL database, gro
 | `filings`                 | id, company_id, accession_no, form_type, filing_date, filed_at, period_of_report, fiscal_year, fiscal_period, primary_doc_url, raw_path, status, parser_version, parsed_at| unique(accession_no); index(company_id, form_type, fiscal_year)                                                                  | `status`: discovered, downloaded, parsed, indexed, failed. `filing_date` is the SEC's filing date; `filed_at` is the acceptance time (start of the ingestion-lag measurement). `fiscal_year` and `fiscal_period` come from the XBRL cover-page tags and are NULL until parsed. `error` is the last failure as `<ExceptionName>: <message>`, set only with status `failed`; `failed` with `raw_path` NULL failed at download and is retried |
 | `filing_sections`         | id, filing_id, item_code, title, text, char_start, char_end, char_count, parse_method, parse_confidence                                                                              | unique(filing_id, item_code)                                                                                                     | `item_code`: 10-K `1`, `1A`, `7`, `7A`, `8`; 10-Q `I.2` (Part I MD&A) and `II.1A` (Part II risk factors). `text` is `visible_text(document)[char_start:char_end]`. `parse_method`: `heading`, `section_title`, `llm_assisted` (not built in v0.1). Design note, built in W5: a `section_kind` column (`business`, `risk_factors`, `mdna`, `market_risk`, `financials`), mapped from the item code for both forms and copied onto `chunks`; retrieval filters use `section_kind`, so one filter covers 10-K and 10-Q                                    |
 | `chunks`                  | id, filing_id, section_id, company_id, fiscal_year, form_type, item_code, chunk_index, text, token_count, embedding vector(384), tsv tsvector, chunker_version, embedding_model | HNSW index on embedding (cosine, m=16, ef_construction=64); GIN on tsv; btree on (company_id, fiscal_year, form_type, item_code) | `tsv` is a generated column from `text`. Filter columns are copied from the filing so search needs no joins |
-| `financial_facts`         | id, company_id, taxonomy, concept, unit, value (numeric), period_start, period_end, fy, fp, form, frame, accession_no, filed_at                                                 | unique(company_id, taxonomy, concept, unit, period_start, period_end, accession_no)                                              | Keeps every reported value, including restatements                                                          |
-| `metrics_resolved` (view) | company_id, metric, period_end, fy, fp, value, source_concept, accession_no                                                                                                     | —                                                                                                                                | One canonical value per metric and period: the concept chosen from `concept_map.yaml`, latest filing wins   |
+| `financial_facts`         | id, company_id, taxonomy, concept, unit, value (numeric), period_start, period_end, filing_fy, filing_fp, form, frame, accession_no, filed_on, ingested_at, updated_at          | unique nulls not distinct(company_id, taxonomy, concept, unit, period_start, period_end, accession_no)                           | Keeps every reported value, including restatements. us-gaap and dei facts of 10-K, 10-Q and their amendments. `filing_fy` and `filing_fp` are the SEC's `fy` and `fp`, which label the filing, not the period. `accession_no` is not a foreign key (amendments are not in `filings`). Not a hypertable (spec `xbrl-facts.md` 3.5) |
+| `metrics_resolved`        | id, company_id, metric, fiscal_year, fiscal_period, period_start, period_end, value, unit, source_concept, source_accession, source_fact_ids, derivation, restated, resolver_version, resolved_at | unique(company_id, metric, fiscal_year, fiscal_period)                                                                           | A table, rebuilt per company by `ingestion/metrics.py`: one canonical value per metric and fiscal period. `derivation` is `reported`, `ytd_difference` or `fy_minus_9m`; a derived value is always labelled |
 
 ### Risk factors and changes
 
@@ -205,7 +207,7 @@ Twenty tables, a view and a continuous aggregate in one PostgreSQL database, gro
 
 | Table             | Key columns                                                                                                              | Notes                                                                     |
 |-------------------|--------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| `job_runs`        | id, job_type, params (jsonb), status, attempt, started_at, finished_at, error, stats (jsonb), celery_task_id             | Powers the Admin page                                                     |
+| `job_runs`        | id, job_type, params (jsonb), status, attempt, created_at, started_at, finished_at, error, stats (jsonb), celery_task_id | Read through `GET /v1/admin/jobs` (FastAPI `/docs`; there is no Admin page). `status`: queued, running, succeeded, failed, skipped |
 | `events` (outbox) | id, event_type, payload (jsonb), created_at, processed_at                                                                | Written in the same transaction as the data that caused the event (TRD 4) |
 | `qa_logs`         | id, user_id, question, parsed_query (jsonb), route, retrieved_chunk_ids, answer, citations (jsonb), latency_ms, feedback | One row per question                                                      |
 | `llm_calls`       | id, qa_log_id (nullable), purpose, provider, model, tokens_in, tokens_out, cost_usd, latency_ms                          | Cost tracking for every LLM call                                          |
@@ -213,7 +215,7 @@ Twenty tables, a view and a continuous aggregate in one PostgreSQL database, gro
 
 ### Rules that matter
 
-- **Fiscal periods.** Use the `fy` and `fp` fields from XBRL, never calendar quarters. Q4 flow values (revenue, net income) are derived as the annual figure minus Q1 to Q3; balance-sheet values are taken as reported.
+- **Fiscal periods.** A fact's period comes from its start and end dates and the company's fiscal calendar; fiscal labels come from the cover-page tags of the filing that owns the period. In `companyfacts`, `fy` and `fp` describe the filing that reported the fact, not the period (one quarter appears under four different pairs), so they are stored as `filing_fy` and `filing_fp` and never label a period. Never use calendar quarters. A discrete Q2 or Q3 is reported, or derived from year-to-date figures; Q4 is reported, or the annual figure minus the nine-month figure; per-share and weighted-average metrics are never derived. A derived value is labelled (`derivation`). Balance-sheet values are taken as reported. Rules: `docs/specs/xbrl-facts.md` section 6.
 - **Restatements.** A later filing can report a different value for an old period. `metrics_resolved` takes the most recently filed value and keeps the history in `financial_facts`.
 - **Concept mapping.** `concept_map.yaml` lists candidate us-gaap concepts per metric in priority order (revenue: `Revenues`, then `RevenueFromContractWithCustomerExcludingAssessedTax`, then `SalesRevenueNet`). Resolution logs which concept won.
 - **Filtered vector search.** Metadata filters combined with HNSW can return fewer than k results. Enable pgvector's iterative index scans (version 0.8 or later) and test filtered queries explicitly.
@@ -243,7 +245,7 @@ All tasks use `acks_late=True` so a crashed worker's task is redelivered, and ev
 | `sync_company_master`    | Sundays 02:00                                  | io      | Refresh the ticker-to-CIK map and company metadata                             |
 | `poll_new_filings`       | Every 15 min, 11:00–02:00                      | io      | Check `submissions` for watchlisted companies; queue new accession numbers     |
 | `sweep_universe_filings` | Daily 03:00                                    | io      | Same check for the whole universe                                              |
-| `refresh_company_facts`  | Daily 04:00                                    | io      | Re-pull XBRL facts for companies with a filing in the last 7 days              |
+| `refresh_company_facts`  | Daily 04:00; Sundays 04:30 for every company   | io      | Re-pull XBRL facts for companies with a filing in the last 7 days; the weekly run covers the universe, because amendments (10-K/A) are not discovered |
 | `fetch_daily_prices`     | Mon–Fri 23:00                                  | io      | Pull the last 10 trading days per ticker and upsert (catches late corrections) |
 | `compute_indicators`     | After prices succeed                           | cpu     | Incremental indicator update                                                   |
 | `fetch_news`             | Every 3 h (universe), every hour (watchlisted) | io      | Fetch headlines, deduplicate by URL                                            |
@@ -268,7 +270,7 @@ One Celery chain per filing, keyed by accession number:
 6. **embed** — batch-embed chunks and risk factors; write vectors.
 7. **post-process** — for 10-Ks, queue risk-factor diffing against the previous fiscal year, then the classifier; write a `FilingIndexed` event to the outbox.
 
-Company facts run as a separate task per company: fetch `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, flatten every fact into `financial_facts`, then refresh `metrics_resolved`.
+Company facts run as a separate task per company: fetch `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, flatten the us-gaap and dei facts of 10-K, 10-Q and their amendments into `financial_facts`, fill `filings.fiscal_year` and `fiscal_period` (cover-page tags, then the facts), then rebuild that company's `metrics_resolved`. Details and rules: `docs/specs/xbrl-facts.md`.
 
 ### Rate-limited EDGAR client
 
@@ -300,7 +302,7 @@ Track **parser coverage** (share of filings whose required Items are all valid) 
 
 - **Upserts on natural keys** (`accession_no`, `(filing_id, item_code)`, `(company_id, date)`), so re-runs overwrite instead of duplicating.
 - **Version-driven reprocessing.** Raising `PARSER_VERSION` or `CHUNKER_VERSION` lets `make reprocess` find and redo stale rows only.
-- **Failure states.** After the last retry a filing is marked `failed` with the stage and error in `job_runs`; the Admin page lists failures with a retry button.
+- **Failure states.** After the last retry a filing is marked `failed` with the stage and error in `job_runs`; `GET /v1/admin/jobs` lists failures. There is no retry endpoint: ingestion tasks are idempotent, so posting the same ingest again retries.
 - **Outbox pattern.** Domain events (`FilingIndexed`, `RiskChangesComputed`, `AnomalyFlagged`, `SentimentShift`) are written to an `events` table in the same transaction as the data that caused them. `dispatch_outbox` delivers them to the alert engine and marks them processed. An event can never be lost between "data saved" and "alert sent".
 
 ## 5. Retrieval and Q&A system
@@ -588,9 +590,8 @@ Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and al
 | GET, POST, DELETE | `/v1/me/watchlist`                                                 | User                             | Manage the watchlist                                         |
 | GET, PATCH        | `/v1/me/alerts`                                                    | User                             | After v1.0. List alerts; mark as read                        |
 | GET, PUT          | `/v1/me/alert-rules`                                               | User                             | After v1.0. View and change alert rules                      |
-| POST              | `/v1/admin/ingest`                                                 | Admin                            | Queue ingestion for tickers and a start year                 |
+| POST              | `/v1/admin/ingest`                                                 | Admin (a static token from Settings until W7c; fails closed) | Queue ingestion for tickers and a start year                 |
 | GET               | `/v1/admin/jobs?status=` and `/v1/admin/jobs/{id}`                 | Admin                            | Job status and errors                                        |
-| POST              | `/v1/admin/jobs/{id}/retry`                                        | Admin                            | Retry a failed job                                           |
 | GET               | `/v1/evals/latest`                                                 | Public                           | After v1.0. Latest eval report, for the Evaluation page      |
 | GET               | `/metrics`                                                         | Internal network only            | Prometheus metrics                                           |
 
@@ -873,7 +874,7 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [x] W1: scaffold with uv, ruff, mypy and pre-commit; Dockerfile; Compose with Postgres and Redis; Settings and logging; Alembic; `companies` table and `universe.yaml`; CI lint and test jobs; ADR-001 and ADR-002
 - [x] W2: EDGAR client with shared token bucket, disk cache and tests; discover and download tasks; `filings` table; collect 30 fixture filings
 - [x] W3: Item parser with named-section fallback and coverage metric (`parse_items`, `models.py`, `text.py`, expected Items for the 30 fixtures; spec in `docs/specs/item-parser.md`); edgartools baseline; ADR-013
-- [ ] W3b (week 4): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
+- [ ] W3b (week 4; spec `docs/specs/xbrl-facts.md`, approved 2026-10-08): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
 - [ ] W3 follow-up (week 4, alongside W3b, before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
 
 **v0.2 Filing Q&A (weeks 5–12)**

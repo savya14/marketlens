@@ -173,11 +173,11 @@ F5, F6 and F8 move to After v1.0, with the alerts of F9 and the `get_watchlist_a
 
 ### F4. Financials view from XBRL (P1)
 
-- **FR-4.1** Show annual and quarterly series for about 15 core metrics: revenue, gross profit, operating income, net income, diluted EPS, total assets, total liabilities, shareholders' equity, cash, operating cash flow, capital expenditure, R&D expense, shares outstanding, long-term debt and dividends.
+- **FR-4.1** Show annual and quarterly series for about 15 core metrics: revenue, gross profit, operating income, net income, diluted EPS, total assets, total liabilities, shareholders' equity, cash, operating cash flow, capital expenditure, R&D expense, shares outstanding, long-term debt, dividends declared per share and total dividends paid.
 - **FR-4.2** Compute derived figures: gross, operating and net margins, year-on-year growth, free cash flow.
 - **FR-4.3** Compare one metric across up to five companies.
 
-**Acceptance:** every displayed value matches the XBRL fact exactly and links to its source filing.
+**Acceptance:** every displayed value matches the reported XBRL value, or is derived by the documented rule (a discrete quarter from year-to-date figures, or a fourth quarter as the year minus nine months) and labelled as derived; each links to its source filing.
 
 ### F5. Market data and technical screener (P1)
 

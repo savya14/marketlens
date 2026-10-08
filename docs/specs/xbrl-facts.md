@@ -1,6 +1,7 @@
 # Spec: W3b XBRL facts, resolved metrics and fiscal periods
 
-Status: draft for approval (W3b, week 4). Docs only: nothing in this spec is built, and the migration is described, not written.
+Status: approved with the decisions of section 13 (Savya, 2026-10-08); being built in the steps of section 12. Where the body and a
+decision differ, the decision wins and the body has been brought into line.
 Source: TRD section 3 ("Filings and financials", "Rules that matter"), section 4 (company facts task, schedule), section 8 (admin
 endpoints), section 10 (security), section 12 (the W3b line and the "Companies switch XBRL concepts" risk), PRD FR-1.4, F4 (FR-4.1
 to 4.3), F11, ADR-003. Acceptance is in section 11. Every `ingestion/` path in this file means `src/marketlens/ingestion/`.
@@ -22,7 +23,7 @@ companies are a sample, not the universe: every concept choice in section 5 is c
 | Operations | `job_runs`, a Celery task per company, a daily refresh, `POST /v1/admin/ingest` and the jobs endpoints | `workers/tasks.py`, `api/` |
 
 `ingestion/fiscal.py` and `ingestion/metrics.py` are not in the TRD layout (section 2 names only `xbrl.py`); both are small enough
-that I would rather not fold them into `xbrl.py`. They need your yes (section 13, question 12).
+that they are separate modules (approved, decision 12; the TRD layout now lists both).
 
 Volume (measured): the 8 payloads hold 18,000 rows (META) to 35,500 (DE) of us-gaap and dei facts in 10-K and 10-Q forms, 199,000
 in all, of which 102,000 end on or after 2018-01-01. For 50 companies that is about 1.2 million rows, or 0.6 million from 2018.
@@ -184,7 +185,7 @@ Upgrade: create `financial_facts`, `metrics_resolved`, `job_runs` with the const
 Downgrade: drop the three CHECKs, then the three tables (no data outside them depends on them). Written in step S1 with the models
 in `db/models/` (`financial_fact.py`, `metric.py`, `job_run.py`) and tested against the real Postgres like the W2 migrations.
 
-### 3.7 Differences from the TRD (not edited; for you to accept)
+### 3.7 Differences from the TRD (accepted; the TRD and PRD were edited on 2026-10-08)
 
 1. **TRD 3, "Rules that matter: Fiscal periods"** says to use the `fy` and `fp` fields from XBRL. In `companyfacts` they describe the
    filing, not the period (6.1), so that rule is wrong for facts. Proposed text: "A fact's period comes from its start and end
@@ -239,8 +240,8 @@ Nothing is deleted: a fact missing from a later payload stays.
 - On demand: the admin endpoint (section 8), for any tickers; this is the backfill (50 requests and about 200 MB, a few minutes at the shared rate).
 - Daily 04:00 UTC (TRD 4): the companies with a 10-K or 10-Q whose `filing_date` is in the last 7 days. It runs after the 03:00
   `daily-filings` chain, so the fiscal fill of 7.3 finds the new documents on disk.
-- Proposed, not in the TRD: Sundays 04:30, every company. 10-K/A and 10-Q/A are not discovered (`filings` does not store them), yet
-  an amendment is where a restated value comes from; 50 requests a week is nothing. Question 10.
+- Sundays 04:30 UTC, every company (decision 10; now in the TRD). 10-K/A and 10-Q/A are not discovered (`filings` does not store
+  them), yet an amendment is where a restated value comes from; 50 requests a week is nothing.
 
 ## 5. `concept_map.yaml`
 
@@ -252,6 +253,7 @@ metrics:
     kind: flow            # flow = a duration (income and cash-flow statements); stock = an instant (balance sheet)
     unit: USD             # USD | shares | USD/shares: facts in any other unit are ignored for this metric
     additive: true        # a discrete quarter may be derived by subtraction (6.7); false for per-share and weighted figures
+    choice: period        # period (default): the first concept with a value, period by period; company: one concept for a company's whole series (6.6)
     concepts:             # priority order; "taxonomy:Concept"
       - us-gaap:Revenues
       - us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
@@ -268,12 +270,14 @@ that override tickers are in `universe.yaml`.
 
 ### 5.1 The metrics
 
-FR-4.1 names 15; I add `diluted_shares` (EPS needs it, and shares outstanding has gaps, below), making 16.
+FR-4.1 names 15 (its "dividends" became two metrics, decision 4); I add `diluted_shares` (EPS needs it, and shares outstanding has
+gaps, below) and `cost_of_revenue` (decision 6), making 18. Every metric is a **reported** figure: nothing is computed from other metrics.
 
 | Metric | Kind | Unit | Additive | Concepts, in order |
 |---|---|---|---|---|
 | `revenue` | flow | USD | yes | `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `...IncludingAssessedTax`, `SalesRevenueNet` |
-| `gross_profit` | flow | USD | yes | `GrossProfit` |
+| `cost_of_revenue` | flow | USD | yes | `CostOfRevenue`, `CostOfGoodsAndServicesSold` (reported only; in AAPL, COST, NVDA, MSFT, GOOGL, META of the 8, measured) |
+| `gross_profit` | flow | USD | yes | `GrossProfit` (reported only: a gap where the filer prints no gross-profit line, decision 6) |
 | `operating_income` | flow | USD | yes | `OperatingIncomeLoss` |
 | `net_income` | flow | USD | yes | `NetIncomeLoss` (attributable to the parent; `ProfitLoss` includes minority interests and is a different quantity, so it is not a fallback) |
 | `eps_diluted` | flow | USD/shares | **no** | `EarningsPerShareDiluted` |
@@ -281,26 +285,28 @@ FR-4.1 names 15; I add `diluted_shares` (EPS needs it, and shares outstanding ha
 | `operating_cash_flow` | flow | USD | yes | `NetCashProvidedByUsedInOperatingActivities` |
 | `capex` | flow | USD | yes | `PaymentsToAcquirePropertyPlantAndEquipment`, `PaymentsToAcquireProductiveAssets` (positive, as reported) |
 | `rnd_expense` | flow | USD | yes | `ResearchAndDevelopmentExpense` |
-| `dividends_per_share` | flow | USD/shares | yes | `CommonStockDividendsPerShareDeclared`, `CommonStockDividendsPerShareCashPaid` |
+| `dividends_per_share` | flow | USD/shares | yes | `CommonStockDividendsPerShareDeclared`, `CommonStockDividendsPerShareCashPaid` (declared per share) |
+| `dividends_paid` | flow | USD | yes | `PaymentsOfDividends`, `PaymentsOfDividendsCommonStock` (total, from the cash-flow statement, positive as reported) |
 | `total_assets` | stock | USD | | `Assets` |
 | `total_liabilities` | stock | USD | | `Liabilities` |
 | `shareholders_equity` | stock | USD | | `StockholdersEquity`, `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` |
 | `cash` | stock | USD | | `CashAndCashEquivalentsAtCarryingValue`, `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` |
 | `long_term_debt` | stock | USD | | `LongTermDebtNoncurrent`, `LongTermDebt` |
-| `shares_outstanding` | stock | shares | | `us-gaap:CommonStockSharesOutstanding`, `dei:EntityCommonStockSharesOutstanding` |
+| `shares_outstanding` | stock | shares | | `choice: company`: `us-gaap:CommonStockSharesOutstanding`, else `dei:EntityCommonStockSharesOutstanding` (6.6) |
 
-Dividends: FR-4.1 says "dividends" without saying per share or paid in total. I take per share declared; `PaymentsOfDividends`
-(USD, in 5 of 8 payloads) would be the second metric. Question 4.
+Dividends: two metrics, declared per share and total paid (decision 4). Shares outstanding: the period-end `us-gaap` count; the `dei`
+cover count only for a company with no `us-gaap` series at all, and then for its whole series, so a series never mixes the two dates
+(decision 5). The consequence is a thin series, not a mixed one, for DE (3 `us-gaap` rows since 2023) and NVDA (7).
 
 ### 5.2 What the 8 payloads show about gaps (measured, facts since 2023)
 
 | Finding | Consequence |
 |---|---|
 | `Revenues` in COST, DE, NVDA, GOOGL, BRK-B; the contract-revenue concept in AAPL, MSFT, META, COST, GOOGL, BRK-B; `SalesRevenueNet` in none after 2023 | the order matters, and both concepts are needed |
-| `GrossProfit` only in AAPL, NVDA, MSFT | gross margin (FR-4.2) is a gap for 5 of 8; deriving it from revenue minus a cost line is a separate step (question 6) |
+| `GrossProfit` only in AAPL, NVDA, MSFT | `gross_profit` is a gap for 5 of 8, accepted in v1; `cost_of_revenue` is stored as its own reported metric, and nothing computes gross profit from it (decision 6) |
 | `OperatingIncomeLoss`: DE has 8 rows, BRK-B none | financials and insurers have gaps by nature |
 | NVDA has no `PaymentsToAcquirePropertyPlantAndEquipment`; it uses `PaymentsToAcquireProductiveAssets` | the second candidate is needed, as a company override or in the shared list |
-| `CommonStockSharesOutstanding`: AAPL, COST, MSFT, GOOGL have it; DE 3 rows, NVDA 7, META and BRK-B none. `dei:EntityCommonStockSharesOutstanding`: AAPL, COST, DE, NVDA, MSFT, none for GOOGL, META, BRK-B (multi-class cover counts carry a class dimension, which `companyfacts` drops) | `shares_outstanding` is a gap for META and BRK-B; `diluted_shares` is the usable series there |
+| `CommonStockSharesOutstanding`: AAPL, COST, MSFT, GOOGL have it; DE 3 rows, NVDA 7, META and BRK-B none. `dei:EntityCommonStockSharesOutstanding`: AAPL, COST, DE, NVDA, MSFT, none for GOOGL, META, BRK-B (multi-class cover counts carry a class dimension, which `companyfacts` drops) | `shares_outstanding` is a gap for META and BRK-B, accepted: no row, with the reason `no_series` in the coverage table, and no cover-text parser (decision 5); `diluted_shares` is the usable series there |
 | `LongTermDebtNoncurrent` and `LongTermDebt`: none in DE or BRK-B | gap, or an override found in S4 |
 | `NetCashProvidedByUsedInOperatingActivitiesContinuingOperations` and `RevenueFromContractWithCustomerIncludingAssessedTax` appear in none of the 8 | the first is dropped from the list; the second stays for the 42 companies not sampled |
 
@@ -388,7 +394,10 @@ luck, and `restated = true` is what makes it findable.
 ### 6.6 Which concept
 
 For each metric and period, the first concept of the (overridden) list that has a value in the metric's unit after 6.4. The
-choice is per period, so a company that moved from `SalesRevenueNet` to the contract-revenue concept has one continuous series.
+choice is per period (`choice: period`), so a company that moved from `SalesRevenueNet` to the contract-revenue concept has one
+continuous series. A metric with `choice: company` (`shares_outstanding` only) picks the first concept that has **any** value for
+the company in the metric's unit and uses it for every period of the series, and none other: a count at the period end and a count
+at the cover date are never mixed. A company with neither concept gets no rows and the reason `no_series`.
 Facts in another unit are ignored and counted once per concept as `unit_mismatch` (Costco tagged some EPS facts `pure` in 2008-2010;
 3 of its 11 such periods have no `USD/shares` twin).
 
@@ -416,7 +425,7 @@ discrete second and third quarters, 28 of its 41). For flow metric `m`, fiscal y
   latest filing that repeats it, 0000320193-26-000020) gives Q4 102,466 M, `fy_minus_9m`, `source_fact_ids` of both.
 - **Stocks** have no derivation: Q1 to Q3 from the 10-Qs, `FY` from the 10-K.
 - A derived value always says so (`derivation`). The PRD's acceptance for F4 ("every displayed value matches the XBRL fact
-  exactly") cannot hold for these, so the API must show the flag (question 3).
+  exactly") cannot hold for these, so the API shows the flag (decision 3).
 
 ### 6.8 Fiscal years that are not calendar years
 
@@ -483,14 +492,17 @@ for filings whose facts have not arrived yet (tags only).
 
 ### 7.5 `CurrentFiscalYearEndDate`
 
-Not stored on `filings`. It is used for two things:
+Not stored on `filings`. **`companies.fiscal_year_end`** (`MMDD`, NULL for all 50 today: measured) comes from the SEC's
+`fiscalYearEnd` in the company's submissions file (decision 13): the company sync (`sync_company_master`) fetches each company's
+submissions through the client (50 cached requests a week) and writes the value if it is four digits and a real month and day; a
+failed fetch leaves it NULL and is logged. The cover tag is the cross-check:
 
-- **`companies.fiscal_year_end`** (`MMDD`, currently NULL for all 50: measured) is set from the latest 10-K's tag if it is NULL, as the
-  nominal month end. 52/53-week filers' dates wander around the month end (COST 8/28 to 9/3, JNJ 12/28 to 1/3, AAPL 9/24 to 9/30; 13
-  of the 50 companies vary, 7 across a month boundary), so a date from six days before a month end to four days after it is that
-  month's end: `nominal_year_end((9, 3))` is `"0831"`, `((1, 3))` is `"1231"`, `((9, 24))` is `"0930"`; any other date is kept as
-  given. Measured: with this rule all 1,453 tags give exactly one value per company, for all 50.
-- **A check**: the nominal month of two consecutive 10-Ks differing is logged as `fiscal_year_end_changed` (a company changed its year).
+- 52/53-week filers' dates wander around the month end (COST 8/28 to 9/3, JNJ 12/28 to 1/3, AAPL 9/24 to 9/30; 13 of the 50 companies
+  vary, 7 across a month boundary), so `nominal_year_end` takes a date from six days before a month end to four days after it as that
+  month's end: `((9, 3))` is `"0831"`, `((1, 3))` is `"1231"`, `((9, 24))` is `"0930"`; any other date is kept as given. Measured: with
+  this rule all 1,453 tags give exactly one value per company, for all 50.
+- When the fiscal fill reads a tag whose nominal `MMDD` differs from `companies.fiscal_year_end`, it logs `fiscal_year_end_mismatch`
+  (ticker, accession, both values) and counts it in `stats.warnings`. Nothing is overwritten by the tag.
 
 ### 7.6 Failure handling
 
@@ -520,7 +532,7 @@ GET  /v1/admin/jobs/{id}                                      -> JobRun (every c
   response with a header `Idempotent-Replay: true`. Redis, not a column, because the key belongs to a request that makes several
   jobs; if Redis is flushed the worst case is a duplicate request, and the tasks are safe to run twice.
 - The retry endpoint of the TRD (`POST /v1/admin/jobs/{id}/retry`) is not in W3b: re-posting the ingest does the same, because tasks are
-  idempotent. Question 8.
+  idempotent (decision 8).
 - Errors are RFC 9457 problem-details with `request_id`, per TRD 8: 401 (bad token), 503 (admin disabled), 422.
 
 ### 8.2 Protecting it until W7c
@@ -556,7 +568,10 @@ retry as in W2 (`EdgarUnavailable`, lost connections; at most three), and the ro
 retried: `EdgarBlocked`, a missing User-Agent, a bad argument. A `running` row older than the task's hard limit is a worker that
 died; a sweeper for them is out of scope.
 
-W2's tasks do not write `job_runs` (STATUS: failures are in `filings.error`). Wrapping them is a few lines each; question 9.
+W2's four tasks (`sync_company_master`, `discover_filings`, `download_filings`, `daily_filings`) are wrapped in the same
+recorder (decision 9). They have no `job_id` from an API call, so each creates its own row (`job_type` the task name, `params` its
+arguments), `queued` at call time is not known to them: they insert at start as `running`. `daily_filings` publishes a chain; it
+records itself and each link records its own row.
 
 ### 8.4 Tasks and schedule
 
@@ -629,7 +644,7 @@ the entity `&#160;` in a date.
   small hand-made fact lists (so each rule can be read next to its input), the derivation table, the non-additive rule, unit
   mismatch, `restated`, per-company override modes, the worked AAPL example with its real numbers.
 - Properties in plain tests, over the fixtures: derived quarters sum to the year; resolution is idempotent; a metric never has
-  two rows for one period. (Property-based tests would need `hypothesis`, which is not in `pyproject.toml`; question 11.)
+  two rows for one period. (Property-based tests would need `hypothesis`, which is not in `pyproject.toml`; decision 11).
 - Integration (real Postgres, like the W2 ones): migration up and down; the three CHECKs reject what they should; `store_facts` twice;
   `fill_fiscal_periods` from tags then from facts; `resolve` end to end on the JPMorgan fixture into `metrics_resolved`; the daily
   selection of companies with a recent filing; `job_runs` transitions including `skipped` and the `error`-only-when-failed CHECK.
@@ -645,9 +660,9 @@ quarter, listed in STATUS with the page of the filing; and the continuity listin
 ## 10. Out of scope
 
 8-K facts and press-release numbers; foreign private issuers and non-USD filers; dimensional (segment, class) facts, which
-`companyfacts` omits (the frames API and the filing's own XBRL would be needed); metrics beyond the 16 and derived ones
+`companyfacts` omits (the frames API and the filing's own XBRL would be needed); metrics beyond the 18 and derived ones
 (margins, growth, free cash flow: computed from resolved rows at read time in W7 and W8); formulas such as gross profit from revenue and
-cost (question 6); the `/v1/companies/{ticker}/financials` and `/v1/financials/compare` endpoints and the `get_financials` tool, which
+cost (decision 6); a parser for the cover-page share count (decision 5); the `/v1/companies/{ticker}/financials` and `/v1/financials/compare` endpoints and the `get_financials` tool, which
 read what this spec stores; discovering amendments; a `job_runs` sweeper; auth (W7c); the retry endpoint; Prometheus metrics for this
 task; the `reprocess` command (it can key on `resolver_version`, which is recorded).
 
@@ -674,36 +689,40 @@ Each step is one commit, ends with green `make test` and `make lint`, and update
 | S4 | `concept_map.yaml`, loader and validator; `scripts/facts_coverage.py`; the 50-company concept check and the map fixed from it |
 | S5 | Extra fixtures (9.2); `metrics.py`: calendars, shapes, dedupe, concept choice, derivation; tests |
 | S6 | `fill_fiscal_periods` (tags, then facts) and `ingest_company_facts` end to end |
-| S7 | `job_runs`, tasks, beat entry, `Settings.admin_token`, `require_admin`, the three endpoints, API tests |
-| S8 | Backfill of the 50 companies, coverage table, hand checks, STATUS |
+| S7 | `job_runs` recorder, the facts tasks, W2's four tasks wrapped, beat entries (daily and weekly) |
+| S8 | `Settings.admin_token`, `require_admin`, the three endpoints, API tests; `fiscalYearEnd` in the company sync |
+| S9 | Backfill of the 50 companies, coverage table per metric, hand checks, STATUS |
 
-## 13. What I am not sure about
+## 13. Decisions (Savya, 2026-10-08)
 
-1. **The TRD's fiscal-period rule is wrong for `companyfacts`** (3.7, item 1). I have not edited the TRD; say if you want the replacement text applied.
-2. **`metrics_resolved` as a table** follows your instruction; the TRD says view. A view would be cheaper to keep consistent, but cannot hold the derivations.
-3. **Derived quarters and the PRD acceptance.** "Every displayed value matches the XBRL fact exactly" cannot be true of `C4 - C3`. Either the PRD
-   says "reported or derived and labelled" or the API shows derived quarters apart. I recommend labelled.
-4. **Dividends.** Per share declared (my choice) or total cash paid, or both.
-5. **Shares outstanding** has no value for META and BRK-B in `companyfacts` (class-dimensioned cover counts are dropped). Accept the gap, or take
-   the figure from the cover page text (a parser for one number)? Also, the concept order mixes a period-end count (`us-gaap`) with a cover-date
-   count (`dei`) in one series for DE and NVDA; I put the period-end one first.
-6. **Gross profit** is a gap for 5 of 8 payloads (COST, DE, GOOGL, META, BRK-B report no gross-profit line). A formula
-   `revenue - cost of revenue` marked `derivation = formula` would close most; it needs a `cost_of_revenue` metric and a decision that
-   it is the same quantity (not for Costco's membership fees or a bank). I left it out of v1.
-7. **The 0.1% rounding tolerance and the 60% continuity threshold** are read off a sample (159 of 195 differences under 0.1%); they are parameters
-   in code, to be re-set in S5 against all 50.
-8. **No retry endpoint** in W3b (the TRD lists it); re-posting is equivalent while tasks are idempotent.
-9. **`job_runs` for W2's tasks.** Wrap `sync_company_master`, `discover_filings`, `download_filings` and `daily_filings` in W3b (about 20 lines)
-   or leave them as they are? The TRD says every task is recorded.
-10. **Weekly full refresh** (4.4) is my addition for amendments. Without it, a restatement in a 10-K/A is missed until the next 10-K or 10-Q of
-    that company triggers a refresh.
-11. **hypothesis** for property tests would be a new dependency; the plain tests of 9.4 do the work, so I propose none.
-12. **Two modules outside the TRD layout**: `ingestion/fiscal.py` and `ingestion/metrics.py` (and `scripts/facts_coverage.py`, `tests/fixtures/filings/expected_fiscal.yaml`).
-    I would rather have them than one 1,000-line `xbrl.py`; this is the "ask first" rule of CLAUDE.md.
-13. **`companies.fiscal_year_end`** is NULL for all 50. Filling it from the cover tag (7.5) is a small addition; the sync could read
-    `fiscalYearEnd` from `submissions` instead, which is authoritative. I would do the tag version here and leave a note.
-14. **Calendar from `filings`.** The first fiscal year of discovery has 10-Ks without their three 10-Qs (filed before 2019), so for the
-    calendar-year companies fiscal 2018 resolves its `FY` row and no quarters, and the September, June, and January companies' fiscal 2018
-    not at all. PRD says fiscal 2020 onward, so this costs nothing, but the 10-Ks of 2019 are in the table.
-15. **The 4 MB read** found every tag that exists, and reading more would only slow the 21 MB documents; if a future filing puts its cover
-    tags later, it would be classed as untagged and filled from facts, which is the safe direction.
+The open questions of the first draft, with the answers. Each is "Decided, Savya 2026-10-08", and the body above and the TRD and PRD
+were changed to match.
+
+1. **TRD fiscal-period rule.** Decided, Savya 2026-10-08: replace it with the text of 3.7 item 1. Applied to TRD section 3 ("Rules that matter").
+2. **`metrics_resolved` is a table.** Decided, Savya 2026-10-08. The TRD said view; section 3 and the TRD table now say table.
+3. **Derived values are labelled.** Decided, Savya 2026-10-08: a `derivation` column in the table (`reported`, `ytd_difference`,
+   `fy_minus_9m`) and the same field in the API. PRD F4 acceptance is now "matches the reported XBRL value, or is derived by the
+   documented rule and labelled as derived".
+4. **Dividends are two metrics.** Decided, Savya 2026-10-08: `dividends_per_share` (declared) and `dividends_paid` (total, cash flow).
+5. **Shares outstanding.** Decided, Savya 2026-10-08: the META and BRK-B gap is accepted (no row, reason `no_series`, no cover-text
+   parser). A series never mixes concepts: the period-end `us-gaap` count, and the `dei` cover count only for a company with no
+   `us-gaap` series at all, then for its whole series (`choice: company`, 6.6).
+6. **Gross profit.** Decided, Savya 2026-10-08: reported only in v1, gaps accepted. `cost_of_revenue` is its own reported metric.
+   No formula derivation in v1.
+7. **Tolerance and threshold stay parameters.** Decided, Savya 2026-10-08: the 0.1% rounding tolerance (6.5), the 60% continuity
+   threshold (5.3) and the 0-day start tolerance (6.2) are named constants in code, re-set against all 50 in the coverage run if the data asks.
+8. **No retry endpoint.** Decided, Savya 2026-10-08. Removed from the TRD; re-posting the ingest retries.
+9. **W2's four tasks are wrapped in `job_runs`.** Decided, Savya 2026-10-08 (8.3).
+10. **Weekly full refresh: yes.** Decided, Savya 2026-10-08 (4.4; in the TRD schedule).
+11. **No `hypothesis` dependency now.** Decided, Savya 2026-10-08.
+12. **Approved.** Decided, Savya 2026-10-08: `ingestion/fiscal.py`, `ingestion/metrics.py`, `scripts/facts_coverage.py`,
+    `tests/fixtures/filings/expected_fiscal.yaml`. The TRD layout lists them.
+13. **`companies.fiscal_year_end`.** Decided, Savya 2026-10-08: from the `fiscalYearEnd` of the submissions file, written by the
+    company sync; the cover tag is a cross-check and a mismatch is logged (7.5).
+14. **The calendar comes from `filings`.** As proposed, Savya 2026-10-08. The first year of discovery (filings from 2019-01-01) has
+    10-Ks without their three 10-Qs, so for a calendar-year company fiscal 2018 resolves its `FY` row and no quarters, and for a
+    September, June or January company fiscal 2018 does not resolve at all, because its 10-K was filed before 2019. The PRD starts at fiscal 2020, so nothing in scope is lost.
+15. **The 4 MB read of the cover tags.** As proposed, Savya 2026-10-08. It found every tag that exists in 1,541 documents; a future
+    filing that puts them later is classed as untagged and filled from the facts, which is the safe direction.
+16. **Admin protection.** Decided, Savya 2026-10-08: option C of 8.2, a static admin token from Settings that fails closed, and no
+    public Caddy route for `/v1/admin/*`.
