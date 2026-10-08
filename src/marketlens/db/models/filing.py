@@ -37,6 +37,21 @@ class Filing(Base):
             "(fiscal_year is null) = (fiscal_period is null)",
             name="fiscal_year_and_period_together",
         ),
+        # The values the cover tags take (356 Q1, 392 Q2, 354 Q3, 351 FY in 1,453 documents; no Q4),
+        # and which form can have which (spec xbrl-facts.md 3.4).
+        CheckConstraint(
+            "fiscal_period is null or fiscal_period in ('Q1', 'Q2', 'Q3', 'FY')",
+            name="fiscal_period_known",
+        ),
+        CheckConstraint(
+            "fiscal_period is null or (form_type in ('10-K', '10-Q')"
+            " and (form_type = '10-K') = (fiscal_period = 'FY'))",
+            name="fiscal_period_matches_form",
+        ),
+        CheckConstraint(
+            "fiscal_year is null or fiscal_year between 2000 and 2100",
+            name="fiscal_year_plausible",
+        ),
         # A step that moves a failed row on must clear the message.
         CheckConstraint("error is null or status = 'failed'", name="error_only_when_failed"),
         Index(
