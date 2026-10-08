@@ -376,3 +376,8 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 
 - Decided (Savya): the Item parser is frozen. DE FY2022-FY2025 Item 7 stay known misses, and no rule reads prose from Item 1.
 - Read (`scratch/intc_checks.py`): INTC 10-Q I.2 ends. 2019-04-26, 2019-07-26 and 2019-10-25 end exactly at the `OTHER KEY INFORMATION` heading (14 pt, bold, capitals; Intel's 2019 contents lists the market-risk section under the MD&A, so it is inside): right. 2023-10-27 ends at the `Quantitative and Qualitative Disclosures About Market Risk` heading, 224 characters after the 18-point `Other Key Information` heading and its `Form 8-K Disclosable Events` paragraph: wrong, 224 too long (known miss). The four ending at a Non-GAAP table header are short of `Other Key Information` by 6,012 (2021-04-23), 5,979 (2021-07-23), 5,978 (2021-10-22) and 6,613 (2023-04-28) characters. Known misses, no rule change.
+
+## Week 4, part 2: W3b build (2026-10-08)
+
+- S2: `fiscal_label` takes the year and period (not a `CoverTags`) and returns `(label, reason)`, so the same function validates the tags and the facts' labels and the job can count rejections by reason. A 10-K accepts `FY` and `Q4` only (Q4 mapped to FY); the spec first said "any other value is mapped to FY", which would have hidden a mis-tag (spec 7.3 corrected).
+- S2: `parse_year_end` takes one numeric pattern for `--12-31`, `12/31`, `8/31` and `12-27`; a month abbreviation ("Sept.") is not a month name and gives None (none of the 1,453 tags uses one).

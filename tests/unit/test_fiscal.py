@@ -1,0 +1,233 @@
+"""Fiscal year and period of a filing (spec xbrl-facts.md 7): tags, validation, fallback."""
+
+from datetime import date
+
+import pytest
+import yaml
+
+from marketlens.ingestion.fiscal import (
+    CoverTags,
+    FiscalLabel,
+    fiscal_label,
+    label_from_facts,
+    nominal_year_end,
+    parse_year_end,
+    read_cover_tags,
+)
+from tests.helpers import FILINGS_FIXTURES, FilingDocuments
+
+EXPECTED = yaml.safe_load((FILINGS_FIXTURES / "expected_fiscal.yaml").read_text())["documents"]
+
+
+def tag(name: str, content: str, extra: str = "") -> bytes:
+    attributes = f'name="dei:{name}" contextRef="c1"{extra}'
+    return f"<ix:nonNumeric {attributes}>{content}</ix:nonNumeric>".encode()
+
+
+# --------------------------------------------------------------------------------------
+# The 33 real documents
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("doc_id", sorted(EXPECTED))
+def test_each_fixture_gives_the_tags_that_were_read_by_eye(
+    filing_documents: FilingDocuments, doc_id: str
+) -> None:
+    tags = read_cover_tags(filing_documents.read(doc_id))
+    want = EXPECTED[doc_id]
+
+    assert (tags.fiscal_year, tags.fiscal_period) == (want["fiscal_year"], want["fiscal_period"])
+    assert tags.year_end == (tuple(want["year_end"]) if want["year_end"] else None)
+    assert (nominal_year_end(tags.year_end) if tags.year_end else None) == want["nominal"]
+
+
+def test_the_fixtures_cover_every_period_and_both_forms_and_the_untagged_cases() -> None:
+    periods = {v["fiscal_period"] for v in EXPECTED.values()}
+
+    assert periods == {"FY", "Q1", "Q2", "Q3", None}
+    assert sum(v["fiscal_year"] is None for v in EXPECTED.values()) == 11
+    assert len(EXPECTED) == 33
+
+
+def test_a_document_with_a_type_but_no_fiscal_tags_is_untagged(
+    filing_documents: FilingDocuments,
+) -> None:
+    # rtx-10k-2020-02-06: the cover has a document type and a period end, no fiscal focus.
+    tags = read_cover_tags(filing_documents.read("rtx-10k-2020-02-06"))
+
+    assert tags.document_type == "10-K"
+    assert (tags.fiscal_year, tags.fiscal_period, tags.year_end) == (None, None, None)
+
+
+# --------------------------------------------------------------------------------------
+# read_cover_tags on small documents
+# --------------------------------------------------------------------------------------
+
+
+def test_the_tags_are_read_whatever_their_attribute_order_or_case() -> None:
+    document = (
+        b'<ix:nonnumeric id="x" name="dei:DocumentType" format="x">10-K</ix:nonnumeric>'
+        + b"<IX:NONNUMERIC contextRef='c' name='dei:DocumentFiscalYearFocus'>2024</IX:NONNUMERIC>"
+        + tag("DocumentFiscalPeriodFocus", "fy")
+    )
+
+    assert read_cover_tags(document) == CoverTags("10-K", 2024, "FY", None)
+
+
+def test_markup_inside_a_tag_is_removed_and_entities_decoded() -> None:
+    document = tag("CurrentFiscalYearEndDate", "<span>December&#160;31</span>") + tag(
+        "DocumentFiscalYearFocus", "<span>20</span><span>24</span>"
+    )
+
+    tags = read_cover_tags(document)
+
+    assert (tags.fiscal_year, tags.year_end) == (2024, (12, 31))
+
+
+@pytest.mark.parametrize("content", ["FY2024", "24", "20244", "", "twenty"])
+def test_a_fiscal_year_is_exactly_four_digits(content: str) -> None:
+    assert read_cover_tags(tag("DocumentFiscalYearFocus", content)).fiscal_year is None
+
+
+def test_a_document_without_tags_gives_none_everywhere() -> None:
+    assert read_cover_tags(b"<html><body>Nothing</body></html>") == CoverTags(
+        None, None, None, None
+    )
+
+
+def test_only_the_first_four_megabytes_are_read() -> None:
+    document = b" " * 4_000_000 + tag("DocumentFiscalYearFocus", "2024")
+
+    assert read_cover_tags(document).fiscal_year is None
+
+
+# --------------------------------------------------------------------------------------
+# The year end
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("--12-31", (12, 31)),
+        ("--11-02", (11, 2)),
+        ("12/31", (12, 31)),
+        ("8/31", (8, 31)),
+        ("1/3", (1, 3)),
+        ("12-27", (12, 27)),
+        ("December 31", (12, 31)),
+        ("january 26", (1, 26)),
+        ("Sept. 28", None),  # an abbreviation is not a month name here
+        ("September 28", (9, 28)),
+        ("13/01", None),
+        ("2/30", None),
+        ("--02-29", (2, 29)),
+        ("soon", None),
+        ("", None),
+    ],
+)
+def test_the_year_end_in_each_form_filers_print(text: str, want: tuple[int, int] | None) -> None:
+    assert parse_year_end(text) == want
+
+
+@pytest.mark.parametrize(
+    ("year_end", "want"),
+    [
+        ((9, 3), "0831"),  # Costco: the Sunday after the month end
+        ((8, 28), "0831"),
+        ((1, 3), "1231"),  # Johnson & Johnson
+        ((12, 28), "1231"),
+        ((9, 24), "0930"),  # Apple: six days before is still September's end
+        ((9, 23), "0923"),  # seven days before is not
+        ((9, 4), "0831"),
+        ((9, 5), "0905"),  # five days after is not
+        ((2, 25), "0228"),
+        ((12, 31), "1231"),
+        ((6, 15), "0615"),
+    ],
+)
+def test_a_52_53_week_year_end_is_its_nominal_month_end(
+    year_end: tuple[int, int], want: str
+) -> None:
+    assert nominal_year_end(year_end) == want
+
+
+# --------------------------------------------------------------------------------------
+# Validation
+# --------------------------------------------------------------------------------------
+
+END = date(2024, 9, 28)
+
+
+@pytest.mark.parametrize(
+    ("form", "year", "period", "want"),
+    [
+        ("10-K", 2024, "FY", FiscalLabel(2024, "FY")),
+        ("10-K", 2024, "Q4", FiscalLabel(2024, "FY")),  # Costco's 2019 10-K, in companyfacts
+        ("10-Q", 2025, "Q1", FiscalLabel(2025, "Q1")),  # fiscal 2025 begins before 2025 ends
+        ("10-Q", 2024, "Q3", FiscalLabel(2024, "Q3")),
+    ],
+)
+def test_a_label_the_form_allows_is_accepted(
+    form: str, year: int, period: str, want: FiscalLabel
+) -> None:
+    assert fiscal_label(form, END, year, period) == (want, None)
+
+
+@pytest.mark.parametrize(
+    ("form", "year", "period", "reason"),
+    [
+        ("10-K", None, None, "no_label"),
+        ("10-K", 2024, None, "half_label"),
+        ("10-K", None, "FY", "half_label"),
+        ("10-K", 2024, "Q1", "fiscal_tag_mismatch"),
+        ("10-Q", 2024, "FY", "fiscal_tag_mismatch"),
+        ("10-Q", 2024, "Q4", "fiscal_tag_mismatch"),
+        ("10-Q", 2024, "H1", "fiscal_tag_mismatch"),
+        ("8-K", 2024, "Q1", "form_has_no_label"),
+        ("10-K", 1999, "FY", "fiscal_year_implausible"),
+        ("10-K", 2101, "FY", "fiscal_year_implausible"),
+        ("10-K", 2027, "FY", "fiscal_year_far_from_period"),
+    ],
+)
+def test_a_label_the_form_cannot_have_is_rejected_with_a_reason(
+    form: str, year: int | None, period: str | None, reason: str
+) -> None:
+    assert fiscal_label(form, END, year, period) == (None, reason)
+
+
+def test_without_a_period_end_the_distance_check_is_skipped() -> None:
+    assert fiscal_label("10-K", None, 2027, "FY").label == FiscalLabel(2027, "FY")
+
+
+# --------------------------------------------------------------------------------------
+# The fallback
+# --------------------------------------------------------------------------------------
+
+
+def test_the_most_common_pair_of_the_filings_facts_is_its_label() -> None:
+    rows = [(2024, "FY")] * 5 + [(2023, "FY")] * 2 + [(None, None)] * 9
+
+    assert label_from_facts("10-K", END, rows) == (FiscalLabel(2024, "FY"), None)
+
+
+def test_a_q4_in_the_facts_of_a_10k_is_a_fy() -> None:
+    assert label_from_facts("10-K", END, [(2024, "Q4")]).label == FiscalLabel(2024, "FY")
+
+
+def test_a_tie_goes_to_the_later_year() -> None:
+    assert label_from_facts("10-K", END, [(2023, "FY"), (2024, "FY")]).label == FiscalLabel(
+        2024, "FY"
+    )
+
+
+def test_rows_with_half_a_label_do_not_vote() -> None:
+    assert label_from_facts("10-K", END, [(2024, None), (None, "FY")]) == (None, "no_facts")
+
+
+def test_no_rows_is_no_facts() -> None:
+    assert label_from_facts("10-Q", END, []) == (None, "no_facts")
+
+
+def test_the_facts_label_is_validated_like_a_tag() -> None:
+    assert label_from_facts("10-Q", END, [(2024, "FY")]) == (None, "fiscal_tag_mismatch")

@@ -1,0 +1,41 @@
+# What the cover-page tags of each filing fixture say (docs/specs/xbrl-facts.md 7 and 9.3): the fiscal year and period
+# focus as the filing prints them, the fiscal year end as (month, day), and its nominal "MMDD" (7.5). null = the document
+# has no such tag. Read from the 33 documents on 2026-10-08 with a regular expression written apart from the module under
+# test (scratch/gen_expected_fiscal.py), then checked by eye against the cover pages.
+#
+# The ten documents with no tags at all are the ones filed before inline XBRL (brk-b 2019, ge 2019, hd 2019, ms, msft 2019,
+# pltr 2021, pm 2019, rtx 2019, vz 2019). rtx-10k-2020-02-06 has a document type and a period end but no fiscal tags.
+documents:
+  bac-10k-2021-02-24: {fiscal_year: 2020, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  brk-b-10k-2019-02-25: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  brk-b-10k-2024-02-26: {fiscal_year: 2023, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  cop-10k-2021-02-16: {fiscal_year: 2020, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  cost-10q-2024-12-19: {fiscal_year: 2025, fiscal_period: Q1, year_end: [8, 31], nominal: "0831"}
+  cvx-10k-2026-02-24: {fiscal_year: 2025, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  de-10k-2025-12-18: {fiscal_year: 2025, fiscal_period: FY, year_end: [11, 2], nominal: "1031"}
+  etn-10k-2026-02-26: {fiscal_year: 2025, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  ge-10k-2019-02-26: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  ge-10k-2023-02-10: {fiscal_year: 2022, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  ge-10k-2025-02-03: {fiscal_year: 2024, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  ge-10q-2024-04-23: {fiscal_year: 2024, fiscal_period: Q1, year_end: [12, 31], nominal: "1231"}
+  hd-10q-2019-05-29: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  intc-10k-2026-01-23: {fiscal_year: 2025, fiscal_period: FY, year_end: [12, 27], nominal: "1231"}
+  jpm-10k-2020-02-25: {fiscal_year: 2019, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  jpm-10q-2019-11-04: {fiscal_year: 2019, fiscal_period: Q3, year_end: [12, 31], nominal: "1231"}
+  lin-10k-2020-03-02: {fiscal_year: 2019, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  lly-10k-2022-02-23: {fiscal_year: 2021, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  ma-10k-2024-02-13: {fiscal_year: 2023, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  mcd-10k-2020-02-26: {fiscal_year: 2019, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  ms-10k-2019-02-26: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  ms-10q-2019-05-03: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  msft-10k-2019-08-01: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  nvda-10k-2025-02-26: {fiscal_year: 2025, fiscal_period: FY, year_end: [1, 26], nominal: "0131"}
+  pltr-10k-2021-02-26: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  pm-10k-2019-02-07: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  rtx-10k-2019-02-07: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  rtx-10k-2020-02-06: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  so-10k-2023-02-16: {fiscal_year: 2022, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  so-10q-2026-07-30: {fiscal_year: 2026, fiscal_period: Q2, year_end: [12, 31], nominal: "1231"}
+  tsla-10k-2024-01-29: {fiscal_year: 2023, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}
+  vz-10k-2019-02-15: {fiscal_year: null, fiscal_period: null, year_end: null, nominal: null}
+  well-10k-2022-02-16: {fiscal_year: 2021, fiscal_period: FY, year_end: [12, 31], nominal: "1231"}

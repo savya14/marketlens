@@ -475,8 +475,8 @@ failure gives None, never an exception (1,453 of 1,453 parse). Pure: bytes in, t
 A label is accepted only if all of these hold, else the tags are ignored for that filing (and the fallback of 7.4 runs):
 
 1. both fiscal tags are present, or neither (the existing both-or-neither CHECK);
-2. a 10-K gets `FY`; a `Q4` or any other value on a 10-K is mapped to `FY` (COST's 10-K of 2019 is `Q4` in `companyfacts`; the 10-K tags
-   never say it); a 10-Q must be `Q1`, `Q2` or `Q3`; anything else is rejected and counted `fiscal_tag_mismatch`;
+2. a 10-K gets `FY`, and a `Q4` on a 10-K is mapped to `FY` (COST's 10-K of 2019 is `Q4` in `companyfacts`; the 10-K tags
+   never say it); a 10-Q must be `Q1`, `Q2` or `Q3`; anything else, including any other value on a 10-K, is rejected and counted `fiscal_tag_mismatch`;
 3. `|fiscal_year - year(period_of_report)| <= 1`.
 
 ### 7.4 Fallback: the facts' own labels
