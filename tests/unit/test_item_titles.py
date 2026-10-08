@@ -616,6 +616,20 @@ def test_part_and_page_cells_after_the_header_are_not_subsections() -> None:
     assert listed_under(layout, 0, layout.text.index(" I ") + 1) == ["introduction"]
 
 
+def test_a_row_may_have_more_than_one_cell_after_its_title() -> None:
+    layout = layout_of(
+        "<p><b>Management’s Discussion and Analysis</b></p>",
+        row("Introduction", "1") + "<p>I</p><p>2</p>",
+        row("Executive Summary", "2"),
+        "<p><b>Risk Factors</b></p>",
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" Introduction") + 1) == [
+        "introduction",
+        "executivesummary",
+    ]
+
+
 def test_rows_printed_like_the_header_are_a_flat_list_and_list_nothing() -> None:
     layout = layout_of(
         "<p>Management’s Discussion and Analysis</p>",
