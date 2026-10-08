@@ -597,10 +597,86 @@
     "inline_xbrl": true,
     "tags": [
       "cross-reference-layout",
+      "inline-xbrl"
+    ],
+    "why": "Item 1A is named 1 time in 23 Item mentions: the cross-reference style Intel used in all 8 years. A 52/53-week year (period 2025-12-27)."
+  },
+  {
+    "id": "de-10k-2025-12-18",
+    "accession_no": "0001104659-25-122321",
+    "ticker": "DE",
+    "cik": "0000315189",
+    "sector": "Industrials",
+    "form": "10-K",
+    "filed": "2025-12-18",
+    "period": "2025-11-02",
+    "original_name": "de-20251102x10k.htm",
+    "source_url": "https://www.sec.gov/Archives/edgar/data/315189/000110465925122321/de-20251102x10k.htm",
+    "raw_size": 10743927,
+    "sha256": "cfa10e39f0f60a783facf78078b257a6806dfbc1eba0db76f6d899d9359dfff8",
+    "file": "de-10k-2025-12-18.htm.xz",
+    "xz_size": 351132,
+    "filer_prefix": "0001104659",
+    "self_filed": false,
+    "inline_xbrl": true,
+    "tags": [
+      "pointer-item-7",
+      "november-fiscal-year-end",
+      "agent-filed",
+      "inline-xbrl"
+    ],
+    "why": "Item 7 is a pointer (\"See the information under the caption Management's Discussion and Analysis\"): the heading scan finds Item 1A (60,489 characters) and an Item 7 of 170, as in all 7 of Deere's 10-Ks. The MD&A follows Item 16 under its own heading. 10.7 MB, 405 KB of text, 416 tables; fiscal year ends in November (2025-11-02); filed by an agent."
+  },
+  {
+    "id": "cvx-10k-2026-02-24",
+    "accession_no": "0000093410-26-000078",
+    "ticker": "CVX",
+    "cik": "0000093410",
+    "sector": "Energy",
+    "form": "10-K",
+    "filed": "2026-02-24",
+    "period": "2025-12-31",
+    "original_name": "cvx-20251231.htm",
+    "source_url": "https://www.sec.gov/Archives/edgar/data/93410/000009341026000078/cvx-20251231.htm",
+    "raw_size": 6061439,
+    "sha256": "6667e23865377a3fd3a6f1e39fd1f68567b9767296ac021ea4ec8c600ba095ae",
+    "file": "cvx-10k-2026-02-24.htm.xz",
+    "xz_size": 195544,
+    "filer_prefix": "0000093410",
+    "self_filed": true,
+    "inline_xbrl": true,
+    "tags": [
+      "pointer-item-7",
+      "self-filed",
+      "inline-xbrl"
+    ],
+    "why": "Item 7 is a pointer to a Financial Table of Contents, and every MD&A page repeats the MD&A title as its header: the heading scan finds Item 1A (34,688 characters) and an Item 7 of 240, as in all 8 of Chevron's 10-Ks. 6.1 MB, 483 KB of text, 293 tables."
+  },
+  {
+    "id": "etn-10k-2026-02-26",
+    "accession_no": "0001551182-26-000007",
+    "ticker": "ETN",
+    "cik": "0001551182",
+    "sector": "Industrials",
+    "form": "10-K",
+    "filed": "2026-02-26",
+    "period": "2025-12-31",
+    "original_name": "etn-20251231.htm",
+    "source_url": "https://www.sec.gov/Archives/edgar/data/1551182/000155118226000007/etn-20251231.htm",
+    "raw_size": 3119313,
+    "sha256": "8c5f330e4a6f9d8e014bf9e780d32c2efd95b786aa643433ff9a96a2ccf80290",
+    "file": "etn-10k-2026-02-26.htm.xz",
+    "xz_size": 119644,
+    "filer_prefix": "0001551182",
+    "self_filed": true,
+    "inline_xbrl": true,
+    "tags": [
+      "pointer-item-7",
+      "self-filed",
       "inline-xbrl",
       "latest"
     ],
-    "why": "Item 1A is named 1 time in 23 Item mentions: the cross-reference style Intel used in all 8 years. A 52/53-week year (period 2025-12-27); the latest 10-K in the set."
+    "why": "Item 7 is a pointer to an MD&A placed after the financial statements, near the end of the document: the heading scan finds Item 1A (26,930 characters) and an Item 7 of 250, as in all 8 of Eaton's 10-Ks. 3.1 MB, 318 KB of text, 111 tables; the latest 10-K in the set."
   },
   {
     "id": "ms-10q-2019-05-03",

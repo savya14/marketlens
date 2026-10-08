@@ -1,0 +1,118 @@
+# Held-out labels for the section-title fallback (docs/specs/item-parser.md 4.6): required Items that
+# only a title can find, from other years and quarters of the filers whose fixtures shaped the end rules.
+# Written by reading each filing's text before any rule was run on it (2026-10-07), and committed before
+# scoring, so a rule tuned on the fixtures can be checked on documents it has not seen.
+#
+# The documents are not fixtures: each is the downloaded primary document in data/raw, found by its
+# accession number. Offsets, anchors and `chars` follow the heading convention of expected_items.yaml
+# (start: the title heading; end: the heading that ends the section; boundary = start of each anchor),
+# in the `visible_text` space. `evidence` names what fixed the end: the filer's own pages where it gives
+# them (index_pages, as printed), otherwise the reading and the rule in the note.
+sections:
+  - accession: 0000093410-22-000019
+    ticker: CVX
+    form: 10-K
+    filed: '2022-02-24'
+    code: '7'
+    title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+    start: Management's Discussion and Analysis of Financial Condition and Results of Operations
+    end: Management’s Responsibility for Financial Statements
+    chars: 87991
+    index_pages: '32-54'
+    note: 'FY2021. The Financial Table of Contents lists the MD&A from page 32 to Quarterly Results on page 54, then Reports of Management on page 55, whose heading is Management''s Responsibility for Financial Statements. The MD&A title repeats as a page header; the section starts at the first (page 32).'
+  - accession: 0001558370-21-016864
+    ticker: DE
+    form: 10-K
+    filed: '2021-12-16'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS
+    end: DEERE & COMPANY STATEMENT OF CONSOLIDATED INCOME
+    chars: 98457
+    index_pages: '27-43'
+    note: 'FY2021. The Item 7 pointer gives the MD&A pages ("on pages 27 - 43"); page 27 opens with the MD&A heading after Item 16, page 44 with the statement of consolidated income. SUPPLEMENTAL CONSOLIDATING DATA (pages 40-42) is inside Deere''s range.'
+  - accession: 0000019617-23-000231
+    ticker: JPM
+    form: 10-K
+    filed: '2023-02-21'
+    code: '7'
+    title: Management’s discussion and analysis
+    start: Management’s discussion and analysis
+    end: Management’s report on internal control over financial reporting
+    chars: 391358
+    index_pages: '46-154'
+    note: 'FY2022. The Item 7 pointer says the MD&A "appears on pages 46-154"; page 46 opens with the MD&A heading, page 155 with management''s report on internal control. Page 154, the forward-looking statements, is inside JPMorgan''s range.'
+  - accession: 0000092122-21-000006
+    ticker: SO
+    form: 10-K
+    filed: '2021-02-18'
+    code: '7'
+    title: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+    start: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+    end: Item 8.FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+    chars: 302351
+    note: 'FY2020. As in the FY2022 fixture: the Item 7 heading, then the Item 7A heading, then the combined MD&A (page II-3) up to the Item 8 heading.'
+  - accession: 0001551182-22-000004
+    ticker: ETN
+    form: 10-K
+    filed: '2022-02-23'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS.
+    end: FORWARD-LOOKING STATEMENTS
+    chars: 72609
+    note: 'FY2021. Eaton gives no MD&A pages. The MD&A follows the financial statements, and the section ends before FORWARD-LOOKING STATEMENTS, whose first sentence ("This Annual Report to Shareholders contains forward-looking statements") makes it a disclaimer for the whole report (the rule decided for the FY2025 fixture).'
+  - accession: 0000040545-21-000011
+    ticker: GE
+    form: 10-K
+    filed: '2021-02-12'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+    end: OTHER FINANCIAL DATA
+    chars: 205435
+    index_pages: '5-43'
+    note: 'FY2020. Ends at OTHER FINANCIAL DATA (the five-year performance graph, Item 5 material), as in the other GE years. Here the index gives Item 7 pages 5-43 and OTHER FINANCIAL DATA starts on page 43, so the index alone does not separate the two; the reading does.'
+  - accession: 0000050863-22-000007
+    ticker: INTC
+    form: 10-K
+    filed: '2022-01-27'
+    code: 1A
+    title: Risk Factors
+    start: Risk Factors
+    end: Properties
+    chars: 90984
+    index_pages: '50-63'
+    note: 'FY2021. The risk factors are a part of Other Key Information; the index gives Item 1A pages 50-63 and Item 2 (Properties) page 64, where the Properties heading opens the page.'
+  - accession: 0000895421-23-000284
+    ticker: MS
+    form: 10-K
+    filed: '2023-02-24'
+    code: '7'
+    title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+    start: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+    end: Quantitative and Qualitative Disclosures about Risk
+    chars: 146576
+    note: 'FY2022. The contents page puts the MD&A on page 21 and Quantitative and Qualitative Disclosures about Risk (Item 7A) on page 53; both are titled headings at the top of their pages. No Item 6 block in this year.'
+  - accession: 0000063908-23-000012
+    ticker: MCD
+    form: 10-K
+    filed: '2023-02-24'
+    code: 1A
+    title: RISK FACTORS
+    start: RISK FACTORS
+    end: LEGAL PROCEEDINGS
+    chars: 41424
+    index_pages: '27-32'
+    note: 'FY2022. The index gives Item 1A pages 27-32 and Item 3 (Legal Proceedings) page 33, where LEGAL PROCEEDINGS opens the page.'
+  - accession: 0000040545-22-000050
+    ticker: GE
+    form: 10-Q
+    filed: '2022-07-26'
+    code: I.2
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+    end: CONTROLS AND PROCEDURES.
+    chars: 82109
+    index_pages: '4-22'
+    note: 'Q2 2022. The index gives Item 2 pages 4-22 and Item 4 (Controls and Procedures) page 22: the end is mid-page, at the CONTROLS AND PROCEDURES heading.'

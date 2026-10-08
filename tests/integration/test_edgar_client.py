@@ -29,7 +29,7 @@ from marketlens.ingestion.edgar_client import (
     EdgarNotFound,
     EdgarUnavailable,
 )
-from tests.conftest import SecFixtures
+from tests.helpers import SecFixtures
 
 UA = "MarketLens tests@marketlens.test"
 ACCESSION = "0000320193-24-000123"

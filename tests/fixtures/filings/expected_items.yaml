@@ -1,0 +1,1063 @@
+# Expected Items for the fixture filings: what the Item parser
+# (src/marketlens/ingestion/parsers/items.py) must return. The rules are in docs/specs/item-parser.md;
+# this file is the data.
+#
+# One entry per document id from manifest.json, one label per Item the parser extracts.
+# Item codes: 10-K: 1, 1A, 7, 7A, 8.  10-Q: I.2 (Part I, MD&A) and II.1A (Part II, Risk Factors).
+#
+# The label rule: `status` records the truth about the document; `required` records what the parser
+# must find. Where the two differ (an Item whose body exists but that no heading leads to), the label
+# says what is there and `required: false` says the parser is not tested on it.
+#
+# status   present        The Item has a body in this document, under its own Item heading or not. The parser
+#                         must return it as found unless `required: false`.
+#          pointer        The Item heading is there but its text only points elsewhere in the same document,
+#                         and the content sits inside another Item's body (a 7A that points into Item 7).
+#                         A pointer whose content is its own block elsewhere is `present`, `required: false`.
+#          by_reference   Same, but the content is in Exhibit 13 or the annual report, not in this document.
+#          combined       The Item shares a heading with a lower Item ("Items 7 and 7A"). It has no section of
+#                         its own; `combined_into` names the Item that got the body. Not in coverage.
+#                         (No fixture has one; the small-page tests cover it.)
+#          not_labelled   Not labelled. This is a scoping choice, not a claim about the document: the Item may
+#                         well exist (GE's financial statements do). Never asserted, and it has no anchors.
+#          For pointer and by_reference the parser must give exactly that status and no section.
+# via      heading        found by its 'Item N' heading.
+#          section_title  no usable Item heading (10-K Items 1A and 7, 10-Q Item I.2): found by its own title,
+#                         such as 'Risk Factors' or 'Management's Discussion and Analysis'. Needed to reach 95%.
+#                         On a `required: false` label it only says how the body could be found.
+# required false: the label is data only. The tests do not assert it, and the fixture coverage figures count
+#          it as a miss. Default true. Every such label has a note saying why. (JPM 10-Q I.2: no title heading
+#          anywhere. JPM and NVDA 10-K Item 8: the statements are there, no Item heading leads to them.)
+# title    the heading text as printed, without 'Item N.'. Compared ignoring case and punctuation.
+# start, end, chars (headings, spec 4.3 and 4.6): `start` is this section's heading text and `end`
+#          is the next section's heading text, as printed in the visible text: Item headings for `via: heading`,
+#          the title heading and the heading the spec table names for `via: section_title`. Each boundary is the start of its
+#          anchor, so the section runs from this heading to the next heading, page furniture included.
+#          `chars` is the distance between the two boundaries, and with the anchors it picks the one place in the
+#          document the label means (the contents page has the same headings). The parser's char_start and char_end
+#          must equal the boundaries, ignoring whitespace at the edges. A title-less running header in front of a
+#          heading ("Item 1A ITEM 1A. RISK FACTORS") is furniture of the section before: the anchor starts at the titled
+#          heading (spec 4.2). A heading anchor always has a title. (The older body convention, with the first and
+#          last words of a body for anchors, is gone: LIN Item 8, the last, was rewritten on 2026-10-05.)
+# start_delta, end_delta: optional signed integers, default 0, for an anchor that cannot sit exactly on its boundary:
+#          boundary = anchor position + delta. For exceptions
+#          only: none are written today. A delta that skips more than 200 characters, or text that is not page
+#          furniture, is held for review and not written. Morgan Stanley's Q1 2019 I.2 end, which first looked like
+#          +466, is the start of the next heading, so it needs none (spec 6).
+# held     true: Savya is checking the label. The label tests still check it; the parser tests do not assert it.
+#          Every such label has a note. Held: none today (MSFT Item 8, LIN Item 8 and ETN FY2025 Item 7 were
+#          checked and cleared on 2026-10-05).
+# index_pages  the pages the filer's own cross-reference index gives the Item, exactly as printed (topic order
+#          kept, the word "Pages" left out), for the filings that have an index instead of Item headings (GE, INTC,
+#          MCD). Every label the tests assert in such a filing has it. Data for checking the label by hand: a
+#          label whose pages differ from it has a note saying why. Not used by the parser or its tests.
+#          Elsewhere a label may have it alone, from another contents list the filer prints, with a note saying
+#          how it was read (CVX FY2025 Item 7: the first and last page of the MD&A entries in its Financial
+#          Table of Contents).
+#
+# Everything is in one text space: `visible_text` in src/marketlens/ingestion/parsers/text.py. Anchors are
+# compared after dropping everything except letters and digits and ignoring case (`squash` in the same
+# module), so quote style, dashes and spacing do not matter. (Heading anchors are copied from the visible text and
+# matched exactly when a label is located.)
+#
+# How these were made: I read each document's visible text, chose each heading and the heading that ends
+# the section by eye, and cut the anchors from the text with a script. They are my reading, not parser
+# output. test_item_labels.py checks that every anchor occurs in its document, in order. Worth a spot check
+# in a browser: ms-10k-2019-02-26, intc-10k-2026-01-23, so-10k-2023-02-16, vz-10k-2019-02-15, ma-10k-2024-02-13,
+# and the boundaries added later: ms-10q-2019-05-03, ge-10q-2024-04-23, jpm-10q-2019-11-04, cop-10k-2021-02-16,
+# jpm-10k-2020-02-25 (Item 8) and nvda-10k-2025-02-26 (Item 8).
+#
+# Section boundaries for via: section_title are judgement calls (for example, GE's MD&A ends before
+# 'OTHER FINANCIAL DATA'), written down in the spec 4.6 table; the tests are exact for them too.
+
+documents:
+  pm-10k-2019-02-07:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 18909
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 23936
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 153490
+        start: Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 7A. Quantitative and Qualitative Disclosures About Market Risk
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 176451
+        start: Item 8. Financial Statements and Supplementary Data
+        end: Item 9. Changes in and Disagreements with Accountants on Accounting and Financial Disclosure
+  rtx-10k-2019-02-07:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 41576
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 55023
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: by_reference
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+      7A:
+        status: by_reference
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: by_reference
+        title: Financial Statements and Supplementary Data
+  vz-10k-2019-02-15:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 77571
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 21411
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: by_reference
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+      7A:
+        status: by_reference
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: by_reference
+        title: Financial Statements and Supplementary Data
+  brk-b-10k-2019-02-25:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 115679
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 17647
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 131340
+        start: Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 7A. Quantitative and Qualitative Disclosures About Market Risk
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 153961
+        start: Item 8. Financial Statements and Supplementary Data
+        end: Item 9. Changes in and Disagreements with Accountants on Accounting and Financial Disclosure
+  ge-10k-2019-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: not_labelled
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 49106
+        start: RISK FACTORS
+        end: LEGAL PROCEEDINGS
+        index_pages: '79-86'
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 321371
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        end: OTHER FINANCIAL DATA
+        index_pages: '5-77'
+      7A:
+        status: not_labelled
+      '8':
+        status: not_labelled
+  ms-10k-2019-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: not_labelled
+      1A:
+        status: present
+        via: section_title
+        title: Risk Factors
+        chars: 67735
+        start: Risk Factors
+        end: Selected Financial Data
+        note: 'Ends at Selected Financial Data (Item 6), which comes right after the risk factors: no risk-factor text follows it, so it is adjacent and ends the section (spec 4.6, Savya 2026-10-07). It used to end at the MD&A title and take in the selected data.'
+      '7':
+        status: present
+        via: section_title
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 166380
+        start: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Quantitative and Qualitative Disclosures about Risk
+      7A:
+        status: not_labelled
+      '8':
+        status: not_labelled
+  msft-10k-2019-08-01:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 54207
+        start: ITEM 1. BUSINESS
+        end: ITEM 1A. RISK FACTORS
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 59529
+        start: ITEM 1A. RISK FACTORS
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 62380
+        start: ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 1920
+        start: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        end: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 115404
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+        note: 'Written under the running-header rule (spec 4.2): the start is the titled heading, not the title-less page header Item 8 in front of it, which stays with the section before. Checked by Savya on 2026-10-05.'
+  rtx-10k-2020-02-06:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 41885
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 58465
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: by_reference
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+      7A:
+        status: by_reference
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: by_reference
+        title: Financial Statements and Supplementary Data
+  jpm-10k-2020-02-25:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 31461
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 113305
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: section_title
+        title: Management’s discussion and analysis
+        chars: 358912
+        start: Management’s discussion and analysis
+        end: Management’s report on internal control over financial reporting
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: Financial Statements and Supplementary Data
+        chars: 521579
+        start: Report of Independent Registered Public Accounting Firm
+        end: Supplementary information
+        note: 'The Item 8 heading is a pointer (the statements appear on pages 143 to 286), but the statements are in the document as their own block, after Item 7 and Item 9A, from the auditor''s report to the end of the notes. No Item heading starts it. Not asserted.'
+  mcd-10k-2020-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: not_labelled
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 38467
+        start: RISK FACTORS
+        end: LEGAL PROCEEDINGS
+        index_pages: '3, 25-30'
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 71854
+        start: MANAGEMENT'S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: SELECTED FINANCIAL DATA
+        index_pages: '3-33'
+        note: 'McDonald''s index gives Item 7 pages 3-33, a span that also covers the cover page, Items 1, 1A, 2 and 3 and the executive officers, so it marks no boundary. The label is the MD&A block, pages 6-21: page 22 opens with SELECTED FINANCIAL DATA (Item 6, which the index puts on page 22), and pages 23-24 are the stock performance graph and MARKET FOR REGISTRANT''S COMMON EQUITY (Item 5). No MD&A text follows Item 6, so it is adjacent and ends the section (spec 4.6, Savya 2026-10-07); the "Other Key Information" banner before it stays in the MD&A, like a PART heading (4.3). It used to end at RISK FACTORS and take in pages 22-24.'
+      7A:
+        status: not_labelled
+      '8':
+        status: not_labelled
+  lin-10k-2020-03-02:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 23797
+        start: ITEM 1. BUSINESS
+        end: ITEM 1A. RISK FACTORS
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 29028
+        start: ITEM 1A. RISK FACTORS
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 129777
+        start: ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 4791
+        start: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        end: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 213604
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+        note: 'Checked by Savya on 2026-10-05. Rewritten to the heading convention: the section runs from the Item 8 heading to the Item 9 heading, each the only one in the document. Against the earlier body anchors it starts 52 characters sooner (the heading) and ends 1,394 later: the rest of the quarterly data, the (a) table of 2019 and 2018 charges, and the page footer 132 Table of Contents.'
+  cop-10k-2021-02-16:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS AND PROPERTIES
+        chars: 64590
+        start: Items 1 and 2. BUSINESS AND PROPERTIES
+        end: Item 1A. RISK FACTORS
+        note: The heading reads 'Items 1 and 2. BUSINESS AND PROPERTIES'. The body covers Item 2 as well; Item 2 is not one of the Items the parser keeps.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 44200
+        start: Item 1A. RISK FACTORS
+        end: Item 1B. UNRESOLVED STAFF COMMENTS
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 136909
+        start: Item 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: Item 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 6570
+        start: Item 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        end: Item 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 262020
+        start: Item 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: Item 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+  bac-10k-2021-02-24:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 36236
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 115352
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Bank of America Corporation and Subsidiaries Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 352845
+        start: Item 7. Bank of America Corporation and Subsidiaries Management's Discussion and Analysis of Financial Condition and Results of Operations
+        note: 'The title is the heading as printed, company name included (Savya, 2026-10-05): the heading block reads "Item 7. Bank of America Corporation and Subsidiaries" and the MD&A title is the next block. Consumers take the Item name from item_code, never from the title (spec 2).'
+        end: Item 7A. Quantitative and Qualitative Disclosures about Market Risk
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures about Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 391416
+        start: Item 8. Financial Statements and Supplementary Data
+        end: Item 9. Changes in and Disagreements with Accountants on Accounting and Financial Disclosure
+  pltr-10k-2021-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 52078
+        start: ITEM 1. BUSINESS
+        end: ITEM 1A. RISK FACTORS
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 271292
+        start: ITEM 1A. RISK FACTORS
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 78286
+        start: ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: ITEM 7A. QUALITATIVE AND QUANTITATIVE DISCLOSURES ABOUT MARKET RISK
+      7A:
+        status: present
+        via: heading
+        title: QUALITATIVE AND QUANTITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 2219
+        start: ITEM 7A. QUALITATIVE AND QUANTITATIVE DISCLOSURES ABOUT MARKET RISK
+        end: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 133670
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+  well-10k-2022-02-16:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 134946
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 96557
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 104374
+        start: Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 7A. Quantitative and Qualitative Disclosures About Market Risk
+      7A:
+        status: present
+        via: heading
+        title: Quantitative and Qualitative Disclosures About Market Risk
+        chars: 5577
+        start: Item 7A. Quantitative and Qualitative Disclosures About Market Risk
+        end: Item 8. Financial Statements and Supplementary Data
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 133292
+        start: Item 8. Financial Statements and Supplementary Data
+        end: Item 9. Changes in and Disagreements with Accountants on Accounting and Financial Disclosure
+  lly-10k-2022-02-23:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 81123
+        start: Item 1.Business
+        end: Item 1A.Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 40817
+        start: Item 1A.Risk Factors
+        end: Item 1B.Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Results of Operations and Financial Condition
+        chars: 69833
+        start: Item 7.Management's Discussion and Analysis of Results of Operations and Financial Condition
+        end: Item 7A.Quantitative and Qualitative Disclosures About Market Risk
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 192750
+        start: Item 8.Financial Statements and Supplementary Data
+        end: Item 9.Changes in and Disagreements with Accountants on Accounting and Financial Disclosure
+  ge-10k-2023-02-10:
+    form: 10-K
+    items:
+      '1':
+        status: not_labelled
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 70104
+        start: RISK FACTORS.
+        end: LEGAL PROCEEDINGS.
+        index_pages: '30-39'
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 119560
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+        end: OTHER FINANCIAL DATA.
+        index_pages: '6-29'
+        note: 'Ends at OTHER FINANCIAL DATA, the first heading on page 30: GE''s cross-reference index gives Item 7 pages 6-29 and page 30 to Items 5 and 1A. The section keeps the footnote *Non-GAAP Financial Measure and the page footer 2022 FORM 10-K 29.'
+      7A:
+        status: not_labelled
+      '8':
+        status: not_labelled
+  so-10k-2023-02-16:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 70008
+        start: Item 1. BUSINESS
+        end: Item 1A. RISK FACTORS
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 68054
+        start: Item 1A. RISK FACTORS
+        end: Item 1B.UNRESOLVED STAFF COMMENTS
+      '7':
+        status: present
+        via: section_title
+        title: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+        chars: 279321
+        start: COMBINED MANAGEMENT'S DISCUSSION AND ANALYSIS
+        end: Item 8.FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      7A:
+        status: pointer
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 591696
+        start: Item 8.FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: Item 9.CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+  tsla-10k-2024-01-29:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 45651
+        start: ITEM 1. BUSINESS
+        end: ITEM 1A. RISK FACTORS
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 79206
+        start: ITEM 1A. RISK FACTORS
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 49215
+        start: ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+      7A:
+        status: present
+        via: heading
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        chars: 1625
+        start: ITEM 7A. QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        end: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 161123
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+  ma-10k-2024-02-13:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 78811
+        start: ITEM 1. BUSINESS
+        end: ITEM 1A. RISK FACTORS
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 82818
+        start: ITEM 1A. RISK FACTORS
+        end: Item 1B. Unresolved staff comments
+      '7':
+        status: present
+        via: heading
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 54231
+        start: ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        end: Item 7A. Quantitative and qualitative disclosures about market risk
+      7A:
+        status: present
+        via: heading
+        title: Quantitative and qualitative disclosures about market risk
+        chars: 4472
+        start: Item 7A. Quantitative and qualitative disclosures about market risk
+        end: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+      '8':
+        status: present
+        via: heading
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 179013
+        start: ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        end: ITEM 9. CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS ON ACCOUNTING AND FINANCIAL DISCLOSURE
+  brk-b-10k-2024-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 128602
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 19831
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 131253
+        start: Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 7A. Quantitative and Qualitative Disclosures About Market Risk
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+      '8':
+        status: present
+        via: heading
+        title: Financial Statements and Supplementary Data
+        chars: 175733
+        start: Item 8. Financial Statements and Supplementary Data
+        end: Item 9. Changes in and Disagreements with Accountants on Accounting and Financial Disclosure
+  ge-10k-2025-02-03:
+    form: 10-K
+    items:
+      '1':
+        status: not_labelled
+      1A:
+        status: present
+        via: section_title
+        title: RISK FACTORS
+        chars: 63264
+        start: RISK FACTORS.
+        end: LEGAL PROCEEDINGS.
+        index_pages: '26-33'
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 86239
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+        end: OTHER FINANCIAL DATA.
+        index_pages: '8-24'
+      7A:
+        status: not_labelled
+      '8':
+        status: not_labelled
+  nvda-10k-2025-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 54792
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 110756
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 37788
+        start: Item 7. Management's Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 7A. Quantitative and Qualitative Disclosures about Market Risk
+      7A:
+        status: present
+        via: heading
+        title: Quantitative and Qualitative Disclosures about Market Risk
+        chars: 3304
+        start: Item 7A. Quantitative and Qualitative Disclosures about Market Risk
+        end: Item 8. Financial Statements and Supplementary Data
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: Financial Statements and Supplementary Data
+        chars: 98818
+        start: Report of Independent Registered Public Accounting Firm
+        end: Schedule II – Valuation and Qualifying Accounts
+        note: 'The Item 8 heading says the statements are in this report, and they are: under Part IV Item 15, from the auditor''s report to the end of the notes (Schedule II and the exhibits follow). No Item 8 heading starts it. Not asserted.'
+  intc-10k-2026-01-23:
+    form: 10-K
+    items:
+      '1':
+        status: not_labelled
+      1A:
+        status: present
+        via: section_title
+        title: Risk Factors
+        chars: 96215
+        start: Risk Factors
+        end: Other Key Information
+        index_pages: '37-51'
+      '7':
+        status: present
+        via: section_title
+        title: Management's Discussion and Analysis
+        chars: 79899
+        start: Management's Discussion and Analysis
+        end: Risk Factors
+        index_pages: '29-32, 18-29, 34-36, 65-72'
+        note: 'Intel''s index lists Item 7 by topic (liquidity 29-32, results 18-29, critical accounting estimates 34-36 and 65-72) and gives page 33, the Quantitative and Qualitative Disclosures About Market Risk block, to Item 7A. The label is the contiguous Management''s Discussion and Analysis section, pages 18-36, which includes page 33; pages 65-72 are in the notes to the financial statements (spec 4.6). Kept as is (2026-10-05).'
+      7A:
+        status: not_labelled
+      '8':
+        status: not_labelled
+  de-10k-2025-12-18:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: BUSINESS
+        chars: 53653
+        start: ITEM 1. BUSINESS.
+        end: ITEM 1A. RISK FACTORS.
+      1A:
+        status: present
+        via: heading
+        title: RISK FACTORS
+        chars: 60384
+        start: ITEM 1A. RISK FACTORS.
+        end: ITEM 1B. UNRESOLVED STAFF COMMENTS.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS
+        chars: 68330
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS
+        end: DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME
+        note: 'The Item 7 heading points to the caption Management''s Discussion and Analysis, after Item 16. The end is Deere''s own: the FY2019 pointer gives the MD&A pages 22-32, and page 33 of FY2019 opens with DEERE & COMPANY STATEMENT OF CONSOLIDATED INCOME; FY2025 gives no pages, so the label ends at the same heading. FY2025 has SUPPLEMENTAL CONSOLIDATING DATA (pages 42-45) inside that span, where FY2019 had it after the notes.'
+      7A:
+        status: pointer
+        title: QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK
+        note: 'A sentence on market risk, then a pointer to FINANCIAL INSTRUMENT MARKET RISK INFORMATION in the MD&A, which is inside the Item 7 span, and to Note 26.'
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA
+        chars: 182800
+        start: DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME
+        end: Index to Exhibits
+        note: 'The Item 8 heading says "See the Consolidated Financial Statements and notes thereto and supplementary data"; they are their own block after the MD&A, from the statements of income to the auditor''s reports (the Index to Exhibits follows). No Item 8 heading starts it. Not asserted.'
+  cvx-10k-2026-02-24:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 77817
+        start: Item 1. Business
+        end: Item 1A. Risk Factors
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 34606
+        start: Item 1A. Risk Factors
+        end: Item 1B. Unresolved Staff Comments
+      '7':
+        status: present
+        via: section_title
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 97023
+        start: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Management’s Responsibility for Financial Statements
+        index_pages: '35-60'
+        note: 'The Item 7 heading points to the Financial Table of Contents, which lists the MD&A subsections from Key Financial Results (page 35) to Quarterly Results (page 60) and then Reports of Management (page 61), whose heading in the text is Management''s Responsibility for Financial Statements. index_pages is the first and last page of those entries. The MD&A title repeats as a page header; the section starts at the first (spec 4.2).'
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures About Market Risk
+        note: 'Points to Financial and Derivative Instrument Market Risk in the MD&A (page 53), inside the Item 7 span, and to Note 10.'
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: Financial Statements and Supplementary Data
+        chars: 220103
+        start: Management’s Responsibility for Financial Statements
+        end: PART IV
+        note: 'The Item 8 heading points to the Financial Table of Contents; the statements are their own block from Reports of Management (page 61) through the supplemental oil and gas information to PART IV. No Item 8 heading starts it. Not asserted.'
+  etn-10k-2026-02-26:
+    form: 10-K
+    items:
+      '1':
+        status: present
+        via: heading
+        title: Business
+        chars: 19906
+        start: Item 1. Business.
+        end: Item 1A. Risk Factors.
+      1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 26995
+        start: Item 1A. Risk Factors.
+        end: Item 1B. Unresolved Staff Comments.
+      '7':
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS
+        chars: 68644
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS.
+        end: FORWARD-LOOKING STATEMENTS
+        note: 'Eaton gives no MD&A pages (the Item 7 heading says only that the MD&A is in this Form 10-K), and the MD&A is the last part of the document, after the financial statements. It ends before FORWARD-LOOKING STATEMENTS (Savya, 2026-10-05): that section''s first sentence, "This Annual Report on Form 10-K contains forward-looking statements", makes it a disclaimer for the whole 10-K, not part of the MD&A.'
+      7A:
+        status: pointer
+        title: Quantitative and Qualitative Disclosures about Market Risk
+        note: 'Points to Market Risk Disclosure in the MD&A, inside the Item 7 span.'
+      '8':
+        status: present
+        via: section_title
+        required: false
+        title: Financial Statements and Supplementary Data
+        chars: 160387
+        start: REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM
+        end: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS.
+        note: 'The Item 8 heading says the reports, statements and notes are presented in Item 15; they run from the auditor''s report to the MD&A that follows them. No Item 8 heading starts it. Not asserted.'
+  ms-10q-2019-05-03:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: section_title
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 85264
+        start: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Quantitative and Qualitative Disclosures about Risk
+      II.1A:
+        status: not_labelled
+  hd-10q-2019-05-29:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 15820
+        start: Item 2. Management's Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 3. Quantitative and Qualitative Disclosures about Market Risk
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 617
+        start: Item 1A. Risk Factors
+        end: Item 2. Unregistered Sales of Equity Securities and Use of Proceeds
+  jpm-10q-2019-11-04:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: section_title
+        required: false
+        title: Management’s discussion and analysis
+        chars: 244504
+        start: INTRODUCTION
+        end: JPMorgan Chase & Co. Consolidated statements of income (unaudited)
+        note: 'No title heading anywhere: the MD&A opens under ''INTRODUCTION'' and ends before the financial statements, which come after it in the file. Not asserted.'
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 402
+        start: Item 1A. Risk Factors
+        end: Item 2. Unregistered Sales of Equity Securities and Use of Proceeds
+  ge-10q-2024-04-23:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: section_title
+        title: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A)
+        chars: 57481
+        start: MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS (MD&A).
+        end: CONTROLS AND PROCEDURES.
+        index_pages: '4-17'
+      II.1A:
+        status: not_labelled
+  cost-10q-2024-12-19:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: heading
+        title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 27876
+        start: Item 2—Management’s Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 3—Quantitative and Qualitative Disclosures about Market Risk
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 406
+        start: Item 1A—Risk Factors
+        end: Item 2—Unregistered Sales of Equity Securities and Use of Proceeds
+  so-10q-2026-07-30:
+    form: 10-Q
+    items:
+      I.2:
+        status: present
+        via: heading
+        title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+        chars: 172281
+        start: Item 2. Management's Discussion and Analysis of Financial Condition and Results of Operations
+        end: Item 3. Quantitative and Qualitative Disclosures About Market Risk
+      II.1A:
+        status: present
+        via: heading
+        title: Risk Factors
+        chars: 233
+        start: Item 1A. Risk Factors
+        end: Item 5. Other Information.

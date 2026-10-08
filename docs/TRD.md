@@ -110,7 +110,7 @@ marketlens/
 │   │   ├── filings.py        # discover filings from submissions
 │   │   ├── download.py       # download filing documents into RAW_DATA_DIR
 │   │   ├── xbrl.py           # company facts -> financial_facts
-│   │   └── parsers/          # items.py, risk_factors.py, tables.py
+│   │   └── parsers/          # items.py, models.py, text.py, risk_factors.py, tables.py
 │   ├── retrieval/            # chunking, embeddings, hybrid search, rerank
 │   ├── qa/                   # query parsing, router, tools, prompts, generation, verification
 │   ├── changes/              # risk-factor matching and diffs
@@ -134,7 +134,9 @@ marketlens/
 │   ├── unit/
 │   ├── integration/
 │   ├── fixtures/             # saved filings, XBRL JSON, recorded HTTP cassettes
+│   ├── helpers.py            # paths and fixture loaders; tests import from here, not conftest
 │   └── conftest.py
+├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline)
 ├── load/locustfile.py
 ├── notebooks/                # exploration only
 └── docs/
@@ -167,7 +169,7 @@ Twenty tables, a view and a continuous aggregate in one PostgreSQL database, gro
 |---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | `companies`               | id, cik (10-digit string), ticker, name, sector, industry, sic, exchange, fiscal_year_end, in_universe                                                                          | unique(cik), unique(ticker)                                                                                                      | Seeded from the SEC ticker map plus `universe.yaml`                                                         |
 | `filings`                 | id, company_id, accession_no, form_type, filing_date, filed_at, period_of_report, fiscal_year, fiscal_period, primary_doc_url, raw_path, status, parser_version, parsed_at| unique(accession_no); index(company_id, form_type, fiscal_year)                                                                  | `status`: discovered, downloaded, parsed, indexed, failed. `filing_date` is the SEC's filing date; `filed_at` is the acceptance time (start of the ingestion-lag measurement). `fiscal_year` and `fiscal_period` come from the XBRL cover-page tags and are NULL until parsed. `error` is the last failure as `<ExceptionName>: <message>`, set only with status `failed`; `failed` with `raw_path` NULL failed at download and is retried |
-| `filing_sections`         | id, filing_id, item_code ('1A', '7', ...), title, text, char_count, parse_method, parse_confidence                                                                              | unique(filing_id, item_code)                                                                                                     | `parse_method`: heading match, table-of-contents anchor, or LLM-assisted                                    |
+| `filing_sections`         | id, filing_id, item_code, title, text, char_start, char_end, char_count, parse_method, parse_confidence                                                                              | unique(filing_id, item_code)                                                                                                     | `item_code`: 10-K `1`, `1A`, `7`, `7A`, `8`; 10-Q `I.2` (Part I MD&A) and `II.1A` (Part II risk factors). `text` is `visible_text(document)[char_start:char_end]`. `parse_method`: `heading`, `section_title`, `llm_assisted` (not built in v0.1). Design note, built in W5: a `section_kind` column (`business`, `risk_factors`, `mdna`, `market_risk`, `financials`), mapped from the item code for both forms and copied onto `chunks`; retrieval filters use `section_kind`, so one filter covers 10-K and 10-Q                                    |
 | `chunks`                  | id, filing_id, section_id, company_id, fiscal_year, form_type, item_code, chunk_index, text, token_count, embedding vector(384), tsv tsvector, chunker_version, embedding_model | HNSW index on embedding (cosine, m=16, ef_construction=64); GIN on tsv; btree on (company_id, fiscal_year, form_type, item_code) | `tsv` is a generated column from `text`. Filter columns are copied from the filing so search needs no joins |
 | `financial_facts`         | id, company_id, taxonomy, concept, unit, value (numeric), period_start, period_end, fy, fp, form, frame, accession_no, filed_at                                                 | unique(company_id, taxonomy, concept, unit, period_start, period_end, accession_no)                                              | Keeps every reported value, including restatements                                                          |
 | `metrics_resolved` (view) | company_id, metric, period_end, fy, fp, value, source_concept, accession_no                                                                                                     | —                                                                                                                                | One canonical value per metric and period: the concept chosen from `concept_map.yaml`, latest filing wins   |
@@ -280,15 +282,19 @@ Company facts run as a separate task per company: fetch `data.sec.gov/api/xbrl/c
 
 ### Item parser
 
-1. Convert HTML to an ordered list of text blocks, keeping heading-like blocks (bold, all caps, large font) and marking tables.
-2. Find candidate Item headings with patterns such as `^\s*item\s+1a[.:\s—-]+risk\s+factors` (case-insensitive, with Unicode dashes and non-breaking spaces normalised).
-3. Skip the table of contents: a cluster of Item headings within a short span of text, or headings that are links, is the contents page. Use the last ordered run of headings.
-4. A section runs from its heading to the next Item heading.
-5. Validate: Items appear in order, and each falls within an expected length range (an Item 1A under 2,000 characters is suspicious).
-6. Fallback: if validation fails, send only the list of heading candidates (not the whole filing) to the LLM and ask it to pick the boundaries. Record `parse_method` and `parse_confidence`.
-7. Tables become Markdown, kept whole and capped in size.
+The rules are in `docs/specs/item-parser.md`; this is the summary.
 
-Track **parser coverage** (share of 10-Ks with valid Items 1A and 7) as a metric from day one. Build a fixture set of 30 real filings from different companies and years, including awkward ones.
+1. **Text space.** `parse_items(document: bytes, form_type)` takes the raw bytes and works in one text space, `visible_text(document)`: UTF-8 or windows-1252; scripts, styles and hidden elements dropped; blocks and table cells separate words; whitespace collapsed. Each section is a slice of it, so `text == visible_text(document)[char_start:char_end]`.
+2. **Headings.** Find blocks that begin with `Item N` (any case; Unicode dashes and no-break spaces normalised) and match on the number, not the title. A mention in running text is not a heading. A heading that names several Items (`Items 1 and 2`, `Items 7 and 7A`) gives its body to the lowest code and the others get status `combined`.
+3. **Contents and page headers.** Skip the contents page (a cluster of Item headings within a short span of text, or headings that are links) and use the last ordered run. A titled Item heading repeated as a page header is one run, and the section starts at the first. A title-less running header (`Item 1A` at the top of a page) is page furniture, not a heading: boundaries sit at titled headings.
+4. **Boundaries.** A section runs from the start of its heading to the start of the next Item heading of any Item, so the heading and any page furniture before the next heading are inside it. 10-Q headings are tracked by Part, giving the codes `I.2` and `II.1A`.
+5. **Pointers.** An Item whose text only points elsewhere ("appears on pages 46-154") or incorporates an exhibit by reference gets no section: its status is `pointer` (content elsewhere in the document) or `by_reference` (content in an exhibit or the annual report). A by-reference filing has no MD&A until its Exhibit 13 is fetched.
+6. **Fallback 1, named section (built in v0.1).** For 10-K Items 1A and 7 and 10-Q Item I.2, when the heading does not give a found section, find the section by its own title ("Risk Factors", "Management's Discussion and Analysis") and run it to the next major heading: `parse_method = section_title`. Without it headings alone reach about 81% of 10-Ks, because some filings have no Item headings in the body (Morgan Stanley, or only an index at the end: GE, Intel, McDonald's) and some have an Item 7 that is one line pointing elsewhere (JPMorgan).
+7. **Fallback 2, LLM-assisted boundaries (`llm_assisted`): not built in v0.1.** Sending only the list of heading candidates to the LLM waits for the LLM layer.
+8. **Validate and report.** Items appear in order and fall within expected lengths. Each section has `parse_method` and `parse_confidence`, and a section is returned only at 0.5 or above; a candidate that fails validation is not returned. The result has one status per Item (`found`, `pointer`, `by_reference`, `combined`, `not_found`), structured warnings (code, Item, offsets, confidence), and a `status` derived from the Items: `ok` when every required Item is found (10-K 1A and 7, 10-Q I.2), `partial` when some Item is found, else `unsupported`. The parser never raises on odd input.
+9. **Tables** stay plain cell text inside `Section.text`; Markdown tables are `tables.py`'s job.
+
+Track **parser coverage** (share of filings whose required Items are all valid) as a metric from day one. It is strict, per form, and the misses are listed by company; a by-reference filing counts as a miss. The 10-K target is 95% for Items 1A and 7; 10-Q Item I.2 is reported with no target. The fixture set is 30 real filings from different companies and years, including awkward ones, with expected Items in `tests/fixtures/filings/expected_items.yaml`.
 
 ### Idempotency, failure and reprocessing
 
@@ -827,7 +833,7 @@ Model names in the table are examples; confirm the exact model IDs your provider
 
 ## 12. Decisions, build plan and technical risks
 
-Thirteen architecture decisions frame the build, an 18-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
+Thirteen architecture decisions frame the build, a 19-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
 
 ### Architecture decision records
 
@@ -845,51 +851,52 @@ Thirteen architecture decisions frame the build, an 18-week task plan delivers i
 | 010 | Distilled classifier for inference            | Calling an LLM per risk factor                     | Cost and latency at about 10,000 items; G5                                                                                           |
 | 011 | Outbox table for domain events                | Direct calls, Redis pub/sub                        | Events cannot be lost between saving data and sending alerts                                                                         |
 | 012 | LLM behind an interface, Groq by default      | One vendor's SDK throughout                        | Cost now; ablation A7 decides the final generator                                                                                    |
-| 013 | Own Item parser (to be written in Week 3)     | edgartools, paid filing APIs                       | The hard part worth owning; edgartools serves as a coverage baseline to compare against                                              |
+| 013 | Own Item parser                               | edgartools, paid filing APIs                       | The hard part worth owning; edgartools is the coverage baseline (docs/adr/013-own-item-parser.md)                                    |
 
 ### Build plan
 
 Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD section 8.
 
-**v0.1 Foundations (weeks 1–3)**
+**v0.1 Foundations (weeks 1–4)**
 
-- [ ] W1: scaffold with uv, ruff, mypy and pre-commit; Dockerfile; Compose with Postgres and Redis; Settings and logging; Alembic; `companies` table and `universe.yaml`; CI lint and test jobs; ADR-001 and ADR-002
-- [ ] W2: EDGAR client with shared token bucket, disk cache and tests; discover and download tasks; `filings` table; collect 30 fixture filings
-- [ ] W3: Item parser with coverage metric; XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; admin ingest endpoint and `job_runs`
+- [x] W1: scaffold with uv, ruff, mypy and pre-commit; Dockerfile; Compose with Postgres and Redis; Settings and logging; Alembic; `companies` table and `universe.yaml`; CI lint and test jobs; ADR-001 and ADR-002
+- [x] W2: EDGAR client with shared token bucket, disk cache and tests; discover and download tasks; `filings` table; collect 30 fixture filings
+- [ ] W3: Item parser with named-section fallback and coverage metric (`parse_items`, `models.py`, `text.py`, expected Items for the 30 fixtures; spec in `docs/specs/item-parser.md`); edgartools baseline; ADR-013
+- [ ] W3b (week 4): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
 
-**v0.2 Filing Q&A (weeks 4–7)**
+**v0.2 Filing Q&A (weeks 5–8)**
 
-- [ ] W4: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes; dense and sparse search
-- [ ] W5: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
-- [ ] W6: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging
-- [ ] W7: Streamlit Ask, filing viewer and company page; golden set to 200 including peer-written questions; answer eval with a validated judge; README with first results
+- [ ] W5: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes; dense and sparse search
+- [ ] W6: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
+- [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging
+- [ ] W8: Streamlit Ask, filing viewer and company page; golden set to 200 including peer-written questions; answer eval with a validated judge; README with first results
 
-**v0.3 Risk changes (weeks 8–11)**
+**v0.3 Risk changes (weeks 9–12)**
 
-- [ ] W8: risk-factor splitter checked on 20 filings; matcher with Hungarian assignment; label 100 factor pairs
-- [ ] W9: diffs, `risk_factor_changes`, Risk changes page; threshold tuning; change-detection eval
-- [ ] W10: taxonomy and labeling rubric; LLM silver labels; hand-label 800 gold items; baselines
-- [ ] W11: fine-tune deberta-v3-small; MLflow tracking and registry; ONNX export; batch inference; category summaries in the UI
+- [ ] W9: risk-factor splitter checked on 20 filings; matcher with Hungarian assignment; label 100 factor pairs
+- [ ] W10: diffs, `risk_factor_changes`, Risk changes page; threshold tuning; change-detection eval
+- [ ] W11: taxonomy and labeling rubric; LLM silver labels; hand-label 800 gold items; baselines
+- [ ] W12: fine-tune deberta-v3-small; MLflow tracking and registry; ONNX export; batch inference; category summaries in the UI
 
-**v0.4 Market signals (weeks 12–14)**
+**v0.4 Market signals (weeks 13–15)**
 
-- [ ] W12: price provider with validation; indicators with reference tests; price pipeline; charts
-- [ ] W13: screener models, snapshot view, presets and page; news fetching, FinBERT scoring and sentiment view; hand-check 200 headlines
-- [ ] W14: anomaly features, Isolation Forest and SHAP; synthetic, event-alignment and top-50 evaluation
+- [ ] W13: price provider with validation; indicators with reference tests; price pipeline; charts
+- [ ] W14: screener models, snapshot view, presets and page; news fetching, FinBERT scoring and sentiment view; hand-check 200 headlines
+- [ ] W15: anomaly features, Isolation Forest and SHAP; synthetic, event-alignment and top-50 evaluation
 
-**v1.0 Launch (weeks 15–18)**
+**v1.0 Launch (weeks 16–19)**
 
-- [ ] W15: auth, API keys, watchlist, alert rules; outbox and alert engine; alert feed
-- [ ] W16: MCP server and Claude Desktop demo; rate limits; security pass
-- [ ] W17: deploy to the VM with Caddy and backups; Grafana dashboards; Locust load test; fix bottlenecks and record before-and-after numbers
-- [ ] W18: held-out eval run; README with architecture diagram, results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
+- [ ] W16: auth, API keys, watchlist, alert rules; outbox and alert engine; alert feed
+- [ ] W17: MCP server and Claude Desktop demo; rate limits; security pass
+- [ ] W18: deploy to the VM with Caddy and backups; Grafana dashboards; Locust load test; fix bottlenecks and record before-and-after numbers
+- [ ] W19: held-out eval run; README with architecture diagram, results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
 
 ### Technical risks
 
 | Risk                                           | Early sign                                      | Fallback                                                                              |
 |------------------------------------------------|-------------------------------------------------|---------------------------------------------------------------------------------------|
 | Filtered vector search returns too few results | Fewer than k chunks for narrow filters in tests | Iterative scans, higher `ef_search`, or exact search when the filtered set is small   |
-| Parser coverage stays below 95%                | Coverage metric flat after W3                   | LLM-assisted boundaries for failures; report excluded filings honestly                |
+| Parser coverage stays below 95%                | Coverage metric flat after W3                   | Named-section fallback (built); LLM-assisted boundaries (not built in v0.1); misses by company |
 | CPU reranking too slow                         | Rerank stage over 1 s at p95                    | Rerank top 20 instead of 30; ONNX or quantised model; cache                           |
 | LLM returns invalid JSON                       | Validation errors in `llm_calls`                | One retry with the error shown to the model, then fall back to rules-only parsing     |
 | Companies switch XBRL concepts across years    | Gaps or jumps in a metric series                | Per-company overrides in `concept_map.yaml`; a series-continuity test on 10 companies |

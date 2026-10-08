@@ -16,6 +16,14 @@
 
 \- Never add a dependency, service or file outside the TRD layout without asking.
 
+\- At the start of each session, read docs/STATUS.md. At the end of each step, update it, including the Next prompt section.
+
+\- Never push, and never open, update or merge a PR, without my explicit approval for that specific action.
+
+\## Working habits
+
+\- No inline Python heredocs (`uv run python - <<'EOF'`). Write throwaway checks to scratch/<name>.py (gitignored) and run them with `uv run python scratch/<name>.py`. Put each step's checks into one script instead of several separate commands.
+
 \## Code rules
 
 \- Python 3.12, uv, ruff, mypy --strict on src/, pytest. Type hints everywhere.
@@ -28,6 +36,8 @@
 
 \## Modules I write myself
 
-\- ingestion/parsers/[items.py](http://items.py), retrieval/ hybrid search, changes/ risk matcher.
+\- retrieval/ hybrid search, changes/ risk matcher.
 
 \- For these, do not write the implementation. Review my code, point out bugs and edge cases, and suggest tests.
+
+\- Exception: Claude implements ingestion/parsers/[items.py](http://items.py) (my decision, 2026-10-05), in stages, with small typed functions whose docstrings name the spec section, so I can explain every line.

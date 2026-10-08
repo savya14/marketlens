@@ -38,7 +38,7 @@ from marketlens.workers.celery_app import (
     check_worker_settings,
     make_celery_app,
 )
-from tests.conftest import ROOT
+from tests.helpers import ROOT
 
 DATABASE_URL = "postgresql+asyncpg://ml:secret@localhost:5432/marketlens"
 REDIS_URL = "redis://:secret@localhost:6379/0"

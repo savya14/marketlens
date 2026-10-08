@@ -19,7 +19,7 @@ from celery.result import AsyncResult
 
 from marketlens.core.config import Settings
 from marketlens.workers.celery_app import make_celery_app
-from tests.conftest import ROOT
+from tests.helpers import ROOT
 
 USER_AGENT = "MarketLens tests@marketlens.test"
 DATABASE_URL = "postgresql+asyncpg://ml:secret@localhost:5432/marketlens"

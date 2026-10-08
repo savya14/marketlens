@@ -28,7 +28,7 @@ from marketlens.ingestion.filings import (
     companies_without_annual_report,
     discover_filings,
 )
-from tests.conftest import SecFixtures
+from tests.helpers import SecFixtures
 
 USER_AGENT = "MarketLens tests@marketlens.test"
 JPM_CIK = "0000019617"

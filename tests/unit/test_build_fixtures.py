@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.conftest import SEC_FIXTURES
+from tests.helpers import SEC_FIXTURES
 
 SCRIPT = SEC_FIXTURES / "build_fixtures.py"
 
@@ -110,7 +110,7 @@ def test_trim_submissions_cuts_recent_and_files_and_leaves_the_rest(
     monkeypatch.setattr(bf, "RECENT_QUOTA", (("8-K", 1),))
     monkeypatch.setattr(bf, "FILES_KEPT", 2)
     files = [{"name": f"page-{i}.json", "filingCount": 10} for i in range(4)]
-    submissions = {
+    submissions: dict[str, Any] = {
         "cik": "0000000001",
         "name": "ACME",
         "filings": {"recent": table(["10-K", "8-K", "8-K"]), "files": files},

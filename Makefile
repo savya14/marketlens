@@ -1,4 +1,4 @@
-.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings lint test
+.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings baseline lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -45,10 +45,23 @@ discover-filings:
 download-filings:
 	uv run python -m marketlens.ingestion.download $(ARGS)
 
+# Compare edgartools with the labels on the fixtures (ADR-013). Needs the `baseline` dependency
+# group, which `uv sync` does not install; `--group baseline` fetches it. Offline. See the script's
+# docstring for ARGS, for example ARGS="--all" or ARGS="ms-10k-2019-02-26".
+baseline:
+	uv run --group baseline python scripts/edgartools_baseline.py $(ARGS)
+
+# mypy: src/ is strict (pyproject.toml); tests/ and scripts/ are checked too, with strict's typing
+# requirements turned off, so unannotated test code passes but wrong types still fail.
+MYPY_LOOSE = --allow-untyped-defs --allow-incomplete-defs --allow-untyped-calls \
+	--allow-untyped-decorators --allow-any-generics --allow-subclassing-any --no-warn-return-any \
+	--implicit-reexport
+
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
+	uv run mypy $(MYPY_LOOSE) tests scripts
 	uv run lint-imports
 
 test:

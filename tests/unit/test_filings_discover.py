@@ -16,7 +16,7 @@ from marketlens.ingestion.filings import (
     parse_candidates,
     select_pages,
 )
-from tests.conftest import SecFixtures
+from tests.helpers import SecFixtures
 
 CIK = "0000320193"
 ACCESSION = "0000320193-24-000123"

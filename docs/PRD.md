@@ -371,16 +371,16 @@ All v1 data comes from free sources. The SEC is the backbone; every other source
 
 ## 8. Risks, release plan and open questions
 
-The biggest risk is scope, not technology. The plan ships five releases over roughly 18 weeks at 10–12 hours a week, and v0.2 alone is already a usable portfolio piece if later work slips.
+The biggest risk is scope, not technology. The plan ships five releases over roughly 19 weeks at 10–12 hours a week, and v0.2 alone is already a usable portfolio piece if later work slips.
 
 ### Release plan
 
 ```mermaid
 flowchart LR
-  A["v0.1 Foundations<br/>weeks 1–3"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers<br/>weeks 4–7"]
-  B -- "recall@5 at 0.85, eval report out" --> C["v0.3 Risk changes<br/>weeks 8–11"]
-  C -- "precision 0.85, beats baselines" --> D["v0.4 Market signals<br/>weeks 12–14"]
-  D -- "indicator tests, anomaly write-up" --> E["v1.0 Launch<br/>weeks 15–18"]
+  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers<br/>weeks 5–8"]
+  B -- "recall@5 at 0.85, eval report out" --> C["v0.3 Risk changes<br/>weeks 9–12"]
+  C -- "precision 0.85, beats baselines" --> D["v0.4 Market signals<br/>weeks 13–15"]
+  D -- "indicator tests, anomaly write-up" --> E["v1.0 Launch<br/>weeks 16–19"]
   E -- "load targets met, 10 real users" --> F(["Done"])
 ```
 
@@ -394,7 +394,7 @@ Weeks are working weeks, not calendar weeks: pause the count during exams. Two b
 |----------------------------------------------------------|------------|--------|--------------------------------------------------------------------------------------------------------------------|
 | Scope creep                                              | High       | High   | P2 features are frozen until v1.0; one release in progress at a time                                               |
 | Project time collides with DSA, exams and placement prep | High       | High   | Cap at 10–12 hours a week; v0.2 is a complete demo on its own                                                      |
-| Section parsing is harder than expected                  | High       | Medium | Fixture-driven tests; accept 95% coverage, log failures, fall back to LLM-assisted boundary detection for the rest |
+| Section parsing is harder than expected                  | High       | Medium | Fixture-driven tests; accept 95% coverage, log failures, fall back to a named-section search for the rest (LLM-assisted boundary detection is not built in v0.1) |
 | You can't explain AI-generated code in interviews        | Medium     | High   | Write the core modules by hand; review every generated diff; keep the decision log current                         |
 | yfinance breaks                                          | Medium     | Medium | `PriceProvider` interface; cached history; second provider ready                                                   |
 | Golden set is biased because you wrote it                | Medium     | Medium | At least 50 questions written by three other people; a held-out split never used for tuning                        |
