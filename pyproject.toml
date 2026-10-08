@@ -70,6 +70,12 @@ plugins = ["pydantic.mypy"]
 module = ["celery", "celery.*", "kombu", "kombu.*", "billiard", "billiard.*"]
 ignore_missing_imports = true
 
+# edgartools is only in the `baseline` dependency group, which CI does not install, so
+# scripts/edgartools_baseline.py imports a module mypy cannot find there.
+[[tool.mypy.overrides]]
+module = ["edgar", "edgar.*"]
+ignore_missing_imports = true
+
 [[tool.mypy.overrides]]
 module = "marketlens.workers.tasks"
 disallow_untyped_decorators = false
