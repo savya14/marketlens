@@ -1,9 +1,10 @@
-"""Celery tasks: the three ingestion functions, a lock so a task never overlaps itself, and the
-daily chain that discovers filings and then downloads them.
+"""Celery tasks: the ingestion functions, a lock so a task never overlaps itself, and the daily
+chain that discovers filings and then downloads them.
 
-Each ingestion function (`sync_company_master`, `discover_filings`, `download_filings`) is async,
-idempotent and builds and closes its own Redis, engine and client, so a task is only a thin wrapper:
-take the lock, run the function with `asyncio.run`, return its result as a plain dict.
+Each ingestion function (`sync_company_master`, `discover_filings`, `download_filings`,
+`ingest_company_facts`) is async, idempotent and builds and closes its own Redis, engine and
+client, so a task is only a thin wrapper: take the lock, run the function with `asyncio.run`,
+return its result as a plain dict, and record the run in `job_runs` (spec xbrl-facts.md 8.3).
 
 What a task returns or raises decides what happens next:
 
@@ -14,6 +15,9 @@ What a task returns or raises decides what happens next:
 - A transient error (the SEC unavailable after its own retries, a lost Redis or database
   connection) is retried with backoff, at most three times.
 - A run that finds its own lock held is skipped, not queued and not retried.
+
+Recording is best effort: a database that cannot take the `job_runs` row is logged and never fails
+or delays the task.
 """
 
 import asyncio
@@ -29,16 +33,28 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import LockError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketlens.core.config import Settings, get_settings
+from marketlens.core.queue import TASK_INGEST_COMPANY_FACTS
+from marketlens.db.job_runs import error_text, finish_job, start_job
+from marketlens.db.models import JobRun
+from marketlens.db.session import create_engine, create_session_factory
 from marketlens.ingestion.company_master import sync_company_master
 from marketlens.ingestion.download import DEFAULT_FORMS, download_filings
 from marketlens.ingestion.edgar_client import EdgarUnavailable
 from marketlens.ingestion.filings import discover_filings
+from marketlens.ingestion.xbrl import (
+    DEFAULT_START_YEAR,
+    JOB_COMPANY_FACTS,
+    ingest_company_facts,
+    refresh_company_facts,
+)
 from marketlens.workers.celery_app import (
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
+    TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
 )
 
@@ -49,6 +65,8 @@ log = structlog.get_logger()
 SYNC_TIME_LIMIT = 15 * 60
 DISCOVER_TIME_LIMIT = 2 * 3600
 DOWNLOAD_TIME_LIMIT = 4 * 3600
+FACTS_TIME_LIMIT = 11 * 60  # one company: a fetch, a few hundred thousand rows, the resolver
+REFRESH_TIME_LIMIT = 10 * 60  # choosing companies and queueing their jobs
 SOFT_LIMIT_MARGIN = 60
 LOCK_MARGIN = 60
 
@@ -109,26 +127,114 @@ def task_lock(settings: Settings, name: str, ttl_seconds: int) -> Iterator[bool]
         client.close()
 
 
+class Recorder:
+    """Writes one run into `job_runs`, best effort (spec xbrl-facts.md 8.3).
+
+    A run made by the API has a row already (`job_id`); a scheduled task has none, so its row is
+    found by the Celery task id (a retry keeps the id) or created. Any failure to write is logged.
+    """
+
+    def __init__(
+        self,
+        settings: Settings,
+        job_type: str,
+        params: dict[str, Any],
+        task: Any,
+        job_id: int | None = None,
+    ) -> None:
+        self.settings, self.job_type, self.params = settings, job_type, params
+        self.task, self.job_id = task, job_id
+
+    def _write(self, action: Callable[[AsyncSession], Coroutine[Any, Any, None]]) -> None:
+        async def go() -> None:
+            engine = create_engine(str(self.settings.database_url))
+            try:
+                async with create_session_factory(engine)() as session:
+                    await action(session)
+                    await session.commit()
+            finally:
+                await engine.dispose()
+
+        try:
+            asyncio.run(go())
+        except Exception:  # recording must never fail or delay the work
+            log.warning("job_run_not_recorded", job_type=self.job_type, exc_info=True)
+
+    def start(self) -> None:
+        async def action(session: AsyncSession) -> None:
+            job = await start_job(
+                session,
+                self.job_type,
+                self.params,
+                celery_task_id=self.task.request.id,
+                attempt=(self.task.request.retries or 0) + 1,
+                job_id=self.job_id,
+            )
+            self.job_id = job.id
+
+        self._write(action)
+
+    def finish(
+        self, status: str, stats: dict[str, Any] | None = None, error: str | None = None
+    ) -> None:
+        if self.job_id is None:
+            return
+        job_id = self.job_id
+
+        async def action(session: AsyncSession) -> None:
+            await finish_job(session, job_id, status=status, stats=stats, error=error)
+
+        self._write(action)
+
+    def failed(self, exc: BaseException) -> None:
+        """Close the run as failed, unless Celery is about to retry it (then it stays running)."""
+        retrying = isinstance(exc, TRANSIENT_ERRORS) and (self.task.request.retries or 0) < (
+            self.task.max_retries or 0
+        )
+        if not retrying:
+            self.finish("failed", error=error_text(exc))
+
+
+def stats_of(outcome: Any) -> dict[str, Any]:
+    """A task's result as the plain dict that is returned and stored: `as_stats()` or `asdict`."""
+    as_stats = getattr(outcome, "as_stats", None)
+    stats: dict[str, Any] = as_stats() if callable(as_stats) else dataclasses.asdict(outcome)
+    return stats
+
+
 def run_exclusive(
     task: Any,
     name: str,
     time_limit: int,
     run: Callable[[Settings], Coroutine[Any, Any, Any]],
+    *,
+    job_type: str | None = None,
+    params: dict[str, Any] | None = None,
+    job_id: int | None = None,
 ) -> dict[str, Any]:
-    """Run `run(settings)` under the lock for `name` and return its result as a dict.
+    """Run `run(settings)` under the lock for `name`, record it, and return its result as a dict.
 
     If another run holds the lock this one is skipped. When the task is part of a chain the rest of
     the chain is cancelled, so a download never follows a discover that did not run.
     """
     settings = get_settings()
     structlog.contextvars.bind_contextvars(task_name=name, task_id=task.request.id)
+    recorder = Recorder(settings, job_type or name, params or {}, task, job_id)
     try:
         with task_lock(settings, name, time_limit + LOCK_MARGIN) as acquired:
             if not acquired:
                 log.warning("task_skipped", reason=ALREADY_RUNNING)
                 task.request.chain = None  # Celery's way to cancel what would follow
+                recorder.start()
+                recorder.finish("skipped", {"reason": ALREADY_RUNNING})
                 return {"skipped": True, "reason": ALREADY_RUNNING}
-            result: dict[str, Any] = dataclasses.asdict(asyncio.run(run(settings)))
+            recorder.start()
+            try:
+                result = stats_of(asyncio.run(run(settings)))
+            except BaseException as exc:
+                recorder.failed(exc)
+                raise
+            recorder.finish("succeeded", result)
             log.info("task_finished", result=result)
             return result
     finally:
@@ -176,11 +282,70 @@ def daily_filings_task(self: Any) -> dict[str, str | None]:
     A chain publishes its second task only after the first succeeded, so download starts once
     discover has finished and committed, and not at all if discover raised or was skipped.
     """
-    # Built from this task's own app, by task name, so it runs on whichever app executes it.
-    discover = self.app.signature(TASK_DISCOVER_FILINGS, immutable=True)
-    download = self.app.signature(TASK_DOWNLOAD_FILINGS, immutable=True)
-    last = chain(discover, download).apply_async()
-    return {
+    recorder = Recorder(get_settings(), TASK_DAILY_FILINGS, {}, self)
+    recorder.start()
+    try:
+        # Built from this task's own app, by task name, so it runs on whichever app executes it.
+        discover = self.app.signature(TASK_DISCOVER_FILINGS, immutable=True)
+        download = self.app.signature(TASK_DOWNLOAD_FILINGS, immutable=True)
+        last = chain(discover, download).apply_async()
+    except BaseException as exc:
+        recorder.failed(exc)
+        raise
+    ids = {
         "discover_task_id": last.parent.id if last.parent is not None else None,
         "download_task_id": last.id,
     }
+    recorder.finish("succeeded", ids)
+    return ids
+
+
+# --------------------------------------------------------------------------------------
+# Company facts (spec xbrl-facts.md 8.4)
+# --------------------------------------------------------------------------------------
+
+
+def job_params(settings: Settings, job_id: int) -> dict[str, Any]:
+    """The params of a `job_runs` row; a task cannot run without them, so a missing row raises."""
+
+    async def read() -> dict[str, Any]:
+        engine = create_engine(str(settings.database_url))
+        try:
+            async with create_session_factory(engine)() as session:
+                job = await session.get(JobRun, job_id)
+                if job is None:
+                    raise LookupError(f"no job_runs row {job_id}")
+                return dict(job.params)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(read())
+
+
+@shared_task(bind=True, name=TASK_INGEST_COMPANY_FACTS, **_RETRY, **_limits(FACTS_TIME_LIMIT))
+def ingest_company_facts_task(self: Any, job_id: int) -> dict[str, Any]:
+    """Fetch one company's facts, fill its fiscal labels and rebuild its metrics (job `job_id`)."""
+    params = job_params(get_settings(), job_id)
+    ticker = str(params["ticker"])
+    start_year = int(params.get("start_year", DEFAULT_START_YEAR))
+    return run_exclusive(
+        self,
+        f"facts:{ticker}",
+        FACTS_TIME_LIMIT,
+        lambda settings: ingest_company_facts(settings, ticker, start_year=start_year),
+        job_type=JOB_COMPANY_FACTS,
+        params=params,
+        job_id=job_id,
+    )
+
+
+@shared_task(bind=True, name=TASK_REFRESH_COMPANY_FACTS, **_RETRY, **_limits(REFRESH_TIME_LIMIT))
+def refresh_company_facts_task(self: Any, full: bool = False) -> dict[str, Any]:
+    """Queue facts jobs for companies with a filing this week, or for all of them if `full`."""
+    return run_exclusive(
+        self,
+        TASK_REFRESH_COMPANY_FACTS,
+        REFRESH_TIME_LIMIT,
+        lambda settings: refresh_company_facts(settings, full=full),
+        params={"full": full},
+    )

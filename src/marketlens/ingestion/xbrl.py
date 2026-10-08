@@ -7,10 +7,11 @@ every one is kept; choosing among them is `ingestion/metrics.py`'s job (spec 6).
 """
 
 import re
+import uuid
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
 
@@ -24,6 +25,8 @@ from sqlalchemy.sql import func
 
 from marketlens.core.config import Settings
 from marketlens.core.errors import MarketLensError
+from marketlens.core.queue import TASK_INGEST_COMPANY_FACTS, publish_task
+from marketlens.db.job_runs import create_job, find_active_job
 from marketlens.db.models import Company, Filing, FinancialFact, MetricResolved
 from marketlens.db.models.financial_fact import FACT_FORMS, FACT_TAXONOMIES
 from marketlens.db.session import create_engine, create_session_factory
@@ -445,3 +448,132 @@ async def ingest_company_facts(
         warnings=dict(resolved.warnings),
         concept_usage={m: dict(c) for m, c in resolved.concept_usage.items()},
     )
+
+
+# --------------------------------------------------------------------------------------
+# Queueing the work (spec 8.1, 4.4)
+# --------------------------------------------------------------------------------------
+
+JOB_COMPANY_FACTS = "company_facts"
+RECENT_FILING_DAYS = 7  # the daily refresh takes companies with a filing this recent (TRD 4)
+
+
+class QueuedJob(NamedTuple):
+    job_id: int
+    ticker: str
+    status: str
+    reused: bool  # a job for this company was already queued or running
+
+
+async def companies_with_recent_filings(
+    session: AsyncSession, today: date, days: int = RECENT_FILING_DAYS
+) -> list[str]:
+    """Tickers of universe companies with a 10-K or 10-Q filed in the last `days` days, A to Z."""
+    since = today - timedelta(days=days)
+    return list(
+        (
+            await session.scalars(
+                select(Company.ticker)
+                .join(Filing, Filing.company_id == Company.id)
+                .where(
+                    Company.in_universe.is_(True),
+                    Filing.form_type.in_(("10-K", "10-Q")),
+                    Filing.filing_date >= since,
+                )
+                .distinct()
+                .order_by(Company.ticker)
+            )
+        ).all()
+    )
+
+
+async def queue_company_facts(
+    settings: Settings,
+    tickers: Sequence[str] | None,
+    start_year: int,
+    *,
+    publish: Callable[[Settings, str, list[Any], str], None] = publish_task,
+) -> list[QueuedJob]:
+    """One `company_facts` job per ticker, queued; `tickers` None means the whole universe.
+
+    A ticker that already has a queued or running job gets that job back (`reused`), not a second.
+    Every ticker must be in the universe, or nothing is queued (`UnknownCompanyError` lists them).
+    Jobs are committed before they are published, so a worker always finds its row.
+    """
+    engine = create_engine(str(settings.database_url))
+    try:
+        async with create_session_factory(engine)() as session:
+            universe = list(
+                (
+                    await session.scalars(
+                        select(Company.ticker)
+                        .where(Company.in_universe.is_(True))
+                        .order_by(Company.ticker)
+                    )
+                ).all()
+            )
+            wanted = universe if tickers is None else list(dict.fromkeys(tickers))
+            unknown = sorted(set(wanted) - set(universe))
+            if unknown:
+                raise UnknownCompanyError(f"not in the universe: {unknown}")
+            queued: list[QueuedJob] = []
+            to_publish: list[tuple[int, str]] = []
+            for ticker in wanted:
+                active = await find_active_job(session, JOB_COMPANY_FACTS, {"ticker": ticker})
+                if active is not None:
+                    queued.append(QueuedJob(active.id, ticker, active.status, True))
+                    continue
+                task_id = str(uuid.uuid4())
+                job = await create_job(
+                    session,
+                    JOB_COMPANY_FACTS,
+                    {"ticker": ticker, "start_year": start_year},
+                    celery_task_id=task_id,
+                )
+                queued.append(QueuedJob(job.id, ticker, job.status, False))
+                to_publish.append((job.id, task_id))
+            await session.commit()
+    finally:
+        await engine.dispose()
+    for job_id, task_id in to_publish:
+        publish(settings, TASK_INGEST_COMPANY_FACTS, [job_id], task_id)
+    return queued
+
+
+@dataclass
+class RefreshResult:
+    """What the scheduled refresh queued: the tickers, and how many jobs were new."""
+
+    tickers: list[str]
+    queued: int
+    reused: int
+
+
+async def refresh_company_facts(
+    settings: Settings,
+    *,
+    full: bool = False,
+    start_year: int = DEFAULT_START_YEAR,
+    today: date | None = None,
+    publish: Callable[[Settings, str, list[Any], str], None] = publish_task,
+) -> RefreshResult:
+    """Queue a facts job for each company with a filing in the last week, or all (spec 4.4).
+
+    The Sunday run is `full`: amendments are not discovered, so a restated value would otherwise
+    wait for the company's next 10-K or 10-Q.
+    """
+    tickers: list[str] | None = None
+    if not full:
+        engine = create_engine(str(settings.database_url))
+        try:
+            async with create_session_factory(engine)() as session:
+                tickers = await companies_with_recent_filings(
+                    session, today or datetime.now(UTC).date()
+                )
+        finally:
+            await engine.dispose()
+        if not tickers:
+            return RefreshResult([], 0, 0)
+    jobs = await queue_company_facts(settings, tickers, start_year, publish=publish)
+    reused = sum(job.reused for job in jobs)
+    return RefreshResult([job.ticker for job in jobs], len(jobs) - reused, reused)
