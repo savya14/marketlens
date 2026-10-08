@@ -28,7 +28,7 @@
 
 \- Python 3.12, uv, ruff, mypy --strict on src/, pytest. Type hints everywhere.
 
-\- Follow the repo layout in TRD section 2 and the dependency direction (core/db at the bottom; api/workers/ui on top).
+\- Follow the repo layout in TRD section 2 and the dependency direction (core/db at the bottom; api/workers on top; the Next.js web/ app per ADR-014 talks only to the API).
 
 \- Config only through the pydantic-settings Settings class; no secrets in code.
 

@@ -4,7 +4,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-- **Plan changed (2026-10-08):** a Next.js frontend, 21 weeks, W7b and W7c before W8, market signals After v1.0; see ADR-014, TRD section 12 and the decision log. W3 is current until the follow-up before W5.
+- **Plan changed (2026-10-08):** a Next.js frontend, 21 weeks, W7b and W7c before W8, market signals After v1.0; see ADR-014, TRD section 12 and the decision log. W3 is current until the follow-up before W5, which runs in week 4 alongside W3b. TRD sections 7 and 8 now mark the alerts, screener, prices, sentiment, anomalies and eval-report endpoints and the `get_watchlist_alerts` and `run_screen` tools "After v1.0" (2026-10-08).
 - **Week:** 3 of 21 (TRD section 12), step 1 and its follow-ups done. **Branch:** `week-3-parser`, from the merged `main` (PR #2 merged).
 - **Pending before `items.py`** (approved 2026-10-05):
   1. **Index check: done** (2026-10-05). 9 of the 11 GE, INTC and MCD labels agree with the filer's index to the page; INTC 7 (takes in Intel's 7A page 33) and MCD 7 (index span 3-33) are kept, with notes. GE FY2022 Item 7 rewritten to end at `OTHER FINANCIAL DATA`. `index_pages` on the 11 labels.

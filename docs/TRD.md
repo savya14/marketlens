@@ -524,14 +524,16 @@ Delivery in v1 is the in-app feed. A daily email digest is P2.
 - It is a thin client of the MarketLens API, authenticated with the user's API key. It has no database access, so authentication, rate limits and logging stay in one place.
 - Every tool is read-only and returns compact JSON with source links, truncated to stay small in an agent's context.
 
+Rows marked **After v1.0** are designs only; nothing in v1 builds them (section 12, After v1.0). The v1 tools are `search_companies`, `ask_filings`, `get_financials` and `get_risk_changes`.
+
 | Tool                   | Arguments                                               | Returns                                               |
 |------------------------|---------------------------------------------------------|-------------------------------------------------------|
 | `search_companies`     | query                                                   | Matching companies with ticker and sector             |
 | `ask_filings`          | question, tickers, optional fiscal years                | Answer, citations with links, route used              |
 | `get_financials`       | ticker, metrics, annual or quarterly, years (default 5) | Metric series with source accession numbers           |
 | `get_risk_changes`     | ticker, optional fiscal year                            | Counts and lists of new, removed and modified factors |
-| `get_watchlist_alerts` | unread_only (default true)                              | The user's recent alerts                              |
-| `run_screen`           | preset name or conditions                               | Matching companies with the fields used               |
+| `get_watchlist_alerts` | unread_only (default true)                              | After v1.0. The user's recent alerts                  |
+| `run_screen`           | preset name or conditions                               | After v1.0. Matching companies with the fields used   |
 
 ### UI (Next.js)
 
@@ -560,6 +562,8 @@ A versioned REST API under `/v1`, documented automatically by FastAPI's OpenAPI 
 
 ### Endpoints
 
+Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and alert rules, and the Evaluation page's eval report) are kept as designs; nothing in v1 builds them.
+
 | Method            | Path                                                               | Auth                             | Purpose                                                      |
 |-------------------|--------------------------------------------------------------------|----------------------------------|--------------------------------------------------------------|
 | GET               | `/health`, `/ready`                                                | Public                           | Liveness; readiness checks Postgres, Redis and model loading |
@@ -576,18 +580,18 @@ A versioned REST API under `/v1`, documented automatically by FastAPI's OpenAPI 
 | POST              | `/v1/qa/stream`                                                    | User or anonymous (rate limited) | Same, as server-sent events                                  |
 | POST              | `/v1/qa/{id}/feedback`                                             | User or anonymous                | Thumbs up or down with an optional comment                   |
 | GET               | `/v1/companies/{ticker}/risk-changes?from_fy=&to_fy=`              | Public                           | Change summary and items with diffs                          |
-| GET               | `/v1/companies/{ticker}/prices?from=&to=`                          | Public                           | Daily bars with indicators                                   |
-| GET               | `/v1/companies/{ticker}/sentiment?days=30`                         | Public                           | Daily sentiment series and recent headlines                  |
-| GET               | `/v1/anomalies?date=`                                              | Public                           | Flags for a day with top features                            |
-| POST              | `/v1/screens/run`                                                  | Public                           | Run a screen definition                                      |
-| GET               | `/v1/screens/presets`                                              | Public                           | Preset screens                                               |
+| GET               | `/v1/companies/{ticker}/prices?from=&to=`                          | Public                           | After v1.0. Daily bars with indicators                       |
+| GET               | `/v1/companies/{ticker}/sentiment?days=30`                         | Public                           | After v1.0. Daily sentiment series and recent headlines      |
+| GET               | `/v1/anomalies?date=`                                              | Public                           | After v1.0. Flags for a day with top features                |
+| POST              | `/v1/screens/run`                                                  | Public                           | After v1.0. Run a screen definition                          |
+| GET               | `/v1/screens/presets`                                              | Public                           | After v1.0. Preset screens                                   |
 | GET, POST, DELETE | `/v1/me/watchlist`                                                 | User                             | Manage the watchlist                                         |
-| GET, PATCH        | `/v1/me/alerts`                                                    | User                             | List alerts; mark as read                                    |
-| GET, PUT          | `/v1/me/alert-rules`                                               | User                             | View and change alert rules                                  |
+| GET, PATCH        | `/v1/me/alerts`                                                    | User                             | After v1.0. List alerts; mark as read                        |
+| GET, PUT          | `/v1/me/alert-rules`                                               | User                             | After v1.0. View and change alert rules                      |
 | POST              | `/v1/admin/ingest`                                                 | Admin                            | Queue ingestion for tickers and a start year                 |
 | GET               | `/v1/admin/jobs?status=` and `/v1/admin/jobs/{id}`                 | Admin                            | Job status and errors                                        |
 | POST              | `/v1/admin/jobs/{id}/retry`                                        | Admin                            | Retry a failed job                                           |
-| GET               | `/v1/evals/latest`                                                 | Public                           | Latest eval report, for the Evaluation page                  |
+| GET               | `/v1/evals/latest`                                                 | Public                           | After v1.0. Latest eval report, for the Evaluation page      |
 | GET               | `/metrics`                                                         | Internal network only            | Prometheus metrics                                           |
 
 ### Example: `POST /v1/qa`
@@ -870,7 +874,7 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [x] W2: EDGAR client with shared token bucket, disk cache and tests; discover and download tasks; `filings` table; collect 30 fixture filings
 - [x] W3: Item parser with named-section fallback and coverage metric (`parse_items`, `models.py`, `text.py`, expected Items for the 30 fixtures; spec in `docs/specs/item-parser.md`); edgartools baseline; ADR-013
 - [ ] W3b (week 4): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
-- [ ] W3 follow-up (before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
+- [ ] W3 follow-up (week 4, alongside W3b, before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
 
 **v0.2 Filing Q&A (weeks 5–12)**
 
