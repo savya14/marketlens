@@ -8,11 +8,13 @@ import yaml
 from marketlens.ingestion.fiscal import (
     CoverTags,
     FiscalLabel,
+    LabelledFiling,
     fiscal_label,
     label_from_facts,
     nominal_year_end,
     parse_year_end,
     read_cover_tags,
+    repair_facts_labels,
 )
 from tests.helpers import FILINGS_FIXTURES, FilingDocuments
 
@@ -231,3 +233,87 @@ def test_no_rows_is_no_facts() -> None:
 
 def test_the_facts_label_is_validated_like_a_tag() -> None:
     assert label_from_facts("10-Q", END, [(2024, "FY")]) == (None, "fiscal_tag_mismatch")
+
+
+# --------------------------------------------------------------------------------------
+# Repairing the facts' labels of untagged 10-Qs
+# --------------------------------------------------------------------------------------
+
+
+def filing(
+    acc: str, form: str, end: date, year: int | None, period: str | None, *, tags: bool = False
+) -> LabelledFiling:
+    label = FiscalLabel(year, period) if year is not None and period is not None else None
+    return LabelledFiling(acc, form, end, label, tags)
+
+
+def test_a_10q_takes_its_year_from_the_next_10k_and_its_quarter_from_the_months_to_it() -> None:
+    # NVIDIA, fiscal 2021 (year ended 2021-01-31): the SEC labelled the first two quarters 2020.
+    filings = [
+        filing("k20", "10-K", date(2020, 1, 26), 2020, "FY", tags=True),
+        filing("q1", "10-Q", date(2020, 4, 26), 2020, "Q1"),
+        filing("q2", "10-Q", date(2020, 7, 26), 2020, "Q2"),
+        filing("q3", "10-Q", date(2020, 10, 25), 2021, "Q3"),
+        filing("k21", "10-K", date(2021, 1, 31), 2021, "FY", tags=True),
+    ]
+
+    assert repair_facts_labels(filings) == {
+        "q1": FiscalLabel(2021, "Q1"),
+        "q2": FiscalLabel(2021, "Q2"),
+    }
+
+
+def test_after_the_last_10k_the_year_is_the_previous_one_plus_one() -> None:
+    filings = [
+        filing("k", "10-K", date(2025, 1, 26), 2025, "FY", tags=True),
+        filing("q1", "10-Q", date(2025, 4, 27), 2025, "Q1"),
+        filing("q3", "10-Q", date(2025, 10, 26), 2026, "Q3"),
+    ]
+
+    assert repair_facts_labels(filings) == {"q1": FiscalLabel(2026, "Q1")}
+
+
+def test_a_10q_with_tags_is_never_repaired_and_a_missing_label_is_filled() -> None:
+    filings = [
+        filing("k", "10-K", date(2021, 1, 31), 2021, "FY", tags=True),
+        filing("tagged", "10-Q", date(2020, 4, 26), 2099, "Q1", tags=True),
+        filing("blank", "10-Q", date(2020, 7, 26), None, None),
+    ]
+
+    assert repair_facts_labels(filings) == {"blank": FiscalLabel(2021, "Q2")}
+
+
+def test_without_a_neighbouring_labelled_10k_or_with_an_odd_gap_nothing_is_repaired() -> None:
+    lonely = [filing("q", "10-Q", date(2020, 4, 26), 2020, "Q1")]
+    odd_gap = [
+        filing("k", "10-K", date(2021, 1, 31), 2021, "FY", tags=True),
+        filing("q", "10-Q", date(2020, 12, 20), 2020, "Q3"),  # one month before the year end
+    ]
+    unlabelled_k = [
+        filing("k", "10-K", date(2021, 1, 31), None, None),
+        filing("q", "10-Q", date(2020, 4, 26), 2020, "Q1"),
+    ]
+
+    assert repair_facts_labels(lonely) == repair_facts_labels(odd_gap) == {}
+    assert repair_facts_labels(unlabelled_k) == {}
+
+
+def test_a_correct_facts_label_is_left_alone() -> None:
+    filings = [
+        filing("k", "10-K", date(2021, 1, 31), 2021, "FY", tags=True),
+        filing("q3", "10-Q", date(2020, 10, 25), 2021, "Q3"),
+    ]
+
+    assert repair_facts_labels(filings) == {}
+
+
+def test_52_and_53_week_years_round_to_the_same_quarter() -> None:
+    for year_end, q1_end in (
+        (date(2024, 9, 28), date(2023, 12, 30)),
+        (date(2023, 9, 30), date(2022, 12, 31)),
+    ):
+        filings = [
+            filing("k", "10-K", year_end, year_end.year, "FY", tags=True),
+            filing("q1", "10-Q", q1_end, 1900, "Q1"),
+        ]
+        assert repair_facts_labels(filings) == {"q1": FiscalLabel(year_end.year, "Q1")}

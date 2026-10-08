@@ -5,15 +5,19 @@ which says which concepts make up each metric, and, from step S5, the resolution
 """
 
 import re
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 from marketlens.core.errors import MarketLensError
-from marketlens.ingestion.xbrl import FACT_TAXONOMIES
+from marketlens.ingestion.xbrl import FACT_TAXONOMIES, Fact
 
 RESOLVER_VERSION = "1"  # recorded on every metrics_resolved row; bump it when the output changes
 
@@ -118,3 +122,475 @@ def load_concept_map(path: Path) -> ConceptMap:
     except ValidationError as exc:
         problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
         raise ConceptMapError(f"{path}: {problems}") from exc
+
+
+# --------------------------------------------------------------------------------------
+# Resolution (spec 6)
+# --------------------------------------------------------------------------------------
+
+RESTATED_TOLERANCE = Decimal("0.001")  # a revision of more than 0.1% is a restatement (6.5)
+CONFLICT_TOLERANCE = Decimal("0.001")  # and the same for two sources of one period (6.7)
+CONFLICT_ABSOLUTE = Decimal(1)  # plus one unit of rounding
+ANNUAL_MIN_DAYS = 300  # a fiscal year is 49 to 53 weeks; this and the next find it among durations
+ANNUAL_MAX_DAYS = 380
+START_TOLERANCE_DAYS = 0  # measured: 844 of 844 starts are exact (6.2)
+
+QUARTERS = ("Q1", "Q2", "Q3")
+STOCK_PERIODS = ("Q1", "Q2", "Q3", "FY")
+FLOW_PERIODS = ("Q1", "Q2", "Q3", "Q4", "FY")
+Derivation = Literal["reported", "ytd_difference", "fy_minus_9m"]
+SlotKind = Literal["stock", "cum", "disc"]
+
+_YEAR_FRAME = re.compile(r"CY\d{4}")
+_QUARTER_FRAME = re.compile(r"CY\d{4}Q[1-4]")
+
+
+class IdentifiedFact(NamedTuple):
+    """A stored fact and its `financial_facts.id`, for provenance."""
+
+    id: int
+    fact: Fact
+
+
+class FilingRow(NamedTuple):
+    """What the calendar needs of a `filings` row."""
+
+    accession_no: str
+    form_type: str
+    filing_date: date
+    period_of_report: date | None
+    fiscal_year: int | None
+    fiscal_period: str | None
+
+
+class Slot(NamedTuple):
+    """A place a fact can fill: a balance-sheet date, a cumulative figure or a discrete period.
+
+    `period` is Q1..Q3 or FY; a discrete slot of period FY is the fourth quarter.
+    """
+
+    kind: SlotKind
+    fiscal_year: int
+    period: str
+
+
+@dataclass(frozen=True)
+class FiscalYear:
+    """One fiscal year of one company, from its filings (spec 6.2)."""
+
+    fiscal_year: int
+    ends: Mapping[str, date]  # Q1, Q2, Q3, FY -> the period_of_report of the filing labelled so
+    fy_start: date | None
+
+
+@dataclass(frozen=True)
+class Calendar:
+    """The company's fiscal years, and the ways to find a period from a date or an accession."""
+
+    years: Mapping[int, FiscalYear]
+    by_end: Mapping[date, tuple[int, str]]
+    by_accession: Mapping[str, tuple[int, str]]
+    warnings: Counter[str]
+
+    def previous_end(self, fiscal_year: int, period: str) -> date | None:
+        """The end of the period before this one; for Q1, the day before the fiscal year starts."""
+        year = self.years[fiscal_year]
+        if period == "Q1":
+            return None if year.fy_start is None else year.fy_start - timedelta(days=1)
+        return year.ends.get({"Q2": "Q1", "Q3": "Q2", "FY": "Q3"}[period])
+
+
+def build_calendar(filings: Sequence[FilingRow], facts: Sequence[IdentifiedFact]) -> Calendar:
+    """The fiscal calendar from labelled 10-K and 10-Q rows and the 10-Ks' own annual facts (6.2).
+
+    A label used by two filings goes to the later `filing_date` (`duplicate_label` is counted).
+    A year's start is the earliest start among the 10-K's own facts that end at the year end and
+    last 300 to 380 days; failing that, the day after the previous year's end.
+    """
+    warnings: Counter[str] = Counter()
+    chosen: dict[tuple[int, str], FilingRow] = {}
+    for row in sorted(filings, key=lambda r: (r.filing_date, r.accession_no)):
+        if row.fiscal_year is None or row.fiscal_period is None or row.period_of_report is None:
+            continue
+        if row.fiscal_period not in STOCK_PERIODS:
+            continue
+        key = (row.fiscal_year, row.fiscal_period)
+        if key in chosen:
+            warnings["duplicate_label"] += 1
+        chosen[key] = row
+    annual_starts: dict[tuple[str, date], date] = {}
+    for stored in facts:
+        fact = stored.fact
+        if fact.period_start is None:
+            continue
+        days = (fact.period_end - fact.period_start).days + 1
+        if ANNUAL_MIN_DAYS <= days <= ANNUAL_MAX_DAYS:
+            key2 = (fact.accession_no, fact.period_end)
+            annual_starts[key2] = min(fact.period_start, annual_starts.get(key2, fact.period_start))
+    years: dict[int, FiscalYear] = {}
+    for fiscal_year in sorted({year for year, _ in chosen}):
+        ends = {p: chosen[(y, p)].period_of_report for (y, p) in chosen if y == fiscal_year}
+        clean = {p: end for p, end in ends.items() if end is not None}
+        start = None
+        if "FY" in clean:
+            start = annual_starts.get((chosen[(fiscal_year, "FY")].accession_no, clean["FY"]))
+        if start is None and fiscal_year - 1 in years and "FY" in years[fiscal_year - 1].ends:
+            start = years[fiscal_year - 1].ends["FY"] + timedelta(days=1)
+        years[fiscal_year] = FiscalYear(fiscal_year, clean, start)
+    by_end = {end: (y.fiscal_year, p) for y in years.values() for p, end in y.ends.items()}
+    by_accession = {row.accession_no: key for key, row in chosen.items()}
+    return Calendar(years, by_end, by_accession, warnings)
+
+
+def classify(stored: IdentifiedFact, calendar: Calendar) -> tuple[list[Slot], str | None]:
+    """The slots a fact fills, or why it fills none (spec 6.3).
+
+    By date only: a balance-sheet date or a duration ending at a calendar period end is a stock,
+    a cumulative figure (it starts where the fiscal year starts) or a discrete period (it starts
+    the day after the previous period ended). A cover-page `dei` fact belongs to its accession's
+    period. The reason is `outside_calendar` (the period is not in any fiscal year we hold),
+    `odd_period` or `shape_conflict` (its frame disagrees with its dates).
+    """
+    fact = stored.fact
+    if fact.period_start is None:
+        owner = (
+            calendar.by_accession.get(fact.accession_no)
+            if fact.taxonomy == "dei"
+            else calendar.by_end.get(fact.period_end)
+        )
+        if owner is None:
+            return [], "outside_calendar"
+        slots = [Slot("stock", *owner)]
+    else:
+        owner = calendar.by_end.get(fact.period_end)
+        if owner is None:
+            return [], "outside_calendar"
+        year = calendar.years[owner[0]]
+        slots = _duration_slots(fact, calendar, year, owner[1])
+        if not slots:
+            return [], "odd_period"
+    if _frame_conflicts(fact, slots):
+        return [], "shape_conflict"
+    return slots, None
+
+
+def _duration_slots(fact: Fact, calendar: Calendar, year: FiscalYear, period: str) -> list[Slot]:
+    assert fact.period_start is not None
+    slack = timedelta(days=START_TOLERANCE_DAYS)
+    previous = calendar.previous_end(year.fiscal_year, period)
+    slots: list[Slot] = []
+    if year.fy_start is not None and abs(fact.period_start - year.fy_start) <= slack:
+        slots.append(Slot("cum", year.fiscal_year, period))
+        if period == "Q1":
+            slots.append(Slot("disc", year.fiscal_year, "Q1"))
+    elif previous is not None and abs(fact.period_start - (previous + timedelta(days=1))) <= slack:
+        slots.append(Slot("disc", year.fiscal_year, period))
+    return slots
+
+
+def _frame_conflicts(fact: Fact, slots: Sequence[Slot]) -> bool:
+    """Whether the SEC's frame contradicts the shape the dates gave (spec 6.3)."""
+    frame = fact.frame
+    if frame is None:
+        return False
+    if fact.period_start is None:
+        return not frame.endswith("I")
+    if frame.endswith("I"):
+        return True
+    is_year = Slot("cum", slots[0].fiscal_year, "FY") in slots
+    is_quarter = any(s.kind == "disc" for s in slots)
+    if is_year:
+        return _YEAR_FRAME.fullmatch(frame) is None
+    if is_quarter:
+        return _QUARTER_FRAME.fullmatch(frame) is None
+    return True  # six and nine months carry no frame
+
+
+@dataclass(frozen=True)
+class Pick:
+    """The fact chosen for a slot, and whether later filings changed it."""
+
+    stored: IdentifiedFact
+    restated: bool
+
+    @property
+    def value(self) -> Decimal:
+        return self.stored.fact.value
+
+
+def latest(candidates: Sequence[IdentifiedFact]) -> Pick:
+    """The candidate of the latest filing (spec 6.4); restated if it differs from the first."""
+    ordered = sorted(candidates, key=lambda s: (s.fact.filed_on, s.fact.accession_no, s.id))
+    first, last = ordered[0].fact.value, ordered[-1].fact.value
+    restated = abs(last - first) > RESTATED_TOLERANCE * abs(first) if first else last != first
+    return Pick(ordered[-1], restated)
+
+
+@dataclass(frozen=True)
+class ResolvedRow:
+    """One metrics_resolved row, before it has an id (spec 3.2)."""
+
+    metric: str
+    fiscal_year: int
+    fiscal_period: str
+    period_start: date | None
+    period_end: date
+    value: Decimal
+    unit: str
+    source_concept: str
+    source_accession: str
+    source_fact_ids: tuple[int, ...]
+    derivation: Derivation
+    restated: bool
+
+
+@dataclass
+class ResolveResult:
+    rows: list[ResolvedRow] = field(default_factory=list)
+    warnings: Counter[str] = field(default_factory=Counter)
+    concept_usage: dict[str, Counter[str]] = field(default_factory=dict)
+    no_series: list[str] = field(default_factory=list)  # metrics with no concept at all
+
+
+Slots = Mapping[tuple[str, str], Mapping[Slot, Pick]]  # (concept key, unit) -> slot -> pick
+
+
+def index_slots(
+    facts: Sequence[IdentifiedFact], calendar: Calendar, warnings: Counter[str]
+) -> tuple[Slots, dict[str, set[str]]]:
+    """Every fact placed in its slots, one pick per slot; also each concept's units, for 6.9."""
+    grouped: dict[tuple[str, str], dict[Slot, list[IdentifiedFact]]] = {}
+    units: dict[str, set[str]] = {}
+    odd: set[tuple[str, date | None, date]] = set()
+    for stored in facts:
+        fact = stored.fact
+        key = f"{fact.taxonomy}:{fact.concept}"
+        units.setdefault(key, set()).add(fact.unit)
+        slots, reason = classify(stored, calendar)
+        place = (key, fact.period_start, fact.period_end)
+        if reason in ("odd_period", "shape_conflict") and place not in odd:
+            odd.add(place)
+            warnings[reason] += 1
+        for slot in slots:
+            grouped.setdefault((key, fact.unit), {}).setdefault(slot, []).append(stored)
+    picked = {
+        group: {slot: latest(candidates) for slot, candidates in by_slot.items()}
+        for group, by_slot in grouped.items()
+    }
+    return picked, units
+
+
+def resolve_company(
+    ticker: str,
+    facts: Sequence[IdentifiedFact],
+    calendar: Calendar,
+    concept_map: ConceptMap,
+) -> ResolveResult:
+    """Every metric of one company, period by period (spec 6)."""
+    result = ResolveResult()
+    result.warnings.update(calendar.warnings)
+    slots, units = index_slots(facts, calendar, result.warnings)
+    for metric, spec in concept_map.metrics.items():
+        concepts = concept_map.concepts_for(metric, ticker)
+        for concept in concepts:
+            if spec.unit not in units.get(concept, {spec.unit}):
+                result.warnings["unit_mismatch"] += 1
+        usable = [c for c in concepts if (c, spec.unit) in slots]
+        if spec.choice == "company":
+            usable = usable[:1]
+        if not usable:
+            result.no_series.append(metric)
+            continue
+        by_concept = {c: slots[(c, spec.unit)] for c in usable}
+        resolver = _Resolver(metric, spec, calendar, by_concept, result)
+        for fiscal_year in sorted(calendar.years):
+            resolver.year(fiscal_year)
+    return result
+
+
+class _Resolver:
+    """The rows of one metric for one company."""
+
+    def __init__(
+        self,
+        metric: str,
+        spec: MetricSpec,
+        calendar: Calendar,
+        by_concept: Mapping[str, Mapping[Slot, Pick]],
+        result: ResolveResult,
+    ) -> None:
+        self.metric, self.spec, self.calendar = metric, spec, calendar
+        self.by_concept, self.result = by_concept, result
+
+    def year(self, fiscal_year: int) -> None:
+        ends = self.calendar.years[fiscal_year].ends
+        periods = STOCK_PERIODS if self.spec.kind == "stock" else FLOW_PERIODS
+        for period in periods:
+            if period == "Q4":
+                if "FY" in ends and "Q3" in ends:
+                    self._flow(fiscal_year, "Q4")
+            elif period in ends:
+                if self.spec.kind == "stock":
+                    self._stock(fiscal_year, period)
+                else:
+                    self._flow(fiscal_year, period)
+
+    # -- stocks ------------------------------------------------------------------------
+
+    def _stock(self, fiscal_year: int, period: str) -> None:
+        found = self._first(Slot("stock", fiscal_year, period))
+        if found is None:
+            return
+        concept, pick = found
+        fact = pick.stored.fact
+        self._add(
+            fiscal_year,
+            period,
+            None,
+            self.calendar.years[fiscal_year].ends[period],
+            concept,
+            pick.value,
+            fact.accession_no,
+            (pick.stored.id,),
+            "reported",
+            pick.restated,
+        )
+
+    # -- flows -------------------------------------------------------------------------
+
+    def _flow(self, fiscal_year: int, period: str) -> None:
+        year = self.calendar.years[fiscal_year]
+        end = year.ends["FY" if period in ("Q4", "FY") else period]
+        if period == "FY":
+            found = self._first(Slot("cum", fiscal_year, "FY"))
+            if found is not None:
+                concept, pick = found
+                fact = pick.stored.fact
+                self._add(
+                    fiscal_year,
+                    "FY",
+                    fact.period_start,
+                    end,
+                    concept,
+                    pick.value,
+                    fact.accession_no,
+                    (pick.stored.id,),
+                    "reported",
+                    pick.restated,
+                )
+            return
+        disc_period = "FY" if period == "Q4" else period
+        reported = self._first(Slot("disc", fiscal_year, disc_period))
+        derived = self._difference(fiscal_year, period) if self.spec.additive else None
+        if reported is not None:
+            concept, pick = reported
+            fact = pick.stored.fact
+            if derived is not None and derived.concept == concept:
+                tolerance = CONFLICT_TOLERANCE * abs(pick.value) + CONFLICT_ABSOLUTE
+                if abs(derived.value - pick.value) > tolerance:
+                    self.result.warnings["derivation_conflict"] += 1
+            self._add(
+                fiscal_year,
+                period,
+                fact.period_start,
+                end,
+                concept,
+                pick.value,
+                fact.accession_no,
+                (pick.stored.id,),
+                "reported",
+                pick.restated,
+            )
+        elif derived is not None:
+            self._add(
+                fiscal_year,
+                period,
+                derived.start,
+                end,
+                derived.concept,
+                derived.value,
+                derived.accession,
+                derived.ids,
+                derived.derivation,
+                derived.restated,
+            )
+
+    def _difference(self, fiscal_year: int, period: str) -> "_Derived | None":
+        """The first concept with both cumulative figures: this period minus the one before."""
+        later = "FY" if period == "Q4" else period
+        earlier = {"Q2": "Q1", "Q3": "Q2", "Q4": "Q3"}.get(period)
+        if earlier is None:
+            return None
+        previous_end = self.calendar.previous_end(fiscal_year, later)
+        for concept, slots in self.by_concept.items():
+            big = slots.get(Slot("cum", fiscal_year, later))
+            small = slots.get(Slot("cum", fiscal_year, earlier))
+            if big is None or small is None or previous_end is None:
+                continue
+            return _Derived(
+                concept=concept,
+                value=big.value - small.value,
+                start=previous_end + timedelta(days=1),
+                accession=big.stored.fact.accession_no,
+                ids=(big.stored.id, small.stored.id),
+                derivation="fy_minus_9m" if period == "Q4" else "ytd_difference",
+                restated=big.restated or small.restated,
+            )
+        return None
+
+    # -- shared ------------------------------------------------------------------------
+
+    def _first(self, slot: Slot) -> tuple[str, Pick] | None:
+        """The first concept with a pick for the slot; counts two concepts that disagree (6.6)."""
+        picks = [(c, s[slot]) for c, s in self.by_concept.items() if slot in s]
+        if not picks:
+            return None
+        if len(picks) > 1:
+            first = picks[0][1].value
+            if any(abs(p.value - first) > CONFLICT_TOLERANCE * abs(first) for _, p in picks[1:]):
+                self.result.warnings["concept_conflict"] += 1
+        return picks[0]
+
+    def _add(
+        self,
+        fiscal_year: int,
+        period: str,
+        start: date | None,
+        end: date,
+        concept: str,
+        value: Decimal,
+        accession: str,
+        ids: tuple[int, ...],
+        derivation: Derivation,
+        restated: bool,
+    ) -> None:
+        self.result.rows.append(
+            ResolvedRow(
+                metric=self.metric,
+                fiscal_year=fiscal_year,
+                fiscal_period=period,
+                period_start=start,
+                period_end=end,
+                value=value,
+                unit=self.spec.unit,
+                source_concept=concept,
+                source_accession=accession,
+                source_fact_ids=ids,
+                derivation=derivation,
+                restated=restated,
+            )
+        )
+        self.result.concept_usage.setdefault(self.metric, Counter())[concept] += 1
+        if restated:
+            self.result.warnings["restated"] += 1
+
+
+@dataclass(frozen=True)
+class _Derived:
+    concept: str
+    value: Decimal
+    start: date
+    accession: str
+    ids: tuple[int, ...]
+    derivation: Derivation
+    restated: bool

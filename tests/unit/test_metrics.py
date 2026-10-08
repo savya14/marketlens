@@ -1,0 +1,636 @@
+"""Resolving facts into metrics (spec xbrl-facts.md 6), on small hand-made companies."""
+
+from collections import Counter
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from marketlens.ingestion.metrics import (
+    Calendar,
+    ConceptMap,
+    FilingRow,
+    IdentifiedFact,
+    ResolvedRow,
+    build_calendar,
+    classify,
+    latest,
+    resolve_company,
+)
+from marketlens.ingestion.xbrl import Fact
+
+# A company whose fiscal 2024 runs 2023-10-01 to 2024-09-28 (like a September filer).
+PRIOR_END = date(2023, 9, 30)
+Q1, Q2, Q3, FY = date(2023, 12, 30), date(2024, 3, 30), date(2024, 6, 29), date(2024, 9, 28)
+START = PRIOR_END + timedelta(days=1)
+ACC = {
+    "Q1": "0000000001-24-000001",
+    "Q2": "0000000001-24-000002",
+    "Q3": "0000000001-24-000003",
+    "FY": "0000000001-24-000004",
+    "LATER": "0000000001-25-000001",
+}
+FILED = {
+    "Q1": date(2024, 2, 1),
+    "Q2": date(2024, 5, 1),
+    "Q3": date(2024, 8, 1),
+    "FY": date(2024, 11, 1),
+}
+
+
+def concept_map(**metrics: dict[str, Any]) -> ConceptMap:
+    defaults: dict[str, dict[str, Any]] = {
+        "revenue": {
+            "label": "Revenue",
+            "kind": "flow",
+            "unit": "USD",
+            "concepts": ["us-gaap:Revenues", "us-gaap:SalesRevenueNet"],
+        }
+    }
+    defaults.update(metrics)
+    return ConceptMap.model_validate({"version": 1, "metrics": defaults})
+
+
+def filings() -> list[FilingRow]:
+    ends = {"Q1": Q1, "Q2": Q2, "Q3": Q3, "FY": FY}
+    return [
+        FilingRow(ACC[p], "10-K" if p == "FY" else "10-Q", FILED[p], ends[p], 2024, p)
+        for p in ("Q1", "Q2", "Q3", "FY")
+    ]
+
+
+def fact(
+    concept: str,
+    start: date | None,
+    end: date,
+    value: int | str,
+    accn: str = ACC["FY"],
+    filed: date | None = None,
+    unit: str = "USD",
+    taxonomy: str = "us-gaap",
+    frame: str | None = None,
+    form: str = "10-K",
+) -> Fact:
+    return Fact(
+        taxonomy=taxonomy,
+        concept=concept,
+        unit=unit,
+        value=Decimal(value),
+        period_start=start,
+        period_end=end,
+        accession_no=accn,
+        form=form,
+        filed_on=filed or date(2024, 11, 1),
+        filing_fy=2024,
+        filing_fp="FY",
+        frame=frame,
+    )
+
+
+def identified(*facts: Fact) -> list[IdentifiedFact]:
+    return [IdentifiedFact(i, f) for i, f in enumerate(facts, start=1)]
+
+
+def resolve(
+    facts: list[Fact], cmap: ConceptMap | None = None, rows: list[FilingRow] | None = None
+) -> Any:
+    stored = identified(*facts)
+    calendar = build_calendar(rows if rows is not None else filings(), stored)
+    return resolve_company("TEST", stored, calendar, cmap or concept_map())
+
+
+def by_period(result: Any, metric: str = "revenue") -> dict[str, ResolvedRow]:
+    return {r.fiscal_period: r for r in result.rows if r.metric == metric}
+
+
+def full_year(concept: str = "Revenues", scale: int = 1) -> list[Fact]:
+    """Q1..Q3 discrete in their 10-Qs, the year in the 10-K, no discrete Q4."""
+    return [
+        fact(concept, START, Q1, 100 * scale, ACC["Q1"], FILED["Q1"], form="10-Q"),
+        fact(concept, Q1 + timedelta(days=1), Q2, 110 * scale, ACC["Q2"], FILED["Q2"], form="10-Q"),
+        fact(concept, Q2 + timedelta(days=1), Q3, 120 * scale, ACC["Q3"], FILED["Q3"], form="10-Q"),
+        fact(concept, START, FY, 480 * scale, ACC["FY"], FILED["FY"]),
+        fact(concept, START, Q2, 210 * scale, ACC["Q2"], FILED["Q2"], form="10-Q"),
+        fact(concept, START, Q3, 330 * scale, ACC["Q3"], FILED["Q3"], form="10-Q"),
+    ]
+
+
+# --------------------------------------------------------------------------------------
+# The calendar
+# --------------------------------------------------------------------------------------
+
+
+def test_the_calendar_holds_each_periods_end_and_the_year_start_from_the_10ks_annual_fact() -> None:
+    calendar = build_calendar(filings(), identified(*full_year()))
+    year = calendar.years[2024]
+
+    assert year.ends == {"Q1": Q1, "Q2": Q2, "Q3": Q3, "FY": FY}
+    assert year.fy_start == START
+    assert calendar.by_end[Q2] == (2024, "Q2") and calendar.by_accession[ACC["FY"]] == (2024, "FY")
+    assert calendar.previous_end(2024, "Q1") == PRIOR_END
+    assert calendar.previous_end(2024, "Q2") == Q1 and calendar.previous_end(2024, "FY") == Q3
+
+
+def test_without_annual_facts_the_year_starts_the_day_after_the_previous_one_ends() -> None:
+    earlier = FilingRow("0000000001-23-000009", "10-K", date(2023, 11, 1), PRIOR_END, 2023, "FY")
+    calendar = build_calendar([earlier, *filings()], [])
+
+    assert calendar.years[2023].fy_start is None
+    assert calendar.years[2024].fy_start == START
+
+
+def test_unlabelled_or_unknown_filings_are_left_out_and_duplicate_labels_count() -> None:
+    odd = [
+        FilingRow("0000000001-24-000090", "10-Q", date(2024, 2, 1), Q1, None, None),
+        FilingRow("0000000001-24-000091", "10-Q", date(2024, 2, 1), None, 2024, "Q1"),
+        FilingRow("0000000001-24-000092", "10-K", date(2024, 2, 1), FY, 2024, "Q4"),
+    ]
+    twin = FilingRow("0000000001-24-000099", "10-Q", date(2024, 3, 1), Q1, 2024, "Q1")
+
+    calendar = build_calendar([*filings(), *odd, twin], [])
+
+    assert calendar.warnings["duplicate_label"] == 1
+    assert calendar.by_accession[twin.accession_no] == (2024, "Q1")  # the later filing wins
+    assert ACC["Q1"] not in calendar.by_accession
+    assert set(calendar.years[2024].ends) == {"Q1", "Q2", "Q3", "FY"}
+
+
+# --------------------------------------------------------------------------------------
+# Shapes (6.3)
+# --------------------------------------------------------------------------------------
+
+
+def classify_one(
+    f: Fact, calendar: Calendar | None = None
+) -> tuple[list[tuple[str, str]], str | None]:
+    cal = calendar or build_calendar(filings(), identified(*full_year()))
+    slots, reason = classify(IdentifiedFact(1, f), cal)
+    return [(s.kind, s.period) for s in slots], reason
+
+
+def test_a_fact_starting_where_the_year_starts_is_cumulative() -> None:
+    assert classify_one(fact("A", START, Q2, 1)) == ([("cum", "Q2")], None)
+    assert classify_one(fact("A", START, FY, 1)) == ([("cum", "FY")], None)
+
+
+def test_the_first_quarter_is_both_cumulative_and_discrete() -> None:
+    assert classify_one(fact("A", START, Q1, 1)) == ([("cum", "Q1"), ("disc", "Q1")], None)
+
+
+def test_a_fact_starting_the_day_after_the_previous_period_is_discrete_and_the_last_is_q4() -> None:
+    assert classify_one(fact("A", Q1 + timedelta(days=1), Q2, 1)) == ([("disc", "Q2")], None)
+    assert classify_one(fact("A", Q3 + timedelta(days=1), FY, 1)) == ([("disc", "FY")], None)
+
+
+def test_a_16_week_fourth_quarter_is_found_by_its_dates_not_its_length() -> None:
+    long_q4 = fact("A", Q3 + timedelta(days=1), FY, 1)
+
+    assert (FY - Q3).days > 90
+    assert classify_one(long_q4)[0] == [("disc", "FY")]
+
+
+def test_an_instant_at_a_period_end_is_a_stock() -> None:
+    assert classify_one(fact("Assets", None, Q3, 1)) == ([("stock", "Q3")], None)
+
+
+def test_other_periods_are_odd_or_outside_the_calendar() -> None:
+    assert classify_one(fact("A", date(2023, 11, 1), Q2, 1)) == ([], "odd_period")
+    assert classify_one(fact("A", date(2022, 10, 1), date(2022, 12, 31), 1)) == (
+        [],
+        "outside_calendar",
+    )
+    assert classify_one(fact("Assets", None, date(2022, 9, 30), 1)) == ([], "outside_calendar")
+
+
+def test_a_cover_page_fact_belongs_to_its_filings_period() -> None:
+    cover = fact(
+        "EntityCommonStockSharesOutstanding",
+        None,
+        date(2024, 7, 20),
+        5,
+        ACC["Q3"],
+        unit="shares",
+        taxonomy="dei",
+    )
+
+    assert classify_one(cover) == ([("stock", "Q3")], None)
+    unknown = fact(
+        "EntityCommonStockSharesOutstanding",
+        None,
+        date(2024, 7, 20),
+        5,
+        "0000000002-24-000001",
+        taxonomy="dei",
+    )
+    assert classify_one(unknown) == ([], "outside_calendar")
+
+
+@pytest.mark.parametrize(
+    ("period", "frame", "reason"),
+    [
+        ((START, FY), "CY2024", None),
+        ((START, FY), "CY2024Q3", "shape_conflict"),
+        ((START, FY), "CY2024Q3I", "shape_conflict"),
+        ((Q1 + timedelta(days=1), Q2), "CY2024Q1", None),
+        ((Q1 + timedelta(days=1), Q2), "CY2024", "shape_conflict"),
+        ((START, Q2), "CY2024Q1", "shape_conflict"),  # six months carry no frame
+        ((START, Q1), "CY2023Q4", None),
+        ((None, Q2), "CY2024Q1I", None),
+        ((None, Q2), "CY2024Q1", "shape_conflict"),
+    ],
+)
+def test_a_frame_that_contradicts_the_dates_skips_the_fact(
+    period: tuple[date | None, date], frame: str, reason: str | None
+) -> None:
+    assert classify_one(fact("A", period[0], period[1], 1, frame=frame))[1] == reason
+
+
+# --------------------------------------------------------------------------------------
+# Repeats and restatements (6.4, 6.5)
+# --------------------------------------------------------------------------------------
+
+
+def stored(value: int | str, filed: date, accn: str = "0000000001-25-000001") -> IdentifiedFact:
+    return IdentifiedFact(int(filed.strftime("%j")), fact("A", START, FY, value, accn, filed))
+
+
+def test_the_latest_filed_value_wins() -> None:
+    pick = latest(
+        [
+            stored(100, date(2024, 11, 1)),
+            stored(100, date(2026, 11, 1)),
+            stored(100, date(2025, 11, 1)),
+        ]
+    )
+
+    assert pick.stored.fact.filed_on == date(2026, 11, 1) and not pick.restated
+
+
+def test_a_rounding_revision_is_not_a_restatement_but_a_larger_one_is() -> None:
+    rounding = latest(
+        [stored("5145900000", date(2024, 1, 1)), stored("5146000000", date(2025, 1, 1))]
+    )
+    revised = latest([stored(1229, date(2024, 1, 1)), stored(1828, date(2025, 1, 1))])
+
+    assert rounding.value == Decimal("5146000000") and not rounding.restated
+    assert revised.value == 1828 and revised.restated
+
+
+def test_a_value_that_was_zero_and_is_not_is_restated() -> None:
+    assert latest([stored(0, date(2024, 1, 1)), stored(5, date(2025, 1, 1))]).restated
+
+
+def test_a_later_filings_value_replaces_the_original_in_the_resolved_row() -> None:
+    facts = [
+        *full_year(),
+        fact("Revenues", START, FY, 500, ACC["LATER"], date(2025, 11, 1), form="10-K"),
+    ]
+
+    row = by_period(resolve(facts))["FY"]
+
+    assert row.value == 500 and row.restated and row.source_accession == ACC["LATER"]
+
+
+# --------------------------------------------------------------------------------------
+# Flows: reported and derived quarters (6.7)
+# --------------------------------------------------------------------------------------
+
+
+def test_reported_quarters_year_and_a_derived_fourth_quarter() -> None:
+    rows = by_period(resolve(full_year()))
+
+    assert {p: r.value for p, r in rows.items()} == {
+        "Q1": 100, "Q2": 110, "Q3": 120, "Q4": 150, "FY": 480,
+    }  # fmt: skip
+    assert {p: r.derivation for p, r in rows.items()} == {
+        "Q1": "reported", "Q2": "reported", "Q3": "reported", "Q4": "fy_minus_9m", "FY": "reported",
+    }  # fmt: skip
+
+
+def test_the_derived_fourth_quarter_has_its_dates_and_both_sources() -> None:
+    facts = full_year()
+
+    q4 = by_period(resolve(facts))["Q4"]
+
+    assert (q4.period_start, q4.period_end, q4.value) == (
+        Q3 + timedelta(days=1),
+        FY,
+        Decimal(150),
+    )
+    assert q4.source_accession == ACC["FY"] and q4.source_fact_ids == (4, 6)
+    assert q4.source_concept == "us-gaap:Revenues" and q4.unit == "USD"
+
+
+def test_a_reported_fourth_quarter_wins_over_the_difference() -> None:
+    facts = [
+        *full_year(),
+        fact("Revenues", Q3 + timedelta(days=1), FY, 150, ACC["FY"]),
+    ]
+
+    result = resolve(facts)
+    q4 = by_period(result)["Q4"]
+
+    assert q4.derivation == "reported" and q4.value == 150
+    assert result.warnings["derivation_conflict"] == 0
+
+
+def test_a_reported_quarter_that_disagrees_with_the_difference_is_kept_and_counted() -> None:
+    facts = [
+        *full_year(),
+        fact("Revenues", Q3 + timedelta(days=1), FY, 140, ACC["FY"]),
+    ]
+
+    result = resolve(facts)
+
+    assert by_period(result)["Q4"].value == 140 and result.warnings["derivation_conflict"] == 1
+
+
+def test_year_to_date_only_statements_give_derived_second_and_third_quarters() -> None:
+    cash = [
+        fact("NetCash", START, Q1, 30, ACC["Q1"], FILED["Q1"], form="10-Q"),
+        fact("NetCash", START, Q2, 70, ACC["Q2"], FILED["Q2"], form="10-Q"),
+        fact("NetCash", START, Q3, 120, ACC["Q3"], FILED["Q3"], form="10-Q"),
+        fact("NetCash", START, FY, 200, ACC["FY"]),
+    ]
+    cmap = concept_map(
+        cash_flow={"label": "x", "kind": "flow", "unit": "USD", "concepts": ["us-gaap:NetCash"]}
+    )
+
+    rows = by_period(resolve(cash, cmap), "cash_flow")
+
+    assert {p: r.value for p, r in rows.items()} == {
+        "Q1": 30,
+        "Q2": 40,
+        "Q3": 50,
+        "Q4": 80,
+        "FY": 200,
+    }
+    assert [rows[p].derivation for p in ("Q1", "Q2", "Q3", "Q4", "FY")] == [
+        "reported", "ytd_difference", "ytd_difference", "fy_minus_9m", "reported",
+    ]  # fmt: skip
+    assert (
+        rows["Q2"].period_start == Q1 + timedelta(days=1)
+        and rows["Q2"].source_accession == ACC["Q2"]
+    )
+
+
+def test_per_share_and_weighted_figures_are_never_derived() -> None:
+    eps = [
+        fact("EPS", START, Q1, "1.00", ACC["Q1"], FILED["Q1"], unit="USD/shares", form="10-Q"),
+        fact("EPS", START, Q2, "2.10", ACC["Q2"], FILED["Q2"], unit="USD/shares", form="10-Q"),
+        fact("EPS", START, Q3, "3.30", ACC["Q3"], FILED["Q3"], unit="USD/shares", form="10-Q"),
+        fact("EPS", START, FY, "4.80", ACC["FY"], unit="USD/shares"),
+    ]
+    cmap = concept_map(
+        eps={
+            "label": "x",
+            "kind": "flow",
+            "unit": "USD/shares",
+            "additive": False,
+            "concepts": ["us-gaap:EPS"],
+        }
+    )
+
+    rows = by_period(resolve(eps, cmap), "eps")
+
+    assert set(rows) == {"Q1", "FY"}  # Q2 and Q3 exist only as year-to-date, and Q4 has no discrete
+
+
+def test_a_reported_discrete_per_share_quarter_is_kept() -> None:
+    facts = [
+        fact("EPS", Q3 + timedelta(days=1), FY, "1.50", ACC["FY"], unit="USD/shares"),
+        fact("EPS", START, FY, "4.80", ACC["FY"], unit="USD/shares"),
+    ]
+    cmap = concept_map(
+        eps={
+            "label": "x",
+            "kind": "flow",
+            "unit": "USD/shares",
+            "additive": False,
+            "concepts": ["us-gaap:EPS"],
+        }
+    )
+
+    assert by_period(resolve(facts, cmap), "eps")["Q4"].value == Decimal("1.50")
+
+
+def test_a_missing_third_quarter_filing_means_no_fourth_quarter() -> None:
+    no_q3 = [f for f in filings() if f.fiscal_period != "Q3"]
+
+    rows = by_period(resolve(full_year(), rows=no_q3))
+
+    assert "Q4" not in rows and "Q3" not in rows and set(rows) == {"Q1", "Q2", "FY"}
+
+
+def test_the_difference_needs_both_cumulative_figures() -> None:
+    facts = [f for f in full_year() if f.period_end != Q3]  # no Q3 at all
+
+    assert "Q4" not in by_period(resolve(facts))
+
+
+# --------------------------------------------------------------------------------------
+# Concepts (6.6)
+# --------------------------------------------------------------------------------------
+
+
+def test_the_first_concept_with_a_value_wins_period_by_period_across_a_switch() -> None:
+    old = [
+        fact("SalesRevenueNet", START, Q1, 100, ACC["Q1"], FILED["Q1"], form="10-Q"),
+        fact("SalesRevenueNet", START, FY, 480, ACC["FY"]),
+    ]
+    new = [fact("Revenues", Q1 + timedelta(days=1), Q2, 110, ACC["Q2"], FILED["Q2"], form="10-Q")]
+
+    result = resolve([*old, *new])
+    rows = by_period(result)
+
+    assert (rows["Q1"].source_concept, rows["Q2"].source_concept) == (
+        "us-gaap:SalesRevenueNet",
+        "us-gaap:Revenues",
+    )
+    assert result.concept_usage["revenue"] == {"us-gaap:SalesRevenueNet": 2, "us-gaap:Revenues": 1}
+
+
+def test_two_concepts_that_disagree_for_a_period_are_counted_and_the_first_is_kept() -> None:
+    facts = [
+        fact("Revenues", START, FY, 480, ACC["FY"]),
+        fact("SalesRevenueNet", START, FY, 430, ACC["FY"]),
+    ]
+
+    result = resolve(facts)
+
+    assert by_period(result)["FY"].value == 480 and result.warnings["concept_conflict"] == 1
+
+
+def test_two_concepts_that_agree_are_not_a_conflict() -> None:
+    facts = [
+        fact("Revenues", START, FY, 480, ACC["FY"]),
+        fact("SalesRevenueNet", START, FY, 480, ACC["FY"]),
+    ]
+
+    assert resolve(facts).warnings["concept_conflict"] == 0
+
+
+def test_a_derivation_uses_one_concept_for_both_operands() -> None:
+    facts = [
+        fact("Revenues", START, FY, 480, ACC["FY"]),  # the first concept has the year only
+        fact("SalesRevenueNet", START, FY, 480, ACC["FY"], filed=date(2024, 11, 2)),
+        fact("SalesRevenueNet", START, Q3, 330, ACC["Q3"], FILED["Q3"], form="10-Q"),
+    ]
+
+    q4 = by_period(resolve(facts))["Q4"]
+
+    assert q4.source_concept == "us-gaap:SalesRevenueNet" and q4.value == 150
+
+
+def test_a_fact_in_another_unit_is_ignored_and_counted() -> None:
+    facts = [fact("Revenues", START, FY, 480, ACC["FY"], unit="EUR")]
+
+    result = resolve(facts)
+
+    assert (
+        result.rows == []
+        and result.warnings["unit_mismatch"] == 1
+        and result.no_series == ["revenue"]
+    )
+
+
+def test_a_metric_with_no_concept_is_listed_as_no_series() -> None:
+    assert resolve([]).no_series == ["revenue"]
+
+
+# --------------------------------------------------------------------------------------
+# Stocks (balance sheet)
+# --------------------------------------------------------------------------------------
+
+
+STOCK = {"label": "Assets", "kind": "stock", "unit": "USD", "concepts": ["us-gaap:Assets"]}
+
+
+def test_stocks_are_taken_at_each_period_end_and_the_year_end_is_fy() -> None:
+    facts = [
+        fact("Assets", None, Q1, 10, ACC["Q1"], FILED["Q1"], form="10-Q"),
+        fact("Assets", None, Q3, 30, ACC["Q3"], FILED["Q3"], form="10-Q"),
+        fact("Assets", None, FY, 40, ACC["FY"]),
+        fact("Assets", None, PRIOR_END, 5, ACC["Q1"], FILED["Q1"], form="10-Q"),  # a comparative
+    ]
+
+    rows = by_period(resolve(facts, concept_map(assets=STOCK)), "assets")
+
+    assert {p: r.value for p, r in rows.items()} == {"Q1": 10, "Q3": 30, "FY": 40}
+    assert all(r.period_start is None and r.derivation == "reported" for r in rows.values())
+
+
+def test_a_stock_repeated_in_a_later_filing_takes_the_later_value() -> None:
+    facts = [
+        fact("Assets", None, FY, 40, ACC["FY"]),
+        fact("Assets", None, FY, 41, ACC["LATER"], date(2025, 11, 1)),
+    ]
+
+    row = by_period(resolve(facts, concept_map(assets=STOCK)), "assets")["FY"]
+
+    assert row.value == 41 and row.source_accession == ACC["LATER"]
+
+
+SHARES = {
+    "label": "Shares",
+    "kind": "stock",
+    "unit": "shares",
+    "choice": "company",
+    "concepts": ["us-gaap:CommonStockSharesOutstanding", "dei:EntityCommonStockSharesOutstanding"],
+}
+
+
+def test_a_company_with_a_period_end_count_never_gets_a_cover_count() -> None:
+    facts = [
+        fact("CommonStockSharesOutstanding", None, FY, 1000, unit="shares"),
+        fact(
+            "EntityCommonStockSharesOutstanding",
+            None,
+            date(2024, 10, 20),
+            1010,
+            ACC["FY"],
+            unit="shares",
+            taxonomy="dei",
+        ),
+        fact(
+            "EntityCommonStockSharesOutstanding",
+            None,
+            date(2024, 7, 20),
+            990,
+            ACC["Q3"],
+            unit="shares",
+            taxonomy="dei",
+        ),
+    ]
+
+    rows = by_period(resolve(facts, concept_map(shares=SHARES)), "shares")
+
+    assert (
+        set(rows) == {"FY"} and rows["FY"].source_concept == "us-gaap:CommonStockSharesOutstanding"
+    )
+
+
+def test_a_company_with_only_cover_counts_gets_them_for_its_whole_series() -> None:
+    facts = [
+        fact(
+            "EntityCommonStockSharesOutstanding",
+            None,
+            date(2024, 10, 20),
+            1010,
+            ACC["FY"],
+            unit="shares",
+            taxonomy="dei",
+        ),
+        fact(
+            "EntityCommonStockSharesOutstanding",
+            None,
+            date(2024, 7, 20),
+            990,
+            ACC["Q3"],
+            unit="shares",
+            taxonomy="dei",
+        ),
+    ]
+
+    rows = by_period(resolve(facts, concept_map(shares=SHARES)), "shares")
+
+    assert {p: r.value for p, r in rows.items()} == {"Q3": 990, "FY": 1010}
+    assert rows["Q3"].period_end == Q3  # the filing's period, not the cover date
+
+
+def test_a_company_with_neither_gets_no_row_and_the_reason() -> None:
+    result = resolve([], concept_map(shares=SHARES))
+
+    assert "shares" in result.no_series and result.rows == []
+
+
+# --------------------------------------------------------------------------------------
+# The result
+# --------------------------------------------------------------------------------------
+
+
+def test_odd_and_conflicting_periods_are_counted_once_per_period() -> None:
+    odd = fact("Revenues", date(2023, 11, 1), Q2, 1, ACC["Q2"])
+    again = fact("Revenues", date(2023, 11, 1), Q2, 1, ACC["FY"])
+    framed = fact("Revenues", START, FY, 1, frame="CY2024Q3")
+
+    result = resolve([*full_year(), odd, again, framed])
+
+    assert result.warnings["odd_period"] == 1 and result.warnings["shape_conflict"] == 1
+    assert by_period(result)["FY"].value == 480
+
+
+def test_the_resolver_is_idempotent_and_one_row_per_metric_and_period() -> None:
+    first = resolve(full_year())
+    second = resolve(full_year())
+
+    assert first.rows == second.rows
+    keys = Counter((r.metric, r.fiscal_year, r.fiscal_period) for r in first.rows)
+    assert max(keys.values()) == 1
+
+
+def test_derived_quarters_add_up_to_the_year() -> None:
+    rows = by_period(resolve(full_year()))
+
+    assert sum(rows[p].value for p in ("Q1", "Q2", "Q3", "Q4")) == rows["FY"].value

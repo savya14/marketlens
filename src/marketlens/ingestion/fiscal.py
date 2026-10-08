@@ -177,3 +177,65 @@ def label_from_facts(
         return LabelResult(None, "no_facts")
     (year, period), _ = max(votes.items(), key=lambda item: (item[1], item[0][0]))
     return fiscal_label(form_type, period_of_report, year, period)
+
+
+# --------------------------------------------------------------------------------------
+# Repairing the facts' labels of untagged 10-Qs (spec 7.4, found building S5)
+# --------------------------------------------------------------------------------------
+
+MONTH_DAYS = 30.44
+_QUARTER_BY_MONTHS_BEFORE_YEAR_END = {9: "Q1", 6: "Q2", 3: "Q3"}
+_QUARTER_BY_MONTHS_AFTER_YEAR_START = {3: "Q1", 6: "Q2", 9: "Q3"}
+
+
+class LabelledFiling(NamedTuple):
+    """A 10-K or 10-Q of one company with the label it has and where the label came from."""
+
+    accession_no: str
+    form_type: str
+    period_of_report: date | None
+    label: FiscalLabel | None
+    from_tags: bool  # False: the label came from the facts
+
+
+def repair_facts_labels(filings: Iterable[LabelledFiling]) -> dict[str, FiscalLabel]:
+    """The labels to use instead of the facts' for 10-Qs that have no cover tags (spec 7.4).
+
+    The SEC derives `fy` and `fp` itself for a filing without inline XBRL, and gets some wrong:
+    NVIDIA's 10-Qs for the first and second quarters of fiscal 2021 (periods ending 2020-04-26 and
+    2020-07-26) are labelled fiscal 2020, the same as the year before. A 10-Q's year is the year of
+    the next 10-K, or of the previous one plus one, and its quarter is how many months it ends
+    before that year's end (9, 6 or 3) or after the previous one's (3, 6 or 9). Only a 10-Q whose
+    label came from the facts is replaced, and only where a neighbouring 10-K gives an answer.
+    """
+    annual = sorted(
+        (f for f in filings if f.form_type == "10-K" and f.label and f.period_of_report),
+        key=lambda f: f.period_of_report or date.min,
+    )
+    repaired: dict[str, FiscalLabel] = {}
+    for filing in filings:
+        end = filing.period_of_report
+        if filing.form_type != "10-Q" or filing.from_tags or end is None:
+            continue
+        after = next((a for a in annual if a.period_of_report and a.period_of_report > end), None)
+        before = next(
+            (a for a in reversed(annual) if a.period_of_report and a.period_of_report < end), None
+        )
+        label = _label_from_neighbour(end, after, before)
+        if label is not None and label != filing.label:
+            repaired[filing.accession_no] = label
+    return repaired
+
+
+def _label_from_neighbour(
+    end: date, after: LabelledFiling | None, before: LabelledFiling | None
+) -> FiscalLabel | None:
+    if after is not None and after.label and after.period_of_report:
+        months = round((after.period_of_report - end).days / MONTH_DAYS)
+        period = _QUARTER_BY_MONTHS_BEFORE_YEAR_END.get(months)
+        return FiscalLabel(after.label.fiscal_year, period) if period else None
+    if before is not None and before.label and before.period_of_report:
+        months = round((end - before.period_of_report).days / MONTH_DAYS)
+        period = _QUARTER_BY_MONTHS_AFTER_YEAR_START.get(months)
+        return FiscalLabel(before.label.fiscal_year + 1, period) if period else None
+    return None

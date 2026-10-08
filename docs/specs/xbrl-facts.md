@@ -487,6 +487,13 @@ are the filing's own labels. Checked on five companies (AAPL, DE, MSFT, NVDA, CO
 the two agree 143 times and disagree never; the 11 untagged ones (all filed in 2019) are all filled, COST's 10-K as `Q4` and
 therefore mapped to `FY`. If the sample holds, every downloaded filing gets a label once its company's facts are in (94.3% from tags
 alone); step S6 reports the real count.
+
+**The facts' label is repaired for 10-Qs (found in S5).** The SEC derives `fy` and `fp` itself for a filing without inline XBRL and
+gets some wrong: NVIDIA's 10-Qs ending 2020-04-26 and 2020-07-26 are labelled fiscal 2020, colliding with the year before (they are
+fiscal 2021, as the 10-K that follows says). So a 10-Q labelled from the facts, not from tags, takes its year from the next 10-K
+(or from the previous one plus one) and its quarter from the months to that year end (9, 6 or 3) or after the previous one's (3,
+6 or 9): `fiscal.repair_facts_labels`. A tag-sourced label is never changed; a 10-K's facts label is kept.
+
 The fill runs tags first, facts second, per company, inside the facts task (4.4), and also from `daily-filings` after the download,
 for filings whose facts have not arrived yet (tags only).
 

@@ -180,3 +180,15 @@ def skipped_text(text: str, located: Located) -> tuple[str, str]:
     start_skip = text[min(located.start_at, located.start) : max(located.start_at, located.start)]
     end_skip = text[min(located.end_at, located.end) : max(located.end_at, located.end)]
     return squash(start_skip), squash(end_skip)
+
+
+# --------------------------------------------------------------------------------------
+# Company facts of the metric resolver (docs/specs/xbrl-facts.md 9.2)
+# --------------------------------------------------------------------------------------
+
+
+def load_facts_fixture(ticker: str) -> dict[str, Any]:
+    """tests/fixtures/sec/companyfacts_<TICKER>.json.xz, trimmed from the real payload."""
+    path = SEC_FIXTURES / f"companyfacts_{ticker}.json.xz"
+    data: dict[str, Any] = json.loads(lzma.decompress(path.read_bytes()))
+    return data
