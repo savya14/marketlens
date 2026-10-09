@@ -119,3 +119,48 @@ def test_the_continuity_report_lists_each_jump_and_counts_them() -> None:
 
     assert "AAA    revenue     fiscal 2021: +300%" in report
     assert "BBB" not in report and report.endswith("1 to read")
+
+
+def test_a_definition_switch_is_a_change_of_concept_along_the_series_in_period_order() -> None:
+    script = load_script()
+    rows = [
+        ("AAA", "cash", 2021, "FY", "us-gaap:Cash"),
+        ("AAA", "cash", 2020, "FY", "us-gaap:Cash"),
+        ("AAA", "cash", 2022, "Q1", "us-gaap:CashAndRestricted"),
+        ("AAA", "cash", 2022, "FY", "us-gaap:CashAndRestricted"),
+        ("BBB", "cash", 2020, "FY", "us-gaap:Cash"),
+        ("BBB", "cash", 2021, "FY", "us-gaap:Cash"),
+        ("CCC", "revenue", 2020, "FY", "us-gaap:Revenues"),
+        ("CCC", "revenue", 2021, "FY", "us-gaap:SalesRevenueNet"),
+    ]
+
+    found = script.definition_switches(rows, ["cash"])
+
+    assert found == [("AAA", "cash", 2022, "Q1", "us-gaap:Cash", "us-gaap:CashAndRestricted")]
+
+
+def test_the_definition_report_looks_only_at_metrics_that_take_one_concept_per_company() -> None:
+    script = load_script()
+    cmap = ConceptMap.model_validate(
+        {
+            "version": 1,
+            "metrics": {
+                "cash": {"label": "Cash", "kind": "stock", "unit": "USD", "choice": "company",
+                         "concepts": ["us-gaap:Cash", "us-gaap:CashAndRestricted"]},
+                "revenue": {"label": "Revenue", "kind": "flow", "unit": "USD",
+                            "concepts": ["us-gaap:Revenues", "us-gaap:SalesRevenueNet"]},
+            },
+        }
+    )  # fmt: skip
+    rows = [
+        ("AAA", "cash", 2020, "FY", "us-gaap:Cash"),
+        ("AAA", "cash", 2021, "FY", "us-gaap:CashAndRestricted"),
+        ("AAA", "revenue", 2020, "FY", "us-gaap:Revenues"),
+        ("AAA", "revenue", 2021, "FY", "us-gaap:SalesRevenueNet"),
+    ]
+
+    report = script.definition_report(rows, cmap)
+
+    assert "in cash\n" in report and "AAA    cash" in report and "revenue " not in report
+    assert report.endswith("1 switches")
+    assert script.definition_report(rows[:1], cmap).endswith("0 switches")

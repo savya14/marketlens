@@ -63,12 +63,16 @@ def test_the_non_additive_metrics_are_per_share_and_weighted_figures() -> None:
     }
 
 
-def test_only_shares_outstanding_takes_one_concept_for_the_whole_series() -> None:
+def test_the_metrics_with_different_definitions_take_one_concept_for_the_whole_series() -> None:
     metrics = load_concept_map(CONCEPT_MAP).metrics
 
     assert {name for name, spec in metrics.items() if spec.choice == "company"} == {
-        "shares_outstanding"
+        "cash",
+        "shareholders_equity",
+        "long_term_debt",
+        "shares_outstanding",
     }
+    assert {name for name, spec in metrics.items() if spec.by == "order"} == {"shares_outstanding"}
     assert metrics["shares_outstanding"].concepts == (
         "us-gaap:CommonStockSharesOutstanding",
         "dei:EntityCommonStockSharesOutstanding",
@@ -112,6 +116,8 @@ def test_units_and_kinds_agree_for_the_per_share_and_balance_sheet_metrics() -> 
         metric(concepts=["ifrs-full:Revenue"]),
         metric(concepts=["us-gaap:Revenues", "us-gaap:Revenues"]),
         metric(choice="sometimes"),
+        metric(by="luck", choice="company"),
+        metric(by="order"),  # `by` belongs to choice: company
         metric(extra_key=1),
     ],
 )

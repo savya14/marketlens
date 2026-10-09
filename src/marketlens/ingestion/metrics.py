@@ -41,12 +41,19 @@ class MetricSpec(BaseModel):
     unit: Literal["USD", "shares", "USD/shares"]
     additive: bool = True
     choice: Literal["period", "company"] = "period"
+    by: Literal["coverage", "order"] = "coverage"  # with choice: company, how the concept is chosen
     concepts: tuple[str, ...]
 
     @field_validator("concepts")
     @classmethod
     def _concepts_are_valid(cls, concepts: tuple[str, ...]) -> tuple[str, ...]:
         return validate_concepts(concepts)
+
+    @model_validator(mode="after")
+    def _by_belongs_to_a_company_choice(self) -> "MetricSpec":
+        if self.choice == "period" and self.by != "coverage":
+            raise ValueError("'by' only applies to choice: company")
+        return self
 
 
 class Override(BaseModel):
@@ -469,6 +476,8 @@ class ResolveResult:
     warnings: Counter[str] = field(default_factory=Counter)
     concept_usage: dict[str, Counter[str]] = field(default_factory=dict)
     no_series: list[str] = field(default_factory=list)  # metrics with no concept at all
+    # metric -> periods the single concept of a `choice: company` metric lacks, that another has
+    lost_periods: dict[str, int] = field(default_factory=dict)
 
 
 Slots = Mapping[tuple[str, str], Mapping[Slot, Pick]]  # (concept key, unit) -> slot -> pick
@@ -525,8 +534,8 @@ def resolve_company(
             if spec.unit not in units.get(concept, {spec.unit}):
                 result.warnings["unit_mismatch"] += 1
         usable = [c for c in concepts if (c, spec.unit) in slots]
-        if spec.choice == "company":
-            usable = usable[:1]
+        if spec.choice == "company" and usable:
+            usable = [choose_company_concept(metric, spec, usable, slots, calendar, result)]
         if not usable:
             result.no_series.append(metric)
             continue
@@ -535,6 +544,45 @@ def resolve_company(
         for fiscal_year in sorted(calendar.years):
             resolver.year(fiscal_year)
     return result
+
+
+def covered_periods(
+    by_slot: Mapping[Slot, Pick], calendar: Calendar, spec: MetricSpec
+) -> set[tuple[int, str]]:
+    """The periods of the calendar a concept has a value for (Q4 of a flow is not counted)."""
+    kinds: tuple[SlotKind, ...] = ("stock",) if spec.kind == "stock" else ("cum", "disc")
+    return {
+        (fiscal_year, period)
+        for fiscal_year, year in calendar.years.items()
+        for period in STOCK_PERIODS
+        if period in year.ends and any(Slot(kind, fiscal_year, period) in by_slot for kind in kinds)
+    }
+
+
+def choose_company_concept(
+    metric: str,
+    spec: MetricSpec,
+    usable: Sequence[str],
+    slots: Slots,
+    calendar: Calendar,
+    result: ResolveResult,
+) -> str:
+    """The one concept of a `choice: company` metric (spec 6.6), and the periods that costs.
+
+    `by: coverage` takes the concept with a value for the most periods, ties going to the order of
+    the map; `by: order` the first concept that has any value. The periods another concept has and
+    the chosen one lacks are counted, in `lost_periods` and the `periods_lost` warning.
+    """
+    covered = {c: covered_periods(slots[(c, spec.unit)], calendar, spec) for c in usable}
+    if spec.by == "order":
+        chosen = usable[0]
+    else:
+        chosen = max(usable, key=lambda c: (len(covered[c]), -usable.index(c)))
+    lost = len(set().union(*covered.values()) - covered[chosen])
+    if lost:
+        result.lost_periods[metric] = lost
+        result.warnings["periods_lost"] += lost
+    return chosen
 
 
 class _Resolver:

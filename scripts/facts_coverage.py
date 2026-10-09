@@ -19,8 +19,9 @@ import asyncio
 import json
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date
+from itertools import pairwise
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ JUMP_THRESHOLD = (
     0.60  # an annual figure that moves by more than this is listed (spec 5.3, a first guess)
 )
 CONTINUITY_METRICS = ("revenue", "net_income")
+PERIOD_ORDER = {"Q1": 1, "Q2": 2, "Q3": 3, "Q4": 4, "FY": 5}
 
 
 def presence(
@@ -124,6 +126,41 @@ def continuity_report(series: Mapping[tuple[str, str], Mapping[int, float]]) -> 
     return "\n".join(lines)
 
 
+def definition_switches(
+    rows: Sequence[tuple[str, str, int, str, str]], metrics: Collection[str]
+) -> list[tuple[str, str, int, str, str, str]]:
+    """Where a company's series changes concept: (ticker, metric, year, period, from, to).
+
+    `rows` are (ticker, metric, year, period, source_concept). Only the `metrics` named are
+    looked at: those that take one concept per company, which must never switch (spec 6.6). A
+    flow's fiscal year also has its Q4 and FY from one concept, so periods are read in order.
+    """
+    series: dict[tuple[str, str], list[tuple[int, int, str, str]]] = defaultdict(list)
+    for ticker, metric, year, period, concept in rows:
+        if metric in metrics:
+            series[(ticker, metric)].append((year, PERIOD_ORDER[period], period, concept))
+    found = []
+    for (ticker, metric), points in sorted(series.items()):
+        points.sort()
+        for before, after in pairwise(points):
+            if before[3] != after[3]:
+                found.append((ticker, metric, after[0], after[2], before[3], after[3]))
+    return found
+
+
+def definition_report(
+    rows: Sequence[tuple[str, str, int, str, str]], concept_map: ConceptMap
+) -> str:
+    """The mid-series definition switches of the metrics that must have none."""
+    metrics = [m for m, spec in concept_map.metrics.items() if spec.choice == "company"]
+    found = definition_switches(rows, metrics)
+    lines = [f"mid-series definition switches in {', '.join(metrics)}"]
+    for ticker, metric, year, period, before, after in found:
+        lines.append(f"  {ticker:6} {metric:20} fiscal {year} {period}: {before} -> {after}")
+    lines.append(f"{len(found)} switches")
+    return "\n".join(lines)
+
+
 async def _universe() -> list[tuple[str, str]]:
     from sqlalchemy import text
 
@@ -152,7 +189,10 @@ def _cached_facts(universe: Sequence[tuple[str, str]]) -> dict[str, list[Fact]]:
 
 
 async def _resolved() -> tuple[
-    list[tuple[str, str, int, str, str]], list[str], dict[tuple[str, str], dict[int, float]]
+    list[tuple[str, str, int, str, str]],
+    list[str],
+    dict[tuple[str, str], dict[int, float]],
+    list[tuple[str, str, int, str, str]],
 ]:
     from sqlalchemy import select
 
@@ -170,6 +210,7 @@ async def _resolved() -> tuple[
                     MetricResolved.fiscal_period,
                     MetricResolved.derivation,
                     MetricResolved.value,
+                    MetricResolved.source_concept,
                 )
                 .join(Company, Company.id == MetricResolved.company_id)
                 .where(Company.in_universe)
@@ -182,10 +223,11 @@ async def _resolved() -> tuple[
         await engine.dispose()
     rows = [(r[0], r[1], r[2], r[3], r[4]) for r in found]
     series: dict[tuple[str, str], dict[int, float]] = defaultdict(dict)
-    for ticker, metric, year, period, _, value in found:
+    for ticker, metric, year, period, _, value, _ in found:
         if period == "FY" and metric in CONTINUITY_METRICS:
             series[(ticker, metric)][year] = float(value)
-    return rows, sorted(tickers), series
+    concepts = [(r[0], r[1], r[2], r[3], r[6]) for r in found]
+    return rows, sorted(tickers), series, concepts
 
 
 def main() -> int:
@@ -199,9 +241,10 @@ def main() -> int:
         facts = _cached_facts(asyncio.run(_universe()))
         sys.stdout.write(cache_report(concept_map, facts) + "\n")
     else:
-        rows, tickers, series = asyncio.run(_resolved())
+        rows, tickers, series, concepts = asyncio.run(_resolved())
         sys.stdout.write(resolved_report(rows, tickers, list(concept_map.metrics)) + "\n\n")
-        sys.stdout.write(continuity_report(series) + "\n")
+        sys.stdout.write(continuity_report(series) + "\n\n")
+        sys.stdout.write(definition_report(concepts, concept_map) + "\n")
     return 0
 
 

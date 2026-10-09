@@ -4,7 +4,12 @@
 # unit      USD | shares | USD/shares. Facts in any other unit are ignored for the metric.
 # additive  a discrete Q2, Q3 or Q4 may be derived by subtraction (spec 6.7); false for per-share and weighted figures.
 # choice    period (default): the first concept with a value, period by period.
-#           company: one concept for a company's whole series (spec 6.6).
+#           company: one concept for a company's whole series, so its definition never changes in
+#           the middle of it (spec 6.6). Used where the concepts are different measures (cash with
+#           and without restricted cash, equity with and without noncontrolling interests, the
+#           parts of long-term debt), not different names of one measure.
+# by        with choice: company: coverage (default) picks the concept that has a value for the most
+#           periods, ties to the order below; order picks the first concept that has any value.
 # concepts  "taxonomy:Concept", highest priority first. Every metric is a reported figure: nothing here is a formula.
 #
 # overrides (per company, by ticker): mode replace | prepend | append the concepts to the shared list. Each one is a company
@@ -110,6 +115,7 @@ metrics:
     label: Shareholders' equity
     kind: stock
     unit: USD
+    choice: company
     concepts:
       - us-gaap:StockholdersEquity
       - us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
@@ -117,6 +123,7 @@ metrics:
     label: Cash and cash equivalents
     kind: stock
     unit: USD
+    choice: company
     concepts:
       - us-gaap:CashAndCashEquivalentsAtCarryingValue
       - us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents
@@ -124,6 +131,7 @@ metrics:
     label: Long-term debt (noncurrent)
     kind: stock
     unit: USD
+    choice: company
     concepts:
       - us-gaap:LongTermDebtNoncurrent
       - us-gaap:LongTermDebt
@@ -133,6 +141,7 @@ metrics:
     kind: stock
     unit: shares
     choice: company   # the period-end count, else the cover count for the whole series; never mixed
+    by: order         # not by coverage: a period-end count and a cover count are different dates
     concepts:
       - us-gaap:CommonStockSharesOutstanding
       - dei:EntityCommonStockSharesOutstanding

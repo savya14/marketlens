@@ -396,9 +396,20 @@ luck, and `restated = true` is what makes it findable.
 
 For each metric and period, the first concept of the (overridden) list that has a value in the metric's unit after 6.4. The
 choice is per period (`choice: period`), so a company that moved from `SalesRevenueNet` to the contract-revenue concept has one
-continuous series. A metric with `choice: company` (`shares_outstanding` only) picks the first concept that has **any** value for
-the company in the metric's unit and uses it for every period of the series, and none other: a count at the period end and a count
-at the cover date are never mixed. A company with neither concept gets no rows and the reason `no_series`.
+continuous series. A metric with `choice: company` takes **one** concept for every period of a company's series, so its definition
+never changes in the middle of it; it is used where the concepts are different measures, not different names of one measure
+(changed 2026-10-09, after the backfill showed 27 company series that switched definition 134 times, e.g. cash without and then
+with restricted cash, or equity without and then with noncontrolling interests):
+
+- `by: coverage` (the default): the concept with a value for the most periods of the company's calendar, ties going to the order of
+  the map. Used by `cash`, `shareholders_equity` and `long_term_debt`. The periods another concept has and the chosen one lacks are
+  lost, and are counted (`ResolveResult.lost_periods`, the `periods_lost` warning); the continuity report lists any switch.
+- `by: order`: the first concept that has **any** value. Used by `shares_outstanding` (decision 5 of 2026-10-08): a count at the
+  period end and a count at the cover date are different dates, so the cover count is used only for a company with no period-end
+  count at all, and then for the whole series. (Several companies have a thin period-end series and a full cover one: DE 3 of 31
+  periods, LIN 4, NVDA 8, JPM 8, NEM 8. Left as decided; a question for Savya.)
+
+A company with none of the concepts gets no rows and the reason `no_series`.
 Facts in another unit are ignored and counted once per concept as `unit_mismatch` (Costco tagged some EPS facts `pure` in 2008-2010;
 3 of its 11 such periods have no `USD/shares` twin).
 

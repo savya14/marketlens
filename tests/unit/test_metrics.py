@@ -537,6 +537,7 @@ SHARES = {
     "kind": "stock",
     "unit": "shares",
     "choice": "company",
+    "by": "order",
     "concepts": ["us-gaap:CommonStockSharesOutstanding", "dei:EntityCommonStockSharesOutstanding"],
 }
 
@@ -597,6 +598,88 @@ def test_a_company_with_only_cover_counts_gets_them_for_its_whole_series() -> No
 
     assert {p: r.value for p, r in rows.items()} == {"Q3": 990, "FY": 1010}
     assert rows["Q3"].period_end == Q3  # the filing's period, not the cover date
+
+
+LONG_TERM_DEBT = {
+    "label": "Long-term debt",
+    "kind": "stock",
+    "unit": "USD",
+    "choice": "company",
+    "concepts": ["us-gaap:LongTermDebtNoncurrent", "us-gaap:LongTermDebt"],
+}
+
+
+def debt(concept: str, end: date, accn: str, value: int = 10) -> Any:
+    return fact(concept, None, end, value, accn, FILED[{Q1: "Q1", Q3: "Q3", FY: "FY"}[end]])
+
+
+def test_a_company_choice_takes_the_concept_with_the_most_periods_not_the_first() -> None:
+    facts = [
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),
+        debt("LongTermDebt", Q1, ACC["Q1"], 20),
+        debt("LongTermDebt", Q3, ACC["Q3"], 21),
+        debt("LongTermDebt", FY, ACC["FY"], 22),
+    ]
+
+    result = resolve(facts, concept_map(debt=LONG_TERM_DEBT))
+    rows = by_period(result, "debt")
+
+    assert {p: r.value for p, r in rows.items()} == {"Q1": 20, "Q3": 21, "FY": 22}
+    assert {r.source_concept for r in rows.values()} == {"us-gaap:LongTermDebt"}
+    assert result.lost_periods == {} and result.warnings["periods_lost"] == 0
+
+
+def test_a_tie_in_coverage_goes_to_the_concept_listed_first() -> None:
+    facts = [
+        debt("LongTermDebt", Q1, ACC["Q1"], 20),
+        debt("LongTermDebtNoncurrent", Q1, ACC["Q1"], 10),
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"], 11),
+        debt("LongTermDebt", FY, ACC["FY"], 21),
+    ]
+
+    rows = by_period(resolve(facts, concept_map(debt=LONG_TERM_DEBT)), "debt")
+
+    assert {r.source_concept for r in rows.values()} == {"us-gaap:LongTermDebtNoncurrent"}
+
+
+def test_the_periods_a_company_loses_to_a_single_concept_are_reported() -> None:
+    facts = [
+        debt("LongTermDebtNoncurrent", Q1, ACC["Q1"]),
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"]),
+        debt("LongTermDebt", Q3, ACC["Q3"]),  # only here: not used, and counted
+    ]
+
+    result = resolve(facts, concept_map(debt=LONG_TERM_DEBT))
+
+    assert set(by_period(result, "debt")) == {"Q1", "FY"}
+    assert result.lost_periods == {"debt": 1} and result.warnings["periods_lost"] == 1
+
+
+def test_by_order_keeps_the_first_concept_even_where_another_has_more_periods() -> None:
+    facts = [
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),
+        debt("LongTermDebt", Q1, ACC["Q1"], 20),
+        debt("LongTermDebt", FY, ACC["FY"], 22),
+    ]
+
+    rows = by_period(resolve(facts, concept_map(debt={**LONG_TERM_DEBT, "by": "order"})), "debt")
+
+    assert {p: r.value for p, r in rows.items()} == {"FY": 10}
+
+
+def test_a_period_choice_metric_still_falls_back_period_by_period() -> None:
+    facts = [
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),
+        debt("LongTermDebt", Q1, ACC["Q1"], 20),
+    ]
+    spec = {**LONG_TERM_DEBT, "choice": "period"}
+
+    rows = by_period(resolve(facts, concept_map(debt=spec)), "debt")
+
+    assert {p: r.source_concept.split(":")[1] for p, r in rows.items()} == {
+        "Q1": "LongTermDebt",
+        "FY": "LongTermDebtNoncurrent",
+    }
 
 
 def test_a_company_with_neither_gets_no_row_and_the_reason() -> None:
