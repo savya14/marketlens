@@ -410,7 +410,7 @@ never changes in the middle of it; it is used where the concepts are different m
 with restricted cash, or equity without and then with noncontrolling interests):
 
 - `by: coverage` (the default): the concept with a value for the most periods of the company's calendar, ties going to the order of
-  the map. Used by `cash`, `shareholders_equity` and `long_term_debt`. The periods another concept has and the chosen one lacks are
+  the map. Used by `cash`, `shareholders_equity`, `long_term_debt` and (2026-10-09) `dividends_paid`: Broadcom prints total dividends (common plus preferred, `PaymentsOfDividends`) cumulatively and the common-only figure by quarter, so its second and third quarters were common-only and the year total, 149 M short per year. The periods another concept has and the chosen one lacks are
   lost, and are counted (`ResolveResult.lost_periods`, the `periods_lost` warning); the continuity report lists any switch.
 - `by: order`: the first concept that has **any** value. Used by `shares_outstanding` (decision 5 of 2026-10-08): a count at the
   period end and a count at the cover date are different dates, so the cover count is used only for a company with no period-end

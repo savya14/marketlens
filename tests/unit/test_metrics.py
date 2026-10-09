@@ -780,6 +780,65 @@ def test_by_order_keeps_the_first_concept_even_where_another_has_more_periods() 
     assert {p: r.value for p, r in rows.items()} == {"FY": 10}
 
 
+DIVIDENDS_PAID = {
+    "label": "Dividends paid",
+    "kind": "flow",
+    "unit": "USD",
+    "choice": "company",
+    "concepts": ["us-gaap:PaymentsOfDividends", "us-gaap:PaymentsOfDividendsCommonStock"],
+}
+
+
+def broadcom_like_facts() -> list[Fact]:
+    """Total dividends (common plus preferred) cumulative only; common alone also discrete."""
+    return [
+        fact("PaymentsOfDividends", START, Q1, 1372, ACC["Q1"], FILED["Q1"], form="10-Q"),
+        fact("PaymentsOfDividends", START, Q2, 2753, ACC["Q2"], FILED["Q2"], form="10-Q"),
+        fact("PaymentsOfDividends", START, Q3, 4139, ACC["Q3"], FILED["Q3"], form="10-Q"),
+        fact("PaymentsOfDividends", START, FY, 5534, ACC["FY"], FILED["FY"]),
+        fact(
+            "PaymentsOfDividendsCommonStock", START, Q1, 1300, ACC["Q1"], FILED["Q1"], form="10-Q"
+        ),
+        fact(
+            "PaymentsOfDividendsCommonStock",
+            Q1 + timedelta(days=1),
+            Q2,
+            1306,
+            ACC["Q2"],
+            FILED["Q2"],
+            form="10-Q",
+        ),
+        fact(
+            "PaymentsOfDividendsCommonStock",
+            Q2 + timedelta(days=1),
+            Q3,
+            1312,
+            ACC["Q3"],
+            FILED["Q3"],
+            form="10-Q",
+        ),
+    ]
+
+
+def test_by_period_the_total_and_the_common_only_figure_are_mixed_and_miss_the_year() -> None:
+    mixed = concept_map(dividends={**DIVIDENDS_PAID, "choice": "period"})
+
+    rows = by_period(resolve(broadcom_like_facts(), mixed), "dividends")
+
+    total = sum(rows[p].value for p in ("Q1", "Q2", "Q3", "Q4"))
+    assert total != rows["FY"].value  # Q2 and Q3 are the common-only figures
+
+
+def test_one_company_concept_derives_the_quarters_it_lacks_so_they_add_up_to_the_year() -> None:
+    rows = by_period(
+        resolve(broadcom_like_facts(), concept_map(dividends=DIVIDENDS_PAID)), "dividends"
+    )
+
+    assert {r.source_concept for r in rows.values()} == {"us-gaap:PaymentsOfDividends"}
+    assert sum(rows[p].value for p in ("Q1", "Q2", "Q3", "Q4")) == rows["FY"].value == 5534
+    assert rows["Q2"].derivation == "ytd_difference" and rows["Q4"].derivation == "fy_minus_9m"
+
+
 def test_a_period_choice_metric_still_falls_back_period_by_period() -> None:
     facts = [
         debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),

@@ -103,6 +103,7 @@ metrics:
     kind: flow
     unit: USD
     non_negative: true
+    choice: company
     concepts:
       - us-gaap:PaymentsOfDividends
       - us-gaap:PaymentsOfDividendsCommonStock
