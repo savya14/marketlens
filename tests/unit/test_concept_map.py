@@ -209,6 +209,12 @@ def test_the_real_overrides_extend_the_shared_lists() -> None:
         "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic",
     )
     assert concept_map.concepts_for("net_income", "AAPL") == ("us-gaap:NetIncomeLoss",)
+    assert concept_map.concepts_for("revenue", "NEE")[0] == (
+        "us-gaap:RegulatedAndUnregulatedOperatingRevenue"
+    )
+    assert concept_map.concepts_for("revenue", "NEE")[1:] == concept_map.concepts_for(
+        "revenue", "AAPL"
+    )
 
 
 def test_only_figures_that_cannot_be_negative_refuse_a_negative_derived_quarter() -> None:

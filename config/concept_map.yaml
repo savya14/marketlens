@@ -162,5 +162,7 @@ overrides:
     net_income: {mode: append, concepts: [us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic]}
   MA:
     net_income: {mode: append, concepts: [us-gaap:ProfitLoss]}   # noncontrolling interests are immaterial
+  NEE:
+    revenue: {mode: prepend, concepts: [us-gaap:RegulatedAndUnregulatedOperatingRevenue]}   # its total; the contract concept is a rounded disclosure (23.0 bn for 2022, total 20,956 M)
   VZ:
     capex: {mode: append, concepts: [us-gaap:PaymentsToAcquireOtherProductiveAssets]}
