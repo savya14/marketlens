@@ -923,6 +923,83 @@ def test_a_changed_choice_is_counted_and_named_and_an_unchanged_one_is_not() -> 
     assert same.warnings["concept_choice_changed"] == 0
 
 
+PER_SHARE_DIVIDEND = {
+    "label": "Dividends per share",
+    "kind": "flow",
+    "unit": "USD/shares",
+    "non_negative": True,
+    "cumulative_floor": True,
+    "concepts": ["us-gaap:CommonStockDividendsPerShareDeclared"],
+}
+DPS = "CommonStockDividendsPerShareDeclared"
+
+
+def dividend_facts(
+    quarters: tuple[str, str, str], year: str, nine_months: str, q4: str | None = None
+) -> list[Fact]:
+    def make(start: date, end: date, value: str, accn: str, filed: date, form: str) -> Fact:
+        return fact(DPS, start, end, value, accn, filed, unit="USD/shares", form=form)
+
+    facts = [
+        make(START, Q1, quarters[0], ACC["Q1"], FILED["Q1"], "10-Q"),
+        make(Q1 + timedelta(days=1), Q2, quarters[1], ACC["Q2"], FILED["Q2"], "10-Q"),
+        make(Q2 + timedelta(days=1), Q3, quarters[2], ACC["Q3"], FILED["Q3"], "10-Q"),
+        make(START, Q3, nine_months, ACC["Q3"], FILED["Q3"], "10-Q"),
+        make(START, FY, year, ACC["FY"], FILED["FY"], "10-K"),
+    ]
+    if q4 is not None:
+        facts.append(make(Q3 + timedelta(days=1), FY, q4, ACC["FY"], FILED["FY"], "10-K"))
+    return facts
+
+
+def dividend_rows(facts: list[Fact], flag: bool = True) -> tuple[dict[str, ResolvedRow], Any]:
+    spec = {**PER_SHARE_DIVIDEND, "cumulative_floor": flag}
+    result = resolve(facts, concept_map(dps=spec))
+    return by_period(result, "dps"), result
+
+
+def test_a_year_that_is_one_quarters_rate_is_refused_and_so_is_the_quarter_derived_from_it() -> (
+    None
+):
+    # Visa: the year and the nine months carry the quarterly rate.
+    rows, result = dividend_rows(dividend_facts(("0.25", "0.25", "0.25"), "0.25", "0.25"))
+
+    assert set(rows) == {"Q1", "Q2", "Q3"} and {r.derivation for r in rows.values()} == {"reported"}
+    assert result.warnings["cumulative_refused"] == 2  # the year and the nine months
+    assert [(m, y, p) for m, y, p, _, _ in result.cumulative_refusals] == [
+        ("dps", 2024, "FY"),
+        ("dps", 2024, "Q3"),
+    ]
+    assert result.cumulative_refusals[0][3:] == (Decimal("0.25"), Decimal("0.75"))
+
+
+def test_a_year_that_adds_up_keeps_its_row_and_its_derived_fourth_quarter() -> None:
+    rows, result = dividend_rows(dividend_facts(("0.25", "0.25", "0.25"), "1.00", "0.75"))
+
+    assert rows["FY"].value == Decimal("1.00") and rows["Q4"].value == Decimal("0.25")
+    assert rows["Q4"].derivation == "fy_minus_9m" and result.warnings["cumulative_refused"] == 0
+
+
+def test_a_cent_of_rounding_and_one_percent_do_not_make_a_year_too_small() -> None:
+    cents, _ = dividend_rows(dividend_facts(("0.13", "0.13", "0.13"), "0.51", "0.38"))
+    percent, _ = dividend_rows(dividend_facts(("0.25", "0.25", "0.25"), "0.995", "0.75"))
+
+    assert "FY" in cents and "FY" in percent  # 0.51 against 0.52, 0.995 against 0.75 + Q4 absent
+
+
+def test_without_the_flag_or_without_reported_quarters_nothing_is_refused() -> None:
+    unflagged, result = dividend_rows(
+        dividend_facts(("0.25", "0.25", "0.25"), "0.25", "0.25"), flag=False
+    )
+    year_only = [
+        fact(DPS, START, FY, "0.25", ACC["FY"], FILED["FY"], unit="USD/shares", form="10-K")
+    ]
+    alone, alone_result = dividend_rows(year_only)
+
+    assert "FY" in unflagged and result.warnings["cumulative_refused"] == 0
+    assert "FY" in alone and alone_result.warnings["cumulative_refused"] == 0
+
+
 def test_a_period_choice_metric_still_falls_back_period_by_period() -> None:
     facts = [
         debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),

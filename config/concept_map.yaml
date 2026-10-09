@@ -3,6 +3,7 @@
 # kind      flow = a duration (income and cash-flow statements); stock = an instant (balance sheet).
 # unit      USD | shares | USD/shares. Facts in any other unit are ignored for the metric.
 # additive  a discrete Q2, Q3 or Q4 may be derived by subtraction (spec 6.7); false for per-share and weighted figures.
+# cumulative_floor  a year or year-to-date figure below the sum of the reported quarters inside it is refused (1% tolerance).
 # non_negative  a derived quarter below zero is refused, not stored (spec 6.7); a figure that cannot be negative.
 # choice    period (default): the first concept with a value, period by period.
 #           company: one concept for a company's whole series, so its definition never changes in
@@ -95,6 +96,7 @@ metrics:
     kind: flow
     unit: USD/shares
     non_negative: true
+    cumulative_floor: true   # Visa tags a quarter's rate for the year (spec 6.7)
     choice: company
     concepts:
       - us-gaap:CommonStockDividendsPerShareDeclared

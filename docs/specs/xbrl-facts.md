@@ -473,6 +473,15 @@ warning is counted, when:
 Where a reported discrete quarter exists, the refused difference costs nothing and is not counted, and it is no longer compared with
 the reported one for `derivation_conflict`. A value is better missing than wrong.
 
+**A cumulative figure below its own quarters is refused (added 2026-10-09, second round).** For a metric marked `cumulative_floor`
+(`dividends_per_share`), a year or year-to-date figure smaller than the sum of the discrete quarters reported inside it, by more than
+1% and half a cent a quarter, is not stored, and nothing is derived from it; the quarters themselves stay. It is recorded in
+`ResolveResult.cumulative_refusals`, counted as `cumulative_refused` and logged as `cumulative_below_quarters` with the ticker, the
+period, the value and the sum. Visa tags its quarterly rate (0.25) for the year and the nine months, so its years and derived fourth
+quarters go; CVX's six-month figure (1.19 against 2.38) goes; NEE's years 2019 and 2020 (1.25 against 1.2875) go because a fourth
+quarter taken from a later 10-Q is 0.35 where the 10-K says 0.31, which the rule cannot tell from a wrong year. It cannot see a year
+with no reported quarter to compare (Visa 2021, 0.32).
+
 ### 6.8 Fiscal years that are not calendar years
 
 Labels are the filer's own, from the tags (7), and there is no rule to recompute them: NVDA's year ended 2025-01-26 is fiscal 2025,
@@ -491,7 +500,7 @@ in W3b.
 
 Counters in `job_runs.stats.warnings`: `odd_period`, `shape_conflict`, `unit_mismatch`, `concept_conflict`, `derivation_conflict`,
 `duplicate_label`, `restated` (a count, not a fault), `no_calendar` (a company whose filings have no fiscal labels yet),
-`derived_basis` and `derived_impossible` (a derived quarter refused, 6.7), `periods_lost` and `concept_choice_changed` (6.6). None
+`derived_basis`, `derived_impossible`, `cumulative_refused` and `cumulative_below_quarters` (figures and derived quarters refused, 6.7), `periods_lost` and `concept_choice_changed` (6.6). None
 raises; the task succeeds with warnings, and the coverage script lists them.
 
 ### 6.11 Stock splits (added 2026-10-09)

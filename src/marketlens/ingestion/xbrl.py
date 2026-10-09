@@ -433,6 +433,16 @@ async def rebuild_company(
     previous = await previous_concepts(session, company.id)
     resolved = resolve_company(company.ticker, facts, calendar, concept_map, splits, previous)
     check_splits(company.ticker, facts, splits)  # before any row is replaced
+    for metric, year, period, value, quarters in resolved.cumulative_refusals:
+        log.warning(
+            "cumulative_below_quarters",
+            ticker=company.ticker,
+            metric=metric,
+            fiscal_year=year,
+            period=period,
+            value=str(value),
+            sum_of_quarters=str(quarters),
+        )
     for metric, (before, after) in resolved.choice_changed.items():
         log.warning(
             "concept_choice_changed", ticker=company.ticker, metric=metric, was=before, now=after

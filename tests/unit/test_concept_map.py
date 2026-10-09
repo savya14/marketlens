@@ -229,3 +229,11 @@ def test_only_figures_that_cannot_be_negative_refuse_a_negative_derived_quarter(
         "dividends_per_share",
         "dividends_paid",
     }
+
+
+def test_only_dividends_per_share_checks_its_cumulative_figures_against_the_quarters() -> None:
+    metrics = load_concept_map(CONCEPT_MAP).metrics
+
+    assert {name for name, spec in metrics.items() if spec.cumulative_floor} == {
+        "dividends_per_share"
+    }

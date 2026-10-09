@@ -42,6 +42,8 @@ class MetricSpec(BaseModel):
     unit: Literal["USD", "shares", "USD/shares"]
     additive: bool = True
     non_negative: bool = False  # a derived quarter below zero is refused (spec 6.7)
+    # a year or year-to-date figure below the sum of the reported quarters inside it is refused
+    cumulative_floor: bool = False
     choice: Literal["period", "company"] = "period"
     by: Literal["coverage", "order"] = "coverage"  # with choice: company, how the concept is chosen
     concepts: tuple[str, ...]
@@ -395,6 +397,8 @@ CONFLICT_ABSOLUTE = Decimal(1)  # plus one unit of rounding
 ANNUAL_MIN_DAYS = 300  # a fiscal year is 49 to 53 weeks; this and the next find it among durations
 ANNUAL_MAX_DAYS = 380
 START_TOLERANCE_DAYS = 0  # measured: 844 of 844 starts are exact (6.2)
+CUMULATIVE_TOLERANCE = Decimal("0.01")  # a year-to-date figure may be this far below its quarters
+CUMULATIVE_ROUNDING = Decimal("0.005")  # plus half a cent for each quarter, printed to the cent
 RECAST_TOLERANCE = Decimal("0.05")  # a derived quarter may be this much off from a recast (6.7)
 
 QUARTERS = ("Q1", "Q2", "Q3")
@@ -691,6 +695,8 @@ class ResolveResult:
     lost_periods: dict[str, int] = field(default_factory=dict)
     # metric -> (concept of the previous build, concept chosen now) where they differ
     choice_changed: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # (metric, fiscal year, period, value refused, sum of the reported quarters inside it)
+    cumulative_refusals: list[tuple[str, int, str, Decimal, Decimal]] = field(default_factory=list)
 
 
 Slots = Mapping[tuple[str, str], Mapping[Slot, Pick]]  # (concept key, unit) -> slot -> pick
@@ -763,6 +769,8 @@ def resolve_company(
         resolver = _Resolver(metric, spec, calendar, by_concept, result)
         for fiscal_year in sorted(calendar.years):
             resolver.year(fiscal_year)
+    if result.cumulative_refusals:
+        result.warnings["cumulative_refused"] = len(result.cumulative_refusals)
     return result
 
 
@@ -886,6 +894,8 @@ class _Resolver:
         end = year.ends["FY" if period in ("Q4", "FY") else period]
         if period == "FY":
             found = self._first(Slot("cum", fiscal_year, "FY"))
+            if found is not None and self._below_quarters(fiscal_year, "FY", found[1].value):
+                found = None
             if found is not None:
                 concept, pick = found
                 fact = pick.stored.fact
@@ -967,18 +977,56 @@ class _Resolver:
                 derivation="fy_minus_9m" if period == "Q4" else "ytd_difference",
                 restated=big.restated or small.restated,
                 split_factor=big.factor,
-                refusal=self._refusal(big, small, value),
+                refusal=self._refusal(big, small, value, fiscal_year, later, earlier),
             )
         return None
 
-    def _refusal(self, big: Pick, small: Pick, value: Decimal) -> str | None:
+    def _below_quarters(self, fiscal_year: int, period: str, value: Decimal) -> bool:
+        """Whether a year or year-to-date figure is below the quarters reported inside it.
+
+        Only for a metric with `cumulative_floor`. A figure smaller than the sum of its own quarters
+        (beyond `CUMULATIVE_TOLERANCE` and half a cent per quarter) is not a cumulative figure:
+        Visa tags its quarterly rate for the year. It is refused, recorded in
+        `cumulative_refusals`, and a derived quarter lost to it is counted as
+        `cumulative_below_quarters`.
+        """
+        if not self.spec.cumulative_floor or period == "Q1":
+            return False
+        inside = {"Q2": ("Q1", "Q2"), "Q3": ("Q1", "Q2", "Q3"), "FY": ("Q1", "Q2", "Q3", "FY")}[
+            period
+        ]
+        total = Decimal(0)
+        counted = 0
+        for quarter in inside:
+            slot = Slot("disc", fiscal_year, quarter)
+            picks = [slots[slot] for slots in self.by_concept.values() if slot in slots]
+            if picks:
+                total += picks[0].value
+                counted += 1
+        allowance = total * CUMULATIVE_TOLERANCE + CUMULATIVE_ROUNDING * counted
+        if total > 0 and value < total - allowance:
+            refusal = (self.metric, fiscal_year, period, value, total)
+            if refusal not in self.result.cumulative_refusals:
+                self.result.cumulative_refusals.append(refusal)
+            return True
+        return False
+
+    def _refusal(
+        self, big: Pick, small: Pick, value: Decimal, fiscal_year: int, later: str, earlier: str
+    ) -> str | None:
         """Why this difference must not become a row (spec 6.7), or None.
 
         `derived_basis`: one figure was revised by a filing that came after the other was last
         printed, by more than `RECAST_TOLERANCE` of the result, so the two may be on different
         bases (a recast, restated for discontinued operations). `derived_impossible`: the result
-        is below zero for a metric that cannot be. A value is better missing than wrong.
+        is below zero for a metric that cannot be. `cumulative_below_quarters`: one of the two
+        cumulative figures is below the quarters reported inside it (`_below_quarters`). A value is
+        better missing than wrong.
         """
+        below_big = self._below_quarters(fiscal_year, later, big.value)
+        below_small = self._below_quarters(fiscal_year, earlier, small.value)  # both are logged
+        if below_big or below_small:
+            return "cumulative_below_quarters"
         shift = max(_revised_after(big, small), _revised_after(small, big))
         if shift > RECAST_TOLERANCE * abs(value):
             return "derived_basis"
