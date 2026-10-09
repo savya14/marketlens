@@ -488,11 +488,14 @@ the two agree 143 times and disagree never; the 11 untagged ones (all filed in 2
 therefore mapped to `FY`. If the sample holds, every downloaded filing gets a label once its company's facts are in (94.3% from tags
 alone); step S6 reports the real count.
 
-**The facts' label is repaired for 10-Qs (found in S5).** The SEC derives `fy` and `fp` itself for a filing without inline XBRL and
-gets some wrong: NVIDIA's 10-Qs ending 2020-04-26 and 2020-07-26 are labelled fiscal 2020, colliding with the year before (they are
-fiscal 2021, as the 10-K that follows says). So a 10-Q labelled from the facts, not from tags, takes its year from the next 10-K
-(or from the previous one plus one) and its quarter from the months to that year end (9, 6 or 3) or after the previous one's (3,
-6 or 9): `fiscal.repair_facts_labels`. A tag-sourced label is never changed; a 10-K's facts label is kept.
+**A 10-Q's label is checked against its dates, whoever wrote it (found in S5 and S9).** Labels are wrong at the source in places.
+The SEC derives `fy` and `fp` itself for a filing without inline XBRL and gets some wrong, and filers mistag their own covers:
+NVIDIA's 10-Qs ending 2020-04-26 and 2020-07-26 say fiscal 2020 (in the SEC's facts and in their own tags), colliding with the year
+before; they are fiscal 2021, as the 10-K that follows says. GE's 10-Q for the quarter ended 2020-03-31 tags itself 2019 Q3. The
+backfill found these three of 1,541 filings. So a 10-Q takes its year from the next 10-K (or from the previous one plus one) and
+its quarter from the months to that year end (9, 6 or 3) or after the previous one's (3, 6 or 9), and where that differs from its
+label the derived one replaces it (`fiscal.repair_quarter_labels`, run over every 10-Q on each fill, so a wrong label already in
+the table is corrected too). A 10-K's label is never changed.
 
 The fill runs tags first, facts second, per company, inside the facts task (4.4), and also from `daily-filings` after the download,
 for filings whose facts have not arrived yet (tags only).
@@ -673,7 +676,7 @@ cost (decision 6); a parser for the cover-page share count (decision 5); the `/v
 read what this spec stores; discovering amendments; a `job_runs` sweeper; auth (W7c); the retry endpoint; Prometheus metrics for this
 task; the `reprocess` command (it can key on `resolver_version`, which is recorded).
 
-## 11. Acceptance (proposed; the numbers are mine)
+## 11. Acceptance (the numbers were mine; the result is below)
 
 1. Migration `0004` applies and reverts; the CHECKs hold on real data.
 2. After the backfill, every downloaded 10-K and 10-Q of the 50 companies has `fiscal_year` and `fiscal_period` (94.3% from tags, the rest
@@ -683,6 +686,19 @@ task; the `reprocess` command (it can key on `resolver_version`, which is record
 4. The ten hand checks of 9.5 match exactly; derived values are flagged.
 5. A second backfill changes no row (idempotent); `job_runs` shows 50 `succeeded`.
 6. `make test` and `make lint` green, mypy strict on `src/`, no new dependency without a yes.
+
+Result of the backfill of 2026-10-09 (through the admin endpoint and the worker):
+
+1. Met. `0004` applied to the real database; it reverts (tested); every CHECK holds on the 1,542 rows.
+2. Met but for one row. 1,541 of 1,542 10-K and 10-Q rows are labelled (1,453 from tags, 88 from facts); the one left is XOM's
+   10-Q of 2026-08-03, not downloaded, XOM having left the universe.
+3. Met, with the gaps listed in STATUS: every company has FY rows for revenue, net income, operating cash flow, assets, equity and cash;
+   the other metrics are missing where the company prints no such line (banks, insurers, utilities) or only under dimensions.
+4. Met. All ten values were found in the printed statements of the filing that reported them, including two derived (AAPL Q4 fiscal
+   2025 and Q2 fiscal 2023 operating cash flow, whose operands were found too).
+5. Met. The second run stored no new fact and changed no value (it repaired three wrong labels, which the first run had carried over
+   from the sources); 100 `succeeded` jobs, none failed.
+6. Met. `make test` 2,029 passed, 1 strict xfail; `make lint` clean. No new dependency.
 
 ## 12. Order of work
 

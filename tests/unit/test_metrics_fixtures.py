@@ -15,7 +15,7 @@ from marketlens.ingestion.fiscal import (
     FiscalLabel,
     LabelledFiling,
     label_from_facts,
-    repair_facts_labels,
+    repair_quarter_labels,
 )
 from marketlens.ingestion.metrics import (
     FilingRow,
@@ -65,11 +65,10 @@ def filing_rows(facts: list[IdentifiedFact]) -> list[FilingRow]:
             FiscalLabel(r.fiscal_year, r.fiscal_period)
             if r.fiscal_year and r.fiscal_period
             else None,
-            False,
         )
         for r in rows
     ]
-    fixed = repair_facts_labels(labelled)
+    fixed = repair_quarter_labels(labelled)
     return [
         r._replace(
             fiscal_year=fixed[r.accession_no].fiscal_year,

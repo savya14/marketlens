@@ -874,8 +874,8 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [x] W1: scaffold with uv, ruff, mypy and pre-commit; Dockerfile; Compose with Postgres and Redis; Settings and logging; Alembic; `companies` table and `universe.yaml`; CI lint and test jobs; ADR-001 and ADR-002
 - [x] W2: EDGAR client with shared token bucket, disk cache and tests; discover and download tasks; `filings` table; collect 30 fixture filings
 - [x] W3: Item parser with named-section fallback and coverage metric (`parse_items`, `models.py`, `text.py`, expected Items for the 30 fixtures; spec in `docs/specs/item-parser.md`); edgartools baseline; ADR-013
-- [ ] W3b (week 4; spec `docs/specs/xbrl-facts.md`, approved 2026-10-08): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
-- [ ] W3 follow-up (week 4, alongside W3b, before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
+- [x] W3b (week 4; spec `docs/specs/xbrl-facts.md`, approved 2026-10-08): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
+- [x] W3 follow-up (week 4, alongside W3b, before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
 
 **v0.2 Filing Q&A (weeks 5–12)**
 

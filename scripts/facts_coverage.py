@@ -110,6 +110,20 @@ def resolved_report(
     return "\n".join(lines)
 
 
+def continuity_report(series: Mapping[tuple[str, str], Mapping[int, float]]) -> str:
+    """Annual series that move by more than the threshold in a year, to be read (spec 5.3)."""
+    lines = [
+        f"annual {', '.join(CONTINUITY_METRICS)} moving more than {JUMP_THRESHOLD:.0%} in a year"
+    ]
+    found = 0
+    for (ticker, metric), values in sorted(series.items()):
+        for year, change in jumps(values):
+            found += 1
+            lines.append(f"  {ticker:6} {metric:11} fiscal {year}: {change:+.0%}")
+    lines.append(f"{found} to read")
+    return "\n".join(lines)
+
+
 async def _universe() -> list[tuple[str, str]]:
     from sqlalchemy import text
 
@@ -137,7 +151,9 @@ def _cached_facts(universe: Sequence[tuple[str, str]]) -> dict[str, list[Fact]]:
     return facts
 
 
-async def _resolved() -> tuple[list[tuple[str, str, int, str, str]], list[str]]:
+async def _resolved() -> tuple[
+    list[tuple[str, str, int, str, str]], list[str], dict[tuple[str, str], dict[int, float]]
+]:
     from sqlalchemy import select
 
     from marketlens.db.models import Company, MetricResolved
@@ -153,17 +169,23 @@ async def _resolved() -> tuple[list[tuple[str, str, int, str, str]], list[str]]:
                     MetricResolved.fiscal_year,
                     MetricResolved.fiscal_period,
                     MetricResolved.derivation,
+                    MetricResolved.value,
                 )
                 .join(Company, Company.id == MetricResolved.company_id)
                 .where(Company.in_universe)
             )
-            rows = [(r[0], r[1], r[2], r[3], r[4]) for r in result]
+            found = list(result)
             tickers = list(
                 (await session.scalars(select(Company.ticker).where(Company.in_universe))).all()
             )
-        return rows, sorted(tickers)
     finally:
         await engine.dispose()
+    rows = [(r[0], r[1], r[2], r[3], r[4]) for r in found]
+    series: dict[tuple[str, str], dict[int, float]] = defaultdict(dict)
+    for ticker, metric, year, period, _, value in found:
+        if period == "FY" and metric in CONTINUITY_METRICS:
+            series[(ticker, metric)][year] = float(value)
+    return rows, sorted(tickers), series
 
 
 def main() -> int:
@@ -177,8 +199,9 @@ def main() -> int:
         facts = _cached_facts(asyncio.run(_universe()))
         sys.stdout.write(cache_report(concept_map, facts) + "\n")
     else:
-        rows, tickers = asyncio.run(_resolved())
-        sys.stdout.write(resolved_report(rows, tickers, list(concept_map.metrics)) + "\n")
+        rows, tickers, series = asyncio.run(_resolved())
+        sys.stdout.write(resolved_report(rows, tickers, list(concept_map.metrics)) + "\n\n")
+        sys.stdout.write(continuity_report(series) + "\n")
     return 0
 
 

@@ -106,3 +106,16 @@ def test_the_resolved_report_counts_rows_annual_rows_and_derived_ones() -> None:
     assert "revenue" in report and "2/3 companies" in report and "3 rows" in report
     assert "2 FY rows" in report and "1 derived" in report
     assert "none: CCC" in report and "capex" in report
+
+
+def test_the_continuity_report_lists_each_jump_and_counts_them() -> None:
+    script = load_script()
+    report = script.continuity_report(
+        {
+            ("AAA", "revenue"): {2020: 100.0, 2021: 400.0, 2022: 410.0},
+            ("BBB", "net_income"): {2020: 100.0, 2021: 105.0},
+        }
+    )
+
+    assert "AAA    revenue     fiscal 2021: +300%" in report
+    assert "BBB" not in report and report.endswith("1 to read")

@@ -196,24 +196,26 @@ _QUARTER_BY_MONTHS_AFTER_YEAR_START = {3: "Q1", 6: "Q2", 9: "Q3"}
 
 
 class LabelledFiling(NamedTuple):
-    """A 10-K or 10-Q of one company with the label it has and where the label came from."""
+    """A 10-K or 10-Q of one company with the label it has."""
 
     accession_no: str
     form_type: str
     period_of_report: date | None
     label: FiscalLabel | None
-    from_tags: bool  # False: the label came from the facts
 
 
-def repair_facts_labels(filings: Iterable[LabelledFiling]) -> dict[str, FiscalLabel]:
-    """The labels to use instead of the facts' for 10-Qs that have no cover tags (spec 7.4).
+def repair_quarter_labels(filings: Iterable[LabelledFiling]) -> dict[str, FiscalLabel]:
+    """The label to use instead of the one a 10-Q has, where the dates disagree with it (7.4).
 
-    The SEC derives `fy` and `fp` itself for a filing without inline XBRL, and gets some wrong:
-    NVIDIA's 10-Qs for the first and second quarters of fiscal 2021 (periods ending 2020-04-26 and
-    2020-07-26) are labelled fiscal 2020, the same as the year before. A 10-Q's year is the year of
-    the next 10-K, or of the previous one plus one, and its quarter is how many months it ends
-    before that year's end (9, 6 or 3) or after the previous one's (3, 6 or 9). Only a 10-Q whose
-    label came from the facts is replaced, and only where a neighbouring 10-K gives an answer.
+    Labels can be wrong at the source. The SEC derives `fy` and `fp` itself for a filing without
+    inline XBRL, and gets some wrong: NVIDIA's 10-Qs for the first and second quarters of fiscal
+    2021 (periods ending 2020-04-26 and 2020-07-26) are labelled fiscal 2020, the same as the year
+    before. And filers tag their own covers wrongly: the same two NVIDIA filings say fiscal 2020 in
+    their tags, and GE's 10-Q for the first quarter of 2020 says 2019 Q3. Dates are the stronger
+    evidence. A 10-Q's year is the year of the next 10-K, or of the previous one plus one, and its
+    quarter is how many months it ends before that year's end (9, 6 or 3) or after the previous
+    one's (3, 6 or 9). Where a neighbouring 10-K gives an answer and the 10-Q's label differs, the
+    answer replaces it. A 10-K's label is never touched.
     """
     annual = sorted(
         (f for f in filings if f.form_type == "10-K" and f.label and f.period_of_report),
@@ -222,7 +224,7 @@ def repair_facts_labels(filings: Iterable[LabelledFiling]) -> dict[str, FiscalLa
     repaired: dict[str, FiscalLabel] = {}
     for filing in filings:
         end = filing.period_of_report
-        if filing.form_type != "10-Q" or filing.from_tags or end is None:
+        if filing.form_type != "10-Q" or end is None:
             continue
         after = next((a for a in annual if a.period_of_report and a.period_of_report > end), None)
         before = next(
@@ -294,16 +296,14 @@ async def fill_fiscal_periods(
         )
     ).all()
     result = FillResult()
-    from_tags: dict[str, bool] = {}
     pending: list[Filing] = []
     for filing in rows:
+        if filing.fiscal_year is not None:
+            continue
         document = read_document_head(raw_data_dir / filing.raw_path) if filing.raw_path else None
         if filing.raw_path and document is None:
             result.missing_document += 1
         tags = read_cover_tags(document) if document is not None else None
-        from_tags[filing.accession_no] = bool(tags and tags.fiscal_year is not None)
-        if filing.fiscal_year is not None:
-            continue
         label = None
         if tags is not None:
             label, reason = fiscal_label(
@@ -318,24 +318,31 @@ async def fill_fiscal_periods(
                 result.fiscal_year_end_mismatch += _year_end_mismatch(company, tags)
         else:
             pending.append(filing)
-    await _label_from_facts(session, company_id, pending, from_tags, result)
-    _repair(rows, from_tags, result)
+    await _label_from_facts(session, company_id, pending, result)
+    _repair(rows, result)
     result.unlabelled = sum(1 for f in rows if f.fiscal_year is None)
     await session.flush()
     return result
 
 
 def _year_end_mismatch(company: Company | None, tags: CoverTags) -> int:
-    if company is None or company.fiscal_year_end is None or tags.year_end is None:
+    """1 if the tag's year end and the company's differ in nominal month end (spec 7.5).
+
+    The SEC's `fiscalYearEnd` is the last year end's own MMDD ("0926" for Apple, "1227" for Intel),
+    so both sides are reduced to the nominal month end before they are compared.
+    """
+    stored = None if company is None else company.fiscal_year_end
+    if stored is None or tags.year_end is None or len(stored) != 4 or not stored.isdigit():
         return 0
-    return int(nominal_year_end(tags.year_end) != company.fiscal_year_end)
+    return int(
+        nominal_year_end(tags.year_end) != nominal_year_end((int(stored[:2]), int(stored[2:])))
+    )
 
 
 async def _label_from_facts(
     session: AsyncSession,
     company_id: int,
     pending: list[Filing],
-    from_tags: dict[str, bool],
     result: FillResult,
 ) -> None:
     if not pending:
@@ -357,11 +364,11 @@ async def _label_from_facts(
             result.rejected[reason or ""] += 1
             continue
         filing.fiscal_year, filing.fiscal_period = label
-        from_tags[filing.accession_no] = False
         result.labelled_by_facts += 1
 
 
-def _repair(rows: Sequence[Filing], from_tags: dict[str, bool], result: FillResult) -> None:
+def _repair(rows: Sequence[Filing], result: FillResult) -> None:
+    """Replace the label of any 10-Q whose dates disagree with it (see `repair_quarter_labels`)."""
     labelled = [
         LabelledFiling(
             f.accession_no,
@@ -370,11 +377,10 @@ def _repair(rows: Sequence[Filing], from_tags: dict[str, bool], result: FillResu
             FiscalLabel(f.fiscal_year, f.fiscal_period)
             if f.fiscal_year is not None and f.fiscal_period is not None
             else None,
-            from_tags.get(f.accession_no, False),
         )
         for f in rows
     ]
-    fixed = repair_facts_labels(labelled)
+    fixed = repair_quarter_labels(labelled)
     for filing in rows:
         label = fixed.get(filing.accession_no)
         if label is not None:

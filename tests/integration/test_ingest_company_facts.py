@@ -388,3 +388,65 @@ async def test_a_labelled_filing_is_left_alone(db_session: AsyncSession, tmp_pat
         await db_session.execute(select(func.count()).select_from(MetricResolved))
     ).scalar_one()
     assert count == 0
+
+
+async def test_a_52_53_week_year_end_is_not_a_mismatch_with_the_sec_value(
+    db_session: AsyncSession, tmp_path: Path
+) -> None:
+    # The SEC's fiscalYearEnd is the last year end's own MMDD (0926); the tag is this year's.
+    company = Company(cik="0000320193", ticker="AAPL", fiscal_year_end="0926")
+    db_session.add(company)
+    await db_session.flush()
+    (tmp_path / "a.htm").write_bytes(tagged("2025", "FY", "--09-27"))
+    await add_filing(
+        db_session, company.id, "0000320193-25-000079", "10-K", date(2025, 9, 27), Path("a.htm")
+    )
+
+    result = await fill_fiscal_periods(db_session, tmp_path, company.id)
+
+    assert result.labelled_by_tags == 1 and result.fiscal_year_end_mismatch == 0
+
+
+async def test_a_10q_whose_own_cover_tags_are_wrong_is_repaired_from_its_10k(
+    db_session: AsyncSession, tmp_path: Path
+) -> None:
+    # NVIDIA's 10-Q for the quarter ended 2020-04-26 says fiscal 2020 in its tags; it is 2021.
+    company = Company(cik="0000019617", ticker="NVDA")
+    db_session.add(company)
+    await db_session.flush()
+    (tmp_path / "k.htm").write_bytes(tagged("2021", "FY", "--01-31"))
+    (tmp_path / "q.htm").write_bytes(tagged("2020", "Q1", "1/31"))
+    await add_filing(
+        db_session, company.id, "0000019617-21-000001", "10-K", date(2021, 1, 31), Path("k.htm")
+    )
+    quarter = await add_filing(
+        db_session, company.id, "0000019617-20-000001", "10-Q", date(2020, 4, 26), Path("q.htm")
+    )
+
+    result = await fill_fiscal_periods(db_session, tmp_path, company.id)
+
+    assert (quarter.fiscal_year, quarter.fiscal_period) == (2021, "Q1")
+    assert result.labelled_by_tags == 2 and result.repaired == 1
+
+
+async def test_a_wrong_label_already_in_the_table_is_corrected_on_the_next_run(
+    db_session: AsyncSession, tmp_path: Path
+) -> None:
+    company = Company(cik="0000019617", ticker="GE")
+    db_session.add(company)
+    await db_session.flush()
+    (tmp_path / "k.htm").write_bytes(tagged("2020", "FY"))
+    await add_filing(
+        db_session, company.id, "0000019617-21-000002", "10-K", date(2020, 12, 31), Path("k.htm")
+    )
+    quarter = await add_filing(
+        db_session, company.id, "0000019617-20-000002", "10-Q", date(2020, 3, 31), None
+    )
+    quarter.fiscal_year, quarter.fiscal_period = 2019, "Q3"  # GE's 10-Q tagged itself 2019 Q3
+    await db_session.flush()
+
+    first = await fill_fiscal_periods(db_session, tmp_path, company.id)
+    second = await fill_fiscal_periods(db_session, tmp_path, company.id)
+
+    assert (quarter.fiscal_year, quarter.fiscal_period) == (2020, "Q1")
+    assert first.repaired == 1 and second.repaired == 0
