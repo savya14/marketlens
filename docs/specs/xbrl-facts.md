@@ -415,7 +415,7 @@ with restricted cash, or equity without and then with noncontrolling interests):
   quarter). The periods another concept has and the chosen one lacks are lost, and are counted (`ResolveResult.lost_periods`, the
   `periods_lost` warning). A choice that differs from the concept the company's stored rows were built from is counted as
   `concept_choice_changed` and logged with both concepts, so a new filing cannot flip a whole series unseen. Used by `cash`,
-  `shareholders_equity`, `long_term_debt`, `shares_outstanding` and `dividends_paid`. Broadcom prints total dividends (common plus
+  `shareholders_equity`, `long_term_debt`, `shares_outstanding`, `dividends_paid` and (2026-10-09, second round) `dividends_per_share`: declared and paid per share are different measures, and a year with paid quarters and a declared total (LLY, COP 2019) did not add up. Broadcom prints total dividends (common plus
   preferred, `PaymentsOfDividends`) cumulatively and the common-only figure by quarter, so with a choice per period its second and
   third quarters were common-only and each year 149 M short.
 - `by: order`: the first concept that has **any** value. No metric uses it now; `shares_outstanding` did (decision 5 of 2026-10-08:

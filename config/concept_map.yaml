@@ -95,6 +95,7 @@ metrics:
     kind: flow
     unit: USD/shares
     non_negative: true
+    choice: company
     concepts:
       - us-gaap:CommonStockDividendsPerShareDeclared
       - us-gaap:CommonStockDividendsPerShareCashPaid

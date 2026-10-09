@@ -71,6 +71,7 @@ def test_the_metrics_with_different_definitions_take_one_concept_for_the_whole_s
         "shareholders_equity",
         "long_term_debt",
         "dividends_paid",
+        "dividends_per_share",
         "shares_outstanding",
     }
     assert {name for name, spec in metrics.items() if spec.by == "order"} == set()
