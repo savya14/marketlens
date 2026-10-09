@@ -26,13 +26,14 @@ def _load(name: str) -> list[dict[str, Any]]:
 HELDOUT = _load("heldout_items.yaml")
 FRESH = _load("fresh_heldout_items.yaml")
 FRESH2 = _load("fresh2_heldout_items.yaml")
+FRESH3 = _load("fresh3_heldout_items.yaml")
 FIELDS = {"accession", "ticker", "form", "filed", "code", "title", "start", "end", "chars", "note"}
 FILERS = {"CVX", "DE", "JPM", "SO", "ETN", "GE", "INTC", "MS", "MCD"}  # the title-fallback filers
 
 
 @pytest.mark.parametrize(
     "label",
-    HELDOUT + FRESH + FRESH2,
+    HELDOUT + FRESH + FRESH2 + FRESH3,
     ids=lambda label: f"{label['ticker']}-{label['form']}-{label['code']}",
 )
 def test_each_heldout_label_has_its_fields(label: dict[str, Any]) -> None:
@@ -76,4 +77,16 @@ def test_the_second_fresh_set_is_new_documents_with_one_mcd_and_one_intc_10q() -
 def test_no_heldout_document_is_a_fixture(filing_documents: FilingDocuments) -> None:
     fixtures = {entry["accession_no"] for entry in filing_documents.entries.values()}
 
-    assert not fixtures & {label["accession"] for label in HELDOUT + FRESH + FRESH2}
+    assert not fixtures & {label["accession"] for label in HELDOUT + FRESH + FRESH2 + FRESH3}
+
+
+def test_the_third_fresh_set_is_new_documents_for_the_tiebreaker() -> None:
+    assert len(FRESH3) == 4
+    assert {label["ticker"] for label in FRESH3} <= FILERS
+    assert [(label["ticker"], label["form"], label["code"]) for label in FRESH3[:2]] == [
+        ("DE", "10-K", "7"),
+        ("INTC", "10-Q", "I.2"),
+    ]
+    assert len({(label["accession"], label["code"]) for label in FRESH3}) == 4
+    earlier = {label["accession"] for label in HELDOUT + FRESH + FRESH2}
+    assert not {label["accession"] for label in FRESH3} & earlier

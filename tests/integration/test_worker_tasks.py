@@ -335,3 +335,9 @@ def test_a_task_runs_normally_once_the_lock_is_free_and_releases_it(
     assert "skipped" not in first and "skipped" not in second
     assert len(fake.calls) == 2
     assert redis.exists(LOCK_PREFIX + TASK_DISCOVER_FILINGS) == 0
+
+
+@pytest.fixture(autouse=True)
+def no_job_recording(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the wrappers; recording to job_runs has its own tests."""
+    monkeypatch.setattr(tasks.Recorder, "_write", lambda self, action: None)

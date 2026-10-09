@@ -1,12 +1,14 @@
 """Shared test helpers: paths and the fixture loaders. Import from here, not from conftest."""
 
 import hashlib
+import importlib.util
 import json
 import lzma
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import yaml
@@ -18,6 +20,15 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = ROOT / "docker-compose.yml"
 SEC_FIXTURES = ROOT / "tests" / "fixtures" / "sec"
 FILINGS_FIXTURES = ROOT / "tests" / "fixtures" / "filings"
+
+
+def load_script(name: str) -> ModuleType:
+    """Import scripts/<name>.py, which is not a package, to test its functions."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @dataclass(frozen=True)
@@ -180,3 +191,15 @@ def skipped_text(text: str, located: Located) -> tuple[str, str]:
     start_skip = text[min(located.start_at, located.start) : max(located.start_at, located.start)]
     end_skip = text[min(located.end_at, located.end) : max(located.end_at, located.end)]
     return squash(start_skip), squash(end_skip)
+
+
+# --------------------------------------------------------------------------------------
+# Company facts of the metric resolver (docs/specs/xbrl-facts.md 9.2)
+# --------------------------------------------------------------------------------------
+
+
+def load_facts_fixture(ticker: str) -> dict[str, Any]:
+    """tests/fixtures/sec/companyfacts_<TICKER>.json.xz, trimmed from the real payload."""
+    path = SEC_FIXTURES / f"companyfacts_{ticker}.json.xz"
+    data: dict[str, Any] = json.loads(lzma.decompress(path.read_bytes()))
+    return data

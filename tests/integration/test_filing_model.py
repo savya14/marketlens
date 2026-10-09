@@ -230,7 +230,7 @@ async def test_fiscal_year_and_period_may_be_both_null_or_both_set(
 
 @pytest.mark.parametrize(
     "fiscal",
-    [{"fiscal_year": 2024, "fiscal_period": None}, {"fiscal_year": None, "fiscal_period": "Q1"}],
+    [{"fiscal_year": 2024, "fiscal_period": None}, {"fiscal_year": None, "fiscal_period": "FY"}],
     ids=["year-only", "period-only"],
 )
 async def test_fiscal_year_without_period_or_the_reverse_is_rejected(

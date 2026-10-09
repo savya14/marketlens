@@ -1,0 +1,39 @@
+# Stock splits of the universe since 2018 (read by ingestion/metrics.py, spec xbrl-facts.md 6.11).
+#
+# Filings print per-share figures and share counts on the basis that stood on their filing date, and
+# the SEC's companyfacts keeps every filing's figure, so one period appears on several bases. The
+# resolver puts every figure on the current basis: a share count is multiplied, a per-share figure
+# divided, by the product of the ratios of the splits whose ex_date is after the filing date of the
+# earliest filing that prints the value.
+#
+#   ex_date    first trading day at the new basis (Yahoo Finance, checked against the filings)
+#   ratio      new shares : old shares ("4:1" is a 4-for-1 split, "1:8" a 1-for-8 reverse split)
+#   accession  the first filing that prints prior periods on the new basis; it is what proves the
+#              split in our own data (`scripts/detect_splits.py` finds the same filing)
+#
+# How this list was made (2026-10-09): `scripts/detect_splits.py` found 14 events in the stored
+# facts, from periods that several filings print with values that differ by a split ratio; the list
+# of Yahoo Finance (yfinance, all 50 tickers, since 2018) was fetched independently. They agree on
+# 14 of 14 events. Yahoo Finance also lists six entries that the filings do not support, so they are
+# NOT here: GE 2019-02-26 (1.04), 2023-01-04 (1.281) and 2024-04-02 (1.253), RTX 2020-04-03 (1.589)
+# and MRK 2021-06-03 (1.048) are price adjustments for spin-offs and a merger; the 10-Ks of the
+# years around them print the same EPS and share counts for the same year (GE FY2018 EPS -2.62 and
+# 8,691 M shares in the 10-Ks filed 2019, 2020 and 2021; RTX FY2018 EPS 6.50 and 810.1 M shares in
+# those filed 2019, 2020 and 2021; MRK FY2019 EPS 3.81 in those filed 2020, 2021 and 2022).
+# CAT cannot be fetched from Yahoo Finance; its filings show no restated per-share figure.
+
+splits:
+  - {ticker: AAPL, ex_date: 2020-08-31, ratio: "4:1", accession: "0000320193-20-000096"}
+  - {ticker: AMZN, ex_date: 2022-06-06, ratio: "20:1", accession: "0001018724-22-000019"}
+  - {ticker: AVGO, ex_date: 2024-07-15, ratio: "10:1", accession: "0001730168-24-000099"}
+  - {ticker: GE, ex_date: 2021-08-02, ratio: "1:8", accession: "0000040545-21-000064"}
+  - {ticker: GOOGL, ex_date: 2022-07-18, ratio: "20:1", accession: "0001652044-22-000071"}
+  - {ticker: LRCX, ex_date: 2024-10-03, ratio: "10:1", accession: "0000707549-24-000128"}
+  - {ticker: NEE, ex_date: 2020-10-27, ratio: "4:1", accession: "0000753308-21-000014"}
+  - {ticker: NFLX, ex_date: 2025-11-17, ratio: "10:1", accession: "0001065280-26-000034"}
+  - {ticker: NVDA, ex_date: 2021-07-20, ratio: "4:1", accession: "0001045810-21-000131"}
+  - {ticker: NVDA, ex_date: 2024-06-10, ratio: "10:1", accession: "0001045810-24-000264"}
+  - {ticker: TJX, ex_date: 2018-11-07, ratio: "2:1", accession: "0001628280-18-014818"}
+  - {ticker: TSLA, ex_date: 2020-08-31, ratio: "5:1", accession: "0001564590-20-047486"}
+  - {ticker: TSLA, ex_date: 2022-08-25, ratio: "3:1", accession: "0000950170-22-019867"}
+  - {ticker: WMT, ex_date: 2024-02-26, ratio: "3:1", accession: "0000104169-24-000056"}

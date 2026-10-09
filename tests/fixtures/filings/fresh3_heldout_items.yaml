@@ -1,0 +1,58 @@
+# Third fresh held-out set for the section-title fallback (docs/specs/item-parser.md 4.6), for the contents-page nesting
+# tiebreaker of week 4 (docs/STATUS.md, W3 follow-up): four required title-found sections from filer-years and
+# quarters outside the 29 labels the end rules were tuned on (the 19 title labels of expected_items.yaml and the 10 of
+# heldout_items.yaml), the six of fresh_heldout_items.yaml and the six of fresh2_heldout_items.yaml: one DE 10-K Item 7
+# (FY2022, an unlabelled year among FY2022-FY2024), one INTC 10-Q I.2 that the current parser ends at a Non-GAAP
+# heading (Q3 2022), and two from other title-fallback filers as a no-regression guard (CVX FY2022 Item 7, whose
+# Financial Table of Contents lists MD&A subsections, and MS Q1 2022 I.2, whose contents does too).
+# Chosen and read by hand on 2026-10-08, by calendar spread (the middle INTC quarter of the Non-GAAP-ending ones, the
+# earliest unlabelled Deere year, the first unlabelled Chevron year after FY2021, a Morgan Stanley quarter between the
+# two used), before any tiebreaker code ran on them and before any rule was run on these documents; committed before
+# the tiebreaker. They are scored once, after the tiebreaker, as the clean generalization number, and no rule is
+# changed after that; a miss is a known miss in docs/STATUS.md.
+#
+# Same format and conventions as heldout_items.yaml: the documents are the downloaded primary documents in
+# data/raw, found by accession number; offsets in the `visible_text` space; start: the title heading, end: the
+# heading that ends the section, boundary = the start of each anchor. `filed` comes from the filings table.
+sections:
+  - accession: 0001558370-22-018703
+    ticker: DE
+    form: 10-K
+    filed: '2022-12-15'
+    code: '7'
+    title: MANAGEMENT’S DISCUSSION AND ANALYSIS
+    start: MANAGEMENT’S DISCUSSION AND ANALYSIS
+    end: DEERE & COMPANY STATEMENTS OF CONSOLIDATED INCOME
+    chars: 77673
+    note: 'FY2022. As in the FY2025 fixture: the Item 7 heading points to the caption Management''s Discussion and Analysis, which follows Item 16 (page 28). The end is the statements of consolidated income, page 43 by Item 15''s own list of financial statements. The MD&A''s own FORWARD-LOOKING STATEMENTS heading (about 31,700 characters before the end) is inside the section: MD&A text follows it. Deere''s contents page lists the Items and nothing under them, so the tiebreaker cannot change this section; it is the known-miss guard.'
+  - accession: 0000050863-22-000038
+    ticker: INTC
+    form: 10-Q
+    filed: '2022-10-28'
+    code: I.2
+    title: Management's Discussion and Analysis
+    start: Management's Discussion and Analysis
+    end: Other Key Information
+    chars: 43675
+    index_pages: '2, 24-37, 38-39'
+    note: 'Q3 2022. The Form 10-Q Cross-Reference Index lists Item 2 as topics ("Results of operations: Pages 2, 24 - 37", liquidity 38 - 39, critical accounting estimates 24); Items 3 and 4 are on page 43. The contents page lists Non-GAAP Financial Measures (page 40) under Management''s Discussion and Analysis, before the Other Key Information group. The MD&A title (18 pt) opens page 24 and the "MD&A" footer runs to page 42; page 43 opens with the Other Key Information heading (18 pt). As for the other INTC labels, the label is the contiguous MD&A section, Non-GAAP Financial Measures included.'
+  - accession: 0000093410-23-000009
+    ticker: CVX
+    form: 10-K
+    filed: '2023-02-23'
+    code: '7'
+    title: Management's Discussion and Analysis of Financial Condition and Results of Operations
+    start: Management's Discussion and Analysis of Financial Condition and Results of Operations Financial Table of Contents Key Financial Results
+    end: Management’s Responsibility for Financial Statements
+    chars: 94968
+    note: 'FY2022. As in the FY2025 fixture: the Item 7 heading says the index to the MD&A is in the Financial Table of Contents, which lists the MD&A (Key Financial Results page 32 to Quarterly Results page 56) and then Reports of Management (page 57). The MD&A title opens page 31 and repeats as the header of every MD&A page; page 57 opens with Management''s Responsibility for Financial Statements. The Financial Table of Contents lists subsections under the MD&A (including a Consolidated Statement of Income on page 41), so this is the tiebreaker''s guard that nested headings stay in and the next group still ends the section.'
+  - accession: 0000895421-22-000442
+    ticker: MS
+    form: 10-Q
+    filed: '2022-05-04'
+    code: I.2
+    title: Management’s Discussion and Analysis of Financial Condition and Results of Operations
+    start: Management’s Discussion and Analysis of Financial Condition and Results of Operations Introduction
+    end: Quantitative and Qualitative Disclosures about Risk Management believes
+    chars: 85726
+    note: 'Q1 2022. As in the Q1 2019 and Q3 2024 labels: the contents puts the MD&A in Part I Item 2 from page 1 (the body title opens page 1, "Introduction" under it) and Quantitative and Qualitative Disclosures about Risk (Item 3) on page 23, which opens with that heading after the page 22 footer. The contents lists the MD&A subsections (Introduction to Regulatory Requirements) in plain type under the bold MD&A row, and the bold Quantitative and Qualitative row after them. The MD&A title then repeats as the header of every MD&A page.'

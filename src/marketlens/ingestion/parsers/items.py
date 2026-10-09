@@ -22,6 +22,7 @@ A pure function: no database, no network. It never raises on odd input (spec 2).
 import re
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
+from functools import cached_property
 from itertools import pairwise
 from typing import Literal, NamedTuple
 
@@ -268,6 +269,12 @@ _SEC_TITLES: dict[str, re.Pattern[str]] = {
 # many characters after a candidate end, on a later page (Savya's decision 2, 2026-10-07).
 NESTING_WINDOW = 20_000
 OWN_TITLE_KEY = 25  # squashed characters of the section's title that identify its page headers
+
+# The filer's contents page can list subsections under the section's own row (Intel's MD&A over
+# "Non-GAAP Financial Measures"): a heading it lists there is nested, not an end (spec 4.6).
+SUBSECTION_ROWS_MAX = 80  # blocks read after the section's contents row
+SUBSECTION_KEY_CHARS = 60  # squashed characters of a listed title that identify its heading
+SUBSECTION_MIN_KEY = 6  # a shorter key would match too much
 
 # The filer's cross-reference index (GE, Intel, McDonald's): Item numbers and their pages.
 _INDEX_TITLE = re.compile(r"cross[- ]?reference index", re.IGNORECASE)
@@ -950,9 +957,15 @@ def title_end(
 
     By the filer's cross-reference index where it has one that places the section (`end_by_index`),
     else at the first top-level end heading (`end_by_vocabulary`), else at the end of the text.
+    A heading the filer's contents lists as a subsection of the section is nested (`is_listed`):
+    it is passed over by every rule, and an end that lands on one goes on to the next end heading.
     """
-    ends = EndContext(form_type, layout, pages, headings, start)
-    return end_by_index(ends, code) or end_by_vocabulary(ends) or len(layout.text)
+    listed = contents_subsections(layout, _TITLES[(form_type, code)], start.offset)
+    ends = EndContext(form_type, layout, pages, headings, start, listed)
+    end = end_by_index(ends, code) or end_by_vocabulary(ends) or len(layout.text)
+    while is_listed(ends, end):
+        end = end_by_vocabulary(ends, after=end) or len(layout.text)
+    return end
 
 
 @dataclass(frozen=True)
@@ -964,6 +977,12 @@ class EndContext:
     pages: Pages
     headings: list[Heading]
     start: TitleStart
+    listed: frozenset[str] = frozenset()  # the subsections the filer's contents lists (4.6)
+
+    @cached_property
+    def index_span(self) -> tuple[int, int] | None:
+        """Where the cross-reference index is (`index_span`), found once per filing."""
+        return index_span(self.layout.text)
 
     @property
     def own_key(self) -> str:
@@ -976,15 +995,16 @@ class EndContext:
         return {heading.start for heading in drop_running_headers(self.headings)}
 
 
-def end_by_vocabulary(ends: EndContext) -> int | None:
-    """The first end heading after the start that is top-level (spec 4.6, rule A).
+def end_by_vocabulary(ends: EndContext, after: int = -1) -> int | None:
+    """The first end heading after the start (and after `after`) that is top-level (rule A).
 
     An end heading is an Item heading or a heading-like block that begins with the end vocabulary
-    (`_END_VOCABULARY`); the section's own title repeated as a page header is not one.
+    (`_END_VOCABULARY`); the section's own title repeated as a page header is not one, nor is a
+    subsection the filer's contents lists.
     """
     item_starts = ends.item_starts
     for block in end_headings(ends, item_starts):
-        if top_level(ends, block, item_starts):
+        if block > after and top_level(ends, block, item_starts):
             return block
     return None
 
@@ -994,7 +1014,7 @@ def end_headings(ends: EndContext, item_starts: set[int]) -> list[int]:
     text, starts = ends.layout.text, ends.layout.block_starts
     found = []
     for block in starts[bisect_right(starts, ends.start.offset) :]:
-        if squash(text[block : block + 60]).startswith(ends.own_key):
+        if squash(text[block : block + 60]).startswith(ends.own_key) or is_listed(ends, block):
             continue
         if block in item_starts or (
             _END_VOCABULARY.match(text, block) and is_heading_like(text, starts, block)
@@ -1035,15 +1055,81 @@ def top_level(ends: EndContext, block: int, item_starts: set[int]) -> bool:
 def is_nested(ends: EndContext, block: int) -> bool:
     """Whether the section's own title repeats as a page header after `block` (decision 2).
 
-    Only a repeat on a page after `block`'s page counts, within `NESTING_WINDOW` characters.
+    Only a repeat on a page after `block`'s page counts, within `NESTING_WINDOW` characters. An
+    entry of the filer's cross-reference index is not a page header (Intel's index lists "Item 2.
+    | Management's Discussion and Analysis ..." as a cell of its own), so the index is left out.
     """
     text, starts = ends.layout.text, ends.layout.block_starts
     page = ends.pages.index_at(block)
     window = starts[bisect_right(starts, block) : bisect_right(starts, block + NESTING_WINDOW - 1)]
+    index = ends.index_span
     return any(
-        ends.pages.index_at(b) > page and squash(text[b : b + 60]).startswith(ends.own_key)
+        ends.pages.index_at(b) > page
+        and not (index is not None and index[0] <= b < index[1])
+        and squash(text[b : b + 60]).startswith(ends.own_key)
         for b in window
     )
+
+
+def contents_subsections(layout: Layout, pattern: re.Pattern[str], before: int) -> frozenset[str]:
+    """The subsections the filer's contents lists under the section's own row (spec 4.6).
+
+    Every title heading before `before` (the section's start in the body) is a contents row;
+    `listed_under` reads the rows that hang under it. Squashed and cut, so a heading can be
+    compared with them whatever its quotes, dashes and spacing.
+    """
+    keys: set[str] = set()
+    for block in layout.block_starts:
+        if block >= before:
+            break
+        found = match_title(layout, block, pattern)
+        if found is not None:
+            keys.update(listed_under(layout, block, found.block_end))
+    return frozenset(keys)
+
+
+def listed_under(layout: Layout, header: int, header_end: int) -> list[str]:
+    """The titles of the contents rows that hang under a contents row (spec 4.6).
+
+    A row is a title block and its page cell ("Non-GAAP Financial Measures" | "45"); Part and
+    page cells may follow the header itself (Morgan Stanley's "I | 2 | 1"). The rows under it are
+    printed less prominently than it (smaller or plainer: `is_prominent`) and end at the first
+    row that is not: Intel's next group "Risk Factors and Other Key Information", Morgan Stanley's
+    bold "Quantitative and Qualitative Disclosures about Risk". A header with no such rows lists
+    nothing, as in a flat list where every row looks the same.
+    """
+    text, starts = layout.text, layout.block_starts
+    rest = starts[bisect_right(starts, header_end - 1) :][:SUBSECTION_ROWS_MAX]
+    look = layout.looks.get(header)
+    keys: list[str] = []
+    at = 0
+    while at < len(rest) and is_page_cell(text, starts, rest[at]):
+        at += 1
+    while at + 1 < len(rest):
+        title, cell = rest[at], rest[at + 1]
+        if (
+            is_page_cell(text, starts, title)
+            or not is_page_cell(text, starts, cell)
+            or is_prominent(layout.looks.get(title), look)
+        ):
+            break
+        key = squash(text[title : block_end(starts, title, len(text))])[:SUBSECTION_KEY_CHARS]
+        if len(key) >= SUBSECTION_MIN_KEY:
+            keys.append(key)
+        at += 2
+        while at < len(rest) and is_page_cell(text, starts, rest[at]):
+            at += 1
+    return keys
+
+
+def is_listed(ends: EndContext, block: int) -> bool:
+    """Whether a heading is a subsection the filer's contents lists under the section (4.6).
+
+    Such a heading is nested whatever it looks like or says, as a heading under the section's own
+    page headers is (`is_nested`): Intel's "Non-GAAP Financial Measures" is in the MD&A.
+    """
+    key = squash(ends.layout.text[block : block + 2 * SUBSECTION_KEY_CHARS])
+    return any(key.startswith(listed) for listed in ends.listed)
 
 
 def is_sec_title(form_type: str, layout: Layout, block: int) -> bool:
@@ -1171,6 +1257,7 @@ def end_on_page(ends: EndContext, number: int, *, both: bool) -> int | None:
             if b > start
             and is_prominent(layout.looks.get(b), start_look)
             and not layout.text.startswith(_CONTENTS_HEADER, b)
+            and not is_listed(ends, b)
         ]
         found += prominent[:1]
     return min(found) if found else None
@@ -1185,16 +1272,22 @@ def page_top(layout: Layout, position: int) -> int | None:
     return None
 
 
+def index_span(text: str) -> tuple[int, int] | None:
+    """Where the filer's cross-reference index is: from its last title, `INDEX_REGION_CHARS` on."""
+    marks = [match.start() for match in _INDEX_TITLE.finditer(text)]
+    return (marks[-1], marks[-1] + INDEX_REGION_CHARS) if marks else None
+
+
 def index_ranges(text: str, form_type: str) -> dict[str, list[tuple[int, int]]]:
     """Every Item's page ranges in the filing's cross-reference index (the last one in the text).
 
     "Item 1A. Risk Factors 26-33" gives 1A [(26, 33)]; in a 10-Q, the Items after "Part II" are
     Part II's. Letters in brackets ("(a)") are dropped so they are not read as pages.
     """
-    marks = [match.start() for match in _INDEX_TITLE.finditer(text)]
-    if not marks:
+    span = index_span(text)
+    if span is None:
         return {}
-    region = text[marks[-1] : marks[-1] + INDEX_REGION_CHARS]
+    region = text[span[0] : span[1]]
     entries = list(_INDEX_ITEM.finditer(region))
     part = "I"
     ranges: dict[str, list[tuple[int, int]]] = {}

@@ -42,6 +42,8 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/${POSTGRES_DB:?set it in .env}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set it in .env}@redis:6379/0
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # The static token of /v1/admin/* until accounts exist (W7c). Empty: the admin routes answer 503.
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

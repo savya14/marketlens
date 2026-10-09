@@ -32,6 +32,7 @@ from marketlens.workers.celery_app import (
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
+    TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
     WorkerConfigError,
     app,
@@ -47,6 +48,7 @@ ALL_TASKS = (
     TASK_SYNC_COMPANY_MASTER,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
+    TASK_REFRESH_COMPANY_FACTS,
     TASK_DAILY_FILINGS,
 )
 
@@ -223,13 +225,27 @@ def test_discover_and_download_run_daily_at_0300_utc_as_one_chain() -> None:
     assert entry["schedule"].day_of_week == set(range(7))
 
 
-def test_the_schedule_has_exactly_these_two_entries_and_nothing_scheduled_alone() -> None:
+def test_the_schedule_has_exactly_these_tasks_and_nothing_scheduled_alone() -> None:
     scheduled = {entry["task"] for entry in BEAT_SCHEDULE.values()}
 
-    assert scheduled == {TASK_SYNC_COMPANY_MASTER, TASK_DAILY_FILINGS}
+    assert scheduled == {TASK_SYNC_COMPANY_MASTER, TASK_DAILY_FILINGS, TASK_REFRESH_COMPANY_FACTS}
+    assert len(BEAT_SCHEDULE) == 4
     # Download must never run on its own timer: only behind a discover, through the chain.
     assert TASK_DOWNLOAD_FILINGS not in scheduled
     assert TASK_DISCOVER_FILINGS not in scheduled
+
+
+def test_facts_are_refreshed_daily_at_0400_for_recent_filings_and_on_sundays_at_0430_for_all() -> (
+    None
+):
+    daily = BEAT_SCHEDULE["refresh-company-facts"]
+    weekly = BEAT_SCHEDULE["refresh-company-facts-weekly"]
+
+    assert daily["schedule"] == crontab(minute=0, hour=4) and "kwargs" not in daily
+    assert weekly["schedule"] == crontab(minute=30, hour=4, day_of_week="sunday")
+    assert weekly["kwargs"] == {"full": True}
+    # After the 03:00 chain that downloads the day's filings.
+    assert daily["schedule"].hour == {4} and BEAT_SCHEDULE["daily-filings"]["schedule"].hour == {3}
 
 
 def test_scheduled_tasks_exist_and_expire_if_no_worker_takes_them() -> None:

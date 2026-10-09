@@ -1,0 +1,171 @@
+# metric -> XBRL concepts, in priority order (docs/specs/xbrl-facts.md 5).
+#
+# kind      flow = a duration (income and cash-flow statements); stock = an instant (balance sheet).
+# unit      USD | shares | USD/shares. Facts in any other unit are ignored for the metric.
+# additive  a discrete Q2, Q3 or Q4 may be derived by subtraction (spec 6.7); false for per-share and weighted figures.
+# cumulative_floor  a year or year-to-date figure below the sum of the reported quarters inside it is refused (1% tolerance).
+# non_negative  a derived quarter below zero is refused, not stored (spec 6.7); a figure that cannot be negative.
+# choice    period (default): the first concept with a value, period by period.
+#           company: one concept for a company's whole series, so its definition never changes in
+#           the middle of it (spec 6.6). Used where the concepts are different measures (cash with
+#           and without restricted cash, equity with and without noncontrolling interests, the
+#           parts of long-term debt), not different names of one measure.
+# by        with choice: company: coverage (default) picks the concept that has a value for the most
+#           periods, ties to the order below; order picks the first concept that has any value.
+# concepts  "taxonomy:Concept", highest priority first. Every metric is a reported figure: nothing here is a formula.
+#
+# overrides (per company, by ticker): mode replace | prepend | append the concepts to the shared list. Each one is a company
+# found by scripts/facts_coverage.py to have no value under the shared list (S4, checked against all 50 companies).
+version: 1
+
+metrics:
+  revenue:
+    label: Revenue
+    kind: flow
+    unit: USD
+    non_negative: true
+    concepts:
+      - us-gaap:Revenues
+      - us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      - us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax
+      - us-gaap:SalesRevenueNet
+      - us-gaap:RevenuesNetOfInterestExpense   # total net revenues of Goldman Sachs and Morgan Stanley
+  cost_of_revenue:
+    label: Cost of revenue
+    kind: flow
+    unit: USD
+    non_negative: true
+    concepts:
+      - us-gaap:CostOfRevenue
+      - us-gaap:CostOfGoodsAndServicesSold
+  gross_profit:
+    label: Gross profit
+    kind: flow
+    unit: USD
+    concepts:
+      - us-gaap:GrossProfit
+  operating_income:
+    label: Operating income
+    kind: flow
+    unit: USD
+    concepts:
+      - us-gaap:OperatingIncomeLoss
+  net_income:
+    label: Net income attributable to the parent
+    kind: flow
+    unit: USD
+    concepts:
+      - us-gaap:NetIncomeLoss   # ProfitLoss includes minority interests: only a per-company override uses it
+  eps_diluted:
+    label: Diluted earnings per share
+    kind: flow
+    unit: USD/shares
+    additive: false
+    concepts:
+      - us-gaap:EarningsPerShareDiluted
+  diluted_shares:
+    label: Weighted-average diluted shares
+    kind: flow
+    unit: shares
+    additive: false
+    concepts:
+      - us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding
+  operating_cash_flow:
+    label: Operating cash flow
+    kind: flow
+    unit: USD
+    concepts:
+      - us-gaap:NetCashProvidedByUsedInOperatingActivities
+  capex:
+    label: Capital expenditure
+    kind: flow
+    unit: USD
+    non_negative: true
+    concepts:
+      - us-gaap:PaymentsToAcquirePropertyPlantAndEquipment
+      - us-gaap:PaymentsToAcquireProductiveAssets
+  rnd_expense:
+    label: Research and development expense
+    kind: flow
+    unit: USD
+    non_negative: true
+    concepts:
+      - us-gaap:ResearchAndDevelopmentExpense
+  dividends_per_share:
+    label: Dividends declared per share
+    kind: flow
+    unit: USD/shares
+    non_negative: true
+    cumulative_floor: true   # Visa tags a quarter's rate for the year (spec 6.7)
+    choice: company
+    concepts:
+      - us-gaap:CommonStockDividendsPerShareDeclared
+      - us-gaap:CommonStockDividendsPerShareCashPaid
+  dividends_paid:
+    label: Dividends paid
+    kind: flow
+    unit: USD
+    non_negative: true
+    choice: company
+    concepts:
+      - us-gaap:PaymentsOfDividends
+      - us-gaap:PaymentsOfDividendsCommonStock
+  total_assets:
+    label: Total assets
+    kind: stock
+    unit: USD
+    concepts:
+      - us-gaap:Assets
+  total_liabilities:
+    label: Total liabilities
+    kind: stock
+    unit: USD
+    concepts:
+      - us-gaap:Liabilities
+  shareholders_equity:
+    label: Shareholders' equity
+    kind: stock
+    unit: USD
+    choice: company
+    concepts:
+      - us-gaap:StockholdersEquity
+      - us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
+  cash:
+    label: Cash and cash equivalents
+    kind: stock
+    unit: USD
+    choice: company
+    concepts:
+      - us-gaap:CashAndCashEquivalentsAtCarryingValue
+      - us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents
+  long_term_debt:
+    label: Long-term debt (noncurrent)
+    kind: stock
+    unit: USD
+    choice: company
+    concepts:
+      - us-gaap:LongTermDebtNoncurrent
+      - us-gaap:LongTermDebt
+      - us-gaap:LongTermDebtAndCapitalLeaseObligations   # Southern Company, Verizon, Philip Morris, Marathon Petroleum
+  shares_outstanding:
+    label: Shares outstanding
+    kind: stock
+    unit: shares
+    choice: company   # one of the two for the whole series, whichever covers more periods; never mixed.
+    # A cover count refers to the cover date, not the period end: the row's source fact carries that
+    # date (financial_facts.period_end), as it does for a period-end count (2026-10-09).
+    concepts:
+      - us-gaap:CommonStockSharesOutstanding
+      - dei:EntityCommonStockSharesOutstanding
+
+overrides:
+  CAT:
+    net_income: {mode: append, concepts: [us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic]}
+  WELL:
+    net_income: {mode: append, concepts: [us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic]}
+  MA:
+    net_income: {mode: append, concepts: [us-gaap:ProfitLoss]}   # noncontrolling interests are immaterial
+  NEE:
+    revenue: {mode: prepend, concepts: [us-gaap:RegulatedAndUnregulatedOperatingRevenue]}   # its total; the contract concept is a rounded disclosure (23.0 bn for 2022, total 20,956 M)
+  VZ:
+    capex: {mode: append, concepts: [us-gaap:PaymentsToAcquireOtherProductiveAssets]}

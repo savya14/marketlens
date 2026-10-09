@@ -16,15 +16,16 @@ from celery.schedules import crontab
 from marketlens.core.config import Settings, get_settings
 from marketlens.core.errors import MarketLensError
 from marketlens.core.logging import configure_logging
+from marketlens.core.queue import IO_QUEUE
 
 # TRD section 4: `io` is for network-bound work. Nothing consumes `default` yet, so every task is
 # routed to `io` explicitly; a task without a route would wait unseen in a queue nobody reads.
-IO_QUEUE = "io"
 
 TASK_SYNC_COMPANY_MASTER = "marketlens.sync_company_master"
 TASK_DISCOVER_FILINGS = "marketlens.discover_filings"
 TASK_DOWNLOAD_FILINGS = "marketlens.download_filings"
 TASK_DAILY_FILINGS = "marketlens.daily_filings"
+TASK_REFRESH_COMPANY_FACTS = "marketlens.refresh_company_facts"
 
 RESULT_TTL_SECONDS = 24 * 3600  # how long `celery result` can still show a finished task
 
@@ -41,6 +42,20 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "task": TASK_DAILY_FILINGS,
         "schedule": crontab(minute=0, hour=3),
         "options": {"expires": 12 * 3600},
+    },
+    # Facts: after the 03:00 chain has downloaded the day's filings (TRD section 4, spec 4.4). The
+    # daily run takes the companies with a filing in the last 7 days; the Sunday run takes all of
+    # them, because amendments (10-K/A) are not discovered.
+    "refresh-company-facts": {
+        "task": TASK_REFRESH_COMPANY_FACTS,
+        "schedule": crontab(minute=0, hour=4),
+        "options": {"expires": 12 * 3600},
+    },
+    "refresh-company-facts-weekly": {
+        "task": TASK_REFRESH_COMPANY_FACTS,
+        "schedule": crontab(minute=30, hour=4, day_of_week="sunday"),
+        "kwargs": {"full": True},
+        "options": {"expires": 24 * 3600},
     },
 }
 

@@ -19,6 +19,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SEC_USER_AGENT",
         "SEC_MAX_RPS",
         "RAW_DATA_DIR",
+        "ADMIN_TOKEN",
+        "CONCEPT_MAP_FILE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -159,3 +161,36 @@ def test_env_example_is_a_valid_configuration() -> None:
     assert settings.sec_user_agent is not None
     assert settings.sec_max_rps == 8
     assert settings.raw_data_dir == Path("data/raw")
+
+
+def test_the_admin_token_is_off_by_default_and_never_printed(required_env: None) -> None:
+    settings = Settings(_env_file=None)
+    assert settings.admin_token is None
+    assert settings.concept_map_file == Path("config/concept_map.yaml")
+    assert settings.splits_file == Path("config/splits.yaml")
+
+    with_token = Settings(_env_file=None, admin_token="x" * 40)
+    assert with_token.admin_token is not None
+    assert with_token.admin_token.get_secret_value() == "x" * 40
+    assert "x" * 40 not in repr(with_token)
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_admin_token_means_none(required_env: None, blank: str) -> None:
+    assert Settings(_env_file=None, admin_token=blank).admin_token is None
+
+
+def test_a_short_admin_token_is_refused(required_env: None) -> None:
+    with pytest.raises(ValidationError, match="at least 32 characters"):
+        Settings(_env_file=None, admin_token="short")
+
+
+def test_the_admin_token_comes_from_the_environment_and_is_trimmed(
+    required_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ADMIN_TOKEN", "  " + "y" * 32 + "\n")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.admin_token is not None
+    assert settings.admin_token.get_secret_value() == "y" * 32

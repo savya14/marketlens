@@ -8,6 +8,7 @@ Page breaks are `<hr style="page-break-after:always">`, as Workiva and Donnelley
 # ruff: noqa: RUF001
 
 import re
+from dataclasses import replace
 
 import pytest
 
@@ -20,24 +21,29 @@ from marketlens.ingestion.parsers.items import (
     Pages,
     TitleStart,
     acronym,
+    contents_subsections,
     continues_sequence,
     cut_at_titles,
     end_by_index,
     end_by_vocabulary,
+    end_on_page,
     find_by_title,
     find_headings,
     footer_numbers,
     in_footer,
     in_item_heading,
     index_ranges,
+    index_span,
     is_contents_title,
     is_glossary_row,
     is_heading_like,
+    is_listed,
     is_nested,
     is_prominent,
     is_sec_title,
     is_start_page_only,
     lead_positions,
+    listed_under,
     match_title,
     merged_range,
     page_top,
@@ -45,6 +51,7 @@ from marketlens.ingestion.parsers.items import (
     read_pages,
     repeated_footers,
     starts_between,
+    title_end,
     title_start,
     top_level,
     validate,
@@ -406,6 +413,37 @@ def test_only_a_header_on_a_later_page_makes_a_heading_nested() -> None:
     assert end_by_vocabulary(ends) == at(layout, "Item 8")
 
 
+def test_an_entry_of_the_cross_reference_index_is_not_a_page_header() -> None:
+    """Intel's index lists "Item 2." and then the MD&A title in a cell of its own."""
+
+    def filing(index_title: str) -> Layout:
+        return layout_of(
+            *numbered_pages(
+                "<p><b>Management’s Discussion and Analysis</b></p>" + prose("MDA"),
+                "<p><b>Risk Factors and Other Key Information</b></p>" + prose("OTHER"),
+                f"<p>{index_title}</p><p>Item 2.</p>"
+                "<p>Management’s Discussion and Analysis of Financial Condition</p>"
+                "<p>Pages 1 - 2</p>",
+            )
+        )
+
+    indexed = context(
+        filing("Form 10-Q Cross-Reference Index"), "Management’s Discussion and Analysis MDA"
+    )
+    header = context(filing("A repeated page"), "Management’s Discussion and Analysis MDA")
+
+    assert not is_nested(indexed, at(indexed.layout, "Risk Factors and"))
+    assert is_nested(header, at(header.layout, "Risk Factors and"))  # without an index, a header
+
+
+def test_the_index_span_runs_from_the_last_index_title() -> None:
+    text = "See the Cross-Reference Index. " + "x" * 20 + " Form 10-Q Cross-Reference Index Item 2."
+    span = index_span(text)
+
+    assert span is not None and text[span[0] :].startswith("Cross-Reference Index Item 2.")
+    assert index_span("no such title") is None
+
+
 def test_an_exact_sec_title_is_the_whole_block() -> None:
     layout = layout_of("<p>SELECTED FINANCIAL DATA</p><p>Selected financial data follow here</p>")
 
@@ -520,6 +558,231 @@ def test_a_range_wider_than_the_section_is_cut_at_the_next_items_top_level_headi
     )
 
     assert end_by_index(context(layout, "MANAGEMENT’S"), "7") == at(layout, "SELECTED")
+
+
+# --------------------------------------------------------------------------------------
+# The contents-page tiebreaker (spec 4.6): a heading the contents lists is nested
+# --------------------------------------------------------------------------------------
+
+
+def row(title: str, page: str, size: int = 9) -> str:
+    """A contents row as Intel and Morgan Stanley print it: the title and its page, two blocks."""
+    return f'<p style="font-size:{size}pt">{title}</p><p style="font-size:{size}pt">{page}</p>'
+
+
+def intc_contents() -> str:
+    """Intel's contents: the MD&A row over its topics, then the next group (spec 4.6)."""
+    return (
+        '<p style="font-size:10pt">Management’s Discussion and Analysis</p>'
+        + row("Segment Trends and Results", "24")
+        + row("Non-GAAP Financial Measures", "40")
+        + '<p style="font-size:10pt">Other Key Information</p>'
+        + row("Controls and Procedures", "43")
+    )
+
+
+def test_the_rows_under_a_contents_row_are_its_subsections() -> None:
+    layout = layout_of(intc_contents(), prose("BODY"))
+
+    assert listed_under(layout, 0, layout.text.index(" Segment") + 1) == [
+        "segmenttrendsandresults",
+        "nongaapfinancialmeasures",
+    ]
+
+
+def test_the_rows_end_at_the_next_row_printed_as_prominently_as_the_header() -> None:
+    """Morgan Stanley: bold rows are the top level, the plain rows between them are topics."""
+    layout = layout_of(
+        "<p><b>Management’s Discussion and Analysis</b></p>",
+        row("Introduction", "1"),
+        row("Executive Summary", "2"),
+        "<p><b>Quantitative and Qualitative Disclosures about Risk</b></p>",
+        row("Market Risk", "23"),
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" Introduction") + 1) == [
+        "introduction",
+        "executivesummary",
+    ]
+
+
+def test_part_and_page_cells_after_the_header_are_not_subsections() -> None:
+    layout = layout_of(
+        "<p><b>Management’s Discussion and Analysis</b></p><p>I</p><p>2</p><p>1</p>",
+        row("Introduction", "1"),
+        "<p><b>Risk Factors</b></p>",
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" I ") + 1) == ["introduction"]
+
+
+def test_a_row_may_have_more_than_one_cell_after_its_title() -> None:
+    layout = layout_of(
+        "<p><b>Management’s Discussion and Analysis</b></p>",
+        row("Introduction", "1") + "<p>I</p><p>2</p>",
+        row("Executive Summary", "2"),
+        "<p><b>Risk Factors</b></p>",
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" Introduction") + 1) == [
+        "introduction",
+        "executivesummary",
+    ]
+
+
+def test_rows_printed_like_the_header_are_a_flat_list_and_list_nothing() -> None:
+    layout = layout_of(
+        "<p>Management’s Discussion and Analysis</p>",
+        row("Liquidity and Capital Resources", "30"),
+        row("Controls and Procedures", "40"),
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" Liquidity") + 1) == []
+
+
+def test_a_row_with_no_page_ends_the_list() -> None:
+    layout = layout_of(
+        '<p style="font-size:10pt">Management’s Discussion and Analysis</p>',
+        row("Liquidity and Capital Resources", "30"),
+        '<p style="font-size:9pt">An unnumbered line of the contents</p>',
+        row("Non-GAAP Financial Measures", "40"),
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" Liquidity") + 1) == [
+        "liquidityandcapitalresources"
+    ]
+
+
+def test_a_title_of_a_few_letters_is_no_key() -> None:
+    layout = layout_of(
+        '<p style="font-size:10pt">Management’s Discussion and Analysis</p>',
+        row("Notes", "30"),
+        row("Market Risk", "31"),
+    )
+
+    assert listed_under(layout, 0, layout.text.index(" Notes") + 1) == ["marketrisk"]
+
+
+def test_only_the_contents_before_the_body_title_is_read() -> None:
+    layout = layout_of(
+        intc_contents(),
+        prose("BODY"),
+        '<p style="font-size:10pt">Management’s Discussion and Analysis</p>',
+        row("Quantitative Topic", "99"),
+    )
+    body = layout.text.rindex("Management’s Discussion")
+
+    assert contents_subsections(layout, MDA, body) == {
+        "segmenttrendsandresults",
+        "nongaapfinancialmeasures",
+    }
+    assert contents_subsections(layout, MDA, 0) == frozenset()
+
+
+def test_a_heading_the_contents_lists_is_listed_whatever_follows_its_title() -> None:
+    layout = layout_of(
+        "<p><b>Non-GAAP Financial Measures</b></p>",
+        "<p>Non-GAAP Financial Measures In addition</p>",
+    )
+    ends = replace(context(layout, "Non-GAAP"), listed=frozenset({"nongaapfinancialmeasures"}))
+
+    assert is_listed(ends, 0) and is_listed(
+        ends, layout.text.index("Non-GAAP Financial Measures In")
+    )
+    assert not is_listed(replace(ends, listed=frozenset()), 0)
+
+
+MDA_TITLE = "Management’s Discussion and Analysis"
+BOLD_18 = 'style="font-size:18pt"'
+
+
+def intel_shaped_filing() -> Layout:
+    """Intel's shape: contents, the MD&A (bold 18 pt), the Non-GAAP topic, then the next group.
+
+    The index gives the MD&A pages 2-3, one page short of the Non-GAAP topic on page 4.
+    """
+    return layout_of(
+        *numbered_pages(
+            intc_contents(),
+            f"<p {BOLD_18}><b>{MDA_TITLE}</b></p>" + prose("MDA"),
+            prose("MORE MDA"),
+            '<p style="font-size:14pt"><b>Non-GAAP Financial Measures</b></p>' + prose("NONGAAP"),
+            f"<p {BOLD_18}><b>Risk Factors and Other Key Information</b></p>" + prose("OTHER"),
+            "<p>Form 10-Q Cross-Reference Index</p><p>Item 2. MD&amp;A Pages 2 - 3</p>",
+        )
+    )
+
+
+def test_a_listed_heading_is_not_a_vocabulary_end() -> None:
+    layout = layout_of(
+        f"<p {BOLD_18}><b>{MDA_TITLE}</b></p>" + prose("MDA"),
+        f"<p {BOLD_18}><b>FORWARD-LOOKING STATEMENTS</b></p>" + prose("FLS"),
+        f"<p {BOLD_18}><b>Item 8. Financial Statements and Supplementary Data</b></p>",
+    )
+    plain = context(layout, MDA_TITLE + " MDA")
+    listed = replace(plain, listed=frozenset({"forwardlookingstatements"}))
+
+    assert end_by_vocabulary(plain) == at(layout, "FORWARD")
+    assert end_by_vocabulary(listed) == at(layout, "Item 8")
+
+
+def test_the_end_after_a_block_is_the_next_end_heading_not_the_one_before() -> None:
+    layout = layout_of(
+        f"<p {BOLD_18}><b>{MDA_TITLE}</b></p>" + prose("MDA"),
+        f"<p {BOLD_18}><b>Legal Proceedings</b></p>" + prose("LEGAL"),
+        f"<p {BOLD_18}><b>Item 8. Financial Statements and Supplementary Data</b></p>",
+    )
+    ends = context(layout, MDA_TITLE + " MDA")
+
+    assert end_by_vocabulary(ends) == at(layout, "Legal")
+    assert end_by_vocabulary(ends, after=at(layout, "Legal")) == at(layout, "Item 8")
+    assert end_by_vocabulary(ends, after=at(layout, "Item 8")) is None
+
+
+def test_an_end_the_index_puts_on_a_listed_heading_goes_on_to_the_next_end_heading() -> None:
+    """Intel Q3 2024: the index stops a page before Non-GAAP, which the contents lists as MD&A."""
+    layout = intel_shaped_filing()
+    start = TitleStart(layout.text.rindex(MDA_TITLE), MDA_TITLE)
+
+    ended = title_end("10-Q", "I.2", layout, read_pages(layout), [], start)
+
+    assert ended == at(layout, "Risk Factors and Other")
+
+
+def test_the_index_end_stands_when_the_contents_lists_no_subsections() -> None:
+    """The same filing with a flat contents: the top of the page after the range ends it."""
+    layout = layout_of(
+        *numbered_pages(
+            f"<p>{MDA_TITLE}</p>" + row("Controls and Procedures", "43", size=10),
+            f"<p {BOLD_18}><b>{MDA_TITLE}</b></p>" + prose("MDA"),
+            prose("MORE MDA"),
+            '<p style="font-size:14pt"><b>Non-GAAP Financial Measures</b></p>' + prose("NONGAAP"),
+            f"<p {BOLD_18}><b>Risk Factors and Other Key Information</b></p>" + prose("OTHER"),
+            "<p>Form 10-Q Cross-Reference Index</p><p>Item 2. MD&amp;A Pages 2 - 3</p>",
+        )
+    )
+    start = TitleStart(layout.text.rindex(MDA_TITLE), MDA_TITLE)
+
+    ended = title_end("10-Q", "I.2", layout, read_pages(layout), [], start)
+
+    assert ended == at(layout, "Non-GAAP Financial Measures")
+
+
+def test_a_listed_heading_is_not_a_prominent_end_on_the_last_indexed_page() -> None:
+    layout = layout_of(
+        *numbered_pages(
+            intc_contents(),
+            f"<p {BOLD_18}><b>{MDA_TITLE}</b></p>" + prose("MDA"),
+            f"<p {BOLD_18}><b>Non-GAAP Financial Measures</b></p>" + prose("NONGAAP"),
+        )
+    )
+    start = TitleStart(layout.text.rindex(MDA_TITLE), MDA_TITLE)
+    plain = EndContext("10-Q", layout, read_pages(layout), [], start)
+    listed = replace(plain, listed=frozenset({"nongaapfinancialmeasures"}))
+    non_gaap = layout.text.rindex("Non-GAAP Financial Measures")
+
+    assert end_on_page(plain, 3, both=True) == non_gaap
+    assert end_on_page(listed, 3, both=True) is None
 
 
 # --------------------------------------------------------------------------------------

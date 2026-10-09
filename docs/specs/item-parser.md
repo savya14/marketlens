@@ -311,8 +311,46 @@ gave no section or a pointer (not for `by_reference` or `combined`).
 - *Validation:* a title section must pass its Item's floor (4.7). It is not in the order check, because filers print these
   sections out of Item order. A heading section that a title section starts inside ends there (Southern Company's Item 7A).
 
-Known misses (Savya): Deere FY2025 7 (its MD&A's own FORWARD-LOOKING STATEMENTS heading is as prominent as the MD&A title)
-and the Deere FY2021 held-out (a split end heading).
+**The filer's contents lists the subsections (built 2026-10-08, week 4).** A candidate end heading that the filer's own
+contents page lists as a subsection of the current section is nested, whatever it looks like or says; it ends nothing.
+Generic: nothing in it names a filer.
+
+- *What the contents says.* Every title heading before the section's start in the body is a contents row. The rows that
+  follow it, each a title and a page cell (the Part and page cells that may come right after the row itself are skipped),
+  and each printed *less* prominently than the row (`is_prominent`: smaller or plainer), are its subsections. The list ends
+  at the first row that is not (Intel's next group "Risk Factors and Other Key Information" is as large as the MD&A row;
+  Morgan Stanley's top-level rows are bold and its topics plain) or has no page cell. A contents whose rows all look alike
+  (a flat list) lists nothing, so the rule does not apply; a title shorter than six letters is no key.
+- *Where it applies.* A heading whose squashed words begin with a listed title is skipped as a vocabulary end
+  (`end_headings`), as the first prominent block on the last indexed page (`end_on_page`), and as the end itself: an end
+  that lands on one (the index stops a page before Intel's Non-GAAP topic, so the top of the next page is that heading)
+  goes on to the next end heading after it, by rule A++ (`title_end`). It sits beside the page-header nesting of decision 2
+  and, like it, overrides an Item heading.
+- *The index is not a page header.* Decision 2 looks for the section's own title repeated on a later page. Intel's
+  cross-reference index lists "Item 2." and then the MD&A title as a cell of its own, which read as a page header and made
+  the heading that really ends the section (Risk Factors and Other Key Information) nested. Blocks inside the index
+  (`index_span`: from its last title, as `index_ranges` reads it) are left out of that search. Found by the second scoring of
+  fresh set 2, before fresh set 3 was scored.
+- *What it does not do.* An end that is not a heading stays where it is: four Intel filings (2021-04-23, 2021-07-23,
+  2021-10-22, 2023-04-28) put the end at the top of a page that opens with a table header ("Non-GAAP adjustment or
+  measure") inside a listed topic, and a prominence rule cannot see that. A heading the filer's contents does not list
+  is not helped: Deere's contents lists the Items and nothing under them, so the FORWARD-LOOKING STATEMENTS of its MD&A
+  stays a known miss. Deere's Item 1 does call the heading "Management's Discussion and Analysis ... -Forward-Looking
+  Statements", but that is a sentence in the text and not a contents page; no rule reads it.
+- *Scores (2026-10-08).* The 29: 27 of 29, unchanged (the two misses are Deere FY2025 7 and the Deere FY2021 held-out).
+  Fresh set 2 (no longer clean): 5 of 6 on the first run (the Intel Q3 2024 end moved from 9,730 characters early to 8,789
+  too long, past the heading that really ends it, because of the index bug above), 6 of 6 after the index fix. Fresh set 3,
+  the clean number, scored once: 2 of 4 (CVX FY2022 7 and MS Q1 2022 I.2 exact; DE FY2022 7, −31,713, a known miss; INTC Q3
+  2022 I.2, +22: it ends at Quantitative and Qualitative Disclosures About Market Risk, the first end vocabulary after
+  Non-GAAP, and not at the 18-point "Other Key Information" group heading before it, which is no end vocabulary).
+
+Known misses (Savya): Deere FY2022-FY2025 7 (its MD&A's own FORWARD-LOOKING STATEMENTS heading is as prominent as the MD&A
+title, and its contents lists nothing under the MD&A), the Deere FY2021 held-out (a split end heading), and the Intel 10-Qs
+that the tiebreaker leaves wrong: seven keep the heading "Other Key Information" in the section (about +22 characters; it
+is no end vocabulary, so the end falls on the next vocabulary heading: 2022-04-29, 2022-07-29, 2022-10-28, 2023-07-28 at
+Quantitative and Qualitative Disclosures About Market Risk and 2020-04-24, 2020-07-24, 2020-10-23 at Risk Factors; two are
+labelled, 2022-10-28 in fresh set 3 and 2023-07-28 in fresh set 1), four end at a table header (the four above), and
+2023-10-27 ends at the market-risk heading without that group heading before it (not read).
 
 There is no fallback for Items `1`, `7A` and `8`, nor for 10-Q `II.1A`. A missing heading there means no section (label
 `not_labelled`, not asserted).
