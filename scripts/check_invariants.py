@@ -4,6 +4,9 @@ A hand-run check, not part of the test suite:
 
     uv run python scripts/check_invariants.py
 
+A third check looks for figures printed rounded to 0.1 bn: a dollar series with three or more
+values that are exact multiples of 100 M is listed, with the verdict of whoever read it.
+
 For a flow metric whose quarters add up (not per-share averages), Q1 + Q2 + Q3 + Q4 must equal the
 fiscal year, within rounding. It is checked twice: only for company-years where all four quarters
 are reported by a filing (none derived: the real test of the resolver), and for every company-year
@@ -30,6 +33,34 @@ from marketlens.ingestion.metrics import ConceptMap, load_concept_map  # noqa: E
 PER_SHARE_TOLERANCE = Decimal("0.05")  # dollars per share
 RELATIVE_TOLERANCE = Decimal("0.0005")  # of the year
 ABSOLUTE_TOLERANCE = Decimal(3_000_000)  # plus a few million for companies that round to millions
+ROUND_MULTIPLE = Decimal(100_000_000)  # a figure printed rounded to 0.1 bn is a multiple of this
+ROUND_MINIMUM = 3  # a series with this many such values is read (a single one is a coincidence)
+
+# The flagged series that have been read, with the verdict (2026-10-09). A flagged series not in
+# this table is new and makes the check fail until somebody reads it.
+READ_ROUNDED = {
+    ("CSCO", "dividends_paid"): (
+        "wrong, known gap: the 10-Qs print the discrete second and third quarters to 0.1 bn "
+        "(1,500 and 1,600 M) while the cumulative figures are exact (1,521 and 1,560 M by "
+        "difference); no other concept carries them"
+    ),
+    ("PG", "rnd_expense"): (
+        "rounded, known gap: every year of P&G's research and development is a multiple of "
+        "100 M (1.9 bn, 1.8, 1.9, 2.0 ...); the facts carry no more exact figure"
+    ),
+    ("NVDA", "dividends_paid"): (
+        "rounded by at most 1 M of 99: the discrete quarters are 100 M where the cumulative "
+        "figures give 99 M; immaterial, known gap"
+    ),
+    ("META", "capex"): (
+        "genuine: two fourth quarters are derived from exact cumulative figures (15,102 - 11,002 "
+        "= 4,100; 18,690 - 13,290 = 5,400) and the first quarter of 2024 is 6,400 in both filings"
+    ),
+    ("VZ", "net_income"): (
+        "genuine: each quarter equals the exact difference of its cumulative figures "
+        "(8,856 - 4,156 = 4,700; 11,045 - 5,245 = 5,800; 14,679 - 9,779 = 4,900)"
+    ),
+}
 QUARTERS = ("Q1", "Q2", "Q3", "Q4")
 
 Row = tuple[str, str, int, str, Decimal, str]  # ticker, metric, year, period, value, derivation
@@ -76,6 +107,34 @@ def stock_fourth_quarters(rows: Sequence[Row], concept_map: ConceptMap) -> int:
     return sum(1 for r in rows if r[1] in stocks and r[3] == "Q4")
 
 
+def rounded_series(rows: Sequence[Row], concept_map: ConceptMap) -> list[tuple[str, str, int, int]]:
+    """Dollar series with three or more values that are exact multiples of 100 M.
+
+    A figure printed rounded to 0.1 bn (NEE's revenue, CSCO's dividends paid) is a wrong value
+    that no sum check sees. Per-share values and share counts are skipped, and so are zeros.
+    Returns (ticker, metric, rounded values, values) for each series.
+    """
+    dollars = {m for m, spec in concept_map.metrics.items() if spec.unit == "USD"}
+    counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+    for ticker, metric, _, _, value, _ in rows:
+        if metric in dollars:
+            counts[(ticker, metric)][1] += 1
+            if value != 0 and value % ROUND_MULTIPLE == 0:
+                counts[(ticker, metric)][0] += 1
+    return [
+        (ticker, metric, rounded, total)
+        for (ticker, metric), (rounded, total) in sorted(counts.items())
+        if rounded >= ROUND_MINIMUM
+    ]
+
+
+def unread_rounded(rows: Sequence[Row], concept_map: ConceptMap) -> list[tuple[str, str]]:
+    """Flagged series that nobody has read (not in `READ_ROUNDED`)."""
+    return [
+        (t, m) for t, m, _, _ in rounded_series(rows, concept_map) if (t, m) not in READ_ROUNDED
+    ]
+
+
 def format_failure(failure: Failure) -> str:
     ticker, metric, year, difference, year_value = failure
     if abs(year_value) < 1000:  # a per-share figure
@@ -102,6 +161,13 @@ def report(rows: Sequence[Row], concept_map: ConceptMap) -> str:
         if by_company:
             lines.append("  by company: " + ", ".join(f"{t} {n}" for t, n in by_company))
         lines.extend(format_failure(f) for f in failures)
+    flagged = rounded_series(rows, concept_map)
+    lines.append(
+        f"dollar series with {ROUND_MINIMUM}+ values that are multiples of 100 M: {len(flagged)}"
+    )
+    for ticker, metric, rounded, total in flagged:
+        verdict = READ_ROUNDED.get((ticker, metric), "NEW: not read yet")
+        lines.append(f"  {ticker:6} {metric:20} {rounded} of {total} values: {verdict}")
     lines.append(
         f"balance-sheet metrics with a stored Q4 row: {stock_fourth_quarters(rows, concept_map)}"
     )
@@ -139,7 +205,7 @@ def main() -> int:
     rows = asyncio.run(_rows())
     sys.stdout.write(report(rows, concept_map) + "\n")
     failed = sum(len(sum_failures(rows, concept_map, only)[1]) for only in (True, False))
-    return 1 if failed else 0
+    return 1 if failed or unread_rounded(rows, concept_map) else 0
 
 
 if __name__ == "__main__":

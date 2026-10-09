@@ -540,7 +540,7 @@ split is added to `config/splits.yaml` and the image rebuilt (the table is copie
 
 Two hand-run checks sit next to `scripts/facts_coverage.py`: `scripts/detect_splits.py` finds the splits in the stored facts (both
 directions) and fails if they disagree with `config/splits.yaml`, or an ex-date is not between the last filing at the old basis and
-the first at the new one; `scripts/check_invariants.py` checks that Q1 + Q2 + Q3 + Q4 = FY for additive flows (reported quarters
+the first at the new one; `scripts/check_invariants.py` also lists dollar series with three or more values that are exact multiples of 100 M (a figure printed rounded to 0.1 bn is wrong and no sum check sees it); each flagged series is read once and its verdict kept in the script, and an unread one fails the check. It checks that Q1 + Q2 + Q3 + Q4 = FY for additive flows (reported quarters
 only, then derived ones included), lists every failure by company-year, and counts stored Q4 rows of balance-sheet metrics (none: the
 API serves the FY balance as Q4, W5).
 

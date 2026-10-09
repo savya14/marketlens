@@ -120,3 +120,44 @@ def test_the_report_lists_every_failure_and_the_balance_sheet_line() -> None:
         in report
     )
     assert report.endswith("balance-sheet metrics with a stored Q4 row: 0")
+
+
+def series(ticker: str, metric_name: str, values: list[int]) -> list[Row]:
+    return [
+        (ticker, metric_name, 2020 + i, "FY", Decimal(v), "reported") for i, v in enumerate(values)
+    ]
+
+
+def test_three_round_dollar_values_make_a_series_worth_reading() -> None:
+    rows = series("AAA", "revenue", [100 * M, 200 * M, 300 * M, 123 * M])
+
+    assert script.rounded_series(rows, CONCEPT_MAP) == [("AAA", "revenue", 3, 4)]
+
+
+def test_two_round_values_zeros_per_share_figures_and_share_counts_are_not_flagged() -> None:
+    rows = [
+        *series("AAA", "revenue", [100 * M, 200 * M, 123 * M, 0, 0, 0]),
+        *series("BBB", "eps", [100 * M, 200 * M, 300 * M]),  # per share: skipped
+        *series("CCC", "avg_shares", [100 * M, 200 * M, 300 * M]),  # share count: skipped
+        *series("DDD", "assets", [100 * M, 200 * M + 1, 300 * M + 5_000_000]),
+    ]
+
+    assert script.rounded_series(rows, CONCEPT_MAP) == []
+
+
+def test_a_flagged_series_nobody_has_read_is_unread_and_a_read_one_is_not() -> None:
+    rows = series("AAA", "revenue", [100 * M, 200 * M, 300 * M])
+    rows += series("PG", "revenue", [100 * M, 200 * M, 300 * M])  # PG's R&D is read, not revenue
+
+    assert script.unread_rounded(rows, CONCEPT_MAP) == [("AAA", "revenue"), ("PG", "revenue")]
+    read = [("CSCO", "dividends_paid"), ("PG", "rnd_expense")]
+    assert all(key in script.READ_ROUNDED for key in read)
+
+
+def test_the_report_says_who_read_each_flagged_series_and_what_is_new() -> None:
+    rows = series("AAA", "revenue", [100 * M, 200 * M, 300 * M])
+
+    report = script.report(rows, CONCEPT_MAP)
+
+    assert "dollar series with 3+ values that are multiples of 100 M: 1" in report
+    assert "AAA    revenue              3 of 3 values: NEW: not read yet" in report
