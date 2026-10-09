@@ -450,3 +450,36 @@ async def test_a_wrong_label_already_in_the_table_is_corrected_on_the_next_run(
 
     assert (quarter.fiscal_year, quarter.fiscal_period) == (2020, "Q1")
     assert first.repaired == 1 and second.repaired == 0
+
+
+async def test_a_10k_that_names_its_year_unlike_the_company_does_is_corrected_with_its_10q(
+    db_session: AsyncSession, tmp_path: Path
+) -> None:
+    # TJX names the year to February 2019 fiscal 2019; one 10-K said 2018, and its 10-Q followed.
+    company = Company(cik="0000109198", ticker="TJX")
+    db_session.add(company)
+    await db_session.flush()
+    ends = [date(2018, 2, 3), date(2019, 2, 2), date(2020, 2, 1), date(2021, 1, 30)]
+    years = [2018, 2018, 2020, 2021]
+    annuals = []
+    for i, (end, year) in enumerate(zip(ends, years, strict=True)):
+        (tmp_path / f"k{i}.htm").write_bytes(tagged(str(year), "FY", "--01-31"))
+        annuals.append(
+            await add_filing(
+                db_session, company.id, f"0000109198-{end.year % 100}-00000{i}", "10-K", end,
+                Path(f"k{i}.htm"),
+            )
+        )  # fmt: skip
+    (tmp_path / "q.htm").write_bytes(tagged("2018", "Q3", "--01-31"))
+    quarter = await add_filing(
+        db_session, company.id, "0000109198-18-000009", "10-Q", date(2018, 11, 3), Path("q.htm")
+    )
+
+    first = await fill_fiscal_periods(db_session, tmp_path, company.id)
+    second = await fill_fiscal_periods(db_session, tmp_path, company.id)
+
+    assert [(a.fiscal_year, a.fiscal_period) for a in annuals] == [
+        (2018, "FY"), (2019, "FY"), (2020, "FY"), (2021, "FY"),
+    ]  # fmt: skip
+    assert (quarter.fiscal_year, quarter.fiscal_period) == (2019, "Q3")
+    assert first.repaired == 2 and second.repaired == 0

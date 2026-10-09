@@ -191,6 +191,7 @@ def label_from_facts(
 # --------------------------------------------------------------------------------------
 
 MONTH_DAYS = 30.44
+MIN_ANNUALS_FOR_CONVENTION = 3  # 10-Ks needed before the year-naming convention is trusted
 _QUARTER_BY_MONTHS_BEFORE_YEAR_END = {9: "Q1", 6: "Q2", 3: "Q3"}
 _QUARTER_BY_MONTHS_AFTER_YEAR_START = {3: "Q1", 6: "Q2", 9: "Q3"}
 
@@ -205,23 +206,31 @@ class LabelledFiling(NamedTuple):
 
 
 def repair_quarter_labels(filings: Iterable[LabelledFiling]) -> dict[str, FiscalLabel]:
-    """The label to use instead of the one a 10-Q has, where the dates disagree with it (7.4).
+    """The label to use instead of the one a 10-K or 10-Q has, where the dates disagree (7.4).
 
     Labels can be wrong at the source. The SEC derives `fy` and `fp` itself for a filing without
     inline XBRL, and gets some wrong: NVIDIA's 10-Qs for the first and second quarters of fiscal
     2021 (periods ending 2020-04-26 and 2020-07-26) are labelled fiscal 2020, the same as the year
     before. And filers tag their own covers wrongly: the same two NVIDIA filings say fiscal 2020 in
     their tags, and GE's 10-Q for the first quarter of 2020 says 2019 Q3. Dates are the stronger
-    evidence. A 10-Q's year is the year of the next 10-K, or of the previous one plus one, and its
-    quarter is how many months it ends before that year's end (9, 6 or 3) or after the previous
-    one's (3, 6 or 9). Where a neighbouring 10-K gives an answer and the 10-Q's label differs, the
-    answer replaces it. A 10-K's label is never touched.
+    evidence.
+
+    A 10-K is checked first (`_annual_repairs`). Then a 10-Q's year is the year of the next 10-K,
+    or of the previous one plus one, and its quarter is how many months it ends before that year's
+    end (9, 6 or 3) or after the previous one's (3, 6 or 9); where a neighbouring 10-K gives an
+    answer and the 10-Q's label differs, the answer replaces it. The 10-Qs read the 10-Ks as
+    already repaired.
     """
+    filings = list(filings)
+    repaired = _annual_repairs(filings)
     annual = sorted(
-        (f for f in filings if f.form_type == "10-K" and f.label and f.period_of_report),
+        (
+            f._replace(label=repaired.get(f.accession_no, f.label))
+            for f in filings
+            if f.form_type == "10-K" and f.label and f.period_of_report
+        ),
         key=lambda f: f.period_of_report or date.min,
     )
-    repaired: dict[str, FiscalLabel] = {}
     for filing in filings:
         end = filing.period_of_report
         if filing.form_type != "10-Q" or end is None:
@@ -233,6 +242,44 @@ def repair_quarter_labels(filings: Iterable[LabelledFiling]) -> dict[str, Fiscal
         label = _label_from_neighbour(end, after, before)
         if label is not None and label != filing.label:
             repaired[filing.accession_no] = label
+    return repaired
+
+
+def nominal_year(end: date) -> int:
+    """The calendar year of the month end a period end stands for (1 January 2022 is 2021)."""
+    month_end = nominal_year_end((end.month, end.day))
+    return end.year - 1 if end.month == 1 and month_end.startswith("12") else end.year
+
+
+def _annual_repairs(filings: Sequence[LabelledFiling]) -> dict[str, FiscalLabel]:
+    """The labels of 10-Ks that differ from their own company's naming convention.
+
+    Companies name a fiscal year by the year it ends in (Walmart, TJX: the year to January 2019
+    is fiscal 2019) or by the year it starts in (Home Depot, Target: the same year is fiscal
+    2018), so no fixed rule works. The convention is the offset between the label and the nominal
+    year of the period end that most of the company's 10-Ks show, taken only when more than half
+    of at least `MIN_ANNUALS_FOR_CONVENTION` agree. A 10-K that shows another offset gets the
+    label that offset gives. A company that really changes its convention is therefore read as
+    wrong in its minority years.
+    """
+    annual = [f for f in filings if f.form_type == "10-K" and f.label and f.period_of_report]
+    offsets = Counter(
+        f.label.fiscal_year - nominal_year(f.period_of_report)
+        for f in annual
+        if f.label and f.period_of_report
+    )
+    if sum(offsets.values()) < MIN_ANNUALS_FOR_CONVENTION:
+        return {}
+    offset, votes = offsets.most_common(1)[0]
+    if votes * 2 <= sum(offsets.values()):
+        return {}
+    repaired = {}
+    for f in annual:
+        if f.label is None or f.period_of_report is None:
+            continue
+        year = nominal_year(f.period_of_report) + offset
+        if f.label.fiscal_year != year:
+            repaired[f.accession_no] = FiscalLabel(year, "FY")
     return repaired
 
 
@@ -368,7 +415,7 @@ async def _label_from_facts(
 
 
 def _repair(rows: Sequence[Filing], result: FillResult) -> None:
-    """Replace the label of any 10-Q whose dates disagree with it (see `repair_quarter_labels`)."""
+    """Replace the label of any 10-K or 10-Q whose dates disagree (see `repair_quarter_labels`)."""
     labelled = [
         LabelledFiling(
             f.accession_no,

@@ -495,7 +495,14 @@ before; they are fiscal 2021, as the 10-K that follows says. GE's 10-Q for the q
 backfill found these three of 1,541 filings. So a 10-Q takes its year from the next 10-K (or from the previous one plus one) and
 its quarter from the months to that year end (9, 6 or 3) or after the previous one's (3, 6 or 9), and where that differs from its
 label the derived one replaces it (`fiscal.repair_quarter_labels`, run over every 10-Q on each fill, so a wrong label already in
-the table is corrected too). A 10-K's label is never changed.
+the table is corrected too).
+
+**A 10-K's label is checked against the company's own naming convention (added 2026-10-09).** A company names its fiscal year by
+the year it ends in (Walmart, TJX: the year to January 2019 is fiscal 2019) or by the year it starts in (Home Depot, Target: the
+same year is fiscal 2018), so no single rule on the date works. The convention is the offset between the label and the nominal
+year of the period end (7.5) that more than half of the company's 10-Ks show, with at least three 10-Ks. A 10-K that shows a
+different offset gets the label that offset gives, and the 10-Qs around it then read the repaired 10-K. The backfill has one such
+case in 700 10-Ks: TJX's 10-K for the year to 2019-02-02 said 2018.
 
 The fill runs tags first, facts second, per company, inside the facts task (4.4), and also from `daily-filings` after the download,
 for filings whose facts have not arrived yet (tags only).

@@ -11,6 +11,7 @@ from marketlens.ingestion.fiscal import (
     LabelledFiling,
     fiscal_label,
     label_from_facts,
+    nominal_year,
     nominal_year_end,
     parse_year_end,
     read_cover_tags,
@@ -285,13 +286,83 @@ def test_a_wrong_label_is_repaired_whoever_wrote_it_and_a_missing_one_is_filled(
     }
 
 
-def test_a_10ks_label_is_never_repaired() -> None:
-    filings = [
-        filing("k1", "10-K", date(2021, 1, 31), 2099, "FY"),
-        filing("k2", "10-K", date(2022, 1, 30), 2022, "FY"),
+def annual_run(
+    ends: list[date], offset: int, wrong: dict[int, int] | None = None
+) -> list[LabelledFiling]:
+    """10-Ks ending on `ends`, each labelled with the nominal year of its end plus `offset`."""
+    wrong = wrong or {}
+    return [
+        filing(f"k{i}", "10-K", end, wrong.get(i, nominal_year(end) + offset), "FY")
+        for i, end in enumerate(ends)
     ]
 
-    assert repair_quarter_labels(filings) == {}
+
+WALMART_ENDS = [date(2019, 1, 31), date(2020, 1, 31), date(2021, 1, 31), date(2022, 1, 31)]
+TJX_ENDS = [date(2018, 2, 3), date(2019, 2, 2), date(2020, 2, 1), date(2021, 1, 30)]
+HOME_DEPOT_ENDS = [date(2019, 2, 3), date(2020, 2, 2), date(2021, 1, 31), date(2022, 1, 30)]
+TARGET_ENDS = [date(2019, 2, 2), date(2020, 2, 1), date(2021, 1, 30), date(2022, 1, 29)]
+
+
+@pytest.mark.parametrize(
+    ("ends", "offset"),
+    [
+        pytest.param(WALMART_ENDS, 0, id="Walmart names the year by its end"),
+        pytest.param(TJX_ENDS, 0, id="TJX names the year by its end"),
+        pytest.param(HOME_DEPOT_ENDS, -1, id="Home Depot names the year by its start"),
+        pytest.param(TARGET_ENDS, -1, id="Target names the year by its start"),
+    ],
+)
+def test_a_10k_that_breaks_its_companys_naming_convention_gets_the_label_the_convention_gives(
+    ends: list[date], offset: int
+) -> None:
+    year = nominal_year(ends[1]) + offset
+
+    assert repair_quarter_labels(annual_run(ends, offset)) == {}  # every label follows it
+    assert repair_quarter_labels(annual_run(ends, offset, {1: year - 1})) == {
+        "k1": FiscalLabel(year, "FY")
+    }
+
+
+def test_the_same_label_is_right_for_one_convention_and_wrong_for_the_other() -> None:
+    # Fiscal 2018 for a year ending in February 2019: Home Depot's name for it, a mistake at TJX.
+    start_year_filer = annual_run(HOME_DEPOT_ENDS, -1)
+    end_year_filer = annual_run(TJX_ENDS, 0)
+    end_year_filer[1] = filing("k1", "10-K", date(2019, 2, 2), 2018, "FY")
+
+    assert start_year_filer[0].label == FiscalLabel(2018, "FY")
+    assert repair_quarter_labels(start_year_filer) == {}
+    assert repair_quarter_labels(end_year_filer) == {"k1": FiscalLabel(2019, "FY")}
+
+
+def test_a_repaired_10k_also_dates_the_10qs_before_it() -> None:
+    # TJX: the 10-K for the year to 2019-02-02 said 2018; its 10-Qs follow the repaired year.
+    ks = annual_run(TJX_ENDS, 0, {1: 2018})
+    q = filing("q3", "10-Q", date(2018, 11, 3), 2019, "Q3")
+
+    assert repair_quarter_labels([*ks, q]) == {"k1": FiscalLabel(2019, "FY")}
+    assert repair_quarter_labels([*ks, filing("q3", "10-Q", date(2018, 11, 3), 2018, "Q3")]) == {
+        "k1": FiscalLabel(2019, "FY"),
+        "q3": FiscalLabel(2019, "Q3"),
+    }
+
+
+def test_the_52_week_edges_of_a_year_end_do_not_move_its_nominal_year() -> None:
+    assert nominal_year(date(2022, 1, 1)) == 2021  # a 53-week December year
+    assert nominal_year(date(2021, 12, 25)) == 2021
+    assert nominal_year(date(2019, 2, 2)) == 2019 and nominal_year(date(2020, 9, 26)) == 2020
+
+
+def test_a_10k_is_left_alone_without_three_labelled_ones_or_a_majority_convention() -> None:
+    two = annual_run(WALMART_ENDS[:2], 0, {1: 2099})
+    split = [  # two years name by the end, two by the start: no convention to enforce
+        *annual_run(WALMART_ENDS[:2], 0),
+        *[f._replace(accession_no=f"x{i}") for i, f in enumerate(annual_run(WALMART_ENDS[2:], -1))],
+    ]
+    unlabelled = [filing(f"u{i}", "10-K", e, None, None) for i, e in enumerate(WALMART_ENDS)]
+
+    assert repair_quarter_labels(two) == {}
+    assert repair_quarter_labels(split) == {}
+    assert repair_quarter_labels(unlabelled) == {}
 
 
 def test_without_a_neighbouring_labelled_10k_or_with_an_odd_gap_nothing_is_repaired() -> None:
