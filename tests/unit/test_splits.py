@@ -306,3 +306,118 @@ def test_a_money_figure_records_no_factor_though_its_company_split() -> None:
     )
 
     assert {(r.metric, r.value, r.split_factor) for r in result.rows} >= {("revenue", 100, 1)}
+
+
+# --------------------------------------------------------------------------------------
+# Restatements and splits (6.5, 6.11)
+# --------------------------------------------------------------------------------------
+
+
+def stored_eps(value: str, filed: date, accn: str, unit: str = "USD/shares") -> IdentifiedFact:
+    return IdentifiedFact(
+        int(filed.strftime("%j")), fact("A", START, FY, value, accn, filed, unit=unit)
+    )
+
+
+def factor_for(table_: SplitTable) -> Any:
+    return lambda filed: table_.factor_after("TEST", filed)
+
+
+def test_a_split_is_not_a_restatement_and_the_citation_is_the_filing_at_the_new_basis() -> None:
+    pick = latest(
+        [
+            stored_eps("4.00", date(2024, 2, 1), "0000000001-24-000001"),
+            stored_eps("1.00", date(2025, 2, 1), "0000000001-25-000001"),
+        ],
+        factor_for(FOUR_FOR_ONE),
+        "USD/shares",
+    )
+
+    assert not pick.restated and pick.value == Decimal(1) and pick.factor == 1
+    assert pick.stored.fact.accession_no == "0000000001-25-000001"  # it prints the 1.00 we show
+
+
+def test_a_real_revision_across_a_split_is_still_a_restatement() -> None:
+    pick = latest(
+        [
+            stored_eps("4.00", date(2024, 2, 1), "0000000001-24-000001"),
+            stored_eps("1.30", date(2025, 2, 1), "0000000001-25-000001"),  # 1.00 + 30%
+        ],
+        factor_for(FOUR_FOR_ONE),
+        "USD/shares",
+    )
+
+    assert pick.restated and pick.value == Decimal("1.30")
+
+
+def test_the_rounding_of_a_split_figure_is_not_a_restatement() -> None:
+    ten = table(split(date(2024, 6, 10), "10:1"))
+    rounding = latest(
+        [
+            stored_eps("1.74", date(2024, 2, 1), "0000000001-24-000001"),
+            stored_eps("0.17", date(2025, 2, 1), "0000000001-25-000001"),  # 0.174 printed to cents
+        ],
+        factor_for(ten),
+        "USD/shares",
+    )
+    revised = latest(
+        [
+            stored_eps("1.74", date(2024, 2, 1), "0000000001-24-000001"),
+            stored_eps("0.21", date(2025, 2, 1), "0000000001-25-000001"),
+        ],
+        factor_for(ten),
+        "USD/shares",
+    )
+
+    assert not rounding.restated
+    assert revised.restated
+
+
+def test_a_reverse_split_widens_the_rounding_by_the_factor() -> None:
+    reverse = table(split(EX, "1:8"))
+    # 0.175 printed as 0.17 (or 0.18); eight times it is 1.40, printed after the split as 1.40.
+    rounding = latest(
+        [
+            stored_eps("0.17", date(2024, 2, 1), "0000000001-24-000001"),
+            stored_eps("1.40", date(2025, 2, 1), "0000000001-25-000001"),
+        ],
+        factor_for(reverse),
+        "USD/shares",
+    )
+
+    assert not rounding.restated and rounding.value == Decimal("1.40")
+
+
+def test_share_counts_across_a_split_are_compared_on_one_basis_too() -> None:
+    same = latest(
+        [
+            stored_eps("100000000", date(2024, 2, 1), "0000000001-24-000001", "shares"),
+            stored_eps("400000000", date(2025, 2, 1), "0000000001-25-000001", "shares"),
+        ],
+        factor_for(FOUR_FOR_ONE),
+        "shares",
+    )
+    moved = latest(
+        [
+            stored_eps("100000000", date(2024, 2, 1), "0000000001-24-000001", "shares"),
+            stored_eps("460000000", date(2025, 2, 1), "0000000001-25-000001", "shares"),
+        ],
+        factor_for(FOUR_FOR_ONE),
+        "shares",
+    )
+
+    assert not same.restated and moved.restated
+
+
+def test_a_value_unchanged_through_a_split_date_is_moved_and_cited_to_its_first_print() -> None:
+    pick = latest(
+        [
+            stored_eps("4.00", date(2024, 2, 1), "0000000001-24-000001"),
+            stored_eps("4.00", date(2025, 2, 1), "0000000001-25-000001"),  # the old basis again
+        ],
+        factor_for(FOUR_FOR_ONE),
+        "USD/shares",
+    )
+
+    assert pick.value == Decimal(1) and pick.factor == 4 and not pick.restated
+    assert pick.stored.fact.accession_no == "0000000001-24-000001"

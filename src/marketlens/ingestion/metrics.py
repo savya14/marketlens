@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
@@ -411,24 +412,58 @@ def _frame_conflicts(fact: "Fact", slots: Sequence[Slot]) -> bool:
 
 @dataclass(frozen=True)
 class Pick:
-    """The fact chosen for a slot, and whether later filings changed it.
+    """The value of a slot, the filing that first printed it, and whether it was revised.
 
-    `value` is on today's share basis; `factor` is what the fact's own was multiplied by (spec
-    6.11), so the printed figure is `stored.fact.value`.
+    `stored` is the earliest filing of the final run of equal raw values (spec 6.4), so the
+    citation is a filing that prints the number; `last_filed_on` is the latest filing that prints
+    it too. `value` is on today's share basis and `factor` is what the raw figure was multiplied by
+    (6.11). `restated` is true when a filing changed the value by more than a rounding and no
+    split explains the change (6.5).
     """
 
     stored: IdentifiedFact
     restated: bool
     value: Decimal
     factor: Decimal = Decimal(1)
+    last_filed_on: date | None = None
 
 
 def final_run_start(ordered: Sequence[IdentifiedFact]) -> int:
-    """Where the last run of exactly equal raw values begins in filing order (spec 6.11)."""
+    """Where the last run of exactly equal raw values begins in filing order (spec 6.4)."""
     start = len(ordered) - 1
     while start > 0 and ordered[start - 1].fact.value == ordered[-1].fact.value:
         start -= 1
     return start
+
+
+# Half the last printed digit, which a split scales: a per-share figure is printed to the cent,
+# a share count to the million. Two figures on different bases agree if they differ by no more.
+HALF_UNIT = {PER_SHARE_UNIT: Decimal("0.005"), SHARE_COUNT_UNIT: Decimal(500_000)}
+
+
+def is_revision(
+    before: IdentifiedFact,
+    after: IdentifiedFact,
+    unit: str,
+    factor_after: Callable[[date], Decimal] | None,
+) -> bool:
+    """Whether the later figure revises the earlier one, rather than rounding or splitting it."""
+    old, new = before.fact.value, after.fact.value
+    if factor_after is None or unit not in HALF_UNIT:
+        return abs(new - old) > RESTATED_TOLERANCE * abs(old) if old else new != old
+    old_factor = factor_after(before.fact.filed_on)
+    new_factor = factor_after(after.fact.filed_on)
+    moved_old = on_current_basis(old, unit, old_factor)
+    moved_new = on_current_basis(new, unit, new_factor)
+    allowance = Decimal(0)
+    if old_factor != new_factor:  # a split lies between them: each figure's rounding is scaled
+        scale = (
+            (1 / old_factor + 1 / new_factor)
+            if unit == PER_SHARE_UNIT
+            else (old_factor + new_factor)
+        )
+        allowance = HALF_UNIT[unit] * scale
+    return abs(moved_new - moved_old) > RESTATED_TOLERANCE * abs(moved_old) + allowance
 
 
 def latest(
@@ -436,19 +471,29 @@ def latest(
     factor_after: Callable[[date], Decimal] | None = None,
     unit: str = "USD",
 ) -> Pick:
-    """The candidate of the latest filing (spec 6.4); restated if it differs from the first.
+    """The latest filed value of a slot, cited to the first filing that printed it (spec 6.4).
+
+    Filings are taken in order and their raw values grouped into runs of exactly equal ones; a
+    split changes the raw value, so it ends a run. The value is the last run's, and the citation is
+    that run's earliest filing: a filing that prints the number, the first to do so. A value moves
+    to a later filing only when it changes. `restated` is set if any step from one filing's value
+    to the next is a revision (`is_revision`), which a split or a rounding is not (6.5).
 
     With `factor_after` (filing date -> split factor), the value is moved to today's share basis
-    (6.11). The factor is keyed on the filing date of the earliest filing in the final run of
-    equal raw values, the first filing that printed this number, never on the period end.
+    (6.11). The factor is keyed on the filing date of the citation, never on the period end.
     """
     ordered = sorted(candidates, key=lambda s: (s.fact.filed_on, s.fact.accession_no, s.id))
-    first, last = ordered[0].fact.value, ordered[-1].fact.value
-    restated = abs(last - first) > RESTATED_TOLERANCE * abs(first) if first else last != first
+    start = final_run_start(ordered)
+    restated = any(
+        is_revision(a, b, unit, factor_after)
+        for a, b in pairwise(ordered)
+        if a.fact.value != b.fact.value
+    )
     factor = Decimal(1)
     if factor_after is not None and unit in (SHARE_COUNT_UNIT, PER_SHARE_UNIT):
-        factor = factor_after(ordered[final_run_start(ordered)].fact.filed_on)
-    return Pick(ordered[-1], restated, on_current_basis(last, unit, factor), factor)
+        factor = factor_after(ordered[start].fact.filed_on)
+    value = on_current_basis(ordered[start].fact.value, unit, factor)
+    return Pick(ordered[start], restated, value, factor, ordered[-1].fact.filed_on)
 
 
 @dataclass(frozen=True)

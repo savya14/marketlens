@@ -255,16 +255,42 @@ def stored(value: int | str, filed: date, accn: str = "0000000001-25-000001") ->
     return IdentifiedFact(int(filed.strftime("%j")), fact("A", START, FY, value, accn, filed))
 
 
-def test_the_latest_filed_value_wins() -> None:
+def test_a_value_repeated_by_later_filings_is_cited_to_the_first_filing_that_printed_it() -> None:
     pick = latest(
         [
-            stored(100, date(2024, 11, 1)),
-            stored(100, date(2026, 11, 1)),
-            stored(100, date(2025, 11, 1)),
+            stored(100, date(2024, 11, 1), "0000000001-24-000001"),
+            stored(100, date(2026, 11, 1), "0000000001-26-000001"),
+            stored(100, date(2025, 11, 1), "0000000001-25-000001"),
         ]
     )
 
-    assert pick.stored.fact.filed_on == date(2026, 11, 1) and not pick.restated
+    assert pick.stored.fact.accession_no == "0000000001-24-000001"
+    assert pick.last_filed_on == date(2026, 11, 1) and not pick.restated
+
+
+def test_a_changed_value_moves_the_citation_to_the_filing_where_it_first_appears() -> None:
+    pick = latest(
+        [
+            stored(100, date(2024, 11, 1), "0000000001-24-000001"),
+            stored(120, date(2025, 11, 1), "0000000001-25-000001"),
+            stored(120, date(2026, 11, 1), "0000000001-26-000001"),
+        ]
+    )
+
+    assert pick.value == 120 and pick.restated
+    assert pick.stored.fact.accession_no == "0000000001-25-000001"
+
+
+def test_a_value_that_went_away_and_came_back_is_cited_to_where_it_came_back() -> None:
+    pick = latest(
+        [
+            stored(100, date(2024, 11, 1), "0000000001-24-000001"),
+            stored(120, date(2025, 11, 1), "0000000001-25-000001"),
+            stored(100, date(2026, 11, 1), "0000000001-26-000001"),
+        ]
+    )
+
+    assert pick.stored.fact.accession_no == "0000000001-26-000001" and pick.restated
 
 
 def test_a_rounding_revision_is_not_a_restatement_but_a_larger_one_is() -> None:

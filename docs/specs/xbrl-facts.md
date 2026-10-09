@@ -376,17 +376,25 @@ cross-company comparison later (COST's fiscal quarter ending in November is `CY.
 An instant of the cover page (`dei:EntityCommonStockSharesOutstanding`) is dated at the cover date, weeks after the period. It is
 owned by its **accession**: the period is the owning filing's `period_of_report`, and the fact's own date stays in `financial_facts`.
 
-### 6.4 Repeats: keep the latest filed
+### 6.4 Repeats: the latest value, cited to the filing that first printed it
 
-Per `(company, concept, unit, period)` keep the fact with the greatest `(filed_on, accession_no)`. A later filing is a restated
-comparative or a plain repeat; either way it is the company's latest word. History stays in `financial_facts`.
+Per `(company, concept, unit, period)` take the facts in filing order (`filed_on`, `accession_no`) and group their raw values into
+**runs of exactly equal values**. The value is the last run's, a later filing being a restated comparative or a plain repeat and so
+the company's latest word. The **citation** (`source_accession`, `source_fact_ids`) is the earliest filing of that run: the first
+filing that printed the number. A value moves to a later filing only when it changes, so MSFT's net income for fiscal 2024 is cited
+to its own 10-K and not to the one of 2026 that repeated it (changed 2026-10-09: 17,121 of 25,607 citations moved). Runs are built
+on raw values, so a split, which changes the raw value, ends a run and the citation is a filing that prints the number shown
+wherever one does. History stays in `financial_facts`.
 
 ### 6.5 Restatements and rounding
 
 Differences between filings for one period are mostly rounding: of 195 differing consecutive pairs of filings in five companies' net
 income and revenue (measured), 159 differ by under 0.1%, because later filings round to millions (DE, the quarter ended 2010-04-30:
-net income 547.5 M, then 548 M). So a value is **restated** only when the chosen one differs from the earliest filing's by more than
-0.1% of it. Real ones exist: AAPL's quarter ended 2009-06-27, net income 1,229 M in the 10-Q of July 2009 and 1,828 M in the 10-Q of
+net income 547.5 M, then 548 M). So a value is **restated** only when a filing changes the value of the one before it by more than 0.1% of it, and no split
+explains the change (2026-10-09; before, it compared only the first and the last, and counted a split). Across a split both figures
+are first moved to today's basis (6.11) and then compared with the rounding of the split added: half a cent for a per-share
+figure, half a million for a share count, each scaled by the split factor of its filing, since a figure printed to the cent and
+divided by ten is not the one a later filing prints (0.174 and 0.17). Real ones exist: AAPL's quarter ended 2009-06-27, net income 1,229 M in the 10-Q of July 2009 and 1,828 M in the 10-Q of
 July 2010 (a retrospective accounting change). The flag also
 catches bad source data: NVDA's 10-K filed 2018-02-28 gives net income 583 M for 2017-01-30 to 2017-07-30, a six-month context
 with what looks like a quarterly number, and the 10-Q of 2018-08-16 gives 1,091 M. "Latest filed" picks the right one there by
@@ -483,8 +491,7 @@ For a metric whose unit is `shares` or `USD/shares`, the resolver moves each cho
 - Rounding: a per-share figure printed to the cent and divided by a split is not the figure a later filing prints (NVIDIA 0.17 against
   1.74 / 10 = 0.174). The resolver picks one value for a slot and does not average them, so the choice of filing decides the digits.
 
-`RESOLVER_VERSION` is "2". Still to do (the next commits of this series): `restated` does not yet ignore a split, and the source
-accession is still the latest filing, not the first of the final run.
+`RESOLVER_VERSION` is "2". `restated` ignores a split (6.5) and the citation is the first filing of the final run (6.4).
 
 ## 7. Fiscal year and period on `filings`
 

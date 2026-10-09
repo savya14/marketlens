@@ -218,7 +218,9 @@ def test_alphabets_2019_earnings_per_share_is_moved_by_the_20_for_1_split_of_202
     eps = row("GOOGL", "eps_diluted", 2019, "FY")
 
     assert (eps.value, eps.split_factor) == (Decimal("2.458"), Decimal(20))  # 49.16 as printed
-    assert eps.source_accession == "0001652044-22-000019"
+    # cited to the 10-K for fiscal 2019, the first filing that printed 49.16, not to the one of
+    # fiscal 2021 that repeated it
+    assert eps.source_accession == "0001652044-20-000008"
 
 
 @pytest.mark.parametrize("ticker", ["AAPL", "COST", "NVDA", "DE", "GOOGL"])
