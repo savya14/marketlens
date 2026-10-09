@@ -125,6 +125,7 @@ A table, not the TRD's view (section 3.7 says why).
 | `source_fact_ids` | bigint[] | `financial_facts.id` of every fact used: one for a reported value, two for a derived one. Not enforceable as a foreign key |
 | `derivation` | text | `reported`, `ytd_difference` (Q2, Q3), `fy_minus_9m` (Q4) |
 | `restated` | boolean | the chosen value differs by more than 0.1% from the earliest filing's (6.5) |
+| `split_factor` | numeric(20, 10), > 0, default 1 | what a share count was multiplied by and a per-share figure divided by to reach today's basis (6.11); 1 for money and for a figure printed after every split. For a derived value, the later figure's. Migration `0005` |
 | `resolver_version` | text | `RESOLVER_VERSION`, so `make reprocess` can find stale rows |
 | `resolved_at` | timestamptz | |
 
@@ -446,6 +447,33 @@ in W3b.
 Counters in `job_runs.stats.warnings`: `odd_period`, `shape_conflict`, `unit_mismatch`, `concept_conflict`, `derivation_conflict`,
 `duplicate_label`, `restated` (a count, not a fault), `no_calendar` (a company whose filings have no fiscal labels yet). None
 raises; the task succeeds with warnings, and the coverage script lists them.
+
+### 6.11 Stock splits (added 2026-10-09)
+
+Per-share figures and share counts are printed on the basis that stood on the filing's date, and companyfacts keeps each filing's
+figure, so one period appears on several bases: NVIDIA's fiscal 2023 quarters read 0.64, 0.26 and 0.27 in their 10-Qs and its year
+0.17 in the 10-K of 2025, after the 10-for-1 split of June 2024. Mixed, they make an annual EPS smaller than a quarter's and a
+fourth quarter of dividends of -0.104.
+
+`config/splits.yaml` lists every split of the universe since 2018: ticker, ex-date, ratio (`new:old`, so "1:8" is a reverse split)
+and the accession of the first filing that prints prior periods at the new basis. The 14 events were found in the stored facts
+(consecutive filings of one period whose values differ by a split ratio) and checked against an independent list (Yahoo Finance);
+the entries of the second list that no filing supports (GE, RTX and MRK price adjustments for spin-offs and a merger) are left out and
+named in the file.
+
+For a metric whose unit is `shares` or `USD/shares`, the resolver moves each chosen value to today's basis:
+
+- **The key is the filing date.** Take the candidates of a slot in filing order; the *final run* is the last stretch of filings whose
+  raw values are exactly equal. The factor is the product of the multipliers of all splits whose ex-date is after the filing date
+  of the earliest filing in that run, never after the period end. A filing made on or after an ex-date already prints the new basis.
+- **Direction.** A share count is multiplied by the factor, a per-share figure divided by it. A reverse split is a factor below 1.
+- **Derived quarters** difference figures that are already on the same basis, so a fourth quarter is never a mixture.
+- The raw figure stays in `financial_facts`; `metrics_resolved.split_factor` says what was applied, and `source_fact_ids` names the facts.
+- Rounding: a per-share figure printed to the cent and divided by a split is not the figure a later filing prints (NVIDIA 0.17 against
+  1.74 / 10 = 0.174). The resolver picks one value for a slot and does not average them, so the choice of filing decides the digits.
+
+`RESOLVER_VERSION` is "2". Still to do (the next commits of this series): `restated` does not yet ignore a split, and the source
+accession is still the latest filing, not the first of the final run.
 
 ## 7. Fiscal year and period on `filings`
 

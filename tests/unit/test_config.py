@@ -167,6 +167,7 @@ def test_the_admin_token_is_off_by_default_and_never_printed(required_env: None)
     settings = Settings(_env_file=None)
     assert settings.admin_token is None
     assert settings.concept_map_file == Path("config/concept_map.yaml")
+    assert settings.splits_file == Path("config/splits.yaml")
 
     with_token = Settings(_env_file=None, admin_token="x" * 40)
     assert with_token.admin_token is not None

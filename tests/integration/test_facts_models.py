@@ -208,6 +208,8 @@ async def test_a_metric_round_trips_and_is_unique_per_period(db_session: AsyncSe
         {"unit": "EUR"},
         {"source_fact_ids": []},
         {"period_start": date(2026, 1, 1)},
+        {"split_factor": Decimal(0)},
+        {"split_factor": Decimal(-4)},
     ],
 )
 async def test_metric_checks(db_session: AsyncSession, overrides: dict[str, Any]) -> None:
@@ -215,6 +217,20 @@ async def test_metric_checks(db_session: AsyncSession, overrides: dict[str, Any]
 
     with pytest.raises(IntegrityError):
         await db_session.flush()
+
+
+async def test_a_metric_has_no_split_unless_it_says_so_and_keeps_a_reverse_split(
+    db_session: AsyncSession,
+) -> None:
+    company_id = await add_company(db_session)
+    plain = metric(company_id)
+    reverse = metric(company_id, metric="eps_diluted", split_factor=Decimal("0.125"))
+    db_session.add_all([plain, reverse])
+    await db_session.flush()
+    await db_session.refresh(plain)
+    await db_session.refresh(reverse)
+
+    assert (plain.split_factor, reverse.split_factor) == (Decimal(1), Decimal("0.125"))
 
 
 async def test_a_stock_has_no_start(db_session: AsyncSession) -> None:

@@ -44,6 +44,7 @@ class MetricResolved(Base):
             "period_start is null or period_start <= period_end", name="period_in_order"
         ),
         CheckConstraint("cardinality(source_fact_ids) >= 1", name="has_source"),
+        CheckConstraint("split_factor > 0", name="split_factor_positive"),
         Index(
             "ix_metrics_resolved_metric_fiscal_year_fiscal_period",
             "metric",
@@ -70,6 +71,11 @@ class MetricResolved(Base):
     source_fact_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
     derivation: Mapped[str] = mapped_column(String)
     restated: Mapped[bool] = mapped_column(Boolean)
+    # What a share count was multiplied by and a per-share figure divided by to reach today's
+    # basis (spec 6.11): the product of the splits after the filing that first printed the value.
+    split_factor: Mapped[Decimal] = mapped_column(
+        Numeric(20, 10), server_default="1", default=Decimal(1)
+    )
     resolver_version: Mapped[str] = mapped_column(String)
     resolved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

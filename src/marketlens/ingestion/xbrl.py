@@ -40,6 +40,7 @@ from marketlens.ingestion.metrics import (
     ResolveResult,
     build_calendar,
     load_concept_map,
+    load_splits,
     resolve_company,
 )
 
@@ -370,6 +371,7 @@ async def replace_metrics(
                     "source_fact_ids": list(r.source_fact_ids),
                     "derivation": r.derivation,
                     "restated": r.restated,
+                    "split_factor": r.split_factor,
                     "resolver_version": RESOLVER_VERSION,
                 }
                 for r in batch
@@ -386,7 +388,8 @@ async def rebuild_company(
     facts = await load_identified_facts(session, company.id)
     calendar = build_calendar(await load_filing_rows(session, company.id), facts)
     concept_map = load_concept_map(settings.concept_map_file)
-    resolved = resolve_company(company.ticker, facts, calendar, concept_map)
+    splits = load_splits(settings.splits_file)
+    resolved = resolve_company(company.ticker, facts, calendar, concept_map, splits)
     written = await replace_metrics(session, company.id, resolved.rows)
     return fiscal, resolved, written
 

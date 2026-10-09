@@ -6,7 +6,7 @@ which says which concepts make up each metric, and, from step S5, the resolution
 
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -22,7 +22,7 @@ from marketlens.db.models.financial_fact import FACT_TAXONOMIES
 if TYPE_CHECKING:  # xbrl.py imports this module; the cycle is for the type checker only
     from marketlens.ingestion.xbrl import Fact
 
-RESOLVER_VERSION = "1"  # recorded on every metrics_resolved row; bump it when the output changes
+RESOLVER_VERSION = "2"  # recorded on every metrics_resolved row; bump it when the output changes
 
 _CONCEPT = re.compile(r"(?P<taxonomy>[a-z][a-z-]*):(?P<name>[A-Za-z][A-Za-z0-9]*)")
 
@@ -125,6 +125,99 @@ def load_concept_map(path: Path) -> ConceptMap:
     except ValidationError as exc:
         problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
         raise ConceptMapError(f"{path}: {problems}") from exc
+
+
+# --------------------------------------------------------------------------------------
+# Stock splits (spec 6.11)
+# --------------------------------------------------------------------------------------
+
+_RATIO = re.compile(r"(?P<new>[1-9][0-9]*):(?P<old>[1-9][0-9]*)")
+SHARE_COUNT_UNIT = "shares"
+PER_SHARE_UNIT = "USD/shares"
+
+
+class SplitsError(MarketLensError):
+    """config/splits.yaml is missing, not YAML, or breaks a rule of spec section 6.11."""
+
+
+class Split(BaseModel):
+    """One stock split: the first trading day at the new basis and how many shares replaced one."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ticker: str
+    ex_date: date
+    ratio: str  # "new:old": "4:1" is a 4-for-1 split, "1:8" a 1-for-8 reverse split
+    accession: str  # the first filing that prints prior periods at the new basis
+
+    @field_validator("ratio")
+    @classmethod
+    def _ratio_is_two_positive_whole_numbers(cls, ratio: str) -> str:
+        match = _RATIO.fullmatch(ratio)
+        if match is None or match["new"] == match["old"]:
+            raise ValueError(f"{ratio!r} is not 'new:old' with two different positive integers")
+        return ratio
+
+    @property
+    def multiplier(self) -> Decimal:
+        """How many shares one share became: 4 for "4:1", 0.125 for "1:8"."""
+        match = _RATIO.fullmatch(self.ratio)
+        assert match is not None  # checked when the split was built
+        return Decimal(match["new"]) / Decimal(match["old"])
+
+
+class SplitTable(BaseModel):
+    """config/splits.yaml: every split of the universe since 2018."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    splits: tuple[Split, ...] = ()
+
+    @model_validator(mode="after")
+    def _one_split_per_company_and_day(self) -> "SplitTable":
+        days = [(s.ticker, s.ex_date) for s in self.splits]
+        if len(set(days)) != len(days):
+            raise ValueError("a company has two splits on one day")
+        return self
+
+    def factor_after(self, ticker: str, filed_on: date) -> Decimal:
+        """The product of the multipliers of the company's splits whose ex-date is after a filing.
+
+        A figure printed by that filing is on the basis from before those splits; share counts
+        times this factor and per-share figures divided by it are on today's basis. A filing made
+        on or after an ex-date already prints the new basis, so that split does not count.
+        """
+        factor = Decimal(1)
+        for split in self.splits:
+            if split.ticker == ticker and split.ex_date > filed_on:
+                factor *= split.multiplier
+        return factor
+
+
+def load_splits(path: Path) -> SplitTable:
+    """Read and validate the split table; any problem is a `SplitsError` naming the file."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise SplitsError(f"split table not found: {path}") from exc
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise SplitsError(f"split table is not valid YAML: {path}") from exc
+    try:
+        return SplitTable.model_validate(document)
+    except ValidationError as exc:
+        problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+        raise SplitsError(f"{path}: {problems}") from exc
+
+
+def on_current_basis(value: Decimal, unit: str, factor: Decimal) -> Decimal:
+    """A figure moved to today's share basis: share counts times the factor, per-share divided."""
+    if unit == SHARE_COUNT_UNIT:
+        return value * factor
+    if unit == PER_SHARE_UNIT:
+        return value / factor
+    return value
 
 
 # --------------------------------------------------------------------------------------
@@ -311,22 +404,44 @@ def _frame_conflicts(fact: "Fact", slots: Sequence[Slot]) -> bool:
 
 @dataclass(frozen=True)
 class Pick:
-    """The fact chosen for a slot, and whether later filings changed it."""
+    """The fact chosen for a slot, and whether later filings changed it.
+
+    `value` is on today's share basis; `factor` is what the fact's own was multiplied by (spec
+    6.11), so the printed figure is `stored.fact.value`.
+    """
 
     stored: IdentifiedFact
     restated: bool
-
-    @property
-    def value(self) -> Decimal:
-        return self.stored.fact.value
+    value: Decimal
+    factor: Decimal = Decimal(1)
 
 
-def latest(candidates: Sequence[IdentifiedFact]) -> Pick:
-    """The candidate of the latest filing (spec 6.4); restated if it differs from the first."""
+def final_run_start(ordered: Sequence[IdentifiedFact]) -> int:
+    """Where the last run of exactly equal raw values begins in filing order (spec 6.11)."""
+    start = len(ordered) - 1
+    while start > 0 and ordered[start - 1].fact.value == ordered[-1].fact.value:
+        start -= 1
+    return start
+
+
+def latest(
+    candidates: Sequence[IdentifiedFact],
+    factor_after: Callable[[date], Decimal] | None = None,
+    unit: str = "USD",
+) -> Pick:
+    """The candidate of the latest filing (spec 6.4); restated if it differs from the first.
+
+    With `factor_after` (filing date -> split factor), the value is moved to today's share basis
+    (6.11). The factor is keyed on the filing date of the earliest filing in the final run of
+    equal raw values, the first filing that printed this number, never on the period end.
+    """
     ordered = sorted(candidates, key=lambda s: (s.fact.filed_on, s.fact.accession_no, s.id))
     first, last = ordered[0].fact.value, ordered[-1].fact.value
     restated = abs(last - first) > RESTATED_TOLERANCE * abs(first) if first else last != first
-    return Pick(ordered[-1], restated)
+    factor = Decimal(1)
+    if factor_after is not None and unit in (SHARE_COUNT_UNIT, PER_SHARE_UNIT):
+        factor = factor_after(ordered[final_run_start(ordered)].fact.filed_on)
+    return Pick(ordered[-1], restated, on_current_basis(last, unit, factor), factor)
 
 
 @dataclass(frozen=True)
@@ -345,6 +460,7 @@ class ResolvedRow:
     source_fact_ids: tuple[int, ...]
     derivation: Derivation
     restated: bool
+    split_factor: Decimal = Decimal(1)  # of the fact (the later figure of a difference), 6.11
 
 
 @dataclass
@@ -359,7 +475,10 @@ Slots = Mapping[tuple[str, str], Mapping[Slot, Pick]]  # (concept key, unit) -> 
 
 
 def index_slots(
-    facts: Sequence[IdentifiedFact], calendar: Calendar, warnings: Counter[str]
+    facts: Sequence[IdentifiedFact],
+    calendar: Calendar,
+    warnings: Counter[str],
+    factor_after: Callable[[date], Decimal] | None = None,
 ) -> tuple[Slots, dict[str, set[str]]]:
     """Every fact placed in its slots, one pick per slot; also each concept's units, for 6.9."""
     grouped: dict[tuple[str, str], dict[Slot, list[IdentifiedFact]]] = {}
@@ -377,7 +496,9 @@ def index_slots(
         for slot in slots:
             grouped.setdefault((key, fact.unit), {}).setdefault(slot, []).append(stored)
     picked = {
-        group: {slot: latest(candidates) for slot, candidates in by_slot.items()}
+        group: {
+            slot: latest(candidates, factor_after, group[1]) for slot, candidates in by_slot.items()
+        }
         for group, by_slot in grouped.items()
     }
     return picked, units
@@ -388,11 +509,16 @@ def resolve_company(
     facts: Sequence[IdentifiedFact],
     calendar: Calendar,
     concept_map: ConceptMap,
+    splits: SplitTable | None = None,
 ) -> ResolveResult:
     """Every metric of one company, period by period (spec 6)."""
     result = ResolveResult()
     result.warnings.update(calendar.warnings)
-    slots, units = index_slots(facts, calendar, result.warnings)
+
+    def factor_after(filed_on: date) -> Decimal:
+        return splits.factor_after(ticker, filed_on) if splits is not None else Decimal(1)
+
+    slots, units = index_slots(facts, calendar, result.warnings, factor_after)
     for metric, spec in concept_map.metrics.items():
         concepts = concept_map.concepts_for(metric, ticker)
         for concept in concepts:
@@ -457,6 +583,7 @@ class _Resolver:
             (pick.stored.id,),
             "reported",
             pick.restated,
+            pick.factor,
         )
 
     # -- flows -------------------------------------------------------------------------
@@ -480,6 +607,7 @@ class _Resolver:
                     (pick.stored.id,),
                     "reported",
                     pick.restated,
+                    pick.factor,
                 )
             return
         disc_period = "FY" if period == "Q4" else period
@@ -503,6 +631,7 @@ class _Resolver:
                 (pick.stored.id,),
                 "reported",
                 pick.restated,
+                pick.factor,
             )
         elif derived is not None:
             self._add(
@@ -516,6 +645,7 @@ class _Resolver:
                 derived.ids,
                 derived.derivation,
                 derived.restated,
+                derived.split_factor,
             )
 
     def _difference(self, fiscal_year: int, period: str) -> "_Derived | None":
@@ -538,6 +668,7 @@ class _Resolver:
                 ids=(big.stored.id, small.stored.id),
                 derivation="fy_minus_9m" if period == "Q4" else "ytd_difference",
                 restated=big.restated or small.restated,
+                split_factor=big.factor,
             )
         return None
 
@@ -566,6 +697,7 @@ class _Resolver:
         ids: tuple[int, ...],
         derivation: Derivation,
         restated: bool,
+        split_factor: Decimal,
     ) -> None:
         self.result.rows.append(
             ResolvedRow(
@@ -581,6 +713,7 @@ class _Resolver:
                 source_fact_ids=ids,
                 derivation=derivation,
                 restated=restated,
+                split_factor=split_factor,
             )
         )
         self.result.concept_usage.setdefault(self.metric, Counter())[concept] += 1
@@ -597,3 +730,4 @@ class _Derived:
     ids: tuple[int, ...]
     derivation: Derivation
     restated: bool
+    split_factor: Decimal

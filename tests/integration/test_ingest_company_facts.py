@@ -51,6 +51,7 @@ def make_settings(migrated_database_url: str, redis_url: str, tmp_path: Path) ->
             "sec_max_rps": 10,
             "raw_data_dir": tmp_path / "raw",
             "concept_map_file": ROOT / "config" / "concept_map.yaml",
+            "splits_file": ROOT / "config" / "splits.yaml",
         }
         values.update(overrides)
         return Settings(_env_file=None, **values)
@@ -483,3 +484,37 @@ async def test_a_10k_that_names_its_year_unlike_the_company_does_is_corrected_wi
     ]  # fmt: skip
     assert (quarter.fiscal_year, quarter.fiscal_period) == (2019, "Q3")
     assert first.repaired == 2 and second.repaired == 0
+
+
+async def test_a_split_in_the_table_moves_per_share_rows_and_records_its_factor(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures, tmp_path: Path
+) -> None:
+    await seed(migrated_database_url, sec_fixtures)
+    await ingest_company_facts(make_settings(), "JPM", transport=served(sec_fixtures))
+    plain = await rows(
+        migrated_database_url,
+        "select metric, fiscal_year, fiscal_period, value, split_factor from metrics_resolved",
+    )
+    table = tmp_path / "splits.yaml"
+    table.write_text("splits: [{ticker: JPM, ex_date: 2099-01-01, ratio: '2:1', accession: x}]")
+
+    await ingest_company_facts(
+        make_settings(splits_file=table), "JPM", transport=served(sec_fixtures)
+    )
+
+    split = await rows(
+        migrated_database_url,
+        "select metric, fiscal_year, fiscal_period, value, split_factor from metrics_resolved",
+    )
+    before = {(m, y, p): (v, f) for m, y, p, v, f in plain}
+    after = {(m, y, p): (v, f) for m, y, p, v, f in split}
+    assert before.keys() == after.keys() and before
+    assert {f for _, f in before.values()} == {1}
+    for key, (value, _) in before.items():
+        if key[0] in ("eps_diluted", "dividends_per_share"):
+            assert after[key] == (value / 2, 2)
+        elif key[0] in ("diluted_shares", "shares_outstanding"):
+            assert after[key] == (value * 2, 2)
+        else:
+            assert after[key] == (value, 1)
+    assert {"eps_diluted", "revenue"} <= {key[0] for key in before}

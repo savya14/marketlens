@@ -24,12 +24,14 @@ from marketlens.ingestion.metrics import (
     ResolveResult,
     build_calendar,
     load_concept_map,
+    load_splits,
     resolve_company,
 )
 from marketlens.ingestion.xbrl import flatten_company_facts
 from tests.helpers import ROOT, load_facts_fixture
 
 CONCEPT_MAP = load_concept_map(ROOT / "config" / "concept_map.yaml")
+SPLITS = load_splits(ROOT / "config" / "splits.yaml")
 
 
 def filing_rows(facts: list[IdentifiedFact]) -> list[FilingRow]:
@@ -81,18 +83,18 @@ def filing_rows(facts: list[IdentifiedFact]) -> list[FilingRow]:
 
 
 @cache
-def resolved(ticker: str) -> ResolveResult:
+def resolved(ticker: str, split_table: bool = True) -> ResolveResult:
     payload = load_facts_fixture(ticker)
     flat = flatten_company_facts(payload, ended_on_or_after=date(2017, 1, 1)).facts
     facts = [IdentifiedFact(i, f) for i, f in enumerate(flat, start=1)]
     calendar = build_calendar(filing_rows(facts), facts)
-    return resolve_company(ticker, facts, calendar, CONCEPT_MAP)
+    return resolve_company(ticker, facts, calendar, CONCEPT_MAP, SPLITS if split_table else None)
 
 
-def row(ticker: str, metric: str, year: int, period: str) -> ResolvedRow:
+def row(ticker: str, metric: str, year: int, period: str, split_table: bool = True) -> ResolvedRow:
     found = [
         r
-        for r in resolved(ticker).rows
+        for r in resolved(ticker, split_table).rows
         if (r.metric, r.fiscal_year, r.fiscal_period) == (metric, year, period)
     ]
     assert len(found) == 1, f"{ticker} {metric} {year}{period}: {len(found)} rows"
@@ -186,6 +188,37 @@ def test_alphabet_has_the_period_end_share_count_and_no_gross_profit() -> None:
     assert shares.value == Decimal(12_088_000_000)
     assert shares.source_concept == "us-gaap:CommonStockSharesOutstanding"
     assert "gross_profit" in resolved("GOOGL").no_series
+
+
+def test_nvidias_fiscal_2023_quarters_are_on_the_same_basis_as_its_year() -> None:
+    # The quarters were printed before the 10-for-1 split of June 2024 (0.64, 0.26 and 0.27), the
+    # year in the 10-K of February 2025 after it (0.17): the quarters have to be divided by ten.
+    quarters = [row("NVDA", "eps_diluted", 2023, q) for q in ("Q1", "Q2", "Q3")]
+    year = row("NVDA", "eps_diluted", 2023, "FY")
+
+    assert [q.value for q in quarters] == [Decimal("0.064"), Decimal("0.026"), Decimal("0.027")]
+    assert [q.split_factor for q in quarters] == [10, 10, 10]
+    assert (year.value, year.split_factor) == (Decimal("0.17"), Decimal(1))
+    raw = [row("NVDA", "eps_diluted", 2023, q, split_table=False).value for q in ("Q1", "Q2", "Q3")]
+    assert raw == [Decimal("0.64"), Decimal("0.26"), Decimal("0.27")]  # the filings' own figures
+
+
+def test_nvidias_dividend_and_share_series_cross_two_splits_without_a_break() -> None:
+    q4 = row("NVDA", "dividends_per_share", 2023, "Q4")
+    shares = row("NVDA", "diluted_shares", 2023, "Q3")
+
+    assert q4.value == Decimal("0.004") and q4.derivation == "fy_minus_9m"  # was -0.104
+    assert row("NVDA", "dividends_per_share", 2023, "FY").value == Decimal("0.016")
+    # 2,499 M printed in 2023, times the 10 of June 2024; the year (printed in 2025) is not moved.
+    assert shares.value == Decimal(24_990_000_000)
+    assert abs(shares.value / row("NVDA", "diluted_shares", 2023, "FY").value - 1) < Decimal("0.01")
+
+
+def test_alphabets_2019_earnings_per_share_is_moved_by_the_20_for_1_split_of_2022() -> None:
+    eps = row("GOOGL", "eps_diluted", 2019, "FY")
+
+    assert (eps.value, eps.split_factor) == (Decimal("2.458"), Decimal(20))  # 49.16 as printed
+    assert eps.source_accession == "0001652044-22-000019"
 
 
 @pytest.mark.parametrize("ticker", ["AAPL", "COST", "NVDA", "DE", "GOOGL"])

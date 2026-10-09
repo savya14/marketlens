@@ -29,14 +29,14 @@ def query(url: str, sql: str) -> list[tuple[Any, ...]]:
     return asyncio.run(run())
 
 
-def test_upgrade_creates_the_tables_at_revision_0004(
+def test_upgrade_creates_the_tables_at_revision_0005(
     fresh_database_url: str, make_alembic_config: MakeConfig
 ) -> None:
     command.upgrade(make_alembic_config(fresh_database_url), "head")
 
     for table in ("companies", "filings", "financial_facts", "metrics_resolved", "job_runs"):
         assert query(fresh_database_url, f"select to_regclass('public.{table}')") == [(table,)]
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0004",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0005",)]
 
 
 def test_downgrading_to_0003_drops_the_new_tables_and_the_fiscal_checks(
@@ -45,7 +45,7 @@ def test_downgrading_to_0003_drops_the_new_tables_and_the_fiscal_checks(
     config = make_alembic_config(fresh_database_url)
     command.upgrade(config, "head")
 
-    command.downgrade(config, "-1")
+    command.downgrade(config, "0003")
 
     for table in ("financial_facts", "metrics_resolved", "job_runs"):
         assert query(fresh_database_url, f"select to_regclass('public.{table}')") == [(None,)]
@@ -56,6 +56,39 @@ def test_downgrading_to_0003_drops_the_new_tables_and_the_fiscal_checks(
     ) == [(0,)]
     assert query(fresh_database_url, "select to_regclass('public.filings')") == [("filings",)]
     assert query(fresh_database_url, "select version_num from alembic_version") == [("0003",)]
+
+
+def test_0005_adds_a_positive_split_factor_that_downgrading_removes(
+    fresh_database_url: str, make_alembic_config: MakeConfig
+) -> None:
+    config = make_alembic_config(fresh_database_url)
+    command.upgrade(config, "head")
+    assert query(
+        fresh_database_url,
+        "select column_default, is_nullable from information_schema.columns"
+        " where table_name = 'metrics_resolved' and column_name = 'split_factor'",
+    ) == [("'1'::numeric", "NO")]
+    assert query(
+        fresh_database_url,
+        "select count(*) from pg_constraint"
+        " where conname = 'ck_metrics_resolved_split_factor_positive'",
+    ) == [(1,)]
+
+    command.downgrade(config, "-1")
+
+    assert query(
+        fresh_database_url,
+        "select count(*) from information_schema.columns"
+        " where table_name = 'metrics_resolved' and column_name = 'split_factor'",
+    ) == [(0,)]
+    assert query(
+        fresh_database_url,
+        "select count(*) from pg_constraint"
+        " where conname = 'ck_metrics_resolved_split_factor_positive'",
+    ) == [(0,)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0004",)]
+    command.upgrade(config, "head")  # and it can come back
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0005",)]
 
 
 def test_downgrading_to_0002_drops_the_error_column_and_keeps_filings(

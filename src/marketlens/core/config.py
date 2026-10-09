@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     universe_file: Path = Path("config/universe.yaml")
     concept_map_file: Path = Path("config/concept_map.yaml")
+    splits_file: Path = Path("config/splits.yaml")
     # The static token of /v1/admin/* until accounts exist (W7c). Unset: the routes answer
     # 503 (they fail closed). At least 32 characters.
     admin_token: SecretStr | None = None
