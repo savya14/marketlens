@@ -148,8 +148,9 @@ metrics:
     label: Shares outstanding
     kind: stock
     unit: shares
-    choice: company   # the period-end count, else the cover count for the whole series; never mixed
-    by: order         # not by coverage: a period-end count and a cover count are different dates
+    choice: company   # one of the two for the whole series, whichever covers more periods; never mixed.
+    # A cover count refers to the cover date, not the period end: the row's source fact carries that
+    # date (financial_facts.period_end), as it does for a period-end count (2026-10-09).
     concepts:
       - us-gaap:CommonStockSharesOutstanding
       - dei:EntityCommonStockSharesOutstanding

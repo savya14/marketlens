@@ -412,13 +412,19 @@ with restricted cash, or equity without and then with noncontrolling interests):
 - `by: coverage` (the default): among the concepts that have a value for the company's **newest period**, the one with a value
   for the most periods of its calendar, ties going to the order of the map (2026-10-09: the first version took the fullest series and
   lost the newest values of GOOGL's long-term debt, INTC's cash and KO's long-term debt; losing 2019 is better than losing the latest
-  quarter). A choice that differs from the concept the company's stored rows were built from is counted as `concept_choice_changed`
-  and logged with both concepts, so a new filing cannot flip a whole series unseen. Used by `cash`, `shareholders_equity`, `long_term_debt` and (2026-10-09) `dividends_paid`: Broadcom prints total dividends (common plus preferred, `PaymentsOfDividends`) cumulatively and the common-only figure by quarter, so its second and third quarters were common-only and the year total, 149 M short per year. The periods another concept has and the chosen one lacks are
-  lost, and are counted (`ResolveResult.lost_periods`, the `periods_lost` warning); the continuity report lists any switch.
-- `by: order`: the first concept that has **any** value. Used by `shares_outstanding` (decision 5 of 2026-10-08): a count at the
-  period end and a count at the cover date are different dates, so the cover count is used only for a company with no period-end
-  count at all, and then for the whole series. (Several companies have a thin period-end series and a full cover one: DE 3 of 31
-  periods, LIN 4, NVDA 8, JPM 8, NEM 8. Left as decided; a question for Savya.)
+  quarter). The periods another concept has and the chosen one lacks are lost, and are counted (`ResolveResult.lost_periods`, the
+  `periods_lost` warning). A choice that differs from the concept the company's stored rows were built from is counted as
+  `concept_choice_changed` and logged with both concepts, so a new filing cannot flip a whole series unseen. Used by `cash`,
+  `shareholders_equity`, `long_term_debt`, `shares_outstanding` and `dividends_paid`. Broadcom prints total dividends (common plus
+  preferred, `PaymentsOfDividends`) cumulatively and the common-only figure by quarter, so with a choice per period its second and
+  third quarters were common-only and each year 149 M short.
+- `by: order`: the first concept that has **any** value. No metric uses it now; `shares_outstanding` did (decision 5 of 2026-10-08:
+  the cover count only for a company with no period-end count), and was changed by Savya on 2026-10-09 because DE had 3 of 31 periods
+  of a period-end series (LIN 4, NVDA 8, NEM 8, JPM 8) where the cover count had all of them.
+- **Shares outstanding refer to different dates.** A period-end count is as of the period end; a cover count (`dei`) is as of the
+  cover date, weeks later. Whichever series a company gets, each row says which date it is: the row's first source fact is the count
+  and its `financial_facts.period_end` is the date the count refers to (the row's own `period_end` stays the fiscal period end).
+  `scripts/facts_coverage.py` lists the median and the largest lag per company.
 
 A company with none of the concepts gets no rows and the reason `no_series`.
 Facts in another unit are ignored and counted once per concept as `unit_mismatch` (Costco tagged some EPS facts `pure` in 2008-2010;
@@ -808,8 +814,8 @@ were changed to match.
    documented rule and labelled as derived".
 4. **Dividends are two metrics.** Decided, Savya 2026-10-08: `dividends_per_share` (declared) and `dividends_paid` (total, cash flow).
 5. **Shares outstanding.** Decided, Savya 2026-10-08: the META and BRK-B gap is accepted (no row, reason `no_series`, no cover-text
-   parser). A series never mixes concepts: the period-end `us-gaap` count, and the `dei` cover count only for a company with no
-   `us-gaap` series at all, then for its whole series (`choice: company`, 6.6).
+   parser). A series never mixes concepts (`choice: company`, 6.6). Changed, Savya 2026-10-09: the concept is chosen by coverage, not
+   by order, and every row carries the date the count refers to through its source fact.
 6. **Gross profit.** Decided, Savya 2026-10-08: reported only in v1, gaps accepted. `cost_of_revenue` is its own reported metric.
    No formula derivation in v1.
 7. **Tolerance and threshold stay parameters.** Decided, Savya 2026-10-08: the 0.1% rounding tolerance (6.5), the 60% continuity

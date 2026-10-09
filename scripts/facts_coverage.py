@@ -161,6 +161,30 @@ def definition_report(
     return "\n".join(lines)
 
 
+def shares_report(rows: Sequence[tuple[str, str, date, date]], tickers: Sequence[str]) -> str:
+    """Shares outstanding per company: rows, source concept and the date the counts refer to.
+
+    `rows` are (ticker, source_concept, period end of the row, date of its source fact). A cover
+    count (`dei`) is as of the cover date, weeks after the period end; the report shows the lag.
+    """
+    by_company: dict[str, list[tuple[str, date, date]]] = defaultdict(list)
+    for ticker, concept, period_end, as_of in rows:
+        by_company[ticker].append((concept, period_end, as_of))
+    lines = [f"shares_outstanding: {len(by_company)} of {len(tickers)} companies have a series"]
+    for ticker in tickers:
+        found = by_company.get(ticker)
+        if not found:
+            lines.append(f"  {ticker:6} none")
+            continue
+        lags = sorted((as_of - period_end).days for _, period_end, as_of in found)
+        concept = Counter(c for c, _, _ in found).most_common(1)[0][0]
+        lines.append(
+            f"  {ticker:6} {len(found):>3} rows  {concept.split(':')[0]:7} "
+            f"as-of lag median {lags[len(lags) // 2]:>3} d, max {lags[-1]:>3} d"
+        )
+    return "\n".join(lines)
+
+
 async def _universe() -> list[tuple[str, str]]:
     from sqlalchemy import text
 
@@ -193,10 +217,11 @@ async def _resolved() -> tuple[
     list[str],
     dict[tuple[str, str], dict[int, float]],
     list[tuple[str, str, int, str, str]],
+    list[tuple[str, str, date, date]],
 ]:
     from sqlalchemy import select
 
-    from marketlens.db.models import Company, MetricResolved
+    from marketlens.db.models import Company, FinancialFact, MetricResolved
     from marketlens.db.session import create_engine, create_session_factory
 
     engine = create_engine(str(get_settings().database_url))
@@ -216,6 +241,18 @@ async def _resolved() -> tuple[
                 .where(Company.in_universe)
             )
             found = list(result)
+            counted = await session.execute(
+                select(
+                    Company.ticker,
+                    MetricResolved.source_concept,
+                    MetricResolved.period_end,
+                    FinancialFact.period_end,
+                )
+                .join(Company, Company.id == MetricResolved.company_id)
+                .join(FinancialFact, FinancialFact.id == MetricResolved.source_fact_ids[1])
+                .where(Company.in_universe, MetricResolved.metric == "shares_outstanding")
+            )
+            shares = [(r[0], r[1], r[2], r[3]) for r in counted]
             tickers = list(
                 (await session.scalars(select(Company.ticker).where(Company.in_universe))).all()
             )
@@ -227,7 +264,7 @@ async def _resolved() -> tuple[
         if period == "FY" and metric in CONTINUITY_METRICS:
             series[(ticker, metric)][year] = float(value)
     concepts = [(r[0], r[1], r[2], r[3], r[6]) for r in found]
-    return rows, sorted(tickers), series, concepts
+    return rows, sorted(tickers), series, concepts, shares
 
 
 def main() -> int:
@@ -241,10 +278,11 @@ def main() -> int:
         facts = _cached_facts(asyncio.run(_universe()))
         sys.stdout.write(cache_report(concept_map, facts) + "\n")
     else:
-        rows, tickers, series, concepts = asyncio.run(_resolved())
+        rows, tickers, series, concepts, shares = asyncio.run(_resolved())
         sys.stdout.write(resolved_report(rows, tickers, list(concept_map.metrics)) + "\n\n")
         sys.stdout.write(continuity_report(series) + "\n\n")
-        sys.stdout.write(definition_report(concepts, concept_map) + "\n")
+        sys.stdout.write(definition_report(concepts, concept_map) + "\n\n")
+        sys.stdout.write(shares_report(shares, tickers) + "\n")
     return 0
 
 

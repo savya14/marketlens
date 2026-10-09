@@ -685,6 +685,35 @@ def test_a_company_with_a_period_end_count_never_gets_a_cover_count() -> None:
     )
 
 
+def test_by_coverage_a_thin_period_end_series_gives_way_to_the_full_cover_series() -> None:
+    cover_dates = {Q1: date(2024, 2, 10), Q3: date(2024, 8, 9), FY: date(2024, 11, 20)}
+    facts = [fact("CommonStockSharesOutstanding", None, FY, 1000, unit="shares")] + [
+        fact(
+            "EntityCommonStockSharesOutstanding",
+            None,
+            cover_dates[end],
+            1000 + i,
+            ACC[period],
+            unit="shares",
+            taxonomy="dei",
+        )
+        for i, (end, period) in enumerate([(Q1, "Q1"), (Q3, "Q3"), (FY, "FY")])
+    ]
+    stored = identified(*facts)
+    cmap = concept_map(shares={**SHARES, "by": "coverage"})
+
+    result = resolve_company("TEST", stored, build_calendar(filings(), stored), cmap)
+    rows = {r.fiscal_period: r for r in result.rows if r.metric == "shares"}
+
+    assert {p: r.value for p, r in rows.items()} == {"Q1": 1000, "Q3": 1001, "FY": 1002}
+    assert {r.source_concept for r in rows.values()} == {"dei:EntityCommonStockSharesOutstanding"}
+    # each row says, through its source fact, the date the count is as of: the cover date
+    as_of = {p: stored[r.source_fact_ids[0] - 1].fact.period_end for p, r in rows.items()}
+    assert as_of == {"Q1": cover_dates[Q1], "Q3": cover_dates[Q3], "FY": cover_dates[FY]}
+    assert all(rows[p].period_end != as_of[p] for p in rows)  # not the fiscal period end
+    assert result.lost_periods == {}
+
+
 def test_a_company_with_only_cover_counts_gets_them_for_its_whole_series() -> None:
     facts = [
         fact(

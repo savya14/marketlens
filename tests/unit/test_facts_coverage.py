@@ -164,3 +164,20 @@ def test_the_definition_report_looks_only_at_metrics_that_take_one_concept_per_c
     assert "in cash\n" in report and "AAA    cash" in report and "revenue " not in report
     assert report.endswith("1 switches")
     assert script.definition_report(rows[:1], cmap).endswith("0 switches")
+
+
+def test_the_shares_report_shows_the_source_and_how_long_after_the_period_the_count_is() -> None:
+    script = load_script()
+    rows = [
+        ("AAA", "us-gaap:CommonStockSharesOutstanding", date(2024, 12, 31), date(2024, 12, 31)),
+        ("BBB", "dei:EntityCommonStockSharesOutstanding", date(2024, 9, 28), date(2024, 10, 18)),
+        ("BBB", "dei:EntityCommonStockSharesOutstanding", date(2024, 6, 29), date(2024, 7, 20)),
+        ("BBB", "dei:EntityCommonStockSharesOutstanding", date(2024, 3, 30), date(2024, 5, 3)),
+    ]
+
+    report = script.shares_report(rows, ["AAA", "BBB", "CCC"])
+
+    assert report.startswith("shares_outstanding: 2 of 3 companies have a series")
+    assert "AAA      1 rows  us-gaap as-of lag median   0 d, max   0 d" in report
+    assert "BBB      3 rows  dei     as-of lag median  21 d, max  34 d" in report
+    assert report.endswith("CCC    none")
