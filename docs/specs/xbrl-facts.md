@@ -511,6 +511,12 @@ For a metric whose unit is `shares` or `USD/shares`, the resolver moves each cho
 
 `RESOLVER_VERSION` is "2". `restated` ignores a split (6.5) and the citation is the first filing of the final run (6.4).
 
+Two hand-run checks sit next to `scripts/facts_coverage.py`: `scripts/detect_splits.py` finds the splits in the stored facts (both
+directions) and fails if they disagree with `config/splits.yaml`, or an ex-date is not between the last filing at the old basis and
+the first at the new one; `scripts/check_invariants.py` checks that Q1 + Q2 + Q3 + Q4 = FY for additive flows (reported quarters
+only, then derived ones included), lists every failure by company-year, and counts stored Q4 rows of balance-sheet metrics (none: the
+API serves the FY balance as Q4, W5).
+
 ## 7. Fiscal year and period on `filings`
 
 ### 7.1 The cover tags (measured, 1,541 documents)
