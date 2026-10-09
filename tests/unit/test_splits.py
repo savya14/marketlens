@@ -421,3 +421,46 @@ def test_a_value_unchanged_through_a_split_date_is_moved_and_cited_to_its_first_
 
     assert pick.value == Decimal(1) and pick.factor == 4 and not pick.restated
     assert pick.stored.fact.accession_no == "0000000001-24-000001"
+
+
+# --------------------------------------------------------------------------------------
+# Finding a split the table lacks (the check the refresh runs, 6.11)
+# --------------------------------------------------------------------------------------
+
+
+def nvidia_facts() -> list[IdentifiedFact]:
+    from datetime import date as day
+
+    from marketlens.ingestion.xbrl import flatten_company_facts
+    from tests.helpers import load_facts_fixture
+
+    flat = flatten_company_facts(load_facts_fixture("NVDA"), ended_on_or_after=day(2017, 1, 1))
+    return [IdentifiedFact(i, f) for i, f in enumerate(flat.facts, start=1)]
+
+
+def test_a_split_in_the_facts_that_the_table_lacks_fails_naming_the_ticker_and_dates() -> None:
+    from marketlens.ingestion.xbrl import UnlistedSplitError, check_splits
+
+    facts = nvidia_facts()
+    only_the_first = table(split(date(2021, 7, 20), "4:1", "NVDA"))
+
+    with pytest.raises(UnlistedSplitError) as error:
+        check_splits("NVDA", facts, only_the_first)
+
+    text = str(error.value)
+    assert text.startswith("NVDA: split not in config/splits.yaml: 10x")
+    assert "old basis last printed on 2024-05-29" in text and "first on 2024-08-28" in text
+    assert "0001045810-24-000264" in text
+
+
+def test_the_shipped_table_lists_every_split_in_the_nvidia_facts() -> None:
+    from marketlens.ingestion.xbrl import check_splits
+
+    check_splits("NVDA", nvidia_facts(), load_splits(ROOT / "config" / "splits.yaml"))
+
+
+def test_a_company_with_no_split_passes_with_an_empty_table() -> None:
+    from marketlens.ingestion.xbrl import check_splits
+
+    plain = [f for f in nvidia_facts() if f.fact.concept == "Revenues"]
+    check_splits("NVDA", plain, table())

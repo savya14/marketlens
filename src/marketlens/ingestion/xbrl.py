@@ -38,10 +38,14 @@ from marketlens.ingestion.metrics import (
     IdentifiedFact,
     ResolvedRow,
     ResolveResult,
+    SplitTable,
     build_calendar,
+    detect,
+    facts_periods,
     load_concept_map,
     load_splits,
     resolve_company,
+    unlisted_splits,
 )
 
 log = structlog.get_logger()
@@ -380,6 +384,29 @@ async def replace_metrics(
     return len(rows)
 
 
+class UnlistedSplitError(MarketLensError):
+    """The facts show a stock split that config/splits.yaml does not list (spec 6.11)."""
+
+
+def check_splits(ticker: str, facts: Sequence[IdentifiedFact], table: SplitTable) -> None:
+    """Raise `UnlistedSplitError` if a company's facts show a split the table lacks.
+
+    Without the split in the table the new filings would be on a different basis from the old
+    ones, so the job fails, naming the ticker and the dates, instead of storing mixed rows.
+    """
+    found = unlisted_splits(detect(facts_periods(ticker, facts)), table)
+    if found:
+        what = "; ".join(
+            f"{d.multiplier:g}x with the old basis last printed on {d.last_old} and the new basis "
+            f"first on {d.first_new} ({d.first_new_accession}, {d.events} periods)"
+            for d in found
+        )
+        raise UnlistedSplitError(
+            f"{ticker}: split not in config/splits.yaml: {what}; "
+            "add it with its ex-date (between those dates)"
+        )
+
+
 async def previous_concepts(session: AsyncSession, company_id: int) -> dict[str, str]:
     """The concept most of a company's stored rows of each metric come from (spec 6.6)."""
     counted = await session.execute(
@@ -405,6 +432,7 @@ async def rebuild_company(
     splits = load_splits(settings.splits_file)
     previous = await previous_concepts(session, company.id)
     resolved = resolve_company(company.ticker, facts, calendar, concept_map, splits, previous)
+    check_splits(company.ticker, facts, splits)  # before any row is replaced
     for metric, (before, after) in resolved.choice_changed.items():
         log.warning(
             "concept_choice_changed", ticker=company.ticker, metric=metric, was=before, now=after

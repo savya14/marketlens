@@ -24,6 +24,7 @@ from marketlens.ingestion.edgar_client import EdgarBlocked, EdgarUnavailable
 from marketlens.ingestion.xbrl import (
     JOB_COMPANY_FACTS,
     UnknownCompanyError,
+    UnlistedSplitError,
     companies_with_recent_filings,
     queue_company_facts,
     refresh_company_facts,
@@ -273,6 +274,21 @@ async def test_a_failed_facts_job_keeps_the_error(
 
     ((_, status, _, error_text, *_),) = await select(migrated_database_url, JOBS)
     assert status == "failed" and error_text == "UnknownCompanyError: no JPM"
+
+
+async def test_a_facts_job_that_finds_an_unlisted_split_fails_and_names_it(
+    monkeypatch: pytest.MonkeyPatch, migrated_database_url: str
+) -> None:
+    job_id = await make_job(migrated_database_url)
+    message = (
+        "JPM: split not in config/splits.yaml: 2x with the old basis last printed on 2024-05-29"
+    )
+    monkeypatch.setattr(tasks, "ingest_company_facts", Script(UnlistedSplitError(message)))
+
+    await _apply(tasks.ingest_company_facts_task, args=(job_id,))
+
+    ((_, status, _, error_text, *_),) = await select(migrated_database_url, JOBS)
+    assert status == "failed" and error_text == f"UnlistedSplitError: {message}"
 
 
 async def _apply(task: Any, args: tuple[Any, ...] = ()) -> Any:

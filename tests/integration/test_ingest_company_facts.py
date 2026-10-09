@@ -2,7 +2,8 @@
 
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from marketlens.db.session import create_engine, create_session_factory
 from marketlens.ingestion.fiscal import fill_fiscal_periods
 from marketlens.ingestion.xbrl import (
     UnknownCompanyError,
+    UnlistedSplitError,
     flatten_company_facts,
     ingest_company_facts,
 )
@@ -545,3 +547,62 @@ async def test_a_company_whose_chosen_concept_changed_since_the_last_build_is_wa
 
     assert second.warnings["concept_choice_changed"] == 1
     assert third.warnings.get("concept_choice_changed", 0) == 0  # the rows now follow the choice
+
+
+def with_a_split(sec_fixtures: SecFixtures) -> tuple[SecFixtures, date]:  # fixtures, refiled
+    """The JPMorgan payload plus a later filing that prints every EPS again at half the value."""
+    payload = json.loads(sec_fixtures.company_facts)
+    latest = max(
+        date.fromisoformat(r["filed"])
+        for concepts in payload["facts"].values()
+        for body in concepts.values()
+        for rows in body["units"].values()
+        for r in rows
+    )
+    refiled = latest + timedelta(days=30)
+    for name in ("EarningsPerShareDiluted", "CommonStockDividendsPerShareDeclared"):
+        if name not in payload["facts"]["us-gaap"]:
+            continue
+        rows = payload["facts"]["us-gaap"][name]["units"]["USD/shares"]
+        rows.extend(
+            {**r, "val": r["val"] / 2, "accn": "0000019617-29-000001", "filed": str(refiled)}
+            for r in list(rows)
+            if r["form"] in ("10-K", "10-Q")
+        )
+    return replace(sec_fixtures, company_facts=json.dumps(payload).encode()), refiled
+
+
+async def test_a_split_missing_from_the_table_fails_the_run_and_stores_nothing(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures, tmp_path: Path
+) -> None:
+    await seed(migrated_database_url, sec_fixtures)
+    doctored, refiled = with_a_split(sec_fixtures)
+    empty = tmp_path / "splits.yaml"
+    empty.write_text("splits: []")
+
+    with pytest.raises(UnlistedSplitError) as error:
+        await ingest_company_facts(
+            make_settings(splits_file=empty), "JPM", transport=served(doctored)
+        )
+
+    assert "JPM: split not in config/splits.yaml: 2x" in str(error.value)
+    assert f"new basis first on {refiled}" in str(error.value)
+    assert await rows(migrated_database_url, "select count(*) from financial_facts") == [(0,)]
+    assert await rows(migrated_database_url, "select count(*) from metrics_resolved") == [(0,)]
+
+
+async def test_the_same_split_in_the_table_lets_the_run_through(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures, tmp_path: Path
+) -> None:
+    await seed(migrated_database_url, sec_fixtures)
+    doctored, refiled = with_a_split(sec_fixtures)
+    listed = tmp_path / "splits.yaml"
+    ex_date = refiled - timedelta(days=10)  # after every filing at the old basis
+    listed.write_text(f"splits: [{{ticker: JPM, ex_date: {ex_date}, ratio: '2:1', accession: x}}]")
+
+    result = await ingest_company_facts(
+        make_settings(splits_file=listed), "JPM", transport=served(doctored)
+    )
+
+    assert result.metric_rows > 0
+    assert (await rows(migrated_database_url, "select count(*) from financial_facts"))[0][0] > 0

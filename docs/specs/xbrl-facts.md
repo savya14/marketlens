@@ -520,6 +520,15 @@ For a metric whose unit is `shares` or `USD/shares`, the resolver moves each cho
 
 `RESOLVER_VERSION` is "2". `restated` ignores a split (6.5) and the citation is the first filing of the final run (6.4).
 
+**A split the table lacks fails the run (2026-10-09).** After the resolve and before any row is replaced, `ingest_company_facts` runs
+the detection on the company's own facts (`metrics.detect`, the same code as the script). If it finds a split with no entry in the
+table (same ticker and ratio, ex-date between the last filing at the old basis and the first at the new one) it raises
+`UnlistedSplitError`, and the transaction rolls back: nothing is stored, and the `job_runs` row is `failed` with an error such as
+`UnlistedSplitError: NVDA: split not in config/splits.yaml: 10x with the old basis last printed on 2024-05-29 and the new basis first
+on 2024-08-28 (0001045810-24-000264, 36 periods); add it with its ex-date (between those dates)`. The check is inside every facts job,
+so the weekly full refresh runs it for all 50 companies and the daily one for those with a new filing. The job fails every run until the
+split is added to `config/splits.yaml` and the image rebuilt (the table is copied into it); the old rows stay, consistent, on the old basis.
+
 Two hand-run checks sit next to `scripts/facts_coverage.py`: `scripts/detect_splits.py` finds the splits in the stored facts (both
 directions) and fails if they disagree with `config/splits.yaml`, or an ex-date is not between the last filing at the old basis and
 the first at the new one; `scripts/check_invariants.py` checks that Q1 + Q2 + Q3 + Q4 = FY for additive flows (reported quarters
