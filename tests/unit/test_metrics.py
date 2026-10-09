@@ -401,6 +401,93 @@ def test_year_to_date_only_statements_give_derived_second_and_third_quarters() -
     )
 
 
+# -- the guard on derived quarters (6.7) --------------------------------------------------
+
+POSITIVE = {
+    "label": "Revenue",
+    "kind": "flow",
+    "unit": "USD",
+    "non_negative": True,
+    "concepts": ["us-gaap:Revenues"],
+}
+LATER_ACC = ["0000000001-25-000002", "0000000001-25-000003"]
+
+
+def nine_months_and_year(nine: int, year: int, reported_q4: int | None = None) -> list[Fact]:
+    facts = [
+        fact("Revenues", START, Q3, nine, ACC["Q3"], FILED["Q3"], form="10-Q"),
+        fact("Revenues", START, FY, year, ACC["FY"], FILED["FY"]),
+    ]
+    if reported_q4 is not None:
+        facts.append(fact("Revenues", Q3 + timedelta(days=1), FY, reported_q4))
+    return facts
+
+
+def q4_rows(facts: list[Fact], cmap: ConceptMap | None = None) -> tuple[list[ResolvedRow], Any]:
+    result = resolve(facts, cmap or concept_map(revenue=POSITIVE))
+    return [r for r in result.rows if r.fiscal_period == "Q4"], result
+
+
+def test_a_derived_quarter_below_zero_is_refused_for_a_metric_that_cannot_be_negative() -> None:
+    rows, result = q4_rows(nine_months_and_year(500, 480))
+
+    assert rows == [] and result.warnings["derived_impossible"] == 1
+
+
+def test_a_metric_that_can_be_negative_keeps_its_negative_quarter() -> None:
+    rows, result = q4_rows(nine_months_and_year(500, 480), concept_map())
+
+    assert [r.value for r in rows] == [-20] and result.warnings["derived_impossible"] == 0
+
+
+def test_a_refused_difference_costs_nothing_where_the_quarter_was_reported() -> None:
+    rows, result = q4_rows(nine_months_and_year(500, 480, reported_q4=120))
+
+    assert [(r.value, str(r.derivation)) for r in rows] == [(Decimal(120), "reported")]
+    assert (
+        result.warnings["derived_impossible"] == 0 and result.warnings["derivation_conflict"] == 0
+    )
+
+
+def test_a_figure_revised_after_the_other_was_last_printed_may_be_on_another_basis() -> None:
+    recast = [*nine_months_and_year(330, 480), fact("Revenues", START, FY, 560, LATER_ACC[0],
+                                                    date(2025, 11, 1))]  # fmt: skip
+
+    rows, result = q4_rows(recast)
+
+    assert rows == [] and result.warnings["derived_basis"] == 1
+
+
+def test_the_other_figure_printed_again_after_the_revision_is_on_the_same_basis() -> None:
+    recast = [
+        *nine_months_and_year(330, 480),
+        fact("Revenues", START, FY, 560, LATER_ACC[0], date(2025, 11, 1)),
+        fact("Revenues", START, Q3, 330, LATER_ACC[1], date(2025, 12, 1), form="10-Q"),
+    ]
+
+    rows, result = q4_rows(recast)
+
+    assert [r.value for r in rows] == [230] and result.warnings["derived_basis"] == 0
+
+
+def test_a_small_revision_does_not_stop_a_derived_quarter() -> None:
+    nudged = [*nine_months_and_year(330, 480),
+              fact("Revenues", START, FY, 481, LATER_ACC[0], date(2025, 11, 1))]  # fmt: skip
+
+    rows, result = q4_rows(nudged)
+
+    assert [r.value for r in rows] == [151] and result.warnings["derived_basis"] == 0
+
+
+def test_the_earlier_figure_revised_after_the_year_was_last_printed_counts_too() -> None:
+    late_nine_months = fact("Revenues", START, Q3, 400, LATER_ACC[0], date(2025, 8, 1), form="10-Q")
+    recast = [*nine_months_and_year(330, 480), late_nine_months]
+
+    rows, result = q4_rows(recast)
+
+    assert rows == [] and result.warnings["derived_basis"] == 1
+
+
 def test_per_share_and_weighted_figures_are_never_derived() -> None:
     eps = [
         fact("EPS", START, Q1, "1.00", ACC["Q1"], FILED["Q1"], unit="USD/shares", form="10-Q"),

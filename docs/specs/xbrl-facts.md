@@ -447,6 +447,23 @@ discrete second and third quarters, 28 of its 41). For flow metric `m`, fiscal y
 - A derived value always says so (`derivation`). The PRD's acceptance for F4 ("every displayed value matches the XBRL fact
   exactly") cannot hold for these, so the API shows the flag (decision 3).
 
+**A difference is refused when it cannot be trusted (added 2026-10-09).** A quarter derived by subtraction is not stored, and a
+warning is counted, when:
+
+- `derived_impossible`: the result is below zero for a metric marked `non_negative` in the concept map (revenue, cost of revenue,
+  R&D, capex, dividends per share, dividends paid). The backfill had ten such rows (GE revenue for the fourth quarter of 2022 at
+  -12.1 bn, TJX dividends paid -0.25 M).
+- `derived_basis`: one operand was revised by a filing that came *after* the other was last printed, by more than `RECAST_TOLERANCE`
+  (5%) of the result. A recast (discontinued operations, a change of accounting) is applied to the figures a later filing prints, and
+  the year is printed again in the 10-K two years on while the nine months are last printed in the third quarter of the next; so
+  the two can be on different bases and the difference is the recast, not the quarter. Splits are not in this test: the figures are
+  already moved to one basis (6.11) and a split is not a revision (6.5). 5% is a parameter, not a measurement: at 0.1% it refuses 185
+  of 8,129 differences, at 5% 125, at 20% 82; of the 107 differences in company-years where the four quarters do not add up to the
+  year, it catches 47, 34 and 27.
+
+Where a reported discrete quarter exists, the refused difference costs nothing and is not counted, and it is no longer compared with
+the reported one for `derivation_conflict`. A value is better missing than wrong.
+
 ### 6.8 Fiscal years that are not calendar years
 
 Labels are the filer's own, from the tags (7), and there is no rule to recompute them: NVDA's year ended 2025-01-26 is fiscal 2025,
@@ -464,7 +481,8 @@ in W3b.
 ### 6.10 Warnings
 
 Counters in `job_runs.stats.warnings`: `odd_period`, `shape_conflict`, `unit_mismatch`, `concept_conflict`, `derivation_conflict`,
-`duplicate_label`, `restated` (a count, not a fault), `no_calendar` (a company whose filings have no fiscal labels yet). None
+`duplicate_label`, `restated` (a count, not a fault), `no_calendar` (a company whose filings have no fiscal labels yet),
+`derived_basis` and `derived_impossible` (a derived quarter refused, 6.7), `periods_lost` (6.6). None
 raises; the task succeeds with warnings, and the coverage script lists them.
 
 ### 6.11 Stock splits (added 2026-10-09)

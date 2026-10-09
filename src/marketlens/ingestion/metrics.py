@@ -41,6 +41,7 @@ class MetricSpec(BaseModel):
     kind: Literal["flow", "stock"]
     unit: Literal["USD", "shares", "USD/shares"]
     additive: bool = True
+    non_negative: bool = False  # a derived quarter below zero is refused (spec 6.7)
     choice: Literal["period", "company"] = "period"
     by: Literal["coverage", "order"] = "coverage"  # with choice: company, how the concept is chosen
     concepts: tuple[str, ...]
@@ -238,6 +239,7 @@ CONFLICT_ABSOLUTE = Decimal(1)  # plus one unit of rounding
 ANNUAL_MIN_DAYS = 300  # a fiscal year is 49 to 53 weeks; this and the next find it among durations
 ANNUAL_MAX_DAYS = 380
 START_TOLERANCE_DAYS = 0  # measured: 844 of 844 starts are exact (6.2)
+RECAST_TOLERANCE = Decimal("0.05")  # a derived quarter may be this much off from a recast (6.7)
 
 QUARTERS = ("Q1", "Q2", "Q3")
 STOCK_PERIODS = ("Q1", "Q2", "Q3", "FY")
@@ -426,6 +428,7 @@ class Pick:
     value: Decimal
     factor: Decimal = Decimal(1)
     last_filed_on: date | None = None
+    previous: Decimal | None = None  # the value this one replaced, on today's basis
 
 
 def final_run_start(ordered: Sequence[IdentifiedFact]) -> int:
@@ -493,7 +496,14 @@ def latest(
     if factor_after is not None and unit in (SHARE_COUNT_UNIT, PER_SHARE_UNIT):
         factor = factor_after(ordered[start].fact.filed_on)
     value = on_current_basis(ordered[start].fact.value, unit, factor)
-    return Pick(ordered[start], restated, value, factor, ordered[-1].fact.filed_on)
+    previous = None
+    if start > 0:
+        before = ordered[start - 1]
+        before_factor = factor
+        if factor_after is not None and unit in (SHARE_COUNT_UNIT, PER_SHARE_UNIT):
+            before_factor = factor_after(before.fact.filed_on)
+        previous = on_current_basis(before.fact.value, unit, before_factor)
+    return Pick(ordered[start], restated, value, factor, ordered[-1].fact.filed_on, previous)
 
 
 @dataclass(frozen=True)
@@ -604,6 +614,18 @@ def covered_periods(
     }
 
 
+def _revised_after(pick: Pick, other: Pick) -> Decimal:
+    """How far a figure was revised by a filing later than the last one that printed the other."""
+    if (
+        not pick.restated
+        or pick.previous is None
+        or other.last_filed_on is None
+        or pick.stored.fact.filed_on <= other.last_filed_on
+    ):
+        return Decimal(0)
+    return abs(pick.value - pick.previous)
+
+
 def choose_company_concept(
     metric: str,
     spec: MetricSpec,
@@ -706,6 +728,10 @@ class _Resolver:
         disc_period = "FY" if period == "Q4" else period
         reported = self._first(Slot("disc", fiscal_year, disc_period))
         derived = self._difference(fiscal_year, period) if self.spec.additive else None
+        if derived is not None and derived.refusal is not None:
+            if reported is None:  # a row is lost; with a reported value nothing is
+                self.result.warnings[derived.refusal] += 1
+            derived = None
         if reported is not None:
             concept, pick = reported
             fact = pick.stored.fact
@@ -753,16 +779,33 @@ class _Resolver:
             small = slots.get(Slot("cum", fiscal_year, earlier))
             if big is None or small is None or previous_end is None:
                 continue
+            value = big.value - small.value
             return _Derived(
                 concept=concept,
-                value=big.value - small.value,
+                value=value,
                 start=previous_end + timedelta(days=1),
                 accession=big.stored.fact.accession_no,
                 ids=(big.stored.id, small.stored.id),
                 derivation="fy_minus_9m" if period == "Q4" else "ytd_difference",
                 restated=big.restated or small.restated,
                 split_factor=big.factor,
+                refusal=self._refusal(big, small, value),
             )
+        return None
+
+    def _refusal(self, big: Pick, small: Pick, value: Decimal) -> str | None:
+        """Why this difference must not become a row (spec 6.7), or None.
+
+        `derived_basis`: one figure was revised by a filing that came after the other was last
+        printed, by more than `RECAST_TOLERANCE` of the result, so the two may be on different
+        bases (a recast, restated for discontinued operations). `derived_impossible`: the result
+        is below zero for a metric that cannot be. A value is better missing than wrong.
+        """
+        shift = max(_revised_after(big, small), _revised_after(small, big))
+        if shift > RECAST_TOLERANCE * abs(value):
+            return "derived_basis"
+        if self.spec.non_negative and value < 0:
+            return "derived_impossible"
         return None
 
     # -- shared ------------------------------------------------------------------------
@@ -824,3 +867,4 @@ class _Derived:
     derivation: Derivation
     restated: bool
     split_factor: Decimal
+    refusal: str | None = None

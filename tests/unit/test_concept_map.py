@@ -208,3 +208,16 @@ def test_the_real_overrides_extend_the_shared_lists() -> None:
         "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic",
     )
     assert concept_map.concepts_for("net_income", "AAPL") == ("us-gaap:NetIncomeLoss",)
+
+
+def test_only_figures_that_cannot_be_negative_refuse_a_negative_derived_quarter() -> None:
+    metrics = load_concept_map(CONCEPT_MAP).metrics
+
+    assert {name for name, spec in metrics.items() if spec.non_negative} == {
+        "revenue",
+        "cost_of_revenue",
+        "rnd_expense",
+        "capex",
+        "dividends_per_share",
+        "dividends_paid",
+    }
