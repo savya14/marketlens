@@ -839,6 +839,61 @@ def test_one_company_concept_derives_the_quarters_it_lacks_so_they_add_up_to_the
     assert rows["Q2"].derivation == "ytd_difference" and rows["Q4"].derivation == "fy_minus_9m"
 
 
+def test_the_newest_period_decides_which_concepts_may_be_chosen() -> None:
+    # Three older periods under one concept, the newest (the year) only under the other: the
+    # fuller series would lose the newest value, so the newer concept wins.
+    facts = [
+        debt("LongTermDebtNoncurrent", Q1, ACC["Q1"], 10),
+        debt("LongTermDebtNoncurrent", Q3, ACC["Q3"], 11),
+        debt("LongTermDebt", FY, ACC["FY"], 12),
+    ]
+    spec = {
+        **LONG_TERM_DEBT,
+        "concepts": ["us-gaap:LongTermDebtNoncurrent", "us-gaap:LongTermDebt"],
+    }
+
+    result = resolve(facts, concept_map(debt=spec))
+    rows = by_period(result, "debt")
+
+    assert {p: r.value for p, r in rows.items()} == {"FY": 12}
+    assert result.lost_periods == {"debt": 2}
+
+
+def test_among_the_concepts_with_the_newest_period_the_fullest_wins() -> None:
+    facts = [
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),
+        debt("LongTermDebt", Q1, ACC["Q1"], 20),
+        debt("LongTermDebt", Q3, ACC["Q3"], 21),
+        debt("LongTermDebt", FY, ACC["FY"], 22),
+    ]
+
+    rows = by_period(resolve(facts, concept_map(debt=LONG_TERM_DEBT)), "debt")
+
+    assert {r.source_concept for r in rows.values()} == {"us-gaap:LongTermDebt"}
+
+
+def test_a_changed_choice_is_counted_and_named_and_an_unchanged_one_is_not() -> None:
+    facts = [
+        debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),
+        debt("LongTermDebt", FY, ACC["FY"], 11),
+    ]
+    stored = identified(*facts)
+    calendar = build_calendar(filings(), stored)
+    cmap = concept_map(debt=LONG_TERM_DEBT)
+    first = "us-gaap:LongTermDebtNoncurrent"
+    other = "us-gaap:LongTermDebt"
+
+    flipped = resolve_company("TEST", stored, calendar, cmap, None, {"debt": other})
+    same = resolve_company("TEST", stored, calendar, cmap, None, {"debt": first})
+    new = resolve_company("TEST", stored, calendar, cmap, None, None)
+    other_metric = resolve_company("TEST", stored, calendar, cmap, None, {"revenue": other})
+
+    assert flipped.choice_changed == {"debt": (other, first)}
+    assert flipped.warnings["concept_choice_changed"] == 1
+    assert same.choice_changed == new.choice_changed == other_metric.choice_changed == {}
+    assert same.warnings["concept_choice_changed"] == 0
+
+
 def test_a_period_choice_metric_still_falls_back_period_by_period() -> None:
     facts = [
         debt("LongTermDebtNoncurrent", FY, ACC["FY"], 10),

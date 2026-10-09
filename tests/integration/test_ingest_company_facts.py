@@ -518,3 +518,30 @@ async def test_a_split_in_the_table_moves_per_share_rows_and_records_its_factor(
         else:
             assert after[key] == (value, 1)
     assert {"eps_diluted", "revenue"} <= {key[0] for key in before}
+
+
+async def test_a_company_whose_chosen_concept_changed_since_the_last_build_is_warned(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures
+) -> None:
+    await seed(migrated_database_url, sec_fixtures)
+    first = await ingest_company_facts(make_settings(), "JPM", transport=served(sec_fixtures))
+    cash = await rows(
+        migrated_database_url,
+        "select distinct source_concept from metrics_resolved where metric = 'shareholders_equity'",
+    )
+    assert first.warnings.get("concept_choice_changed", 0) == 0 and len(cash) == 1
+    engine = create_engine(migrated_database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "update metrics_resolved set source_concept = 'us-gaap:Assets'"
+                " where metric = 'shareholders_equity'"
+            )
+        )
+    await engine.dispose()
+
+    second = await ingest_company_facts(make_settings(), "JPM", transport=served(sec_fixtures))
+    third = await ingest_company_facts(make_settings(), "JPM", transport=served(sec_fixtures))
+
+    assert second.warnings["concept_choice_changed"] == 1
+    assert third.warnings.get("concept_choice_changed", 0) == 0  # the rows now follow the choice

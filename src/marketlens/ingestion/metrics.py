@@ -533,6 +533,8 @@ class ResolveResult:
     no_series: list[str] = field(default_factory=list)  # metrics with no concept at all
     # metric -> periods the single concept of a `choice: company` metric lacks, that another has
     lost_periods: dict[str, int] = field(default_factory=dict)
+    # metric -> (concept of the previous build, concept chosen now) where they differ
+    choice_changed: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 Slots = Mapping[tuple[str, str], Mapping[Slot, Pick]]  # (concept key, unit) -> slot -> pick
@@ -574,8 +576,12 @@ def resolve_company(
     calendar: Calendar,
     concept_map: ConceptMap,
     splits: SplitTable | None = None,
+    previous_choice: Mapping[str, str] | None = None,
 ) -> ResolveResult:
-    """Every metric of one company, period by period (spec 6)."""
+    """Every metric of one company, period by period (spec 6).
+
+    `previous_choice` maps a metric to the concept its rows were last built from.
+    """
     result = ResolveResult()
     result.warnings.update(calendar.warnings)
 
@@ -590,7 +596,10 @@ def resolve_company(
                 result.warnings["unit_mismatch"] += 1
         usable = [c for c in concepts if (c, spec.unit) in slots]
         if spec.choice == "company" and usable:
-            usable = [choose_company_concept(metric, spec, usable, slots, calendar, result)]
+            previous = (previous_choice or {}).get(metric)
+            usable = [
+                choose_company_concept(metric, spec, usable, slots, calendar, result, previous)
+            ]
         if not usable:
             result.no_series.append(metric)
             continue
@@ -626,6 +635,9 @@ def _revised_after(pick: Pick, other: Pick) -> Decimal:
     return abs(pick.value - pick.previous)
 
 
+PERIOD_RANK = {"Q1": 1, "Q2": 2, "Q3": 3, "Q4": 4, "FY": 5}
+
+
 def choose_company_concept(
     metric: str,
     spec: MetricSpec,
@@ -633,22 +645,32 @@ def choose_company_concept(
     slots: Slots,
     calendar: Calendar,
     result: ResolveResult,
+    previous: str | None = None,
 ) -> str:
     """The one concept of a `choice: company` metric (spec 6.6), and the periods that costs.
 
-    `by: coverage` takes the concept with a value for the most periods, ties going to the order of
-    the map; `by: order` the first concept that has any value. The periods another concept has and
-    the chosen one lacks are counted, in `lost_periods` and the `periods_lost` warning.
+    `by: order` takes the first concept that has any value. `by: coverage` takes, among the
+    concepts that have a value for the company's newest period, the one with a value for the most
+    periods, ties going to the order of the map: losing the newest value is worse than losing the
+    oldest. The periods another concept has and the chosen one lacks are counted, in
+    `lost_periods` and the `periods_lost` warning. A choice that differs from `previous`, the
+    concept the company's rows were last built from, is counted as `concept_choice_changed`, so a
+    new filing cannot flip a whole series unseen.
     """
     covered = {c: covered_periods(slots[(c, spec.unit)], calendar, spec) for c in usable}
     if spec.by == "order":
         chosen = usable[0]
     else:
-        chosen = max(usable, key=lambda c: (len(covered[c]), -usable.index(c)))
+        newest = max(set().union(*covered.values()), key=lambda p: (p[0], PERIOD_RANK[p[1]]))
+        eligible = [c for c in usable if newest in covered[c]]
+        chosen = max(eligible, key=lambda c: (len(covered[c]), -usable.index(c)))
     lost = len(set().union(*covered.values()) - covered[chosen])
     if lost:
         result.lost_periods[metric] = lost
         result.warnings["periods_lost"] += lost
+    if previous is not None and previous != chosen:
+        result.choice_changed[metric] = (previous, chosen)
+        result.warnings["concept_choice_changed"] += 1
     return chosen
 
 

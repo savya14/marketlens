@@ -409,8 +409,11 @@ never changes in the middle of it; it is used where the concepts are different m
 (changed 2026-10-09, after the backfill showed 27 company series that switched definition 134 times, e.g. cash without and then
 with restricted cash, or equity without and then with noncontrolling interests):
 
-- `by: coverage` (the default): the concept with a value for the most periods of the company's calendar, ties going to the order of
-  the map. Used by `cash`, `shareholders_equity`, `long_term_debt` and (2026-10-09) `dividends_paid`: Broadcom prints total dividends (common plus preferred, `PaymentsOfDividends`) cumulatively and the common-only figure by quarter, so its second and third quarters were common-only and the year total, 149 M short per year. The periods another concept has and the chosen one lacks are
+- `by: coverage` (the default): among the concepts that have a value for the company's **newest period**, the one with a value
+  for the most periods of its calendar, ties going to the order of the map (2026-10-09: the first version took the fullest series and
+  lost the newest values of GOOGL's long-term debt, INTC's cash and KO's long-term debt; losing 2019 is better than losing the latest
+  quarter). A choice that differs from the concept the company's stored rows were built from is counted as `concept_choice_changed`
+  and logged with both concepts, so a new filing cannot flip a whole series unseen. Used by `cash`, `shareholders_equity`, `long_term_debt` and (2026-10-09) `dividends_paid`: Broadcom prints total dividends (common plus preferred, `PaymentsOfDividends`) cumulatively and the common-only figure by quarter, so its second and third quarters were common-only and the year total, 149 M short per year. The periods another concept has and the chosen one lacks are
   lost, and are counted (`ResolveResult.lost_periods`, the `periods_lost` warning); the continuity report lists any switch.
 - `by: order`: the first concept that has **any** value. Used by `shares_outstanding` (decision 5 of 2026-10-08): a count at the
   period end and a count at the cover date are different dates, so the cover count is used only for a company with no period-end
@@ -482,7 +485,7 @@ in W3b.
 
 Counters in `job_runs.stats.warnings`: `odd_period`, `shape_conflict`, `unit_mismatch`, `concept_conflict`, `derivation_conflict`,
 `duplicate_label`, `restated` (a count, not a fault), `no_calendar` (a company whose filings have no fiscal labels yet),
-`derived_basis` and `derived_impossible` (a derived quarter refused, 6.7), `periods_lost` (6.6). None
+`derived_basis` and `derived_impossible` (a derived quarter refused, 6.7), `periods_lost` and `concept_choice_changed` (6.6). None
 raises; the task succeeds with warnings, and the coverage script lists them.
 
 ### 6.11 Stock splits (added 2026-10-09)

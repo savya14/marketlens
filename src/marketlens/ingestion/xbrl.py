@@ -380,6 +380,20 @@ async def replace_metrics(
     return len(rows)
 
 
+async def previous_concepts(session: AsyncSession, company_id: int) -> dict[str, str]:
+    """The concept most of a company's stored rows of each metric come from (spec 6.6)."""
+    counted = await session.execute(
+        select(MetricResolved.metric, MetricResolved.source_concept, func.count())
+        .where(MetricResolved.company_id == company_id)
+        .group_by(MetricResolved.metric, MetricResolved.source_concept)
+    )
+    best: dict[str, tuple[int, str]] = {}
+    for metric, concept, rows in counted:
+        if (rows, concept) > best.get(metric, (0, "")):
+            best[metric] = (rows, concept)
+    return {metric: concept for metric, (_, concept) in best.items()}
+
+
 async def rebuild_company(
     session: AsyncSession, settings: Settings, company: Company
 ) -> tuple[FillResult, ResolveResult, int]:
@@ -389,7 +403,12 @@ async def rebuild_company(
     calendar = build_calendar(await load_filing_rows(session, company.id), facts)
     concept_map = load_concept_map(settings.concept_map_file)
     splits = load_splits(settings.splits_file)
-    resolved = resolve_company(company.ticker, facts, calendar, concept_map, splits)
+    previous = await previous_concepts(session, company.id)
+    resolved = resolve_company(company.ticker, facts, calendar, concept_map, splits, previous)
+    for metric, (before, after) in resolved.choice_changed.items():
+        log.warning(
+            "concept_choice_changed", ticker=company.ticker, metric=metric, was=before, now=after
+        )
     written = await replace_metrics(session, company.id, resolved.rows)
     return fiscal, resolved, written
 
