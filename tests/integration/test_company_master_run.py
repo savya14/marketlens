@@ -100,7 +100,11 @@ def make_settings(migrated_database_url: str, redis_url: str, tmp_path: Path) ->
             "universe_file": UNIVERSE_FILE,
         }
         values.update(overrides)
-        return Settings(_env_file=None, **values)
+        settings = Settings(_env_file=None, **values)
+        # Settings refuses more than the SEC's 10 requests a second, and 51 requests at 10 wait 5 s
+        # in the real token bucket. The mock transport sends nothing to the SEC, so lift the rate
+        # past the validator: the limiter still runs, it just does not wait.
+        return settings.model_copy(update={"sec_max_rps": 1000})
 
     return make
 

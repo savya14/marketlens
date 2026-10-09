@@ -11,7 +11,6 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -26,9 +25,16 @@ DATABASE_URL = "postgresql+asyncpg://ml:secret@localhost:5432/marketlens"
 WAIT = 40  # seconds for the worker to come up, and again for the task to finish
 
 
-@pytest.fixture
-def worker_output(redis_url: str, tmp_path: Path) -> Iterator[dict[str, Any]]:
-    """Run a real worker, run the probe task once, and return what it wrote to stdout and stderr."""
+@pytest.fixture(scope="module")
+def worker_output(
+    redis_url: str, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[dict[str, Any]]:
+    """Run a real worker, run the probe task once, and return what it wrote to stdout and stderr.
+
+    One worker serves the whole module: the probe runs once and every test only reads the captured
+    output, so none can change what another sees.
+    """
+    tmp_path = tmp_path_factory.mktemp("worker")
     url = redis_url.rsplit("/", 1)[0] + "/6"  # its own Redis database; nothing here is flushed
     env = {
         "PATH": os.environ["PATH"],
