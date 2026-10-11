@@ -116,3 +116,7 @@ the decision log. CLAUDE.md needs nothing: `web/` is now in the TRD layout.
 - Per-user server rendering is wanted: then the BFF comes back.
 - W7b and W7c take much longer than two weeks: re-estimate the plan from the real hours before W8.
 - The market signals come back after v1.0: price and news redistribution (PRD section 7) must be settled before pages that show them go public.
+
+## Update, 2026-10-12
+
+The order of work changed (decision log, 2026-10-12): W7b stays before W8, but W7c (auth) moves after the public launch (W8b), because Ask, the filing viewer and the company page are public and anonymous. A read-API unit (W5a) comes first so the TypeScript types have a schema to be generated from. The re-estimate that this ADR attached to W7c now happens at the W8b checkpoint.
