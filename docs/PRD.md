@@ -373,25 +373,26 @@ All v1 data comes from free sources. The SEC is the backbone; every other source
 
 ## 8. Risks, release plan and open questions
 
-The biggest risk is scope, not technology. The plan ships four releases over about 21 weeks at 10–12 hours a week, and v0.2 alone is already a usable portfolio piece if later work slips.
+The biggest risk is scope, not technology. The plan ships five releases over about 21 weeks at 10–12 hours a week, and v0.2 is a public, measured portfolio piece on its own, about week 13 of the plan, if later work slips. The order was changed on 2026-10-12: the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those.
 
 ### Release plan
 
 ```mermaid
 flowchart LR
-  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers<br/>weeks 5–12"]
-  B -- "recall@5 at 0.85, eval report out" --> C["v0.3 Risk changes<br/>weeks 12–17"]
-  C -- "precision 0.85, beats baselines" --> E["v1.0 Launch<br/>weeks 17–21"]
-  E -- "load targets met, 10 real users" --> F(["Done"])
+  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers, public<br/>W5 to W8b"]
+  B -- "recall@5 at 0.85, eval report out, live URL, one measured p95" --> C["v0.3 Accounts and agents<br/>W7c, W16, W17"]
+  C -- "sign-in, watchlist, API keys, MCP demo" --> D["v0.4 Risk changes<br/>W9 to W12"]
+  D -- "precision 0.85, beats baselines" --> E["v1.0 Release<br/>W19"]
+  E -- "full eval, 10 real users" --> F(["Done"])
 ```
 
-Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12. The first release gate that needs the web app is v0.2, whose plan includes two setup weeks for it (W7b and W7c). Neighbouring releases share a week where the plan has half-weeks.
+Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page are public and anonymous, and the anonymous Q&A limit is per IP. The load targets of PRD section 6 are first measured at the v0.2 launch (W8b) and again at v1.0.
 
 Weeks are working weeks, not calendar weeks: pause the count during exams. Two buffer weeks follow v1.0.
 
 ### After v1.0
 
-These areas were in the first plan as the v0.4 Market signals release and parts of v1.0. They move out when the Next.js frontend is added (ADR-014), because the 21-week plan has no room for them. Nothing is deleted: their requirements stay in section 4 and their designs in the TRD.
+These areas were in the first plan as a separate Market signals release and parts of v1.0. They move out when the Next.js frontend is added (ADR-014), because the 21-week plan has no room for them. Nothing is deleted: their requirements stay in section 4 and their designs in the TRD.
 
 - **Market data and the screener (F5).** Daily prices, indicators, the price chart with indicator toggles, the Screener page. User stories US-09 and US-10.
 - **News sentiment (F6).** Headlines scored by FinBERT, the sentiment trend. US-11.

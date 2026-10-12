@@ -877,30 +877,36 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [x] W3b (week 4; spec `docs/specs/xbrl-facts.md`, approved 2026-10-08): XBRL facts ingestion, `concept_map.yaml` and `metrics_resolved`; fiscal year and period filling from the cover-page XBRL tags; admin ingest endpoint and `job_runs`
 - [x] W3 follow-up (week 4, alongside W3b, before W5): the contents-page nesting tiebreaker for the DE and INTC known misses (see docs/STATUS.md)
 
-**v0.2 Filing Q&A (weeks 5–12)**
+**Re-sequenced 2026-10-12 (see decision log).** The order below is the order of work; week ids are kept so older references still resolve. Three rules: the public deploy comes right after the web Ask page (not at the end), nothing before launch depends on accounts, and the risk-change and classifier work runs after launch alongside the 7th-semester mini project.
 
-- [ ] W5: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes; dense and sparse search
+**v0.2 Filing answers, public (W5 to W8b)**
+
+- [ ] W5: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes and the `section_kind` column; dense and sparse search (hybrid search is written by Savya, CLAUDE.md)
+- [ ] W5a (about 1 week, new): the public read API, which needs no retrieval and no auth. `GET /v1/companies`, `/v1/companies/{ticker}`, `/v1/companies/{ticker}/filings`, `/v1/filings/{accession}/sections/{item}` (windowed text), `/v1/companies/{ticker}/financials` and `/v1/financials/compare`, with cursor pagination, problem-details errors and the OpenAPI schema. The financials endpoint serves the FY balance as Q4 for balance-sheet metrics and returns the count date with every `shares_outstanding` value (STATUS, Known gaps). Schemathesis contract tests. This is what W7b generates its TypeScript types from
 - [ ] W6: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
-- [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging
-- [ ] W7b (week 8): frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes and a first staging deploy that shows SSE is not buffered; trusted forwarded IP for the anonymous Q&A limit
-- [ ] W7c (week 9): auth backend, moved here from W16. Users, register, login, refresh and logout; refresh token in an `HttpOnly` cookie, stored hashed, rotated, with reuse detection and a grace window; access token in memory; tests. Web sign-up, login and session restore. Checkpoint: re-estimate the rest of the plan from the real hours of W7b and W7c
-- [ ] W8 (2.5 weeks): web Ask with streaming stages and `[n]` citation chips; filing viewer with windowed text (the section range or anchor parameter) and highlight; company page with key financials and latest filings; golden set to 200 including peer-written questions; answer eval with a validated judge; README with first results
+- [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging; ablation A6 (facts tool against the LLM reading numbers from text), run here because the router exists and it is the strongest result in the project
+- [ ] W7b: frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes and a first staging deploy that shows SSE is not buffered; trusted forwarded IP for the anonymous Q&A limit
+- [ ] W8 (2.5 weeks): web Ask with streaming stages and `[n]` citation chips; filing viewer with windowed text (the section range or anchor parameter) and highlight; company page with key financials and latest filings; answer eval with a validated judge on the 100 golden questions; README with first results. Everything is public and anonymous
+- [ ] W8b (about 1 week, absorbs the old W18): **public launch.** Deploy to the VM with Caddy (`web` and `api`; `/v1/admin/*` is not routed) and backups; the two pre-deployment items from STATUS Known gaps (an alert on failed `job_runs`, and the predecessor/successor CIK mapping with a 120-day no-new-filing check); Locust load test, fix bottlenecks and record before-and-after numbers (at least one real p95 on the search or Q&A endpoint); README with the architecture diagram and the first results table. **Gate: a live URL.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b
 
-**v0.3 Risk changes (weeks 12–17)**
+**v0.3 Accounts and agents (after launch)**
+
+- [ ] W7c: auth backend. Users, register, login, refresh and logout; refresh token in an `HttpOnly` cookie, stored hashed and rotated; access token in memory; the admin role check replaces the static admin token; tests. Reuse detection and the grace window are stretch items, not requirements. Web sign-up, login and session restore
+- [ ] W16 (0.25 week): API keys, watchlist and its page, account delete. The alert rules, outbox and alert engine are After v1.0
+- [ ] W17: MCP server (a thin client of `/v1`: `search_companies`, `ask_filings`, `get_financials`, `get_risk_changes`) and Claude Desktop demo; rate limits; security pass. `get_risk_changes` ships when W10 has data; until then the server has three tools
+
+**v0.4 Risk changes and classifier (after launch, alongside the 7th-semester mini project)**
 
 - [ ] W9: risk-factor splitter checked on 20 filings; matcher with Hungarian assignment; label 100 factor pairs
 - [ ] W10 (2 weeks): diffs, `risk_factor_changes`, the latest-risk-changes endpoint; web Risk changes page with counts, word-level diff and a deep link to Ask; threshold tuning; change-detection eval
-- [ ] W11: taxonomy and labeling rubric; LLM silver labels; hand-label 800 gold items; baselines
+- [ ] W11: taxonomy and labeling rubric; LLM silver labels; hand-label 300 gold items first (150 development, 150 test, stratified by class, split by company); extend toward 800 only if the test-set confidence intervals are too wide to separate the models; baselines
 - [ ] W12 (1.25 weeks): fine-tune deberta-v3-small; MLflow tracking and registry; ONNX export; batch inference; category summaries and badges in the web app
 
-**v1.0 Launch (weeks 17–21)**
+**v1.0 Release (final)**
 
-- [ ] W16 (0.25 week): API keys, watchlist and its page, account delete. Auth is already done in W7c, and the alert rules, outbox and alert engine are After v1.0
-- [ ] W17: MCP server (a thin client of `/v1`: `search_companies`, `ask_filings`, `get_financials`, `get_risk_changes`) and Claude Desktop demo; rate limits; security pass
-- [ ] W18: deploy to the VM with Caddy (`web` and `api`) and backups; Locust load test; fix bottlenecks and record before-and-after numbers
-- [ ] W19 (2 weeks): held-out eval run; landing page (live example answer, latest filings and risk-factor changes across the universe), legal pages, SEO and an accessibility pass; README with architecture diagram, results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
+- [ ] W19 (2 weeks): held-out eval run; golden set to 200 including the peer-written questions, with ablations A2 to A5 and A7; landing page (live example answer, latest filings and risk-factor changes across the universe), legal pages, SEO and an accessibility pass; README with results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
 
-**Total: 21 weeks** (was 19). Net change: +1 for W7b, +1 for W7c, +1.5 for W8, +1 for W10, +0.25 for W12, −3 for W13 to W15, −0.75 for W16 (auth moves out, the alert engine goes, the watchlist page comes in) and +1 for W19, which comes to 21. W17 and W18 are unchanged. These are estimates at 10–12 hours a week; the plan is re-estimated after W7c.
+**Total: about 21 weeks.** Against the plan of 2026-10-08: +1 for W5a; W18 folds into W8b (0); the first golden set stays at 100 and the 200-question set with peer authors moves to W19 (the size of W8 is unchanged, W19 absorbs the rest); 300 hand labels instead of 800 save about 1 week in W11. The result is a live, measured product after about week 13 of the plan (W1 to W4 done, then W5 to W8b come to about 8.5 more), instead of at week 18. These are estimates at 10–12 hours a week; the plan is re-estimated at the W8b checkpoint.
 
 **After v1.0**
 
