@@ -8,6 +8,9 @@ const config: NextConfig = {
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
   poweredByHeader: false,
+  // Without these two `next dev` writes an AGENTS.md into this folder at every start.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 /**
