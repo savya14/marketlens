@@ -9,7 +9,7 @@
 | **Author** | Savya |
 | **Companion** | [Technical Requirements Document](TRD.md) |
 
-> Research and portfolio use only. MarketLens gives no investment advice.
+> MarketLens is a research tool. It gives no personal investment advice and never places trades.
 
 ## Contents
 
@@ -24,7 +24,7 @@
 
 ## 1. Overview
 
-MarketLens is a Python-built research assistant for US equities. It answers questions from SEC filings with citations, detects what changed between filings, and tracks price and news signals for a watchlist. It is a portfolio project first: every feature exists to demonstrate a skill with a measurable result.
+MarketLens helps people research and follow US stocks: open a stock and see its price, its numbers, what changed and why; add the stocks you own and get a daily briefing on them. The goal, set on 2026-12-20, is to match what StocksBrew (stocksbrew.online) offers, in seven stages that each work on their own. What stays ours is proof: every statement links to its source, and accuracy is measured and published. It is also a portfolio project, so each stage has to show a skill with a measurable result.
 
 ### Problem
 
@@ -32,12 +32,16 @@ Annual and quarterly reports are long, and the useful signal is buried: a new ri
 
 ### What MarketLens does
 
+The stage in brackets is when it arrives (section 8).
+
+- **Stock page** (3): price chart, key facts, valuation, earnings, financials, filings and what changed.
+- **Today and My stocks** (3 and 4): what changed, across every covered company without an account, and a daily briefing on the stocks you own or watch with one. Email alerts.
+- **Explore** (5): news, calendar, screener, markets, insider trades, fund holdings and congressional trades.
+- **Calls** (6): buy more, keep or sell some, from a published rule, with the reasons and the full past record.
+- **Agents** (6): standing checks that report back, and an MCP server so Claude or other agents can use MarketLens.
+- **Change detection:** new, removed and modified risk factors between consecutive 10-Ks, with diffs.
 - **Filing Q&A:** ask a question about a company and get an answer that cites the exact filing, section and passage.
 - **Grounded numbers:** financial figures come from SEC XBRL structured data, not from an LLM reading text.
-- **Change detection:** new, removed and modified risk factors between consecutive 10-Ks, with diffs.
-- **Watchlist:** a free account keeps a list of companies and shows their latest filings and risk-factor changes. Alerts come after v1.0.
-- **Market signals** (after v1.0): daily prices, a technical screener, news sentiment (FinBERT) and anomaly flags.
-- **Agent access:** an MCP server so Claude or other agents can query MarketLens as a tool.
 
 ### Portfolio goals
 
@@ -53,7 +57,7 @@ Annual and quarterly reports are long, and the useful signal is buried: a new ri
 
 ### Scope summary
 
-Version 1 covers 50 US large-cap companies with filings from fiscal 2020 onward. The backend, pipelines and ML are written in Python; the public web UI is Next.js with TypeScript (ADR-014). The project is not a commercial product and gives no investment advice.
+Stages 1 and 2 cover 50 US large-cap companies with filings from fiscal 2020 onward, stage 3 about 500, and stage 7 every US-listed stock. The backend, pipelines and ML are written in Python; the public web UI is Next.js with TypeScript (ADR-014). The site is free until stage 7, which adds a paid plan.
 
 ## 2. Goals, non-goals and principles
 
@@ -71,12 +75,12 @@ Version 1 succeeds if it answers filing questions accurately with citations, det
 
 ### Non-goals
 
-- **No buy/sell calls.** No recommendations, price targets or "verdicts". MarketLens shows evidence; the user decides.
-- **No trading.** No order placement or brokerage integration.
-- **No real-time data.** Daily price bars only; no intraday or tick data.
+- **No claim that a call predicts returns.** Calls (stage 6) come from a published rule, are the same for every reader, and carry their whole record, good or bad. No advice based on one person's situation.
+- **No trading.** No order placement, brokerage or bank connection. Practice accounts use paper money only.
+- **No tick data.** End-of-day prices first; delayed prices during the day only if the source allows showing them.
 - **No Indian markets in v1.** US filings give free, structured text data (see ADR-001).
-- **No monetization.** No payments, subscriptions or pricing tiers. The site is free; sign-up exists only for the watchlist, and there is no paid tier.
-- **No full-market coverage.** 50 companies prove the system; scale is tested with load tests, not data volume.
+- **No payments before stage 7**, and none until every data source in use allows commercial use.
+- **No code copied from StocksBrew.** It is AGPL-3.0, which could bind this project too. Features and ideas only.
 - **No fine-tuning of the answer-generating LLM.** Training effort goes into the classifier.
 
 ### Guiding principles
@@ -87,6 +91,7 @@ Version 1 succeeds if it answers filing questions accurately with citations, det
 4. **Swappable boundaries.** Data providers and LLM providers sit behind interfaces.
 5. **Own the hard parts.** Write the EDGAR client, section parser, retrieval and diff logic yourself. Use libraries for plumbing.
 6. **Write down decisions.** Every non-obvious choice gets an ADR or a decision-log entry, including what was rejected.
+7. **Plain answer first.** A page opens with what it says in a sentence, then the numbers, then the source. Those sentences are built from stored values by tested rules. An LLM writes only where it cites its sources: Ask, and why a price moved.
 
 ## 3. Users, personas and user stories
 
@@ -119,10 +124,15 @@ The primary user is a self-directed investor who wants filing-level insight with
 | US-11 | Investor        | See a news-sentiment trend for a company                                             | I notice shifts in coverage                   | P1       |
 | US-12 | Investor        | Add companies to a watchlist and get alerts on filings, risk changes and anomalies   | I don't have to check manually                | P1       |
 | US-13 | Agent developer | Connect my agent to MarketLens through MCP                                           | My agent can research my watchlist            | P2       |
+| US-14 | Investor        | Open one page and see what changed in the companies I follow, each with its proof    | My weekly check takes minutes and I trust it  | P0       |
+| US-15 | Investor        | Open a stock and see its price, key facts and what changed on one page               | I don't need three other sites                | P0       |
+| US-16 | Investor        | Enter what I own and get a briefing on what moved it and why                         | I know what needs my attention today          | P1       |
+| US-17 | Investor        | See a clear call on a stock, its reasons, and how past calls turned out              | I can judge how much to rely on it            | P1       |
+| US-18 | Investor        | See what insiders, funds and members of Congress bought and sold                     | I can follow people I find interesting        | P2       |
 
 ## 4. Feature requirements
 
-Twelve feature areas, prioritized P0 (must ship in v1), P1 (should ship) and P2 (only after everything else works). Each area lists its requirements and the acceptance criteria that mark it done.
+Twenty-one feature areas, prioritized P0 (must ship in v1), P1 (should ship) and P2 (only after everything else works). Each area lists its requirements and the acceptance criteria that mark it done.
 
 | ID  | Feature area                              | Priority | Depends on |
 |-----|-------------------------------------------|----------|------------|
@@ -138,12 +148,42 @@ Twelve feature areas, prioritized P0 (must ship in v1), P1 (should ship) and P2 
 | F10 | MCP server                                | P2       | F2, F4, F9 |
 | F11 | Admin and operations                      | P0       | F1         |
 | F12 | Evaluation suite                          | P0       | F2, F3     |
+| F13 | What changed: the feed and the Today page | P0       | F1, F3, F4 |
+| F14 | Stock page                                | P0       | F4, F5     |
+| F15 | My stocks and the daily briefing          | P1       | F5, F9     |
+| F16 | Explore: calendar, markets, themes        | P2       | F5, F6     |
+| F17 | Insiders, funds and Congress              | P2       | F1         |
+| F18 | Calls with a public record                | P1       | F4, F5     |
+| F19 | Strategies, backtests and practice        | P2       | F5, F18    |
+| F20 | Agents                                    | P2       | F9, F13    |
+| F21 | Plans and payments                        | P2       | F9         |
 
-F5, F6 and F8 move to After v1.0, with the alerts of F9 and the `get_watchlist_alerts` and `run_screen` tools of F10 (section 8). Their requirements stay below unchanged. F11 and F12 have no page: FastAPI `/docs` and the README serve them.
+Section 8 says which stage each area belongs to. F14 to F21 are written as short requirements on purpose: each stage starts with a spec that settles the details. F11 and F12 have no page: FastAPI `/docs` and the README serve them.
+
+### Matching StocksBrew, feature by feature
+
+Read from its README and live pages on 2026-12-20. This list is the meaning of "match"; what it adds later is not followed automatically.
+
+| StocksBrew has                                                   | MarketLens                     | Stage |
+|------------------------------------------------------------------|--------------------------------|-------|
+| Financials from filings, compare, filings                        | F4, built; filing viewer built | 1     |
+| Ask                                                              | F2, citing the exact passage   | 2     |
+| Stock page: chart, key stats, valuation, earnings, what changed  | F14, F5, F13, F3               | 3     |
+| Analyst targets                                                  | F14, only with a licensed source | 3   |
+| Portfolio, analytics, alerts, tax view                           | F15, F9                        | 4     |
+| Daily briefing, and why stocks moved                             | F15; "why" needs news (F6)     | 4, 5  |
+| News, calendar, screener (also in plain English), themes, signals, markets | F6, F5, F16, F8      | 5     |
+| Insider trades, fund portfolios, congressional trades            | F17                            | 5     |
+| Calls: buy more, keep, sell some                                 | F18                            | 6     |
+| Strategies, backtests, practice account                          | F19                            | 6     |
+| Agents; REST API, MCP server, command line tool                  | F20, F10                       | 6     |
+| Every US stock; Free and Pro plans                               | F1, F21                        | 7     |
+
+Ours and not theirs: word-level diffs of risk factors, answers that cite the passage, and published accuracy results.
 
 ### F1. Company universe and filing ingestion (P0)
 
-- **FR-1.1** Maintain a company master table (CIK, ticker, name, sector, SIC code) from the SEC's ticker-to-CIK mapping. The v1 universe is 50 tickers listed in a config file.
+- **FR-1.1** Maintain a company master table (CIK, ticker, name, sector, SIC code) from the SEC's ticker-to-CIK mapping. The universe is listed in a config file: 50 tickers at first, about 500 in stage 3, every US-listed stock in stage 7.
 - **FR-1.2** Ingest 10-K, 10-Q and 8-K filings from fiscal 2020 onward for every company in the universe.
 - **FR-1.3** Parse 10-Ks into Items 1, 1A, 7, 7A and 8, and 10-Qs into Part I Item 2 and Part II Item 1A.
 - **FR-1.4** Ingest XBRL company facts for the core financial metrics.
@@ -215,9 +255,9 @@ F5, F6 and F8 move to After v1.0, with the alerts of F9 and the `get_watchlist_a
 - **FR-9.1** Users register and log in.
 - **FR-9.2** Each user keeps a watchlist of up to 20 companies.
 - **FR-9.3** Alert types: new filing, risk-factor change, anomaly flag, sentiment shift, and price crossing a chosen indicator.
-- **FR-9.4** Alerts appear in an in-app feed; email delivery is P2.
+- **FR-9.4** Alerts appear in an in-app feed and, if the user turns it on, by email. Every email has a working unsubscribe link.
 
-**Acceptance:** an alert appears within 30 minutes of a filing becoming available on EDGAR. The same event never creates two alerts for one user.
+**Acceptance:** a user can sign up, keep a watchlist, and delete the account with its data. An alert appears within 30 minutes of a filing becoming available on EDGAR, and the same event never creates two alerts for one user.
 
 ### F10. MCP server (P2)
 
@@ -242,25 +282,102 @@ F5, F6 and F8 move to After v1.0, with the alerts of F9 and the `get_watchlist_a
 
 **Acceptance:** a pull request that lowers recall@5 by more than 3 points fails CI. Details are in TRD 9.
 
+### F13. What changed: the feed and the Today page (P0)
+
+- **FR-13.1** List changes across the universe, newest first, of three types: a new filing (10-K, 10-Q or 8-K), risk-factor changes in a 10-K (from F3), and a reported number that moved against the same period a year earlier (from F4).
+- **FR-13.2** Every change links to its proof: the filing, the risk-factor diff, or both reported values with their source filings. A change without proof is not shown.
+- **FR-13.3** Each change is one plain sentence made from stored values by a fixed rule, with no LLM and no opinion about the share price. The thresholds for "moved" are written down and shown on the page.
+- **FR-13.4** Anyone can read the feed for every covered company (stage 3). A signed-in user sees the stocks they own or watch (stage 4).
+- **FR-13.5** Changes from one filing are grouped. When nothing changed recently, the page says so and shows the last change of each company instead of an empty list.
+
+**Acceptance:** on 50 feed items checked by hand, every statement matches its linked source. Running the pipeline again creates no duplicate items. A 10-K is in the feed the morning after it is filed.
+
+### F14. Stock page (P0, stage 3)
+
+- **FR-14.1** One page per stock: price and change, a chart over 1 week to the longest range we hold with filing and earnings dates marked, key facts, financials, earnings history, filings and what changed.
+- **FR-14.2** Valuation (market value, price to earnings, price to sales, free cash flow yield, dividend yield) is computed from our own XBRL figures and the price, with the formula and dates shown.
+- **FR-14.3** Compare with the sector and with close rivals.
+- **FR-14.4** Analyst targets and earnings estimates appear only if a source allows showing them; otherwise the section is left out, not filled with guesses.
+
+**Acceptance:** valuation figures for 20 stocks checked by hand against their inputs. Every price shows its date. Missing data is shown as missing, never as zero.
+
+### F15. My stocks and the daily briefing (P1, stage 4)
+
+- **FR-15.1** A signed-in user enters holdings (shares, cost, date) and watched stocks. Nothing connects to a broker.
+- **FR-15.2** Value, gain and loss, split by sector, and return against the S&P 500.
+- **FR-15.3** A briefing every trading day: what moved, what changed in filings, what is coming. From stage 5 it also says why, citing the news it used, or says that no reason was found.
+- **FR-15.4** A tax view with holding periods and realised gains, labelled as information. Rules by country are out of scope at first.
+- **FR-15.5** Export and delete everything the user entered.
+
+**Acceptance:** returns match a hand-worked example with a purchase, a sale, a dividend and a split. Holdings never appear in a URL, a log or a shared cache.
+
+### F16. Explore: calendar, markets, themes (P2, stage 5)
+
+- **FR-16.1** A calendar of earnings, dividends and economic releases. An estimated date is labelled as an estimate.
+- **FR-16.2** A market page by sector, with the stocks that moved each one, and theme pages that group stocks.
+- **FR-16.3** The screener (F5) also accepts a sentence. The sentence is turned into visible filters that the user can change.
+
+**Acceptance:** on 50 test sentences, at least 45 give the intended filters.
+
+### F17. Insiders, funds and Congress (P2, stage 5)
+
+- **FR-17.1** Insider trades from SEC Form 4, separating open-market purchases from grants and planned sales.
+- **FR-17.2** Fund portfolios from 13F filings, with the quarter they describe and the delay stated.
+- **FR-17.3** Congressional trades from the official disclosures, once the limits on their use are checked (section 7).
+
+**Acceptance:** 50 rows per source match the original document.
+
+### F18. Calls with a public record (P1, stage 6)
+
+- **FR-18.1** Each covered stock gets buy more, keep or sell some from a rule over measured factors. The rule is published; no LLM decides a call.
+- **FR-18.2** Each call shows its date, its reasons, what would change it, and what speaks against it.
+- **FR-18.3** Every call ever made is stored and cannot be edited. A public page shows how they turned out against the S&P 500, the bad ones too.
+- **FR-18.4** The call is the same for everyone and at the same time, whatever plan they are on.
+
+**Acceptance:** a walk-forward backtest with costs is published, including if it finds no edge. The engine runs privately for 8 weeks before the first public call. The rules on publishing stock recommendations are checked first (section 7).
+
+### F19. Strategies, backtests and practice (P2, stage 6)
+
+- **FR-19.1** Rule-based strategies, with backtested and live results kept apart.
+- **FR-19.2** A user can backtest a simple rule and use a practice account with paper money.
+
+**Acceptance:** no backtest uses data from after its decision date, proved by a test. Stocks that no longer trade are included, or the page states that they are missing.
+
+### F20. Agents (P2, stage 6)
+
+- **FR-20.1** A user writes a standing check in plain English ("tell me when NVDA adds a risk factor about export rules"). It runs on a schedule and ends every run with a result, including "nothing to do".
+- **FR-20.2** Agents only read and report. Text from filings and news can never change what they do.
+
+**Acceptance:** 20 test checks fire when they should and stay silent when they should. Each run's cost is recorded and capped per user.
+
+### F21. Plans and payments (P2, stage 7)
+
+- **FR-21.1** A free plan that is useful alone, and a paid plan that lifts limits. Limits live in one table that the API enforces and the pricing page shows.
+- **FR-21.2** A payment provider handles cards; MarketLens never sees them. Cancelling takes one step.
+- **FR-21.3** Never behind payment: sources, the date of any figure, a call and its record, and the user's own data.
+
+**Acceptance:** subscribe, renew, fail and cancel are tested in the provider's test mode. Every data source in use allows commercial use in writing.
+
 ## 5. Key user flows and screens
 
-The UI is a public Next.js web app over the FastAPI backend, served from the same origin (ADR-014). It has nine pages, and the Ask and Risk Changes pages carry the demo. Every page except the watchlist and account works without signing in.
+The UI is a public Next.js web app over the FastAPI backend, served from the same origin (ADR-014). The table lists the pages up to stage 4; each later stage adds its own in its spec. Every page works without signing in except My stocks and the account.
 
 ### Screens
 
 | Page                 | What it shows                                                                                                                                                       | Priority |
 |----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
-| Landing page         | Company search, a live example answer, and a feed of the latest filings and risk-factor changes across the universe                                                 | P0       |
-| Company overview     | Name, sector; key financials; latest filings; risk-change summary with links to Ask and Risk changes                                                                | P0       |
+| Landing page         | Company search, a live example answer, and the latest changes across the universe with a link to Today                                                              | P0       |
+| Today                | What changed, newest first, grouped by filing, each with its proof. Every covered company, or the daily briefing on your own stocks when signed in (stages 3 and 4) | P0       |
+| My stocks            | Holdings and watched stocks with value, gain, return against the S&P 500, alerts and a tax view. Needs an account (stage 4)                                         | P1       |
+| Stock page           | The company overview built in W8a, plus price chart, key facts, valuation, earnings and what changed (stage 3); links to Ask and Risk changes                       | P0       |
 | Ask                  | Question box, scope selectors (tickers, years, forms), answer with inline \[n\] citations, expandable source passages, route badge, response time, feedback buttons | P0       |
 | Filing viewer        | Section navigation for one filing; the cited passage highlighted when opened from a citation                                                                        | P0       |
 | Risk changes         | Two-year selector; counts by change type and category; new, removed and modified risk factors with diffs                                                            | P0       |
 | Financials           | Metric table and chart; compare up to five companies                                                                                                                | P1       |
-| Watchlist            | Add or remove companies; their latest filings and risk-factor changes. Needs an account                                                                             | P1       |
-| Sign-up and login    | Email and password; account deletion. Exists only for the watchlist                                                                                                 | P1       |
+| Sign-up and login    | Email and password; account deletion. Needed for My stocks, alerts and agents                                                                                       | P1       |
 | Legal                | Privacy note and the research-only, not-investment-advice statement                                                                                                 | P0       |
 
-The Admin and Evaluation pages are dropped. The operator triggers ingestion and reads job status in FastAPI `/docs`, and reviewers read the eval report and ablation tables in the README. The Screener page and the alert feed come after v1.0 (section 8).
+The Admin and Evaluation pages are dropped. The operator triggers ingestion and reads job status in FastAPI `/docs`, and reviewers read the eval report and ablation tables in the README.
 
 ### Flow A — Ask a question
 
@@ -279,7 +396,7 @@ The Admin and Evaluation pages are dropped. The operator triggers ingestion and 
 4. The user expands a modified risk factor to see the word-level diff.
 5. A "what does this mean" button sends the diff to Ask with a prepared question.
 
-### Flow C — New filing to alert (after v1.0)
+### Flow C — New filing to alert (stage 4)
 
 1. The scheduler polls EDGAR for watchlisted companies.
 2. A new filing is found, ingested, parsed and indexed.
@@ -294,12 +411,19 @@ The Admin and Evaluation pages are dropped. The operator triggers ingestion and 
 3. The jobs endpoint shows progress per stage: fetch, parse, chunk, embed, facts.
 4. Failures show the stage and the error, and the retry endpoint re-queues the job.
 
+### Flow E — Check what changed
+
+1. The user opens Today. Signed out, it covers every covered company; signed in, the stocks the user owns or watches.
+2. Changes are listed newest first and grouped by filing: "Microsoft filed its 10-K: 4 new risk factors, operating cash flow up 12% on the year before."
+3. The user opens a change and lands on its proof: the risk-factor diff, the filing section, or the two reported values with their filings.
+4. From there the user can ask a question about that filing.
+
 ### UX rules
 
 - Sources are always visible next to an answer, never hidden behind a click-to-reveal.
 - Long operations show which stage they are in, not a bare spinner.
 - Errors are written in plain language with a next step ("EDGAR is rate-limiting us; retrying in 30 s").
-- Every page footer states: research only, not investment advice.
+- Every page footer states: research only, not personal investment advice.
 
 ## 6. Success metrics
 
@@ -315,6 +439,7 @@ Success is judged on three kinds of numbers: answer quality, engineering health,
 | Citation precision             | Cited passages that actually support the sentence                        | ≥ 90%                                 | LLM judge, validated on 50 human labels |
 | Refusal accuracy               | Unanswerable questions correctly refused                                 | ≥ 90%                                 | Full eval                               |
 | Risk-change precision / recall | Against 100 hand-labeled risk-factor pairs                               | ≥ 0.85 / ≥ 0.80                       | Change-detection eval                   |
+| Feed accuracy                  | Feed items whose statement matches the linked source                     | 50 of 50                              | Hand check of 50 items                  |
 | Classifier macro-F1            | On a 500-item hand-verified test set                                     | Beats the best baseline by ≥ 5 points | MLflow run                              |
 
 ### Engineering health
@@ -354,6 +479,17 @@ All v1 data comes from free sources. The SEC is the backbone; every other source
 | LLM API (Groq by default, Claude as alternative)                                                             | Answer generation, query parsing, eval judging                                | Paid per token (Groq has a free tier) | Rate limits per provider plan                                                                                                           | F2, F7 baseline, F12 |
 | Hugging Face models                                                                                          | Embeddings, reranker, FinBERT, classifier base model                          | Free, run locally                     | CPU inference speed                                                                                                                     | F2, F6, F7           |
 
+Later stages add sources, each approved before it is used:
+
+| Needed for                      | Likely source                                         | To settle first                                                                                                      |
+|---------------------------------|-------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| Prices on public pages (3)      | Not chosen. yfinance is for development only          | Terms that allow public display, history back to 2019, cost for 500 stocks and then for all                         |
+| Earnings dates and results (3)  | SEC 8-K Item 2.02 and our XBRL figures                | Nothing for past results. Future dates and estimates need a licensed source or an "estimated" label                  |
+| Analyst targets (3)             | Not chosen                                            | No free source with display rights is known to us                                                                    |
+| News (5)                        | Not chosen. Finnhub's free tier is personal use only  | Terms for showing headlines with links                                                                               |
+| Insider trades, 13F (5)         | SEC EDGAR                                             | Nothing: free and public, same fair-access rules                                                                     |
+| Congressional trades (5)        | House and Senate disclosure sites                     | US law restricts commercial use of these reports; check it before the paid plan, and their rules on automated access |
+
 ### Constraints this creates
 
 - **SEC rate limit is global, not per worker.** All workers share one Redis token bucket set below 10 requests per second ([TRD 4](TRD.md)).
@@ -365,52 +501,58 @@ All v1 data comes from free sources. The SEC is the backbone; every other source
 
 ### Compliance and responsible use
 
-- **Not investment advice.** No buy, sell or hold calls, no price targets. A disclaimer appears on every page and in the README.
+- **Not personal investment advice.** A disclaimer appears on every page and in the README. A disclaimer alone may not be enough for calls.
+- **Calls need a legal check before the first public one**, not only before charging: who may publish stock recommendations, both where the site is run from and where its readers are. This document does not answer that; ask someone qualified. If the answer is no, stage 6 ships the scorecard without a call.
 - **SEC fair access.** Declared User-Agent, throttling below the limit, caching of every downloaded document so nothing is fetched twice.
-- **Provider terms.** Free-tier data is used for a non-commercial project only; no redistribution of raw price or news feeds through the public API.
-- **User data.** Collect only email and a hashed password. Users can delete their account and data. India's Digital Personal Data Protection Act applies to Indian users, so keep data minimal and deletable.
+- **Provider terms.** A source is used on a public page only if its terms allow that, and after the paid plan starts only if they allow commercial use. No scraping of sites whose terms forbid it. No redistribution of raw price or news feeds through the public API.
+- **User data.** Collect only email, a hashed password, and from stage 4 the holdings the user types in. Users can delete their account and data. India's Digital Personal Data Protection Act applies to Indian users, so keep data minimal and deletable.
 - **Prompt injection.** Filing and news text is untrusted input; it is never allowed to trigger tools or change instructions ([TRD 10](TRD.md)).
 
 ## 8. Risks, release plan and open questions
 
-The biggest risk is scope, not technology. The plan ships five releases over about 21 weeks at 10–12 hours a week, and v0.2 is a public, measured portfolio piece on its own, about week 13 of the plan, if later work slips. The order was changed on 2026-10-12: the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those. On 2026-12-20 v0.2 was split in two, so that a live URL exists in January: v0.2a is the data site (companies, filings, financials) and v0.2b adds the answers.
+The biggest risk is scope, not technology. Matching StocksBrew is far more work than the first plan, so it is cut into seven stages, each useful on its own if the next one slips. Stages 1 to 3 are planned week by week at 10–12 hours a week; stages 4 to 7 are not estimated yet, and the full match will not be done by the campus drive in July 2027.
+
+How the order came about: on 2026-10-12 the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those. On 2026-12-20 v0.2 was split in two, so that a live URL exists in January: v0.2a is the data site (companies, filings, financials) and v0.2b adds the answers. Also on 2026-12-20 the goal became matching StocksBrew, and everything after v0.2b was planned again.
 
 ### Release plan
 
-```mermaid
-flowchart LR
-  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B1["v0.2a Data site, public<br/>W5a, W7b, W8a, W8b-1<br/>live by 2027-01-25"]
-  B1 -- "live URL, one measured p95 on the read endpoints" --> B2["v0.2b Filing answers<br/>W5, W6, W7, W8, W8b-2<br/>before 2027-03-03"]
-  B2 -- "recall@5 at 0.85, eval report out, a measured Q&A p95" --> C["v0.3 Accounts and agents<br/>W7c, W16, W17"]
-  C -- "sign-in, watchlist, API keys, MCP demo" --> D["v0.4 Risk changes<br/>W9 to W12"]
-  D -- "precision 0.85, beats baselines" --> E["v1.0 Release<br/>W19"]
-  E -- "full eval, 10 real users" --> F(["Done"])
-```
+| Stage | Release | What a visitor gets | Target | Done when |
+|---|---|---|---|---|
+| — | v0.1 Foundations | Nothing public | Done | Items parsed for 95% of 10-Ks |
+| 1 | v0.2a Data site, public | Companies, financials, compare, filing viewer | Live by 2027-01-25 | A live URL and one measured p95 on the read endpoints |
+| 2 | v0.2b Filing answers | Ask, with citations | Before 2027-03-03 | Recall@5 at 0.85, an eval report, a measured Q&A p95 |
+| 3 | v0.3 Stock page | Prices, key facts, earnings, what changed, Today; about 500 stocks | Before July 2027 | F13 and F14 accepted; risk changes at precision 0.85 and recall 0.80; full eval published |
+| 4 | v0.4 My stocks | Accounts, holdings, daily briefing, email alerts | Start before July if time allows | F9 and F15 accepted |
+| 5 | v0.5 Explore | News, calendar, screener, markets, insiders, funds, Congress | After July | F5, F6, F16 and F17 accepted |
+| 6 | v0.6 Calls and agents | Calls with their record, strategies, practice, agents, MCP | After stage 5 | F10, F18, F19 and F20 accepted |
+| 7 | v1.0 Whole market | Every US-listed stock, free and paid plans | Last | F1 at full size and F21 accepted |
 
-Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page are public and anonymous, and the anonymous Q&A limit is per IP. The load targets of PRD section 6 are first measured on the read endpoints at the v0.2a launch (W8b-1), on Q&A at v0.2b (W8b-2), and again at v1.0.
+The risk-factor classifier (F7) and anomaly flags (F8) run beside the stages, with the 7th-semester mini project, and block none of them.
 
-Weeks are working weeks, not calendar weeks: pause the count during exams. Two buffer weeks follow v1.0.
+Each stage starts only after the previous gate is met, and starts with a spec. The metrics are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page are public and anonymous, and the anonymous Q&A limit is per IP. The load targets of PRD section 6 are first measured on the read endpoints at the v0.2a launch (W8b-1), on Q&A at v0.2b (W8b-2), and again when coverage grows (stages 3 and 7).
 
-### After v1.0
+Weeks are working weeks, not calendar weeks: pause the count during exams.
 
-These areas were in the first plan as a separate Market signals release and parts of v1.0. They move out when the Next.js frontend is added (ADR-014), because the 21-week plan has no room for them. Nothing is deleted: their requirements stay in section 4 and their designs in the TRD.
+**Three decisions block a stage if they are late:**
 
-- **Market data and the screener (F5).** Daily prices, indicators, the price chart with indicator toggles, the Screener page. User stories US-09 and US-10.
-- **News sentiment (F6).** Headlines scored by FinBERT, the sentiment trend. US-11.
-- **Anomaly detection (F8).** The Isolation Forest, its flags and the markers on the price chart.
-- **Alerts (FR-9.3, FR-9.4).** The outbox, the alert engine, alert rules and the alert feed, with Flow C. The alert half of US-12.
-- **Grafana dashboards.** The `/metrics` endpoint and the logs stay.
-- **MCP tools** `get_watchlist_alerts` and `run_screen`, which arrive with their features.
+1. **The price source, before stage 3.** Without one, the stock page ships without a price, chart or valuation. `/prices` and `/sentiment` are planned as public endpoints; they go public only if the source allows that.
+2. **The legal check on calls, before stage 6.**
+3. **Commercial terms for every source, before stage 7.**
 
-Before any page that shows prices or news goes public, settle the provider terms in section 7: free-tier data is for non-commercial use, with no redistribution of raw price or news feeds through the public API. The first plan marked `/prices` and `/sentiment` as public endpoints, and a public site makes that worse.
+**If time runs out before July,** stop after the price chart, what changed and the risk changes. Those give the strongest demo; coverage of 500 stocks can follow.
 
 ### Risks
 
 | Risk                                                     | Likelihood | Impact | Mitigation                                                                                                         |
 |----------------------------------------------------------|------------|--------|--------------------------------------------------------------------------------------------------------------------|
-| Scope creep                                              | High       | High   | P2 features are frozen until v1.0; one release in progress at a time                                               |
+| Scope creep                                              | High       | High   | One stage in progress at a time; the feature list in section 4 is fixed, and later StocksBrew additions are not followed |
+| Breadth without depth: many thin pages, nothing to explain in an interview | High | High | Stages 1 to 3 keep the measured parts (retrieval, evals, risk changes); every area has its own acceptance test |
+| No affordable price or news source allows public display | Medium     | High   | Settle it before the stage starts; ship the section empty rather than break a source's terms                       |
+| Calls lose to the index, or may not be published         | High       | High   | 8 private weeks first, the whole record public, a legal check; fall back to a scorecard without a call             |
+| Data outgrows the VM                                     | Medium     | Medium | Filing documents stay on the laptop; measure the database at 500 companies before choosing a size (TRD 7)          |
 | Project time collides with DSA, exams and placement prep | High       | High   | Cap at 10–12 hours a week; v0.2a is a live site on its own and v0.2 a complete demo                                                      |
 | Section parsing is harder than expected                  | High       | Medium | Fixture-driven tests; accept 95% coverage, log failures, fall back to a named-section search for the rest (LLM-assisted boundary detection is not built in v0.1) |
+| The feed is quiet between filing seasons                 | High       | Medium | 8-Ks count as changes; with nothing recent, Today shows each company's last change instead of an empty page        |
 | You can't explain AI-generated code in interviews        | Medium     | High   | Write the core modules by hand; review every generated diff; keep the decision log current                         |
 | yfinance breaks                                          | Medium     | Medium | `PriceProvider` interface; cached history; second provider ready                                                   |
 | Golden set is biased because you wrote it                | Medium     | Medium | At least 50 questions written by three other people; a held-out split never used for tuning                        |
@@ -420,7 +562,10 @@ Before any page that shows prices or news goes public, settle the provider terms
 
 ### Open questions
 
-- [ ] Which second price provider backs up yfinance (Stooq, Tiingo, Alpha Vantage)?
+- [ ] Which price source allows public display on a free site, and which one backs it up? yfinance alone does not settle it: it is research use only. Decide before stage 3, from a comparison of terms and prices.
+- [ ] What may be spent per month on data, email and the server once the student credit ends?
+- [ ] May the site publish buy, keep and sell calls (section 7)? Decide before stage 6.
+- [ ] Which news source allows showing headlines? Decide before stage 5.
 - [x] Which 50 companies? Proposal: the largest S&P 500 companies by market cap, spread over at least 8 sectors.
 - [ ] Groq or Claude for answer generation? Decide from the first eval run's quality and cost per question.
 - [ ] Are 8-K filings indexed for Q&A in v1, or used only for alerts?

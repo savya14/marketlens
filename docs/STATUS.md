@@ -4,7 +4,9 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-**W8a (the data site's pages) is built** on branch `week-8a-data-site`, **not pushed and not merged**. Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
+**The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the public launch, is still next, with the same scope and date.
+
+**W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
 **What was built**
 
@@ -20,23 +22,24 @@ Where we are now. Read this first in every session; update it at the end of ever
 **Checked**
 
 - `make test`: 2,475 passed, 1 strict xfail (DE FY2025 Item 7, a known miss), coverage 99.6%. `make lint`, eslint, typecheck, Vitest and `types:check` are clean.
-- The browser tests pass through Caddy on the full local database, and on CI's test data (throwaway containers, `next dev`). The `web` CI job itself has not run on this branch yet.
+- The browser tests pass through Caddy on the full local database, and on CI's test data (throwaway containers, `next dev`). The `web` CI job passed on the PR.
 - Local database: migrated to `0007`, all 1,593 filings parsed again. All 3,915 sections have their paragraph starts; an MD5 over every other column is the same as before, ids included. All 50 companies have `sic`, `industry` and `exchange`.
 - With the `web` bucket kept empty for over five minutes: a page in the cache still shows its data, also after its five minutes when every refresh gets a 429; a page not in the cache shows the error page with a 500, without the cause, and works again seconds later; a visitor's own `/v1` calls are not affected.
 - The pages on a 375-pixel phone: wide tables scroll inside their frame, the page does not.
 
 **For you to decide or do**
 
-1. **Push the branch and open the PR.** After the merge, every other copy of the database needs `make migrate`, `make sync-companies` and `make parse-sections ARGS="--all"` (5 minutes on the laptop), in that order.
-2. **Your README rewrite** is still uncommitted and untouched; neither version mentions `web/` or `make site-up` yet.
-3. **ESLint 9 is no longer supported upstream** (npm says so on install), but the plugins in `eslint-config-next` 16.5.3 do not accept ESLint 10. Upgrade when they do. Node 22 ends in April 2027.
-4. Still open from W5a: the local branch `week-5-chunking` (take its W5 plan text, then delete it), and the nightly chain has not run against the live SEC with its third step (`make run-task TASK=daily_filings`).
+1. **Any other copy of the database** (the laptop's is done) needs `make migrate`, `make sync-companies` and `make parse-sections ARGS="--all"` (5 minutes on the laptop), in that order.
+2. **Choose a price source before stage 3** (it must allow public display), with a monthly budget. Nothing in W8b-1 waits for it.
+3. **Your README rewrite** is still uncommitted and untouched; neither version mentions `web/` or `make site-up` yet.
+4. **ESLint 9 is no longer supported upstream** (npm says so on install), but the plugins in `eslint-config-next` 16.5.3 do not accept ESLint 10. Upgrade when they do. Node 22 ends in April 2027.
+5. Still open from W5a: the local branch `week-5-chunking` (take its W5 plan text, then delete it), and the nightly chain has not run against the live SEC with its third step (`make run-task TASK=daily_filings`).
 
 **Read these first, in this order:** `docs/specs/web-pages.md`, `web/lib/api/server.ts`, `web/lib/api/browser.ts`, `web/app/companies/[ticker]/page.tsx`, `web/components/financials-table.tsx`, `web/app/filings/[accession]/page.tsx`, `web/lib/paragraphs.ts`, `paragraph_starts` in `src/marketlens/ingestion/sections.py`, `web/tests/e2e/pages.spec.ts`.
 
 ### Where the plan stands
 
-- **v0.2 is split in two (2026-12-20):** v0.2a "Data site, public", live by 2027-01-25: W5a and W7b (done), W8a (built, to be merged), **W8b-1 (next)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. Auth, API keys, watchlist and the MCP server come after that, then risk changes and the classifier. Order: TRD section 12; reasons: decision log.
+- **v0.2 is split in two (2026-12-20):** v0.2a "Data site, public", live by 2027-01-25: W5a, W7b and W8a (done), **W8b-1 (next)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. These are stages 1 and 2. Stage 3 (v0.3), before the campus drive in July 2027: prices and the stock page (W13a, W21), risk changes (W9, W10), about 500 companies (W20), the full eval (W19). After that: My stocks (4), Explore (5), calls and agents (6), the whole market and paid plans (7). The classifier is a side track. Order: TRD section 12; reasons: decision log.
 - **Data in the database:** 50 companies; 1,593 10-K and 10-Q documents, all parsed into 3,915 sections; 5,267 8-Ks (listed, not downloaded); 721,276 XBRL facts; 26,345 `metrics_resolved` rows. 462 MB in all.
 - **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2025 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
 
@@ -48,6 +51,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **W3b / week 4:** XBRL facts (`docs/specs/xbrl-facts.md`): `financial_facts`, `metrics_resolved` (a table), `job_runs`, fiscal labels on `filings`, `concept_map.yaml` (18 metrics), stock splits (`config/splits.yaml`, migration `0005`), `POST /v1/admin/ingest` and the jobs endpoints behind a static admin token that fails closed.
 - **W5a (PR #8):** stored sections (`filing_sections` with `section_kind`, `parse_status`, `item_statuses`, migration `0006`), the nightly `parse_sections` task on `worker-cpu`, the public read API (8 routes and `/ready`), Schemathesis contract tests and the OpenAPI snapshot.
 - **W7b (PR #10):** the `web/` app with types generated from the OpenAPI snapshot, one companies page, its image and Compose service, Caddy in front, the client address trusted from Caddy only, a Playwright smoke test and the `web` CI job.
+
+- **W8a (PR #11):** the data site's pages: landing with company search, company page, financials, compare and the filing viewer; paragraph starts (migration `0007`), `sic`, `industry` and `exchange`, and a rate limit of its own for `web`.
 
 ## Open before deployment (must be done in W8b-1 at the latest)
 
@@ -84,8 +89,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Next prompt
 
 ```
-Read CLAUDE.md and docs/STATUS.md first. W1 to W5a, W7b and W8a (the data site's pages) must be
-merged before this starts: check it, and correct STATUS in your first docs commit. README.md has my
+Read CLAUDE.md and docs/STATUS.md first. W1 to W5a, W7b and W8a are merged. The docs change that
+plans the match with StocksBrew in seven stages must be merged too: check it. README.md has my
 uncommitted rewrite: leave it alone, and never add it to a commit. The data site goes live by
 2027-01-25: next is W8b-1, the public launch. Read docs/specs/web-setup.md, docs/specs/web-pages.md
 section 2, the deployment parts of the TRD (hosting, containers, security, CI/CD) and TRD section 12,
@@ -102,5 +107,5 @@ myself: give me the exact steps, and never ask for a secret in chat. Any new pac
 outside the TRD layout needs my yes first. Never push, open a PR, or touch the VM without my yes for
 that action: give me the commands. Work on a new branch from main, one logical step per commit,
 single-line messages. Throwaway checks in scratch/<n>.py, no inline heredocs, no sed -i. Use the Edit
-tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking.
+tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices.
 ```
