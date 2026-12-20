@@ -47,6 +47,10 @@ services:
       PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-120}
       # The fixed address of the caddy service below.
       TRUSTED_PROXY_IPS: 172.30.50.10
+      # The fixed address of the web service below: its server renders pages for every visitor, so
+      # it has a rate limit of its own.
+      WEB_SERVER_IPS: 172.30.50.11
+      WEB_RATE_LIMIT_PER_MINUTE: ${WEB_RATE_LIMIT_PER_MINUTE:-1200}
     ports:
       - "127.0.0.1:8000:8000"
     networks:
@@ -78,7 +82,8 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     networks:
-      - edge
+      edge:
+        ipv4_address: 172.30.50.11
     depends_on:
       api:
         condition: service_healthy
@@ -220,7 +225,8 @@ networks:
     ipam:
       config:
         - subnet: 172.30.50.0/24
-          # Addresses given out automatically; Caddy's is outside, so no other container gets it.
+          # Addresses given out automatically; those of Caddy and web are outside, so no other
+          # container gets them.
           ip_range: 172.30.50.128/25
 
 volumes:
