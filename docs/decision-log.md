@@ -498,3 +498,13 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **The smoke test's data is the read API's test seed** (`tests/seed_compose.py`), so CI never calls the SEC. It refuses a database that already has companies.
 - **The image build is the CI build**, so the `web` job has no separate `npm run build`.
 - **What broke on the way.** When the `edge` network first got its subnet, Compose rebuilt it under a running `web` container and reattached it without its name, so Caddy answered 502; `make down` and up fixed it. The CI rehearsal's clean-up ran with the rehearsal's project name still exported and started this folder as a second, empty project; only that project's volumes were removed, and the row counts of the real database were checked afterwards.
+
+## W8a: the data site's pages (2026-12-20)
+
+- Approved (Savya): the plan in `docs/specs/web-pages.md`, with migration `0007` and one re-run of the section parsing, the 1,200-a-minute bucket for `web`, forwarding `/v1` in development only, and no chart and no derived figures in W8a. No new package.
+- **The server fetches from a fixed set of URLs; what comes from a visitor's input is fetched by the browser.** That bounds what `web` can ask for (about 5,700 URLs), so its bucket can have a size with a reason. Rejected: only a larger bucket (one visitor with arbitrary comparisons or windows could empty it for everyone) and only browser fetching (the filing text would not be in the page for a crawler, which is why ADR-014 chose Next.js).
+- **`web` is recognised by its socket address**, fixed in Compose like Caddy's. Rejected: a header from `web` (Savya ruled it out) and the result of `client_ip`, which for a request through Caddy is an address the visitor has a say in.
+- **Development forwards `/v1` inside `next dev`.** Rejected: `ALLOWED_ORIGINS` (CORS code that production never runs, and a second base URL in the browser) and working only through Caddy on 8080 (an image build for every change). The TRD and ADR-014 said `ALLOWED_ORIGINS` stays for local development; corrected.
+- **`sic`, `industry` and `exchange` come with the company sync**, from the submissions file it already reads, so the SEC gets no extra request.
+- **Paragraph positions are stored beside the text.** None of the 3,915 sections has a line break, because `visible_text` collapses white space. Rejected: putting line breaks into the text (every parser offset and label would move, and the parser is frozen) and guessing paragraphs from sentences in the browser.
+- **Company search filters the list on the page.** All 50 companies are there already. It has to become a request when the universe outgrows one page of the API (200).

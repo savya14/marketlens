@@ -57,8 +57,8 @@ monetization": the site is free, sign-up exists only for the watchlist, and ther
 ### CORS
 
 - **Production is same-origin.** Caddy serves `/v1/*` and `/health` from `api` and everything else from `web`, so no CORS is involved.
-- **`ALLOWED_ORIGINS` stays** for local development (`http://localhost:3000`) and for any split hosting. Credentialed requests need an
-  exact origin, never `*`.
+- **Local development is same-origin too** (corrected 2026-12-20): `next dev` forwards `/v1/*` to the API. `ALLOWED_ORIGINS` is not built;
+  only split hosting would need it, with an exact origin, never `*`.
 
 ### Deployment
 
