@@ -88,6 +88,9 @@ addopts = "--cov=marketlens --cov-report=term-missing --cov-fail-under=75"
 
 [tool.coverage.run]
 source = ["marketlens"]
+# SQLAlchemy's asyncio layer runs queries in greenlets, and the contract tests run the app in a
+# thread. Without this, lines after an awaited query are reported as not covered.
+concurrency = ["greenlet", "thread"]
 
 [tool.importlinter]
 root_package = "marketlens"
