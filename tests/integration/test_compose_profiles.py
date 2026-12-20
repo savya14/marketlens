@@ -11,6 +11,8 @@ from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests.helpers import ROOT
 
 DEFAULT = {"postgres", "redis", "api", "web", "worker-io", "worker-cpu"}
@@ -73,12 +75,17 @@ def test_the_prod_profile_adds_caddy(tmp_path: Path) -> None:
     assert services(tmp_path, "--profile", "prod") == DEFAULT | {"caddy"}
 
 
-def test_the_api_trusts_caddys_fixed_address_and_nobody_else_can_get_it(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("service", "setting"), [("caddy", "TRUSTED_PROXY_IPS"), ("web", "WEB_SERVER_IPS")]
+)
+def test_the_api_knows_caddy_and_web_by_an_address_nobody_else_can_get(
+    tmp_path: Path, service: str, setting: str
+) -> None:
     config = resolved(tmp_path, "--profile", "prod")
-    address = config["services"]["caddy"]["networks"]["edge"]["ipv4_address"]
+    address = config["services"][service]["networks"]["edge"]["ipv4_address"]
     (pool,) = config["networks"]["edge"]["ipam"]["config"]
 
-    assert config["services"]["api"]["environment"]["TRUSTED_PROXY_IPS"] == address
+    assert config["services"]["api"]["environment"][setting] == address
     assert ip_address(address) in ip_network(pool["subnet"])
     assert ip_address(address) not in ip_network(pool["ip_range"])
 

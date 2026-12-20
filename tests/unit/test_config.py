@@ -23,6 +23,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "CONCEPT_MAP_FILE",
         "PUBLIC_RATE_LIMIT_PER_MINUTE",
         "TRUSTED_PROXY_IPS",
+        "WEB_SERVER_IPS",
+        "WEB_RATE_LIMIT_PER_MINUTE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -213,19 +215,29 @@ def test_the_public_rate_limit_is_120_unless_set_and_at_least_one(
     ("value", "expected"),
     [("", []), ("172.30.50.10", ["172.30.50.10"]), (" 10.0.0.1, ::1 ,", ["10.0.0.1", "::1"])],
 )
-def test_trusted_proxies_are_a_comma_separated_list(
-    required_env: None, monkeypatch: pytest.MonkeyPatch, value: str, expected: list[str]
+@pytest.mark.parametrize("name", ["trusted_proxy_ips", "web_server_ips"])
+def test_addresses_are_a_comma_separated_list(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, name: str, value: str, expected: list[str]
 ) -> None:
-    assert Settings(_env_file=None).trusted_proxy_ips == ()
+    assert getattr(Settings(_env_file=None), name) == ()
 
-    monkeypatch.setenv("TRUSTED_PROXY_IPS", value)
+    monkeypatch.setenv(name.upper(), value)
 
-    assert [str(ip) for ip in Settings(_env_file=None).trusted_proxy_ips] == expected
+    assert [str(ip) for ip in getattr(Settings(_env_file=None), name)] == expected
 
 
 @pytest.mark.parametrize("value", ["172.30.50.0/24", "caddy", "*"])
-def test_a_trusted_proxy_is_one_address_and_never_a_range_or_a_name(
-    required_env: None, value: str
+@pytest.mark.parametrize("name", ["trusted_proxy_ips", "web_server_ips"])
+def test_an_address_is_never_a_range_or_a_name(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, name: str, value: str
 ) -> None:
-    with pytest.raises(ValidationError, match="trusted_proxy_ips"):
-        Settings(_env_file=None, trusted_proxy_ips=value)
+    monkeypatch.setenv(name.upper(), value)
+
+    with pytest.raises(ValidationError, match=name):
+        Settings(_env_file=None)
+
+
+def test_the_web_server_gets_1200_requests_a_minute_unless_set(required_env: None) -> None:
+    assert Settings(_env_file=None).web_rate_limit_per_minute == 1200
+    with pytest.raises(ValidationError, match="web_rate_limit_per_minute"):
+        Settings(_env_file=None, web_rate_limit_per_minute=0)

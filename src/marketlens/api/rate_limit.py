@@ -18,6 +18,7 @@ from redis.exceptions import RedisError
 
 from marketlens.api.deps import SettingsDep, get_redis
 from marketlens.api.problems import ProblemError
+from marketlens.core.config import Settings
 
 KEY_PREFIX = "marketlens:ratelimit:public:"
 log = structlog.get_logger()
@@ -71,6 +72,18 @@ def client_ip(request: Request, trusted_proxies: Collection[IPv4Address | IPv6Ad
     return str(client) if client else peer
 
 
+def limit_for(request: Request, settings: Settings) -> tuple[str, int]:
+    """The bucket a request is counted in, and how many requests a minute it holds.
+
+    The web app's server has a larger one, because it asks for every visitor's pages. It is known
+    by the socket's address and by nothing else: `client_ip` can return an address that came from
+    a header, so a visitor behind Caddy must never be compared with `web_server_ips`.
+    """
+    if request.client is not None and parse_ip(request.client.host) in settings.web_server_ips:
+        return request.client.host, settings.web_rate_limit_per_minute
+    return client_ip(request, settings.trusted_proxy_ips), settings.public_rate_limit_per_minute
+
+
 async def take_token(redis: Redis, address: str, per_minute: int) -> int:
     """Take one request from the address's bucket; the seconds to wait, 0 if it was allowed."""
     script = redis.register_script(TAKE_TOKEN)  # sent once, then called by its hash
@@ -86,8 +99,7 @@ async def limit_public_reads(
     If Redis cannot answer, the request goes through and the failure is logged: what is served
     is in Postgres, and TRD 10 asks for a degraded service when a dependency fails, not none.
     """
-    per_minute = settings.public_rate_limit_per_minute
-    address = client_ip(request, settings.trusted_proxy_ips)
+    address, per_minute = limit_for(request, settings)
     try:
         wait = await take_token(redis, address, per_minute)
     except (RedisError, OSError) as exc:

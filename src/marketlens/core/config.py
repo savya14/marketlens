@@ -39,10 +39,14 @@ class Settings(BaseSettings):
     # addresses, not ranges, so a neighbour on the same network is never trusted by accident.
     # NoDecode: pydantic-settings would otherwise expect a JSON list in the variable.
     trusted_proxy_ips: Annotated[tuple[IPv4Address | IPv6Address, ...], NoDecode] = ()
+    # The addresses the web app's server connects from, written the same way. It renders pages for
+    # every visitor, so its requests are counted in a bucket of their own (spec web-pages.md 2).
+    web_server_ips: Annotated[tuple[IPv4Address | IPv6Address, ...], NoDecode] = ()
+    web_rate_limit_per_minute: int = Field(default=1200, ge=1)
 
-    @field_validator("trusted_proxy_ips", mode="before")
+    @field_validator("trusted_proxy_ips", "web_server_ips", mode="before")
     @classmethod
-    def _split_trusted_proxy_ips(cls, value: Any) -> Any:
+    def _split_addresses(cls, value: Any) -> Any:
         if not isinstance(value, str):
             return value
         return [part.strip() for part in value.split(",") if part.strip()]

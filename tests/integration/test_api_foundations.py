@@ -247,6 +247,37 @@ async def test_clients_behind_the_trusted_proxy_have_their_own_buckets(
     assert await codes(make_settings(public_rate_limit_per_minute=1)) == [200, 429, 429]
 
 
+async def test_the_web_server_has_a_larger_bucket_of_its_own(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """The test client connects from 127.0.0.1, which plays the web container here."""
+    settings = make_settings(
+        public_rate_limit_per_minute=1, web_rate_limit_per_minute=3, web_server_ips="127.0.0.1"
+    )
+
+    async with client_for(settings) as client:
+        codes = [(await client.get("/limited")).status_code for _ in range(4)]
+
+    assert codes == [200, 200, 200, 429]
+
+
+async def test_a_visitor_behind_caddy_cannot_claim_to_be_the_web_server(
+    make_settings: Callable[..., Settings],
+) -> None:
+    settings = make_settings(
+        public_rate_limit_per_minute=1,
+        web_rate_limit_per_minute=100,
+        trusted_proxy_ips="127.0.0.1",
+        web_server_ips="10.9.9.9",
+    )
+
+    async with client_for(settings) as client:
+        claim = {"X-Forwarded-For": "10.9.9.9"}
+        codes = [(await client.get("/limited", headers=claim)).status_code for _ in range(2)]
+
+    assert codes == [200, 429]
+
+
 # --------------------------------------------------------------------------------------
 # Looking a company up
 # --------------------------------------------------------------------------------------
