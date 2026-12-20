@@ -152,3 +152,93 @@ that module only review my code and suggest tests. `hypothesis` for the property
 dependency: ask. Throwaway checks in scratch/<name>.py, no inline heredocs, no sed -i (the hook blocks
 both). Use the Edit tool. The API for W5 and later must serve the FY balance as Q4 (Known gaps).
 ```
+
+## W5a report (moved from STATUS.md on 2026-12-20)
+
+**W5a is done** and merged (2026-12-20, PR 8). Spec: `docs/specs/read-api.md` (with "How it works" and 12 interview questions); every decision: `docs/decision-log.md`, "W5a".
+
+**What was built**
+
+| Step | What | Commit |
+|---|---|---|
+| S0 | Baseline. The local database was empty, so it was rebuilt with the existing targets (50 companies, 6,860 filings, 1,593 documents, 721,276 facts) | none |
+| S1 | Spec, and the v0.2a/v0.2b split in the decision log; schemathesis in the dev group | `44392c7`, `1fb40e5` |
+| S2 | Migration `0006`: `filing_sections`, `filings.parse_status`, `filings.item_statuses` | `80f0707` |
+| S3 | `ingestion/sections.py`: store one filing's sections and statuses in one transaction | `08ff326` |
+| S4 | `marketlens.parse_sections` on the `cpu` queue, third link of the nightly chain; `worker-cpu`; `make parse-sections` with a process pool | `6530666` |
+| S5 | Backfill of every downloaded filing, and the checks below | no code |
+| S6 | One engine and one Redis client per process, `/ready`, cursors, ticker lookup, rate limit, cache headers, problem JSON for every error | `d4709d2` |
+| S7 | Companies, filings and section windows | `6316e2b` |
+| S8 | Financials and compare | `0d5e008` |
+| S9 | Schemathesis over every public route, the OpenAPI snapshot, `make openapi`; three fixes to the test setup | `598e42b`, `a229cef`, `91e63c6`, `7509e47` |
+| S10 | p50 and p95 before and after the engine fix; no index was needed | no code |
+| S11 | TRD, PRD, decision log, README, spec appendices, this file | the `docs:` commits at the end of the branch |
+
+**Numbers**
+
+- Tests: `make test` 2,415 passed, 1 strict xfail (DE FY2025 Item 7, a known miss), coverage 99.60%. Before this week: 2,184 passed, 1 strict xfail, coverage 99.30%. `make lint` is clean.
+- Backfill: 1,593 filings in 124.5 s with 8 processes (686 s of CPU), 0 failures, 3,915 sections, 256 million characters. `filing_sections` takes 114 MB with its indexes (`pg_total_relation_size`). Largest section: 962,324 characters (Southern Company, 10-K FY2018, Item 7).
+- A second full run changed nothing: the MD5 over every column of every row, ids included, is the same. All 3,915 texts equal their slice of `visible_text`.
+- Coverage cross-check: on the 1,541 filings that were on disk in October, 388 of 392 10-Ks (99.0%) and 1,126 of 1,149 10-Qs (98.0%), exactly as recorded then. With the 52 filed or fetched since: 394 of 398 (99.0%) and 1,171 of 1,195 (98.0%). The misses are the same: RTX and VZ FY2018 and FY2019 (by reference) and every JPM 10-Q.
+- Latency on the running stack, 200 sequential calls per route, milliseconds. "Before" is the same code with the old engine per request:
+
+| Route | p50 before | p95 before | p50 after | p95 after |
+|---|---|---|---|---|
+| `GET /health` | 1.0 | 1.7 | 0.9 | 1.1 |
+| `GET /ready` | 1.7 | 3.9 | 1.4 | 1.9 |
+| `GET /v1/companies` | 16.6 | 18.5 | 2.1 | 3.0 |
+| `GET /v1/companies?query=` | 18.1 | 30.7 | 1.9 | 2.2 |
+| `GET /v1/companies/{t}` | 19.7 | 37.6 | 2.6 | 3.3 |
+| `GET /v1/companies/{t}/filings` | 18.1 | 21.4 | 2.5 | 3.1 |
+| `GET /v1/filings` | 18.5 | 21.7 | 3.0 | 3.9 |
+| `GET /v1/filings (page 7 of 200)` | 19.9 | 28.2 | 4.0 | 5.5 |
+| `GET /v1/filings/{a}` | 17.2 | 19.8 | 2.1 | 3.6 |
+| `GET .../sections/7 (first 20k)` | 17.6 | 20.5 | 3.2 | 5.4 |
+| `GET .../sections/7 (20k at 900k of 962k)` | 20.1 | 22.5 | 4.9 | 5.6 |
+| `GET .../sections/7 (100k at 800k of 962k)` | 21.2 | 27.5 | 5.7 | 7.3 |
+| `GET .../financials (18 metrics, 5 years)` | 24.5 | 33.6 | 4.4 | 6.3 |
+| `GET .../financials (quarterly, 20 years)` | 28.5 | 51.3 | 8.7 | 30.8 |
+| `GET /v1/financials/compare (5 tickers)` | 22.8 | 27.2 | 3.0 | 3.6 |
+
+**Deviations, and why**
+
+- *Coverage cross-check:* the prompt's two totals are for October's files. Costco's 10-K of 2026-10-07 was filed before the cutoff I first used but downloaded today, so the comparison goes by file date, not filing date.
+- *Filings that failed after their download are retried* by the next parse run, after new and stale ones (the prompt named only those two groups).
+- *Filing lists show 10-K and 10-Q unless `form=8-K` is given:* the 5,267 8-Ks have no document or sections here.
+- *The rate limiter lets requests through when Redis is down*, and logs it.
+- *`years` counts back from each company's own latest year with data* for the metrics and period asked for.
+- *Two extra small modules*, `api/caching.py` and `api/lookups.py`, and the test helper `tests/api_seed.py`.
+- *Coverage now traces greenlets* (`pyproject.toml`): without it, lines after an awaited query counted as missed although they ran.
+- *TRD:* no last close on the profile, no chunk anchors yet (both as the prompt says), and `make reprocess` is replaced by `make parse-sections`, which finds stale rows itself.
+
+**Unfinished, or for you to decide**
+
+1. **The branch `week-5-chunking`** (yours, local, never pushed) also has a migration `0006`, a `FilingSection` model and an `ingestion/sections.py`. It cannot be merged after this one. I did not touch it. When W5 starts, take its W5 plan text and delete it.
+2. **Your uncommitted README rewrite** is still uncommitted. The README commit on this branch edits the old text; I added the same facts to your draft, and the draft before my edits is in `scratch/savya-readme-draft.md`.
+3. **`sic`, `industry` and `exchange` are null for all 50 companies:** the company sync never fills them ("a later enrichment step"). The API returns them as null; W8a's company page will want them.
+4. **The nightly chain has not run against the live SEC with its new third step.** `parse_sections` ran through `worker-cpu`, but only after the backfill, so it found nothing to parse; discover and download ran as `make` commands, not as tasks. The chain's order is covered by tests. Resume at `make run-task TASK=daily_filings`.
+
+**Read these first, in this order**
+
+1. `docs/specs/read-api.md`
+2. `src/marketlens/db/models/filing_section.py` (with `alembic/versions/0006_create_filing_sections.py`)
+3. `src/marketlens/ingestion/sections.py`
+4. `src/marketlens/workers/tasks.py`
+5. `src/marketlens/api/deps.py`
+6. `src/marketlens/api/pagination.py` (then `rate_limit.py`)
+7. `src/marketlens/api/routers/filings.py`
+8. `src/marketlens/api/routers/financials.py`
+
+**To push after your review**
+
+```bash
+git push -u origin week-5a-read-api
+```
+
+```bash
+gh pr create --base main --head week-5a-read-api --title "W5a: stored filing sections and the public read API" --body-file scratch/pr_body.md
+```
+
+```bash
+gh pr merge week-5a-read-api --rebase --auto
+```

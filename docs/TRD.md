@@ -127,7 +127,8 @@ marketlens/
 │   ├── api/                  # FastAPI app, routers, dependencies, auth
 │   ├── workers/              # Celery app, tasks, beat schedule
 │   └── mcp_server/           # MCP tools over the API
-├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests
+├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests/, its Dockerfile
+├── ops/caddy/Caddyfile       # public routes: the site and /v1 on one origin
 ├── evals/
 │   ├── datasets/             # golden_v1.jsonl, risk_pairs_v1.jsonl
 │   ├── run_retrieval_eval.py
@@ -139,6 +140,7 @@ marketlens/
 │   ├── contract/             # Schemathesis, and openapi.json, the snapshot the web types come from
 │   ├── fixtures/             # saved filings, XBRL JSON, recorded HTTP cassettes
 │   ├── helpers.py            # paths and fixture loaders; tests import from here, not conftest
+│   ├── seed_compose.py       # test data for an empty Compose database (the web smoke test)
 │   └── conftest.py
 ├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline), facts_coverage.py
 ├── load/locustfile.py
@@ -778,7 +780,7 @@ Line coverage of at least 75% on `src/` is enforced in CI. For load tests, keep 
 
 ## 11. Infrastructure, deployment, CI/CD and configuration
 
-One Docker image, one Compose file with profiles, and one Linux VM in production. Releases are Git tags: CI builds the image, runs every gate, and deploys only after a manual approval.
+One Docker image for the Python services and one for `web`, one Compose file with profiles, and one Linux VM in production. Releases are Git tags: CI builds the image, runs every gate, and deploys only after a manual approval.
 
 ### Docker Compose services
 
@@ -791,11 +793,11 @@ One Docker image, one Compose file with profiles, and one Linux VM in production
 | `worker-cpu`            | `celery -A marketlens.workers.celery_app worker -Q cpu -c 2`                             | default    | Runs `parse_sections` (since W5a). Same image and `./data/raw` mount as `worker-io`; needs no `SEC_USER_AGENT`. `WORKER_CPU_CONCURRENCY` changes the 2. From W5: the Hugging Face cache on a named volume, so models download once |
 | `worker-default`        | `celery ... -Q default -c 2`                                                             | default    |                                                                                                 |
 | `beat`                  | `celery -A marketlens.workers.celery_app beat`                                           | scheduler  | Exactly one instance. Not started by `make up`; `make scheduler-up` and `make scheduler-down` start and stop it |
-| `web`                   | Next.js production server (`next start`) from `web/`                                     | default    | Stateless Node container; measure its memory on the VM (ADR-014)                                |
+| `web`                   | Next.js standalone server (`node server.js`), built from `web/Dockerfile`                | default    | Stateless Node container on the `edge` network, so it cannot reach Postgres or Redis. On the laptop 43 MiB idle and 342 MiB after 2,000 page views; measure it again on the VM (ADR-014) |
 | `mcp`                   | `python -m marketlens.mcp_server --http`                                                 | mcp        | Optional hosted MCP endpoint                                                                    |
 | `mlflow`                | MLflow tracking server with a SQLite or Postgres backend                                 | dev        | Local training and evaluation runs                                                              |
 | `prometheus`, `grafana` | Official images                                                                          | monitoring | Dashboards provisioned from `ops/grafana/`                                                      |
-| `caddy`                 | `caddy:2`                                                                                | prod       | HTTPS and reverse proxy: `/v1/*` and `/health` to `api`, the rest to `web`. Check response buffering for SSE (`flush_interval -1`) |
+| `caddy`                 | `caddy:2`                                                                                | prod       | Reverse proxy: `/v1/*` and `/health` to `api`, the rest to `web`, a 404 for `/v1/admin/*`. Fixed address on the `edge` network, the only one in the API's `TRUSTED_PROXY_IPS`. Locally `make site-up`, plain HTTP on 8080; HTTPS comes in W8b-1, a check of SSE buffering (`flush_interval -1`) in W8b-2 |
 
 **Dockerfile.** Multi-stage: a builder stage runs `uv sync --frozen --no-dev`; the runtime stage copies the virtual environment onto `python:3.12-slim`, runs as a non-root user, and each service picks its entrypoint by command.
 
@@ -846,6 +848,8 @@ All settings come from environment variables through one pydantic-settings class
 | `MLFLOW_TRACKING_URI`               | `http://mlflow:5000`                                   | Training and model registry                                      |
 | `LOG_LEVEL`                         | `INFO`                                                 |                                                                  |
 | `PUBLIC_RATE_LIMIT_PER_MINUTE`      | `120`                                                  | Public read requests a minute per client address                 |
+| `TRUSTED_PROXY_IPS`                 | `172.30.50.10`                                         | Addresses whose `X-Forwarded-For` is believed: Caddy's only      |
+| `API_BASE_URL`                      | `http://api:8000`                                      | Read by `web`: the API as its server components reach it         |
 | `ALLOWED_ORIGINS`                   | `http://localhost:3000`                                | CORS for local development; production is same-origin            |
 
 Model names in the table are examples; confirm the exact model IDs your providers offer when you set up the keys.
@@ -892,9 +896,9 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 **v0.2a Data site, public (target: live by 2027-01-25)**
 
 - [x] W5a (about 1 week, done 2026-12-20; spec `docs/specs/read-api.md`): stored filing sections (`filing_sections` with `section_kind`, the `parse_sections` task, `worker-cpu`) and the public read API, which needs no retrieval and no auth. `GET /v1/companies`, `/v1/companies/{ticker}`, `/v1/companies/{ticker}/filings`, `/v1/filings`, `/v1/filings/{accession}`, `/v1/filings/{accession}/sections/{item}` (windowed text), `/v1/companies/{ticker}/financials` and `/v1/financials/compare`, with cursor pagination, problem-details errors and the OpenAPI schema. The financials endpoint serves the FY balance as Q4 for balance-sheet metrics and returns the count date with every `shares_outstanding` value (STATUS, Known gaps). Schemathesis contract tests. This is what W7b generates its TypeScript types from
-- [ ] W7b: frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes and a first staging deploy that shows SSE is not buffered; trusted forwarded IP for the anonymous Q&A limit
+- [x] W7b (done 2026-12-20; spec `docs/specs/web-setup.md`): frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes; the forwarded client IP, trusted from Caddy only. The first staging deploy moved to W8b-1 and the SSE check to W8b-2
 - [ ] W8a: the data site. Landing page with company search and the latest filings; company page with key financials; financials table and compare; filing viewer with windowed text. No Ask. Everything is public and anonymous
-- [ ] W8b-1: **public launch of the data site.** Deploy to the VM with Caddy (`web` and `api`; `/v1/admin/*` is not routed) and backups; the two pre-deployment items from STATUS (an alert on failed `job_runs`, and the predecessor/successor CIK mapping with a 120-day no-new-filing check); Locust on the read endpoints, with before-and-after numbers. **Gate: a live URL and one measured p95**
+- [ ] W8b-1: **public launch of the data site.** Deploy to the VM with Caddy (`web` and `api`; `/v1/admin/*` is not routed), first as a staging deploy, with HTTPS, security headers and backups; check that visitors' real addresses reach Caddy; the two pre-deployment items from STATUS (an alert on failed `job_runs`, and the predecessor/successor CIK mapping with a 120-day no-new-filing check); Locust on the read endpoints, with before-and-after numbers. **Gate: a live URL and one measured p95**
 
 **v0.2b Filing answers (target: before the midsems on 2027-03-03)**
 
@@ -902,7 +906,7 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [ ] W6: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
 - [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging; ablation A6 (facts tool against the LLM reading numbers from text), run here because the router exists and it is the strongest result in the project
 - [ ] W8: web Ask with streaming stages and `[n]` citation chips; the cited passage highlighted in the filing viewer (the anchor parameter); answer eval with a validated judge on the 100 golden questions; README with first results. Everything is public and anonymous
-- [ ] W8b-2 (with W8b-1, absorbs the old W18): redeploy with Ask; Locust on the search and Q&A endpoints, fix bottlenecks and record before-and-after numbers; README with the architecture diagram and the first results table. **Gate: recall@5 at 0.85, an eval report, and a measured Q&A p95.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b-2
+- [ ] W8b-2 (with W8b-1, absorbs the old W18): redeploy with Ask, and check that Caddy does not buffer SSE; Locust on the search and Q&A endpoints, fix bottlenecks and record before-and-after numbers; README with the architecture diagram and the first results table. **Gate: recall@5 at 0.85, an eval report, and a measured Q&A p95.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b-2
 
 **v0.3 Accounts and agents (after launch)**
 
