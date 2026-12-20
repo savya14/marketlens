@@ -44,6 +44,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # The static token of /v1/admin/* until accounts exist (W7c). Empty: the admin routes answer 503.
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-120}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

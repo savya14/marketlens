@@ -1,0 +1,84 @@
+"""The per-address rate limit of the public read routes (spec read-api.md 4, "Rate limit").
+
+A token bucket in Redis, so every API process shares one count. The bucket holds one minute's
+worth of requests and refills evenly: a page that fires ten requests at once is fine, a script
+that never stops is not. It is not the EDGAR limiter (`ingestion/edgar_client.py`): that one makes
+a caller wait for its turn and never allows a burst; this one answers at once, yes or no.
+"""
+
+import math
+from typing import Annotated
+
+import structlog
+from fastapi import Depends, Request
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from marketlens.api.deps import SettingsDep, get_redis
+from marketlens.api.problems import ProblemError
+
+KEY_PREFIX = "marketlens:ratelimit:public:"
+log = structlog.get_logger()
+
+# KEYS[1] the bucket; ARGV[1] its size, which is also how many tokens a minute adds.
+# Returns the milliseconds until a token is there: 0 means one was taken. Redis runs the script
+# as one step and supplies the clock, so two API processes cannot both take the last token.
+TAKE_TOKEN = """
+local size = tonumber(ARGV[1])
+local per_ms = size / 60000
+local time = redis.call('TIME')
+local now = time[1] * 1000 + math.floor(time[2] / 1000)
+local bucket = redis.call('HMGET', KEYS[1], 'tokens', 'at')
+local tokens = tonumber(bucket[1]) or size
+local at = tonumber(bucket[2]) or now
+tokens = math.min(size, tokens + math.max(0, now - at) * per_ms)
+local wait = 0
+if tokens >= 1 then
+  tokens = tokens - 1
+else
+  wait = math.ceil((1 - tokens) / per_ms)
+end
+redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'at', now)
+redis.call('PEXPIRE', KEYS[1], 60000)
+return wait
+"""
+
+
+def client_ip(request: Request) -> str:
+    """The address a request is counted under.
+
+    The one place that decides it. It is the socket address, because nothing in front of the API
+    can be trusted yet: a client can send any `X-Forwarded-For` it likes and would get a new
+    bucket each time. W7b makes this read the header that Caddy sets.
+    """
+    return request.client.host if request.client else "unknown"
+
+
+async def take_token(redis: Redis, address: str, per_minute: int) -> int:
+    """Take one request from the address's bucket; the seconds to wait, 0 if it was allowed."""
+    script = redis.register_script(TAKE_TOKEN)  # sent once, then called by its hash
+    wait_ms = int(await script(keys=[KEY_PREFIX + address], args=[per_minute]))
+    return math.ceil(wait_ms / 1000)
+
+
+async def limit_public_reads(
+    request: Request, settings: SettingsDep, redis: Annotated[Redis, Depends(get_redis)]
+) -> None:
+    """Router dependency of every public /v1 route: a 429 with `Retry-After` over the limit.
+
+    If Redis cannot answer, the request goes through and the failure is logged: what is served
+    is in Postgres, and TRD 10 asks for a degraded service when a dependency fails, not none.
+    """
+    per_minute = settings.public_rate_limit_per_minute
+    try:
+        wait = await take_token(redis, client_ip(request), per_minute)
+    except (RedisError, OSError) as exc:
+        log.warning("rate_limit_unavailable", error=type(exc).__name__)
+        return
+    if wait:
+        raise ProblemError(
+            429,
+            "Too many requests",
+            f"the limit is {per_minute} requests a minute; try again in {wait} s",
+            headers={"Retry-After": str(wait)},
+        )
