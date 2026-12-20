@@ -1,4 +1,4 @@
-.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi baseline lint test
+.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -53,8 +53,13 @@ parse-sections:
 
 # Rewrite tests/contract/openapi.json after a deliberate change to the API's schema. The web app's
 # types are generated from that file, and a test fails while it differs from the code. Offline.
+# Run `make web-types` after it.
 openapi:
 	uv run python -m tests.contract.snapshot
+
+# Rewrite web/lib/api/schema.d.ts from that file. Needs Node 22 and `npm ci` in web/. Offline.
+web-types:
+	npm --prefix web run types
 
 # Compare edgartools with the labels on the fixtures (ADR-013). Needs the `baseline` dependency
 # group, which `uv sync` does not install; `--group baseline` fetches it. Offline. See the script's
