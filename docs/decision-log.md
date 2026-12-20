@@ -456,3 +456,30 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **Contract tests** run Schemathesis 4 against the started app (its real lifespan and Settings) with a fixed seed, so CI and the laptop see the same 40 requests per route; each generated request with path parameters is sent again for a filing and company that exist, and one known-good request per route must be a 200 with data. They found one defect on the first run: `?to=0` was accepted as a date, because Pydantic reads a bare number as a Unix time. Dates are now `YYYY-MM-DD` only.
 - **`tests/contract/openapi.json` is written by `make openapi`** from the code alone, without settings or services, and a test compares it byte for byte. An upgrade of FastAPI or Pydantic can change it too: that is a change to what W7b generates, so it should show.
 - **The financials rules live in one function, `load_series`**, used by both endpoints, so a comparison can never disagree with the company page.
+- **Backfill, measured (S5).** 1,593 filings in 124.5 s of wall time with 8 processes on a 10-core laptop (686 s of CPU, about 0.4 s a filing), 0 failures, 3,915 rows, 255,985,061 characters. `pg_total_relation_size('filing_sections')` is 119,644,160 bytes (114 MB): Postgres compresses the text to under half. Largest section: 962,324 characters (Southern Company, 10-K FY2018, Item 7). A second run with `--all` left an identical MD5 over every column of every row, ids included, and all 3,915 texts equal `visible_text(document)[char_start:char_end]`.
+- **Coverage cross-check: exact.** On the 1,541 files that were on disk in October, 388 of 392 10-Ks and 1,126 of 1,149 10-Qs, as STATUS says. The first query, by filing date up to 2026-10-08, gave 389 of 393: Costco's 10-K was filed on 2026-10-07 and was not downloaded until today, so the cut has to be the file's date. On everything: 394 of 398 and 1,171 of 1,195. The misses are the known ones (RTX and VZ FY2018 and FY2019 by reference; every JPM 10-Q).
+- **Latency (S10).** 200 sequential calls per route over httpx to the running container, rotating over 50 companies and 120 10-Ks, after 5 warm-up calls; milliseconds. "Before" is the same code with the old `get_session` (an engine per request), built as a second image and run on the same port and data, so the table shows that one change.
+
+| Route | p50 before | p95 before | p50 after | p95 after |
+|---|---|---|---|---|
+| `GET /health` | 1.0 | 1.7 | 0.9 | 1.1 |
+| `GET /ready` | 1.7 | 3.9 | 1.4 | 1.9 |
+| `GET /v1/companies` | 16.6 | 18.5 | 2.1 | 3.0 |
+| `GET /v1/companies?query=` | 18.1 | 30.7 | 1.9 | 2.2 |
+| `GET /v1/companies/{t}` | 19.7 | 37.6 | 2.6 | 3.3 |
+| `GET /v1/companies/{t}/filings` | 18.1 | 21.4 | 2.5 | 3.1 |
+| `GET /v1/filings` | 18.5 | 21.7 | 3.0 | 3.9 |
+| `GET /v1/filings (page 7 of 200)` | 19.9 | 28.2 | 4.0 | 5.5 |
+| `GET /v1/filings/{a}` | 17.2 | 19.8 | 2.1 | 3.6 |
+| `GET .../sections/7 (first 20k)` | 17.6 | 20.5 | 3.2 | 5.4 |
+| `GET .../sections/7 (20k at 900k of 962k)` | 20.1 | 22.5 | 4.9 | 5.6 |
+| `GET .../sections/7 (100k at 800k of 962k)` | 21.2 | 27.5 | 5.7 | 7.3 |
+| `GET .../financials (18 metrics, 5 years)` | 24.5 | 33.6 | 4.4 | 6.3 |
+| `GET .../financials (quarterly, 20 years)` | 28.5 | 51.3 | 8.7 | 30.8 |
+| `GET /v1/financials/compare (5 tickers)` | 22.8 | 27.2 | 3.0 | 3.6 |
+
+- **No index was added.** The rule was an `EXPLAIN ANALYZE` for anything over 50 ms at p95; the slowest route is at 30.8 ms (20 years of 18 metrics by quarter, 246 KB of JSON). Migration `0006` stays as it was. These are one client's numbers on a laptop, not a load test: that is W8b-1.
+- **Rejected: storing section text uncompressed** (`SET STORAGE EXTERNAL`) to make `substr` faster near the end of a long section. A window at character 900,000 has a median of 4.9 ms; the gain would not pay for more than twice the disk.
+- **Coverage now traces greenlets and threads** (`pyproject.toml`). SQLAlchemy's asyncio layer runs queries in greenlets, and after a switch coverage.py lost the trace, so lines that tests certainly run were reported as missed. Same tests, correct count.
+- **What broke on the way.** The contract tests' app fixture was first session-scoped, so its environment (`LOG_LEVEL=ERROR`) stayed for every test after it and 18 of them failed; it is module-scoped now. An earlier lint failure was hidden by a pipe to `tail`; checks run with `pipefail` since.
+- **README.** Savya has an uncommitted rewrite of `README.md` in the working tree. The README commit on this branch changes the committed text only; the same facts were added to the draft, which stays uncommitted.
