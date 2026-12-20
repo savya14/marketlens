@@ -1,8 +1,7 @@
 """The metric resolver on real company facts (spec xbrl-facts.md 9.2): five trimmed payloads.
 
-The fixtures hold facts only, so the fiscal calendar is rebuilt from them the way the facts
-fallback does (7.4): the filing's most common (fy, fp), validated, then repaired for untagged
-10-Qs. Expected values are the companies' reported figures.
+The fixtures hold facts only, so the fiscal calendar is rebuilt from them (`helpers.filing_rows`).
+Expected values are the companies' reported figures.
 """
 
 from datetime import date
@@ -11,14 +10,7 @@ from functools import cache
 
 import pytest
 
-from marketlens.ingestion.fiscal import (
-    FiscalLabel,
-    LabelledFiling,
-    label_from_facts,
-    repair_quarter_labels,
-)
 from marketlens.ingestion.metrics import (
-    FilingRow,
     IdentifiedFact,
     ResolvedRow,
     ResolveResult,
@@ -28,58 +20,10 @@ from marketlens.ingestion.metrics import (
     resolve_company,
 )
 from marketlens.ingestion.xbrl import flatten_company_facts
-from tests.helpers import ROOT, load_facts_fixture
+from tests.helpers import ROOT, filing_rows, load_facts_fixture
 
 CONCEPT_MAP = load_concept_map(ROOT / "config" / "concept_map.yaml")
 SPLITS = load_splits(ROOT / "config" / "splits.yaml")
-
-
-def filing_rows(facts: list[IdentifiedFact]) -> list[FilingRow]:
-    by_accession: dict[str, list[IdentifiedFact]] = {}
-    for stored in facts:
-        by_accession.setdefault(stored.fact.accession_no, []).append(stored)
-    rows = []
-    for accession, group in by_accession.items():
-        form = group[0].fact.form
-        gaap = [s.fact.period_end for s in group if s.fact.taxonomy == "us-gaap"]
-        if form not in ("10-K", "10-Q") or not gaap:
-            continue
-        end = max(gaap)
-        label, _ = label_from_facts(
-            form, end, [(s.fact.filing_fy, s.fact.filing_fp) for s in group]
-        )
-        filed = min(s.fact.filed_on for s in group)
-        rows.append(
-            FilingRow(
-                accession,
-                form,
-                filed,
-                end,
-                label.fiscal_year if label else None,
-                label.fiscal_period if label else None,
-            )
-        )
-    labelled = [
-        LabelledFiling(
-            r.accession_no,
-            r.form_type,
-            r.period_of_report,
-            FiscalLabel(r.fiscal_year, r.fiscal_period)
-            if r.fiscal_year and r.fiscal_period
-            else None,
-        )
-        for r in rows
-    ]
-    fixed = repair_quarter_labels(labelled)
-    return [
-        r._replace(
-            fiscal_year=fixed[r.accession_no].fiscal_year,
-            fiscal_period=fixed[r.accession_no].fiscal_period,
-        )
-        if r.accession_no in fixed
-        else r
-        for r in rows
-    ]
 
 
 @cache

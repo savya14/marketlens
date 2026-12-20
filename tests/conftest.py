@@ -3,6 +3,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 
+import httpx
 import pytest
 import pytest_asyncio
 import yaml
@@ -14,7 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
+from marketlens.api.deps import close_clients
+from marketlens.api.main import create_app
+from marketlens.core.config import Settings, get_settings
 from marketlens.db.session import create_engine
+from tests.api_seed import seed_read_api
 from tests.helpers import (
     COMPOSE_FILE,
     ROOT,
@@ -88,6 +93,45 @@ def fresh_database_url(database_url: str) -> Iterator[str]:
         yield url
     finally:
         asyncio.run(_run_autocommit(database_url, f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+@pytest.fixture(scope="session")
+def read_api_database_url(
+    database_url: str,
+    make_alembic_config: Callable[[str], Config],
+    filing_documents: FilingDocuments,
+    sec_fixtures: SecFixtures,
+) -> Iterator[str]:
+    """URL of one database seeded for the read API (tests/api_seed.py), shared by the session.
+
+    Seeding takes seconds and the public API only reads, so tests share it. Never write to it.
+    """
+    name = "read_api"
+    asyncio.run(_run_autocommit(database_url, f'CREATE DATABASE "{name}"'))
+    url = make_url(database_url).set(database=name).render_as_string(hide_password=False)
+    command.upgrade(make_alembic_config(url), "head")
+    asyncio.run(seed_read_api(url, filing_documents, sec_fixtures))
+    yield url
+    asyncio.run(_run_autocommit(database_url, f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+@pytest_asyncio.fixture
+async def read_api(
+    read_api_database_url: str, redis_url: str, redis_client: Redis
+) -> AsyncIterator[httpx.AsyncClient]:
+    """A client of the app on the seeded database, with a rate limit no test can reach."""
+    settings = Settings(
+        _env_file=None,
+        database_url=read_api_database_url,
+        redis_url=redis_url,
+        public_rate_limit_per_minute=1_000_000,
+    )
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: settings
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+    await close_clients()
 
 
 @pytest.fixture

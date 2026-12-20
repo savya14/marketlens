@@ -13,6 +13,13 @@ from typing import Any
 
 import yaml
 
+from marketlens.ingestion.fiscal import (
+    FiscalLabel,
+    LabelledFiling,
+    label_from_facts,
+    repair_quarter_labels,
+)
+from marketlens.ingestion.metrics import FilingRow, IdentifiedFact
 from marketlens.ingestion.parsers.models import REQUIRED_ITEMS, ItemStatus
 from marketlens.ingestion.parsers.text import squash, visible_text
 
@@ -203,3 +210,56 @@ def load_facts_fixture(ticker: str) -> dict[str, Any]:
     path = SEC_FIXTURES / f"companyfacts_{ticker}.json.xz"
     data: dict[str, Any] = json.loads(lzma.decompress(path.read_bytes()))
     return data
+
+
+def filing_rows(facts: list[IdentifiedFact]) -> list[FilingRow]:
+    """The 10-Ks and 10-Qs behind a company's facts, with their fiscal labels.
+
+    Rebuilt the way the facts fallback does (spec 7.4): the filing's most common (fy, fp),
+    validated, then repaired for untagged 10-Qs.
+    """
+    by_accession: dict[str, list[IdentifiedFact]] = {}
+    for stored in facts:
+        by_accession.setdefault(stored.fact.accession_no, []).append(stored)
+    rows = []
+    for accession, group in by_accession.items():
+        form = group[0].fact.form
+        gaap = [s.fact.period_end for s in group if s.fact.taxonomy == "us-gaap"]
+        if form not in ("10-K", "10-Q") or not gaap:
+            continue
+        end = max(gaap)
+        label, _ = label_from_facts(
+            form, end, [(s.fact.filing_fy, s.fact.filing_fp) for s in group]
+        )
+        filed = min(s.fact.filed_on for s in group)
+        rows.append(
+            FilingRow(
+                accession,
+                form,
+                filed,
+                end,
+                label.fiscal_year if label else None,
+                label.fiscal_period if label else None,
+            )
+        )
+    labelled = [
+        LabelledFiling(
+            r.accession_no,
+            r.form_type,
+            r.period_of_report,
+            FiscalLabel(r.fiscal_year, r.fiscal_period)
+            if r.fiscal_year and r.fiscal_period
+            else None,
+        )
+        for r in rows
+    ]
+    fixed = repair_quarter_labels(labelled)
+    return [
+        r._replace(
+            fiscal_year=fixed[r.accession_no].fiscal_year,
+            fiscal_period=fixed[r.accession_no].fiscal_period,
+        )
+        if r.accession_no in fixed
+        else r
+        for r in rows
+    ]
