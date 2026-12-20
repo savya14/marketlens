@@ -9,7 +9,7 @@
 | **Author** | Savya |
 | **Companion** | [Product Requirements Document](PRD.md) |
 
-> Research and portfolio use only. MarketLens gives no investment advice.
+> MarketLens is a research tool. It gives no personal investment advice and never places trades.
 
 ## Contents
 
@@ -32,7 +32,7 @@ MarketLens is a Python monorepo with five runtime services: a FastAPI API, Celer
 
 ```mermaid
 flowchart TB
-  WEB["Next.js web app<br/>9 pages, same origin"] --> API
+  WEB["Next.js web app<br/>same origin"] --> API
   MCP["MCP server<br/>read-only tools for agents"] --> API
   API["FastAPI API<br/>auth, rate limits, answer pipeline"] --> LLM[("LLM provider<br/>Groq or Claude")]
   API --> PG[("PostgreSQL 16<br/>TimescaleDB + pgvector")]
@@ -100,7 +100,7 @@ marketlens/
 ├── .env.example
 ├── alembic/                  # migrations
 ├── config/
-│   ├── universe.yaml         # the 50 tickers
+│   ├── universe.yaml         # the covered tickers: 50, then about 500 (W20)
 │   └── concept_map.yaml      # metric -> XBRL concepts, in priority order
 ├── src/marketlens/
 │   ├── core/                 # settings, logging, errors, shared types, clock
@@ -483,7 +483,7 @@ These components are simpler than retrieval but carry the system's correctness a
 
 ### Market data
 
-- **Provider interface.** `PriceProvider.fetch_daily(ticker, start, end)` returns a DataFrame with date, open, high, low, close, adjusted close and volume. `YFinanceProvider` is the default; a second provider is an open question.
+- **Provider interface.** `PriceProvider.fetch_daily(ticker, start, end)` returns a DataFrame with date, open, high, low, close, adjusted close and volume. `YFinanceProvider` is for development only, because its data is for research use. Production needs a provider whose terms allow public display (PRD section 8), chosen before W13a.
 - **Validation on every load.** No negative prices; high is at least max(open, close) and low at most min(open, close); missing trading days checked against the NYSE calendar (`pandas_market_calendars`); three identical closes in a row are flagged as stale.
 - **Adjusted versus raw.** Indicators use adjusted close so splits do not create fake crashes; charts show raw prices with split markers.
 - **Indicators written in-house.** Pure functions on pandas Series in `market/indicators.py`, tested against reference values from pandas-ta or TA-Lib on fixtures. RSI and ATR use Wilder's smoothing, a classic source of off-by-a-bit bugs.
@@ -508,6 +508,50 @@ A screen is a Pydantic model, compiled to parameterised SQL over a `screen_snaps
 - **Safety.** Fields and operators come from an allow-list; values are bound parameters. User input never becomes SQL text.
 - **Presets.** Oversold above trend; Momentum (close above the 50-day, 50-day above the 200-day, volume ratio above 1.5); Margin expansion (net margin up year on year); Negative news shift (7-day sentiment below −0.3).
 
+### What changed feed
+
+The Today page (PRD F13) reads changes from data that is already stored. Nothing new is ingested and no LLM writes the sentences.
+
+| Change type     | Source                                        | Proof it links to                              | Example sentence                                                    |
+|-----------------|-----------------------------------------------|------------------------------------------------|---------------------------------------------------------------------|
+| `new_filing`    | `filings` (10-K, 10-Q, 8-K)                   | The filing viewer; for an 8-K the SEC document | "AAPL filed a 10-Q for Q1 FY2027"                                   |
+| `risk_change`   | `risk_factor_changes`, one item per 10-K      | The diff on the Risk changes page              | "MSFT's 10-K adds 4 risk factors, removes 1 and changes 12"         |
+| `metric_change` | `metrics_resolved`, against the same period a year earlier | Both values with their source filings | "NVDA revenue for Q3 FY2027 rose 62% on the year before"            |
+
+- **Computed when read, not stored.** There is no events table to keep in step with its sources, and a re-run cannot create duplicates. Measure it at 50 and at 500 companies; store it only if the p95 target is missed.
+- **An item belongs to a filing** and is dated with that filing's date, so a restatement in a later filing does not appear as old news on a new day.
+- **"Moved" is a fixed rule** per metric (a minimum relative change, and no percentage when the earlier value is zero or negative). The thresholds live in config and the page shows them. A derived quarter is labelled as derived. Spec first, in W21.
+- **Wording is neutral:** "rose", "fell", "adds", "removes". Opinions belong to calls (stage 6), never to the feed.
+- The alert engine (W16) sends the same changes; it does not define its own.
+
+### Growing from 50 companies to about 500 (W20)
+
+Measured on 2026-12-20 with 50 companies: 458 MB of database without chunks, and 6.1 GB of raw filings and facts. Ten times that is about 4.6 GB and 61 GB, before chunks and embeddings, which the estimate in section 3 puts at about 180,000 chunks for 50 companies. So:
+
+- **Raw filings stay on the laptop.** The VM gets the database only. Decide there which companies get chunks and Ask: all 500, or the first 50 until the size is measured.
+- **The backfill is about 16,000 SEC requests** for 450 more companies (35 each), roughly half an hour at 8 per second. Parsing takes longer; run it overnight.
+- **The frozen Item parser has only seen 50 companies.** Measure its coverage on the new ones before they go public. A filing that fails still gets its price, financials and link. Changing the parser needs Savya's decision.
+- **Each new company needs its facts checked:** concept choices, splits (`config/splits.yaml`) and unusual fiscal years were reviewed by hand for 50 and cannot be for 500, so the checks have to flag the doubtful ones.
+- **Two W8a choices expire:** the company search that filters a list on the page (the API returns at most 200 per request) and the `web` rate-limit bucket, sized for about 5,700 URLs.
+
+### Later stages: what each one adds
+
+One line per area, so nothing is designed ahead. Each stage starts with a spec that proposes its tables, packages and dependencies for approval.
+
+| Area (PRD)                | Data                                                    | Main technical risk                                                              |
+|---------------------------|---------------------------------------------------------|----------------------------------------------------------------------------------|
+| Stock page (F14)          | Prices, XBRL figures, 8-K Item 2.02                     | Share counts and splits must match the price date, or valuation is wrong         |
+| My stocks (F15)           | Typed-in transactions, prices, dividends                | Returns with splits, dividends and partial sales; holdings are private data      |
+| Why a stock moved (F15)   | News, filings, the price move                           | The LLM inventing a reason: it must cite a source or say none was found          |
+| Markets, calendar (F16)   | Prices, sectors, release dates                          | Dates that change; estimates shown as facts                                      |
+| Plain-English screener    | The screener below                                      | The LLM fills the validated screen model only; it never writes SQL               |
+| Insiders, funds (F17)     | SEC Form 4 and 13F                                      | 13F names securities by CUSIP, not ticker, so it needs a mapping                 |
+| Congress (F17)            | House and Senate disclosures                            | Some reports are scanned PDFs; limits on use (PRD section 7)                     |
+| Calls (F18)               | Metrics, prices, insider trades as known on that day    | Look-ahead: restated figures must not leak into past calls. `financial_facts.filed_on` makes this testable |
+| Strategies (F19)          | The same, over years                                    | Survivorship: today's 500 companies are the winners of the past                  |
+| Agents (F20)              | The feed, prices, filings                               | Cost per user; text in filings and news that tries to give instructions          |
+| Plans, payments (F21)     | Payment provider events                                 | Missed or repeated events; limits checked in the API, not in the page            |
+
 ### Alerts
 
 1. The alert engine receives domain events from the outbox: `FilingIndexed`, `RiskChangesComputed`, `AnomalyFlagged`, `SentimentShift`, `PriceCross`.
@@ -522,7 +566,7 @@ A screen is a Pydantic model, compiled to parameterised SQL over a `screen_snaps
 | `sentiment_shift` | threshold, window    | "TSLA news sentiment fell from 0.1 to −0.4 over 7 days"                   |
 | `price_cross`     | indicator, direction | "AMZN closed above its 200-day average"                                   |
 
-Delivery in v1 is the in-app feed. A daily email digest is P2.
+Delivery is the in-app feed and, if the user turns it on, email with an unsubscribe link (W16). The email service is a new dependency to approve then.
 
 ### MCP server
 
@@ -530,7 +574,7 @@ Delivery in v1 is the in-app feed. A daily email digest is P2.
 - It is a thin client of the MarketLens API, authenticated with the user's API key. It has no database access, so authentication, rate limits and logging stay in one place.
 - Every tool is read-only and returns compact JSON with source links, truncated to stay small in an agent's context.
 
-Rows marked **After v1.0** are designs only; nothing in v1 builds them (section 12, After v1.0). The v1 tools are `search_companies`, `ask_filings`, `get_financials` and `get_risk_changes`.
+Built in stage 6 (W17), when alerts and the screener already exist, so all six tools ship together. A command line tool can follow on the same API.
 
 | Tool                   | Arguments                                               | Returns                                               |
 |------------------------|---------------------------------------------------------|-------------------------------------------------------|
@@ -538,8 +582,8 @@ Rows marked **After v1.0** are designs only; nothing in v1 builds them (section 
 | `ask_filings`          | question, tickers, optional fiscal years                | Answer, citations with links, route used              |
 | `get_financials`       | ticker, metrics, annual or quarterly, years (default 5) | Metric series with source accession numbers           |
 | `get_risk_changes`     | ticker, optional fiscal year                            | Counts and lists of new, removed and modified factors |
-| `get_watchlist_alerts` | unread_only (default true)                              | After v1.0. The user's recent alerts                  |
-| `run_screen`           | preset name or conditions                               | After v1.0. Matching companies with the fields used   |
+| `get_watchlist_alerts` | unread_only (default true)                              | The user's recent alerts                              |
+| `run_screen`           | preset name or conditions                               | Matching companies with the fields used               |
 
 ### UI (Next.js)
 
@@ -547,11 +591,11 @@ Decided in ADR-014. Code lives in `web/`.
 
 - App Router, TypeScript strict, Tailwind and shadcn/ui components copied into the repo. It talks only to `/v1`: server components call `http://api:8000` over the Docker network, the browser calls the same-origin `/v1`. It has no database access and shares no code with the backend, which keeps the API the real product surface.
 - Types come from the OpenAPI schema through `openapi-typescript`, and CI checks they are current. The SSE event union is typed by hand.
-- Public pages (landing, company, risk changes, filing viewer) are SSR or ISR and anonymous, so they can be cached. Authenticated pages (watchlist, account) render on the client after the session is restored. There is no per-user SSR.
+- Public pages (landing, Today, company, risk changes, filing viewer) are SSR or ISR and anonymous, so they can be cached. My stocks, the account page and the personal view of Today render on the client after the session is restored. There is no per-user SSR.
 - The access token (15-minute JWT) lives in memory only. The refresh token is an `HttpOnly` cookie; a page load calls `/v1/auth/refresh`, and the client refreshes single-flight across tabs.
 - The Ask page reads `POST /v1/qa/stream` with `fetch` and `ReadableStream` (`EventSource` is GET-only), shows stage updates, then the answer as Markdown with raw HTML disabled, then the sources.
 - The filing viewer asks the section endpoint for a window of text (a range or an anchor), not the whole section.
-- Charts show XBRL financial series. The chart library and the Markdown renderer are not chosen yet; each needs Savya's approval as a dependency.
+- Charts show XBRL financial series and, from stage 3, prices. The chart library and the Markdown renderer are not chosen yet; each needs Savya's approval as a dependency.
 
 ## 8. API specification
 
@@ -571,7 +615,7 @@ A versioned REST API under `/v1`, documented automatically by FastAPI's OpenAPI 
 
 ### Endpoints
 
-Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and alert rules, and the Evaluation page's eval report) are kept as designs; nothing in v1 builds them.
+Rows marked with a **stage** are designs for that stage (section 12) and are not built before it. Stages 4 to 7 add more routes in their specs.
 
 | Method            | Path                                                               | Auth                             | Purpose                                                      |
 |-------------------|--------------------------------------------------------------------|----------------------------------|--------------------------------------------------------------|
@@ -580,7 +624,7 @@ Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and al
 | DELETE            | `/v1/me`                                                           | User                             | Delete the account and its data                              |
 | POST, GET, DELETE | `/v1/me/api-keys`                                                  | User                             | Create, list and revoke API keys                             |
 | GET               | `/v1/companies?query=&cursor=&limit=`                              | Public                           | Search the universe by ticker prefix or name                 |
-| GET               | `/v1/companies/{ticker}`                                           | Public                           | Company profile, latest filings, fiscal years with data. No last close: prices are After v1.0 |
+| GET               | `/v1/companies/{ticker}`                                           | Public                           | Company profile, latest filings, fiscal years with data. No last close until prices arrive in stage 3 |
 | GET               | `/v1/companies/{ticker}/filings?form=&from=&to=&cursor=&limit=`    | Public                           | Filing list, newest first; 10-K and 10-Q unless `form` says otherwise |
 | GET               | `/v1/filings?form=&cursor=&limit=`                                 | Public                           | Latest filings across the universe, for the landing page     |
 | GET               | `/v1/filings/{accession}`                                          | Public                           | One filing: the status of each Item, and its sections without text |
@@ -591,17 +635,19 @@ Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and al
 | POST              | `/v1/qa/stream`                                                    | User or anonymous (rate limited) | Same, as server-sent events                                  |
 | POST              | `/v1/qa/{id}/feedback`                                             | User or anonymous                | Thumbs up or down with an optional comment                   |
 | GET               | `/v1/companies/{ticker}/risk-changes?from_fy=&to_fy=`              | Public                           | Change summary and items with diffs                          |
-| GET               | `/v1/companies/{ticker}/prices?from=&to=`                          | Public                           | After v1.0. Daily bars with indicators                       |
-| GET               | `/v1/companies/{ticker}/sentiment?days=30`                         | Public                           | After v1.0. Daily sentiment series and recent headlines      |
-| GET               | `/v1/anomalies?date=`                                              | Public                           | After v1.0. Flags for a day with top features                |
-| POST              | `/v1/screens/run`                                                  | Public                           | After v1.0. Run a screen definition                          |
-| GET               | `/v1/screens/presets`                                              | Public                           | After v1.0. Preset screens                                   |
+| GET               | `/v1/changes?ticker=&type=&cursor=&limit=`                         | Public                           | Stage 3. What changed, newest first, across the universe or for one company, each item with its proof |
+| GET               | `/v1/me/changes?type=&cursor=&limit=`                              | User                             | Stage 4. The same feed for the user's own stocks. A route of its own, so they never appear in a URL or a shared cache |
+| GET               | `/v1/companies/{ticker}/prices?from=&to=`                          | Public                           | Stage 3. Daily bars; indicators in stage 5. Public only if the price source allows it |
+| GET               | `/v1/companies/{ticker}/sentiment?days=30`                         | Public                           | Stage 5. Daily sentiment series and recent headlines         |
+| GET               | `/v1/anomalies?date=`                                              | Public                           | Side track (W15). Flags for a day with top features          |
+| POST              | `/v1/screens/run`                                                  | Public                           | Stage 5. Run a screen definition                             |
+| GET               | `/v1/screens/presets`                                              | Public                           | Stage 5. Preset screens                                      |
 | GET, POST, DELETE | `/v1/me/watchlist`                                                 | User                             | Manage the watchlist                                         |
-| GET, PATCH        | `/v1/me/alerts`                                                    | User                             | After v1.0. List alerts; mark as read                        |
-| GET, PUT          | `/v1/me/alert-rules`                                               | User                             | After v1.0. View and change alert rules                      |
+| GET, PATCH        | `/v1/me/alerts`                                                    | User                             | Stage 4. List alerts; mark as read                           |
+| GET, PUT          | `/v1/me/alert-rules`                                               | User                             | Stage 4. View and change alert rules                         |
 | POST              | `/v1/admin/ingest`                                                 | Admin (a static token from Settings until W7c; fails closed) | Queue ingestion for tickers and a start year                 |
 | GET               | `/v1/admin/jobs?status=` and `/v1/admin/jobs/{id}`                 | Admin                            | Job status and errors                                        |
-| GET               | `/v1/evals/latest`                                                 | Public                           | After v1.0. Latest eval report, for the Evaluation page      |
+| GET               | `/v1/evals/latest`                                                 | Public                           | Not planned: the README carries the eval report              |
 | GET               | `/metrics`                                                         | Internal network only            | Prometheus metrics                                           |
 
 ### Example: `POST /v1/qa`
@@ -805,7 +851,7 @@ One Docker image for the Python services and one for `web`, one Compose file wit
 
 | Environment | Runs on                             | Data                                                 |
 |-------------|-------------------------------------|------------------------------------------------------|
-| Local       | Docker Compose on your laptop       | Full 50-company universe                             |
+| Local       | Docker Compose on your laptop       | Full universe, with the raw filings                  |
 | CI          | GitHub Actions service containers   | Fixtures, cassettes and the 5-company cached index   |
 | Production  | One Linux VM running Docker Compose | Full universe, restored from a dump prepared locally |
 
@@ -857,7 +903,7 @@ Model names in the table are examples; confirm the exact model IDs your provider
 
 ## 12. Decisions, build plan and technical risks
 
-Fourteen architecture decisions frame the build, a 21-week task plan delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
+Fourteen architecture decisions frame the build, a plan in seven stages delivers it, and seven technical risks have planned fallbacks. Write each ADR in `docs/adr/` before or while building the part it covers, not afterwards.
 
 ### Architecture decision records
 
@@ -869,7 +915,7 @@ Fourteen architecture decisions frame the build, a 21-week task plan delivers it
 | 004 | Section-aware chunks with contextual headers  | Fixed token windows                                | Clean citations by section; ablations A2 and A3                                                                                      |
 | 005 | Celery with beat                              | RQ, arq, Prefect, Airflow                          | Chains, queue routing, retries and scheduling in one widely used tool                                                                |
 | 006 | Streamlit UI (superseded by 014, 2026-10-08)  | React or Next.js                                   | Python-only scope; the API is the real product surface and the UI can be replaced later                                              |
-| 007 | Evidence, not verdicts                        | Buy, sell or hold calls                            | Honest, legally simpler, and measurable                                                                                              |
+| 007 | Evidence, not verdicts. Holds until stage 6; an ADR there has to replace it before any call is public | Buy, sell or hold calls | Honest, legally simpler, and measurable. Reversed as a goal on 2026-12-20 (decision log): calls come with a published rule and a full record |
 | 008 | Own EDGAR client                              | edgartools, sec-edgar-downloader, paid filing APIs | Shared Redis rate limit, block handling and offline tests are ours to control; written in W2 (docs/adr/008-own-edgar-client.md)      |
 | 009 | Hybrid retrieval with RRF and a cross-encoder | Dense-only search                                  | Exact terms (product names, tickers, legal phrases) matter in filings; ablation A1                                                   |
 | 010 | Distilled classifier for inference            | Calling an LLM per risk factor                     | Cost and latency at about 10,000 items; G5                                                                                           |
@@ -894,6 +940,8 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 
 **Split in two on 2026-12-20 (see decision log):** v0.2a puts the data site online before the Q&A work starts, so a live URL exists in January while internship applications are decided. The order of work is W5a, W7b, W8a, W8b-1, then W5, W6, W7, W8, W8b-2.
 
+**Matching StocksBrew, 2026-12-20 (see decision log):** v0.2a and v0.2b are stages 1 and 2 and stay as they are. Everything after them is planned again in stages 3 to 7 (PRD section 8). New week ids start at W20. Only stage 3 is estimated; each later stage is estimated in its own spec.
+
 **v0.2a Data site, public (target: live by 2027-01-25)**
 
 - [x] W5a (about 1 week, done 2026-12-20; spec `docs/specs/read-api.md`): stored filing sections (`filing_sections` with `section_kind`, the `parse_sections` task, `worker-cpu`) and the public read API, which needs no retrieval and no auth. `GET /v1/companies`, `/v1/companies/{ticker}`, `/v1/companies/{ticker}/filings`, `/v1/filings`, `/v1/filings/{accession}`, `/v1/filings/{accession}/sections/{item}` (windowed text), `/v1/companies/{ticker}/financials` and `/v1/financials/compare`, with cursor pagination, problem-details errors and the OpenAPI schema. The financials endpoint serves the FY balance as Q4 for balance-sheet metrics and returns the count date with every `shares_outstanding` value (STATUS, Known gaps). Schemathesis contract tests. This is what W7b generates its TypeScript types from
@@ -909,36 +957,52 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [ ] W8: web Ask with streaming stages and `[n]` citation chips; the cited passage highlighted in the filing viewer (the anchor parameter); answer eval with a validated judge on the 100 golden questions; README with first results. Everything is public and anonymous
 - [ ] W8b-2 (with W8b-1, absorbs the old W18): redeploy with Ask, and check that Caddy does not buffer SSE; Locust on the search and Q&A endpoints, fix bottlenecks and record before-and-after numbers; README with the architecture diagram and the first results table. **Gate: recall@5 at 0.85, an eval report, and a measured Q&A p95.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b-2
 
-**v0.3 Accounts and agents (after launch)**
+**v0.3 Stock page, stage 3 (target: before the campus drive in July 2027; about 9 weeks)**
+
+- [ ] W13a (about 1 week): the price source approved first (terms, history, cost); price provider with validation; price pipeline; `/prices`
+- [ ] W21 (about 2 weeks): the stock page (price chart with filing and earnings dates, key facts, valuation, earnings history, rivals) and the what-changed feed (section 7; a short spec with the thresholds first) with `/v1/changes` and the public Today page. Risk changes join the feed in W10
+- [ ] W9: risk-factor splitter checked on 20 filings; matcher with Hungarian assignment (written by Savya, CLAUDE.md); label 100 factor pairs
+- [ ] W10 (2 weeks): diffs, `risk_factor_changes`, the risk-changes endpoint; web Risk changes page with counts by change type, word-level diff and a deep link to Ask; threshold tuning; change-detection eval. Counts by category wait for W12
+- [ ] W20 (about 1 week): coverage from 50 to about 500 companies (section 7): backfill on the laptop, parser coverage and fact checks measured, database size and p95 measured again, company search as a request
+- [ ] W19 (2 weeks): held-out eval run; golden set to 200 including the peer-written questions, with ablations A2 to A5 and A7; landing page (live example answer beside the latest changes), legal pages, SEO and an accessibility pass; README with results tables, ADR links and demo video; blog post on the ablations; recruit 10 users. Moved here from the end of the plan, so the evidence exists before the drive. **Gate: F13 and F14 accepted, risk changes at precision 0.85 and recall 0.80, full eval published**
+
+If time runs out, W20 is the one to move to stage 4.
+
+**v0.4 My stocks, stage 4**
 
 - [ ] W7c: auth backend. Users, register, login, refresh and logout; refresh token in an `HttpOnly` cookie, stored hashed and rotated; access token in memory; the admin role check replaces the static admin token; tests. Reuse detection and the grace window are stretch items, not requirements. Web sign-up, login and session restore
-- [ ] W16 (0.25 week): API keys, watchlist and its page, account delete. The alert rules, outbox and alert engine are After v1.0
-- [ ] W17: MCP server (a thin client of `/v1`: `search_companies`, `ask_filings`, `get_financials`, `get_risk_changes`) and Claude Desktop demo; rate limits; security pass. `get_risk_changes` ships when W10 has data; until then the server has three tools
+- [ ] W22: holdings and watched stocks; value, gain and return against the S&P 500; the personal daily briefing with `/v1/me/changes`; tax view; export and account delete
+- [ ] W16: alert rules, outbox and alert engine (ADR-011), the alert feed, and email. **Gate: F9 and F15 accepted**
 
-**v0.4 Risk changes and classifier (after launch, alongside the 7th-semester mini project)**
+**v0.5 Explore, stage 5**
 
-- [ ] W9: risk-factor splitter checked on 20 filings; matcher with Hungarian assignment; label 100 factor pairs
-- [ ] W10 (2 weeks): diffs, `risk_factor_changes`, the latest-risk-changes endpoint; web Risk changes page with counts, word-level diff and a deep link to Ask; threshold tuning; change-detection eval
+- [ ] W13b: indicators with reference tests, on the price chart
+- [ ] W14: screener models, snapshot view, presets and page, also from a sentence; news fetching from an approved source, FinBERT scoring and sentiment view; hand-check 200 headlines; why a stock moved, with citations
+- [ ] W23: calendar, market page by sector, themes
+- [ ] W24: insider trades (Form 4), fund portfolios (13F), congressional trades. **Gate: F5, F6, F16 and F17 accepted**
+
+**v0.6 Calls and agents, stage 6**
+
+- [ ] W25: the call engine: rule and scorecard, walk-forward backtest with costs, 8 weeks private, then the public record. Starts with the legal check and an ADR that replaces ADR-007
+- [ ] W26: strategies, backtests and the practice account
+- [ ] W27: agents
+- [ ] W17: API keys; MCP server (a thin client of `/v1`, section 7) and Claude Desktop demo; rate limits; security pass. **Gate: F10, F18, F19 and F20 accepted**
+
+**v1.0 Whole market, stage 7**
+
+- [ ] W28: every US-listed stock: ingestion, storage and search re-measured at that size first
+- [ ] W29: free and paid plans, payment provider, pricing page. Starts with written commercial terms for every data source. **Gate: F1 at full size and F21 accepted**
+
+**Side track (with the 7th-semester mini project; blocks no stage)**
+
 - [ ] W11: taxonomy and labeling rubric; LLM silver labels; hand-label 300 gold items first (150 development, 150 test, stratified by class, split by company); extend toward 800 only if the test-set confidence intervals are too wide to separate the models; baselines
 - [ ] W12 (1.25 weeks): fine-tune deberta-v3-small; MLflow tracking and registry; ONNX export; batch inference; category summaries and badges in the web app
+- [ ] W15: anomaly features, Isolation Forest and SHAP; synthetic, event-alignment and top-50 evaluation. Needs prices and news
+- [ ] W18 (part): Grafana dashboards
 
-**v1.0 Release (final)**
+**Size of the plan.** Stages 1 to 3 are estimated; stage 3 comes to about 9 weeks at 10–12 hours a week. Stages 4 to 7 have no estimate yet, and together they are the larger part of the work. Re-estimate at the W8b-2 checkpoint from real hours.
 
-- [ ] W19 (2 weeks): held-out eval run; golden set to 200 including the peer-written questions, with ablations A2 to A5 and A7; landing page (live example answer, latest filings and risk-factor changes across the universe), legal pages, SEO and an accessibility pass; README with results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
-
-**Total: about 21 weeks.** Against the plan of 2026-10-08: +1 for W5a; W18 folds into W8b (0); the first golden set stays at 100 and the 200-question set with peer authors moves to W19 (the size of W8 is unchanged, W19 absorbs the rest); 300 hand labels instead of 800 save about 1 week in W11. The result is a live, measured product after about week 13 of the plan (W1 to W4 done, then W5 to W8b come to about 8.5 more), instead of at week 18. The split of 2026-12-20 changes the order and not the total: W8 and W8b are each cut in two, and the data site is live after about four of those weeks. These are estimates at 10–12 hours a week; the plan is re-estimated at the W8b checkpoint.
-
-**After v1.0**
-
-Cut from the plan when the frontend was added (ADR-014), not deleted. Designs stay in sections 6 and 7 and requirements in the PRD. Taken together they were about four weeks of backend work in the first plan (W13 to W15, about three; the alert engine, about 0.75; Grafana, 0.25). Their pages are not costed, so re-estimate before starting.
-
-- W13: price provider with validation; indicators with reference tests; price pipeline; charts
-- W14: screener models, snapshot view, presets and page; news fetching, FinBERT scoring and sentiment view; hand-check 200 headlines
-- W15: anomaly features, Isolation Forest and SHAP; synthetic, event-alignment and top-50 evaluation
-- W16 (part): alert rules; outbox and alert engine (ADR-011); alert feed
-- W18 (part): Grafana dashboards
-- The MCP tools `get_watchlist_alerts` and `run_screen`, with their features
-- Precondition: settle the price and news redistribution terms (PRD section 7) before a page that shows prices or news goes public
+How stages 1 and 2 were sized, from the earlier 21-week plan. Against the plan of 2026-10-08: +1 for W5a; W18 folds into W8b (0); the first golden set stays at 100 and the 200-question set with peer authors moves to W19 (the size of W8 is unchanged, W19 absorbs the rest); 300 hand labels instead of 800 save about 1 week in W11. The result is a live, measured product after about week 13 of the plan (W1 to W4 done, then W5 to W8b come to about 8.5 more), instead of at week 18. The split of 2026-12-20 changes the order and not the total: W8 and W8b are each cut in two, and the data site is live after about four of those weeks. These are estimates at 10–12 hours a week; the plan is re-estimated at the W8b checkpoint.
 
 ### Technical risks
 

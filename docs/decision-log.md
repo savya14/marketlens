@@ -516,3 +516,23 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **`next dev` writes an `AGENTS.md` into `web/` at every start** (Next 16.5). Turned off with `agentRules: false` and `experimental.agentUpgrade: false`: the file is outside the TRD layout and nobody asked for it.
 - **TypeScript's `lib` is ES2023**, for the type of numeric strings in `Intl.NumberFormat`. The compile target stays ES2022.
 - **What broke on the way.** The viewer listed Items as 1, 7, 8, 1A, 7A, because a JavaScript object puts keys that look like numbers first; a unit test caught it, and the names are a `Map` now.
+
+## Plan: match StocksBrew, in seven stages (2026-12-20)
+
+- Why: Savya wants real users and named StocksBrew (stocksbrew.online, open source) as the picture of what MarketLens should become. Looked at on 2026-12-20: its live pages without an account, its README, architecture and job docs, and the start of its call engine. It starts from the stocks a person follows, says what changed, and puts a plain sentence before the numbers.
+- Chose (Savya): **match its features**. The PRD (section 4) lists them one by one with a stage each, and that list is fixed. v0.2a (launch by 2027-01-25) and v0.2b (Ask, before 2027-03-03) are stages 1 and 2 and keep their scope. Then: stock page with prices (3), My stocks (4), Explore (5), calls and agents (6), every US stock and paid plans (7).
+- This reverses three non-goals of the PRD: no buy and sell calls, no monetization, no full-market coverage. "No trading" stays; StocksBrew does not trade either.
+- Rejected (Savya): a narrower product, "what changed in the companies you follow, with proof", which Claude recommended and drafted the same day. Reasons given for it: 10 to 12 hours a week against a live product with about 860 commits, and a call engine whose own code says its backtest "found no edge". Its Today page, feed and earlier risk changes are kept, inside stages 3 and 4.
+- **Calls come late and with conditions:** a published rule and no LLM, a permanent public record, 8 private weeks first, and a legal check on publishing recommendations before the first public call. ADR-007 (evidence, not verdicts) holds until an ADR in stage 6 replaces it.
+- **W19 (full eval, ablations, write-up) moves into stage 3**, from the end of the plan. Otherwise the interview evidence would wait for stages that come after the drive.
+- **The classifier and anomaly flags become a side track**, with the 7th-semester mini project. No stage waits for them.
+- **No code is taken from it.** It is AGPL-3.0; only ideas are used. Its Yahoo and scraped sources are not copied either.
+- **Today works without an account** for every covered company. Rejected: a feed only for signed-in users, because a visitor or an interviewer would see nothing.
+- **About 500 companies come before all of them.** Measured today with 50: 458 MB of database without chunks, 6.1 GB of raw files. Ten times that still fits one VM if the raw files stay on the laptop; the whole market is measured again first (W28).
+- **The feed is computed when read**, from `filings`, `risk_factor_changes` and `metrics_resolved`. Rejected: an events table, until a measurement asks for one. Sentences come from fixed rules, not from an LLM.
+- **`/v1/me/changes` is its own route.** Rejected: a list of tickers on the public route, which would put a watchlist into URLs, logs and shared caches.
+- Changed from the 2026-10-12 order: risk changes move before the MCP server, so `get_risk_changes` has data when the server ships; API keys move from W16 to W17, the only thing that uses them; counts by risk category wait for the classifier (W12).
+- Cost: stage 3 is about 9 weeks, an estimate. Stages 4 to 7 are not estimated and are the larger part; the full match will not be done by July 2027.
+- Open, each blocking a stage: a price source with display rights (3), a news source (5), the legal check (6), commercial terms for every source (7), and a monthly budget.
+- Known weakness: large companies file a 10-Q or 10-K four times a year, so the feed is quiet between seasons. 8-Ks count as changes, and with nothing recent the page shows each company's last change.
+- Files changed: PRD (all sections), TRD (mainly sections 7, 8 and 12), STATUS.md.
