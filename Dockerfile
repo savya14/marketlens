@@ -40,5 +40,6 @@ WORKDIR /app
 EXPOSE 8000
 
 # Default entrypoint is the API. Configuration comes from environment variables at run time;
-# nothing secret is baked into the image.
-CMD ["uvicorn", "marketlens.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# nothing secret is baked into the image. --no-proxy-headers: uvicorn would otherwise replace the
+# client address by itself for some callers; `client_ip` (api/rate_limit.py) is the one place.
+CMD ["uvicorn", "marketlens.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]

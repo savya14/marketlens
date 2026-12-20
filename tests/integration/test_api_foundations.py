@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
+from ipaddress import ip_address
 from typing import Any
 
 import httpx
@@ -188,16 +189,62 @@ async def test_without_redis_requests_go_through_and_it_is_logged(
     assert [e["event"] for e in logs] == ["rate_limit_unavailable"]
 
 
-def test_the_address_is_the_sockets_and_never_a_header() -> None:
-    scope: dict[str, Any] = {
-        "type": "http",
-        "headers": [(b"x-forwarded-for", b"9.9.9.9")],
-        "client": ("10.0.0.1", 5000),
-    }
+CADDY = ip_address("10.0.0.1")
 
-    assert client_ip(Request(scope)) == "10.0.0.1"
-    assert client_ip(Request({**scope, "client": None})) == "unknown"
+
+def request_from(peer: str | None, *forwarded: str) -> Request:
+    """A request over a connection from `peer`, with one X-Forwarded-For header per value."""
+    return Request(
+        {
+            "type": "http",
+            "headers": [(b"x-forwarded-for", value.encode()) for value in forwarded],
+            "client": (peer, 5000) if peer else None,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("peer", "forwarded", "expected"),
+    [
+        pytest.param("10.0.0.1", ["9.9.9.9"], "9.9.9.9", id="caddy names the client"),
+        pytest.param("10.0.0.1", [" 2001:DB8::1 "], "2001:db8::1", id="ipv6, one spelling"),
+        pytest.param("10.0.0.2", ["9.9.9.9"], "10.0.0.2", id="a neighbour is not caddy"),
+        pytest.param("10.0.0.1", ["1.1.1.1, 9.9.9.9"], "9.9.9.9", id="only the last is caddy's"),
+        pytest.param("10.0.0.1", ["1.1.1.1", "9.9.9.9"], "9.9.9.9", id="the last of two headers"),
+        pytest.param("10.0.0.1", [], "10.0.0.1", id="no header"),
+        pytest.param("10.0.0.1", [""], "10.0.0.1", id="an empty header"),
+        pytest.param("10.0.0.1", ["9.9.9.9, x"], "10.0.0.1", id="not an address"),
+        pytest.param("testclient", ["9.9.9.9"], "testclient", id="a peer without an address"),
+        pytest.param(None, ["9.9.9.9"], "unknown", id="no peer"),
+    ],
+)
+def test_the_address_comes_from_the_header_only_when_caddy_wrote_it(
+    peer: str | None, forwarded: list[str], expected: str
+) -> None:
+    assert client_ip(request_from(peer, *forwarded), (CADDY,)) == expected
+
+
+def test_without_a_trusted_proxy_the_header_is_never_read() -> None:
+    assert client_ip(request_from("10.0.0.1", "9.9.9.9"), ()) == "10.0.0.1"
     assert rate_limit.KEY_PREFIX.startswith("marketlens:")
+
+
+async def test_clients_behind_the_trusted_proxy_have_their_own_buckets(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """httpx's ASGI transport connects from 127.0.0.1, which plays Caddy here."""
+
+    async def codes(settings: Settings) -> list[int]:
+        async with client_for(settings) as client:
+            return [
+                (await client.get("/limited", headers={"X-Forwarded-For": ip})).status_code
+                for ip in ("1.1.1.1", "1.1.1.1", "2.2.2.2")
+            ]
+
+    trusting = make_settings(public_rate_limit_per_minute=1, trusted_proxy_ips="127.0.0.1")
+
+    assert await codes(trusting) == [200, 429, 200]
+    assert await codes(make_settings(public_rate_limit_per_minute=1)) == [200, 429, 429]
 
 
 # --------------------------------------------------------------------------------------

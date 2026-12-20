@@ -22,6 +22,7 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "ADMIN_TOKEN",
         "CONCEPT_MAP_FILE",
         "PUBLIC_RATE_LIMIT_PER_MINUTE",
+        "TRUSTED_PROXY_IPS",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -206,3 +207,25 @@ def test_the_public_rate_limit_is_120_unless_set_and_at_least_one(
 
     with pytest.raises(ValidationError, match="public_rate_limit_per_minute"):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("", []), ("172.30.50.10", ["172.30.50.10"]), (" 10.0.0.1, ::1 ,", ["10.0.0.1", "::1"])],
+)
+def test_trusted_proxies_are_a_comma_separated_list(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, value: str, expected: list[str]
+) -> None:
+    assert Settings(_env_file=None).trusted_proxy_ips == ()
+
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", value)
+
+    assert [str(ip) for ip in Settings(_env_file=None).trusted_proxy_ips] == expected
+
+
+@pytest.mark.parametrize("value", ["172.30.50.0/24", "caddy", "*"])
+def test_a_trusted_proxy_is_one_address_and_never_a_range_or_a_name(
+    required_env: None, value: str
+) -> None:
+    with pytest.raises(ValidationError, match="trusted_proxy_ips"):
+        Settings(_env_file=None, trusted_proxy_ips=value)
