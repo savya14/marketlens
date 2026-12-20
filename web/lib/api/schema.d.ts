@@ -863,6 +863,16 @@ export interface components {
              * @description Where the next window starts; null at the end
              */
             next_offset: number | null;
+            /**
+             * Paragraph Starts
+             * @description Where lines start, as positions in `text`, which has no line breaks of its own. Without a 0 the window starts inside a line. Null when they are not known
+             * @example [
+             *       0,
+             *       22,
+             *       431
+             *     ]
+             */
+            paragraph_starts: number[] | null;
         };
         /**
          * FieldProblem

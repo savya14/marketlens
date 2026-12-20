@@ -5,8 +5,9 @@ from typing import Any
 import httpx
 import pytest
 
-from marketlens.api.routers.filings import MAX_WINDOW, why_no_section
+from marketlens.api.routers.filings import MAX_WINDOW, starts_in_window, why_no_section
 from marketlens.ingestion.parsers.items import PARSER_VERSION, parse_items
+from marketlens.ingestion.sections import parse_document
 from tests.api_seed import NVDA_10K, OUTSIDER, PARSED, RTX_10K, UNIVERSE, VZ_10K
 from tests.helpers import FilingDocuments
 
@@ -288,6 +289,29 @@ async def test_following_next_offset_gives_back_the_whole_section(
         expected.parse_method,
         expected.parse_confidence,
     )
+
+
+async def test_the_line_starts_of_the_windows_are_those_of_the_section(
+    read_api: httpx.AsyncClient, filing_documents: FilingDocuments
+) -> None:
+    expected = parse_document(filing_documents.read(PARSED["NVDA"]), "10-K").paragraphs["7"]
+    starts: list[int] = []
+    offset: int | None = 0
+
+    while offset is not None:
+        body = await get(read_api, MDNA, offset=offset, length=7_001)
+        assert all(0 <= start < body["length"] for start in body["paragraph_starts"])
+        starts += [offset + start for start in body["paragraph_starts"]]
+        offset = body["next_offset"]
+
+    assert starts == expected
+
+
+def test_line_starts_at_the_edges_of_a_window() -> None:
+    assert starts_in_window([0, 10, 20], 0, 10) == [0]
+    assert starts_in_window([0, 10, 20], 10, 11) == [0, 10]
+    assert starts_in_window([0, 10, 20], 11, 9) == []
+    assert starts_in_window(None, 0, 10) is None
 
 
 async def test_the_edges_of_a_window(read_api: httpx.AsyncClient) -> None:

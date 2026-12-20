@@ -41,7 +41,7 @@ KNOWN_GOOD: dict[str, dict[str, Any]] = {
     "/v1/companies/{ticker}/financials": {"period": "quarterly", "years": 2},
     "/v1/filings": {"limit": 3},
     "/v1/filings/{accession}": {},
-    "/v1/filings/{accession}/sections/{item}": {"offset": 10, "length": 50},
+    "/v1/filings/{accession}/sections/{item}": {"offset": 10, "length": 500},
     "/v1/financials/compare": {"tickers": "NVDA,AAPL,JPM", "metric": "shares_outstanding"},
 }
 

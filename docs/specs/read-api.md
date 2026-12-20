@@ -155,7 +155,8 @@ without their text: `item_code`, `section_kind`, `title`, `char_count`, `parse_m
 - `offset` (0 or more) and `length` (1 to 100,000) count characters, and the window is cut in SQL with `substr`, so a section of 962,324
   characters (Southern Company FY2018, Item 7) never reaches the API whole.
 - Response: `accession_no`, `item_code`, `section_kind`, `title`, `parse_method`, `parse_confidence`, `text`, `offset`, `length` (of the
-  text returned), `total_chars`, `next_offset` (null at the end). An `offset` past the end gives an empty text and a null `next_offset`.
+  text returned), `total_chars`, `next_offset` (null at the end), `paragraph_starts` (where lines start in `text`, which has no line breaks;
+  added in W8a, `web-pages.md` 5). An `offset` past the end gives an empty text, a null `next_offset` and null `paragraph_starts`.
 - Item codes are written as stored: `1A`, `7`, `I.2`, `II.1A`.
 - 404, with the reason in `detail`: an unknown accession; a code the form does not have; a filing not parsed yet; and for an Item without
   a section its status: content elsewhere in the document (`pointer`), in an exhibit (`by_reference`), in another Item (`combined`), or
