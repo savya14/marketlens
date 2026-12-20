@@ -1,0 +1,81 @@
+import { notFound } from "next/navigation";
+import { cache } from "react";
+
+import { ApiError, type Body, type PublicPath, readAnswer, type Request, requestPath } from "./client";
+
+/**
+ * Calls from the web server. They all count in one rate-limit bucket, so only URLs from a fixed set
+ * are asked for here; what a visitor's input decides is fetched by the browser (spec web-pages.md 2).
+ */
+
+/** How long a fetched answer is reused, in seconds: the API's own `Cache-Control`. */
+export const FIVE_MINUTES = 300;
+export const ONE_DAY = 86_400;
+const TIMEOUT_MS = 10_000;
+
+/** The API's largest page: more than the universe's companies, or one company's filings. */
+export const LARGEST_PAGE = 200;
+/** What the viewer's page has before anything else is loaded. */
+export const FIRST_WINDOW = 20_000;
+
+/** The API's address as this server sees it. Read when called, so one image runs anywhere. */
+function apiBaseUrl(): string {
+  return process.env.API_BASE_URL ?? "http://localhost:8000";
+}
+
+/** GET a public route from a server component: the typed body, or an `ApiError`. */
+export async function apiGet<P extends PublicPath>(
+  route: P,
+  request: Request<P>,
+  revalidate: number = FIVE_MINUTES,
+): Promise<Body<P>> {
+  const response = await fetch(new URL(requestPath(route, request), apiBaseUrl()), {
+    headers: { Accept: "application/json" },
+    next: { revalidate },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  return readAnswer<P>(response);
+}
+
+/** The answer, or the not-found page when the API says 404. */
+export async function orNotFound<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    throw error;
+  }
+}
+
+// `cache`: a page and its metadata ask for the same thing, and one request is enough.
+
+export const getCompanies = cache(async () => {
+  const { companies } = await apiGet("/v1/companies", { query: { limit: LARGEST_PAGE } });
+  return companies;
+});
+
+/**
+ * The ticker of the universe that a URL means, in any case, or the not-found page. Looked up in the
+ * list, which is cached: an invented ticker costs no request, and one company has one spelling.
+ */
+export async function knownTicker(ticker: string): Promise<string> {
+  const wanted = ticker.toUpperCase();
+  const companies = await getCompanies();
+  return companies.find((company) => company.ticker === wanted)?.ticker ?? notFound();
+}
+
+export const getFiling = cache((accession: string) => {
+  if (!/^\d{10}-\d{2}-\d{6}$/.test(accession)) notFound();
+  return orNotFound(apiGet("/v1/filings/{accession}", { path: { accession } }));
+});
+
+export type Period = "annual" | "quarterly";
+/** Five fiscal years, or the quarters of two: what fits a table. */
+export const YEARS: Record<Period, number> = { annual: 5, quarterly: 2 };
+
+export const getFinancials = cache((ticker: string, period: Period) =>
+  apiGet("/v1/companies/{ticker}/financials", {
+    path: { ticker },
+    query: { period, years: YEARS[period] },
+  }),
+);
