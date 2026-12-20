@@ -4,7 +4,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-**W7b (frontend setup) is done** (2026-12-20) on branch `week-7b-frontend`, not pushed, waiting for Savya's review. Design: `docs/specs/web-setup.md`; decisions: `docs/decision-log.md`, "W7b". W5a is merged (PR 8); its full report is in the archive.
+**W8a (the data site's pages) is in progress** on branch `week-8a-data-site`. **W7b (frontend setup) is merged** (PR 10, 2026-12-20), and `web` is a required check on `main` next to `lint` and `test`. Design: `docs/specs/web-setup.md`; decisions: `docs/decision-log.md`, "W7b". W5a is merged (PR 8); its full report is in the archive.
 
 **What was built**
 
@@ -23,7 +23,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 **Checked**
 
 - `make test`: 2,435 passed, 1 strict xfail (DE FY2025 Item 7, a known miss), coverage 99.6%. `make lint`, eslint, typecheck, Vitest and `types:check` are clean.
-- The `web` CI job's steps, rehearsed from a clean clone with `.env.example` and empty volumes: passed. With the admin rule removed from the Caddyfile the smoke test fails (503 instead of 404). The job has not run on GitHub yet.
+- The `web` CI job's steps, rehearsed from a clean clone with `.env.example` and empty volumes: passed. With the admin rule removed from the Caddyfile the smoke test fails (503 instead of 404). It has since run on GitHub for PR 10.
 - 20 spellings of the admin path through Caddy (`%61dmin`, `%2F`, `//`, `..`, upper case): none reaches the API's admin routes.
 - A forged `X-Forwarded-For` never changes the bucket, through Caddy or straight to the API.
 - The page makes one API call per five minutes however often it is viewed. With the API down it still serves from its cache; with an empty cache it shows the error page with a 500, without the cause.
@@ -32,7 +32,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 **For you to decide or do**
 
 1. **Before W8a: the API's rate limit and server-rendered pages.** All calls from the `web` container share one bucket of 120 a minute. One cached page is fine; a crawler on the filing viewer is not. Choices are in the W8a prompt below.
-2. **After the CI job has run once:** add `web` to the required checks of the `protect main` ruleset (today `lint` and `test`).
+2. Done: `web` is in the required checks of the `protect main` ruleset.
 3. **Your README rewrite** is still uncommitted and untouched; neither version mentions `web/` or `make site-up` yet.
 4. **ESLint 9 is no longer supported upstream** (npm says so on install), but the plugins in `eslint-config-next` 16.5.3 do not accept ESLint 10. Upgrade when they do. Node 22 ends in April 2027.
 5. Still open from W5a: the local branch `week-5-chunking` (take its W5 plan text, then delete it), and the nightly chain has not run against the live SEC with its third step (`make run-task TASK=daily_filings`).
@@ -52,7 +52,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **W3:** Item parser (`docs/specs/item-parser.md`), 132 expected Item labels, per-Item status, coverage scripts, edgartools baseline, ADR-013; contents-page nesting tiebreaker; frozen 2026-10-08.
 - **W3b / week 4:** XBRL facts (`docs/specs/xbrl-facts.md`): `financial_facts`, `metrics_resolved` (a table), `job_runs`, fiscal labels on `filings`, `concept_map.yaml` (18 metrics), stock splits (`config/splits.yaml`, migration `0005`), `POST /v1/admin/ingest` and the jobs endpoints behind a static admin token that fails closed.
 - **W5a (PR #8):** stored sections (`filing_sections` with `section_kind`, `parse_status`, `item_statuses`, migration `0006`), the nightly `parse_sections` task on `worker-cpu`, the public read API (8 routes and `/ready`), Schemathesis contract tests and the OpenAPI snapshot.
-- **W7b (branch `week-7b-frontend`, not merged yet):** the `web/` app with types generated from the OpenAPI snapshot, one companies page, its image and Compose service, Caddy in front, the client address trusted from Caddy only, a Playwright smoke test and the `web` CI job.
+- **W7b (PR #10):** the `web/` app with types generated from the OpenAPI snapshot, one companies page, its image and Compose service, Caddy in front, the client address trusted from Caddy only, a Playwright smoke test and the `web` CI job.
 
 ## Open before deployment (must be done in W8b-1 at the latest)
 
