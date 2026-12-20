@@ -96,11 +96,11 @@ concurrency = ["greenlet", "thread"]
 root_package = "marketlens"
 
 [[tool.importlinter.contracts]]
-name = "Dependency direction: api/workers/mcp/ui > domain > core/db"
+name = "Dependency direction: api/workers/mcp > domain > core/db"
 type = "layers"
 containers = ["marketlens"]
 layers = [
-    "api | workers | mcp_server | ui",
+    "api | workers | mcp_server",
     "ingestion : retrieval : qa : changes : market : news : ml : alerts : llm",
     "core | db",
 ]

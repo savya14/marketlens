@@ -20,7 +20,6 @@ PACKAGES = [
     "api",
     "workers",
     "mcp_server",
-    "ui",
 ]
 
 
