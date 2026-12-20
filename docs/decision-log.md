@@ -422,3 +422,18 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Cost: the plan is still about 21 weeks. W5a adds about 1; 300 labels save about 1; W18 folds into W8b. The first live version arrives after about week 13 instead of week 18. Re-estimate at the W8b checkpoint.
 - Also decided: refresh-token reuse detection and the grace window are stretch items in W7c, rotation is required; the item parser stays frozen; the DSA preparation for the online assessments has priority over any unplanned project (ClipNex waits until after placements).
 - Files changed: TRD section 12, PRD section 8 (release plan), ADR-014 (dated update), STATUS.md (shortened; the full previous text is in `docs/status-archive.md`).
+
+## Plan: the v0.2 launch is split in two, and W5a comes first (2026-12-20)
+
+- Why: internship applications are being decided in January, and a single v0.2 launch means no live URL until about March.
+- Chose (Savya): **v0.2a "Data site, public"**, target live by 2027-01-25: W5a (this week), W7b (frontend setup), W8a (landing page with company search and latest filings; company page with key financials; financials table and compare; filing viewer; no Ask), W8b-1 (deploy: VM, Caddy, backups, the two pre-deployment items in STATUS, Locust on the read endpoints, one measured p95). Gate: a live URL and a measured p95. **v0.2b "Filing answers"**, target before the midsems on 2027-03-03: W5, W6, W7, W8 (Ask page and answer eval), W8b-2 (redeploy, Locust on Q&A). Gate unchanged: recall@5 at 0.85, an eval report, a Q&A p95.
+- Rejected (Savya): keeping one launch.
+- Found: the 2026-10-12 entry above says the data behind the section endpoint exists. It does not on `main`: `parse_items` is a pure function, there is no `filing_sections` table and no `parse_sections` step (TRD 4, step 3), and migrations stop at 0005. So W5a starts by storing sections, and `section_kind`, planned for W5, moves into this week because it belongs on that table.
+
+## W5a: stored sections and the public read API (2026-12-20)
+
+- **An older draft of the sections table exists and was not merged.** The local branch `week-5-chunking` (4 commits of 2026-10-12, never pushed) has its own migration `0006`, `FilingSection` model and `ingestion/sections.py`. This week is built from `main` as asked, and that branch is untouched. Reused from it: the NUL rule, the `char_count = length(text)` CHECK and the idea of retrying filings that failed after their download. Different here, because the session prompt says so: an upsert that keeps section ids instead of delete and insert, `ON DELETE CASCADE`, `parse_status` and `item_statuses` on `filings`, a process pool, a Celery task. The two branches both define revision `0006`, so they cannot both be merged: when W5 starts, take only the W5 plan text from the old branch, then delete it.
+- **Branch point.** `week-5a-read-api` starts at `origin/main` (`b1f9752`), one commit ahead of the local `main`, which had not been pulled.
+- **The local database was empty** (the Docker volume was created on the day this started), so S0 rebuilt it with the existing targets: 50 companies, 6,860 filings discovered, 1,593 documents recorded from the disk cache and the SEC with 0 failures, 50 facts jobs succeeded (721,276 facts, 26,345 resolved metrics). There are 52 more 10-Ks and 10-Qs than on 2026-10-08 because companies have filed since.
+- Baseline before any change: 2,184 passed, 1 strict xfail, coverage 99.30%, lint clean.
+- `uv.lock` was written with uv 0.11.29, the version CI and the Dockerfile pin; the laptop's 0.13.1 would have raised the lock file's revision.
