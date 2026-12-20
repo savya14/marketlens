@@ -7,6 +7,7 @@ This starts nothing: it only reads the file. An empty env file is passed, so a d
 import json
 import os
 import subprocess
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any
 
@@ -68,10 +69,24 @@ def test_the_scheduler_profile_adds_beat(tmp_path: Path) -> None:
     assert services(tmp_path, "--profile", "scheduler") == DEFAULT | {"beat"}
 
 
-def test_the_web_server_cannot_reach_the_database(tmp_path: Path) -> None:
-    config = resolved(tmp_path)["services"]
+def test_the_prod_profile_adds_caddy(tmp_path: Path) -> None:
+    assert services(tmp_path, "--profile", "prod") == DEFAULT | {"caddy"}
 
-    assert set(config["web"]["networks"]) == {"edge"}
+
+def test_the_api_trusts_caddys_fixed_address_and_nobody_else_can_get_it(tmp_path: Path) -> None:
+    config = resolved(tmp_path, "--profile", "prod")
+    address = config["services"]["caddy"]["networks"]["edge"]["ipv4_address"]
+    (pool,) = config["networks"]["edge"]["ipam"]["config"]
+
+    assert config["services"]["api"]["environment"]["TRUSTED_PROXY_IPS"] == address
+    assert ip_address(address) in ip_network(pool["subnet"])
+    assert ip_address(address) not in ip_network(pool["ip_range"])
+
+
+def test_the_public_side_cannot_reach_the_database(tmp_path: Path) -> None:
+    config = resolved(tmp_path, "--profile", "prod")["services"]
+
+    assert set(config["web"]["networks"]) == set(config["caddy"]["networks"]) == {"edge"}
     assert set(config["api"]["networks"]) == {"default", "edge"}
     for name in ("postgres", "redis"):
         assert set(config[name]["networks"]) == {"default"}
