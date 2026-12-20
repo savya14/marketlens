@@ -16,7 +16,7 @@ const nvidia = {
 function rows(html: string): string[][] {
   const body = html.split("<tbody")[1] ?? "";
   return [...body.matchAll(/<tr.*?<\/tr>/g)].map(([row]) =>
-    [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, text]) => text ?? ""),
+    [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) => (cell ?? "").replace(/<[^>]*>/g, "")),
   );
 }
 
@@ -30,6 +30,7 @@ describe("CompanyTable", () => {
       ["NVDA", "NVIDIA CORP", "Information Technology"],
       ["AAA", "—", "—"],
     ]);
+    expect(html).toContain('href="/companies/NVDA"');
   });
 
   it("escapes a name, which comes from outside", () => {
@@ -40,10 +41,10 @@ describe("CompanyTable", () => {
     expect(html).not.toContain("<script>");
   });
 
-  it("says so when there are no companies", () => {
+  it("says so when no company is left", () => {
     const html = renderToStaticMarkup(<CompanyTable companies={[]} />);
 
-    expect(html).toContain("No companies yet");
+    expect(html).toContain("No company matches");
     expect(html).not.toContain("<table");
   });
 });
