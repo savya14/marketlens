@@ -1,3 +1,4 @@
+import { TextLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -6,13 +7,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { components } from "@/lib/api/schema";
+import type { Schemas } from "@/lib/api/client";
 
-type Company = components["schemas"]["CompanyItem"];
-
-export function CompanyTable({ companies }: { companies: Company[] }) {
+export function CompanyTable({ companies }: { companies: Schemas["CompanyItem"][] }) {
   if (companies.length === 0) {
-    return <p className="text-muted-foreground">No companies yet.</p>;
+    return <p className="p-3 text-sm text-muted-foreground">No company matches.</p>;
   }
   return (
     <Table>
@@ -26,7 +25,9 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
       <TableBody>
         {companies.map((company) => (
           <TableRow key={company.ticker}>
-            <TableCell className="font-medium">{company.ticker}</TableCell>
+            <TableCell className="font-medium">
+              <TextLink href={`/companies/${company.ticker}`}>{company.ticker}</TextLink>
+            </TableCell>
             <TableCell>{company.name ?? "—"}</TableCell>
             <TableCell>{company.sector ?? "—"}</TableCell>
           </TableRow>

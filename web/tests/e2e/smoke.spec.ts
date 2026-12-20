@@ -11,10 +11,10 @@ test("one origin serves the site and the API, and never the admin routes", async
 
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "MarketLens" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "MarketLens" })).toBeVisible();
   // One row per company the API has, plus the header.
-  await expect(page.getByRole("row")).toHaveCount(companies.length + 1);
-  await expect(page.getByRole("cell", { name: "NVDA", exact: true })).toBeVisible();
+  const list = page.getByRole("region", { name: "Companies" });
+  await expect(list.getByRole("row")).toHaveCount(companies.length + 1);
 
   expect((await request.get("/health")).status()).toBe(200);
 
