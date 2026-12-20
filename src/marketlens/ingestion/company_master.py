@@ -149,7 +149,15 @@ class ResolvedCompany:
     ticker: str
     name: str  # the SEC's title for the company, as given
     sector: str  # from the universe file
-    fiscal_year_end: str | None = None  # "MMDD" from the SEC submissions file, if it gave one
+    # From the company's SEC submissions file; None when it did not give a usable value.
+    fiscal_year_end: str | None = None  # "MMDD"
+    sic: str | None = None  # the SEC's industry code, four digits
+    industry: str | None = None  # the SEC's name for that code
+    exchange: str | None = None  # where this ticker is listed
+
+
+# The columns above that the sync fills when the SEC gives a value, and never clears.
+PROFILE_COLUMNS = ("fiscal_year_end", "sic", "industry", "exchange")
 
 
 def resolve_universe(
@@ -211,10 +219,11 @@ def resolve_universe(
 
 
 # --------------------------------------------------------------------------------------
-# The fiscal year end (spec xbrl-facts.md 7.5, decision 13)
+# The profile from the submissions file (specs xbrl-facts.md 7.5, web-pages.md 4)
 # --------------------------------------------------------------------------------------
 
 _MMDD = re.compile(r"(\d{2})(\d{2})")
+_SIC = re.compile(r"[0-9]{4}")
 
 
 def parse_fiscal_year_end(value: Any) -> str | None:
@@ -228,28 +237,66 @@ def parse_fiscal_year_end(value: Any) -> str | None:
     return value if isinstance(value, str) else None
 
 
-async def add_fiscal_year_ends(
+def parse_sic(value: Any) -> str | None:
+    """The submissions file's `sic` ("3674") if it is four digits, else None."""
+    return value if isinstance(value, str) and _SIC.fullmatch(value) else None
+
+
+def parse_industry(value: Any) -> str | None:
+    """The submissions file's `sicDescription`, with runs of spaces made one, else None."""
+    return (" ".join(value.split()) or None) if isinstance(value, str) else None
+
+
+def exchange_of(ticker: str, submissions: Mapping[str, Any]) -> str | None:
+    """Where `ticker` is listed: the entry of `exchanges` at its position in `tickers`.
+
+    A company can list preferred shares and notes too, some of them elsewhere (JPMorgan has nine
+    tickers), so the first exchange is not always ours. Lists of different lengths cannot be
+    matched up and give None.
+    """
+    tickers, exchanges = submissions.get("tickers"), submissions.get("exchanges")
+    if not (isinstance(tickers, list) and isinstance(exchanges, list)):
+        return None
+    if len(tickers) != len(exchanges) or ticker not in tickers:
+        return None
+    exchange = exchanges[tickers.index(ticker)]
+    return exchange if isinstance(exchange, str) and exchange else None
+
+
+def with_profile(company: ResolvedCompany, submissions: Mapping[str, Any]) -> ResolvedCompany:
+    """The company with what its submissions file says about it."""
+    return replace(
+        company,
+        fiscal_year_end=parse_fiscal_year_end(submissions.get("fiscalYearEnd")),
+        sic=parse_sic(submissions.get("sic")),
+        industry=parse_industry(submissions.get("sicDescription")),
+        exchange=exchange_of(company.ticker, submissions),
+    )
+
+
+async def add_profiles(
     client: EdgarClient, resolved: Sequence[ResolvedCompany]
 ) -> list[ResolvedCompany]:
-    """Give each company the `fiscalYearEnd` of its submissions file (cached by the client).
+    """Give each company the profile in its submissions file (cached by the client).
 
-    A company whose file is missing, unavailable or odd keeps None, and is logged; a block (403)
-    still stops everything.
+    What is missing or odd stays None and is logged, as is a file that cannot be read; a block
+    (403) still stops everything.
     """
     found: list[ResolvedCompany] = []
     for company in resolved:
-        year_end = None
         try:
             submissions = await client.get_submissions(company.cik)
         except EdgarBlocked:
             raise
         except EdgarError as exc:
-            log.warning("fiscal_year_end_unavailable", ticker=company.ticker, error=str(exc))
-        else:
-            year_end = parse_fiscal_year_end(submissions.get("fiscalYearEnd"))
-            if year_end is None:
-                log.warning("fiscal_year_end_missing", ticker=company.ticker)
-        found.append(replace(company, fiscal_year_end=year_end))
+            log.warning("company_profile_unavailable", ticker=company.ticker, error=str(exc))
+            found.append(company)
+            continue
+        profiled = with_profile(company, submissions)
+        missing = [column for column in PROFILE_COLUMNS if getattr(profiled, column) is None]
+        if missing:
+            log.warning("company_profile_incomplete", ticker=company.ticker, missing=missing)
+        found.append(profiled)
     return found
 
 
@@ -261,9 +308,15 @@ async def add_fiscal_year_ends(
 @dataclass(frozen=True)
 class SyncResult:
     inserted: int  # companies that were not in the table
-    updated: int  # companies whose ticker, name, sector or in_universe flag was out of date
+    updated: int  # companies with at least one column out of date
     unchanged: int  # companies that already matched, and were not written to
     deactivated: int  # companies no longer in the universe file, now in_universe = false
+
+
+def _profile(company: ResolvedCompany) -> dict[str, str]:
+    """The profile columns that the SEC gave a value for."""
+    values = {column: getattr(company, column) for column in PROFILE_COLUMNS}
+    return {column: value for column, value in values.items() if value is not None}
 
 
 def _bring_up_to_date(row: Company, company: ResolvedCompany) -> bool:
@@ -273,7 +326,7 @@ def _bring_up_to_date(row: Company, company: ResolvedCompany) -> bool:
         "name": company.name,
         "sector": company.sector,
         "in_universe": True,
-        **({"fiscal_year_end": company.fiscal_year_end} if company.fiscal_year_end else {}),
+        **_profile(company),
     }
     changed = False
     for column, value in wanted.items():
@@ -289,8 +342,8 @@ async def upsert_companies(
     """Make `companies` match the resolved universe, writing only what differs.
 
     - A company is found by CIK, so a ticker change (FB to META) updates its row in place.
-    - Only ticker, name, sector, in_universe and fiscal_year_end are written; sic, industry and
-      exchange belong to a later enrichment step. fiscal_year_end is written when the SEC gave one.
+    - The profile columns (PROFILE_COLUMNS) are written when the SEC gave a value and never
+      cleared, so one bad submissions file does not empty a page.
     - Companies that were in the universe but are no longer listed get in_universe = false.
       Rows are never deleted: filings will refer to them.
     - Running it again changes nothing, and issues no UPDATE.
@@ -320,8 +373,8 @@ async def upsert_companies(
                     ticker=company.ticker,
                     name=company.name,
                     sector=company.sector,
-                    fiscal_year_end=company.fiscal_year_end,
                     in_universe=True,
+                    **_profile(company),
                 )
             )
             inserted += 1
@@ -374,7 +427,7 @@ async def sync_company_master(
         ) as client:
             ticker_map = await client.get_ticker_map()
             resolved = resolve_universe(universe, ticker_map)
-            resolved = await add_fiscal_year_ends(client, resolved)
+            resolved = await add_profiles(client, resolved)
 
         async with create_session_factory(engine)() as session:
             result = await upsert_companies(session, resolved)

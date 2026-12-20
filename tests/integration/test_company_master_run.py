@@ -5,6 +5,7 @@ The SEC ticker map comes from the trimmed fixture through httpx.MockTransport, s
 the SEC; a transport that raises marks the places where no request may happen.
 """
 
+import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -20,12 +21,18 @@ from structlog.testing import capture_logs
 from marketlens.core.config import Settings
 from marketlens.db.session import create_engine
 from marketlens.ingestion.company_master import (
+    PROFILE_COLUMNS,
+    ResolvedCompany,
     SyncResult,
     UniverseError,
     UnknownTickerError,
+    exchange_of,
     load_universe,
+    parse_industry,
+    parse_sic,
     resolve_universe,
     sync_company_master,
+    with_profile,
 )
 from marketlens.ingestion.edgar_client import EdgarBlocked, EdgarConfigError
 from tests.helpers import ROOT, SecFixtures
@@ -34,6 +41,17 @@ UNIVERSE_FILE = ROOT / "config" / "universe.yaml"
 TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK"
 USER_AGENT = "MarketLens tests@marketlens.test"
+# One submissions file that suits every company: each universe ticker is listed in it.
+UNIVERSE_TICKERS = [entry.ticker for entry in load_universe(UNIVERSE_FILE)]
+ORDINARY_SUBMISSIONS = json.dumps(
+    {
+        "fiscalYearEnd": "1231",
+        "sic": "7372",
+        "sicDescription": "x",
+        "tickers": UNIVERSE_TICKERS,
+        "exchanges": ["Nasdaq"] * len(UNIVERSE_TICKERS),
+    }
+).encode()
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -46,7 +64,7 @@ class FakeSec:
     """Serves the ticker map fixture and a submissions file per company; records requests.
 
     `year_ends` maps a CIK to its submissions body (bytes) or an HTTP status (int); a CIK not in it
-    gets a file with fiscalYearEnd "1231". Any other URL fails the test.
+    gets ORDINARY_SUBMISSIONS. Any other URL fails the test.
     """
 
     def __init__(
@@ -71,7 +89,7 @@ class FakeSec:
             return httpx.Response(200, content=self._ticker_map)
         assert url.startswith(SUBMISSIONS_URL), f"unexpected request: {url}"
         cik = url.removeprefix(SUBMISSIONS_URL).removesuffix(".json")
-        served = self._year_ends.get(cik, b'{"fiscalYearEnd": "1231", "name": "x"}')
+        served = self._year_ends.get(cik, ORDINARY_SUBMISSIONS)
         if isinstance(served, int):
             return httpx.Response(served, content=b"error page")
         return httpx.Response(200, content=served)
@@ -348,7 +366,7 @@ async def test_a_missing_or_odd_year_end_leaves_null_and_the_sync_still_succeeds
 
     assert result.inserted == 2
     assert await query(migrated_database_url, YEAR_ENDS) == [("AAPL", None), ("MSFT", "1231")]
-    assert [e["ticker"] for e in logs if e["event"].startswith("fiscal_year_end_")] == ["AAPL"]
+    assert [e["ticker"] for e in logs if e["event"].startswith("company_profile_")] == ["AAPL"]
 
 
 async def test_a_year_end_already_stored_is_not_cleared_when_the_file_is_missing_later(
@@ -386,3 +404,75 @@ def test_parse_fiscal_year_end_accepts_only_a_real_month_and_day() -> None:
     bad = ("0230", "1301", "0000", "930", "09301", None, 930, "")
     assert [parse_fiscal_year_end(v) for v in good] == list(good)
     assert [parse_fiscal_year_end(v) for v in bad] == [None] * len(bad)
+
+
+# --------------------------------------------------------------------------------------
+# SIC, industry and exchange from the same file (spec web-pages.md 4)
+# --------------------------------------------------------------------------------------
+
+PROFILES = "select ticker, sic, industry, exchange from companies order by 1"
+
+
+async def test_the_profile_comes_from_the_submissions_file_and_is_never_cleared(
+    make_settings: Any, migrated_database_url: str, sec_fixtures: SecFixtures, tmp_path: Path
+) -> None:
+    universe = small_universe(tmp_path)
+    apple = {
+        "fiscalYearEnd": "0930",
+        "sic": "3571",
+        "sicDescription": "Electronic  Computers",
+        "tickers": ["AAPL-PA", "AAPL"],
+        "exchanges": ["OTC", "Nasdaq"],
+    }
+    first = FakeSec(sec_fixtures.ticker_map, year_ends={AAPL_CIK: json.dumps(apple).encode()})
+    await sync_company_master(make_settings(universe_file=universe), transport=first.transport)
+
+    stored = [("AAPL", "3571", "Electronic Computers", "Nasdaq"), ("MSFT", "7372", "x", "Nasdaq")]
+    assert await query(migrated_database_url, PROFILES) == stored
+
+    # A new cache directory, so the second run asks again, and AAPL's file has nothing to say.
+    again = make_settings(universe_file=universe, raw_data_dir=tmp_path / "raw2")
+    second = FakeSec(sec_fixtures.ticker_map, year_ends={AAPL_CIK: b"{}"})
+    with capture_logs() as logs:
+        result = await sync_company_master(again, transport=second.transport)
+
+    assert (result.updated, result.unchanged) == (0, 2)
+    assert await query(migrated_database_url, PROFILES) == stored
+    (incomplete,) = [e for e in logs if e["event"] == "company_profile_incomplete"]
+    assert (incomplete["ticker"], incomplete["missing"]) == ("AAPL", list(PROFILE_COLUMNS))
+
+
+def test_the_profile_of_the_real_submissions_fixture(sec_fixtures: SecFixtures) -> None:
+    jpm = ResolvedCompany(cik="0000019617", ticker="JPM", name="JPM", sector="Financials")
+
+    profiled = with_profile(jpm, sec_fixtures.json(sec_fixtures.submissions))
+
+    assert (profiled.sic, profiled.industry) == ("6021", "National Commercial Banks")
+    assert (profiled.exchange, profiled.fiscal_year_end) == ("NYSE", "1231")
+
+
+@pytest.mark.parametrize("value", ["367", "36745", "36a4", "", None, 3674])
+def test_a_sic_that_is_not_four_digits_is_none(value: object) -> None:
+    assert parse_sic(value) is None
+
+
+@pytest.mark.parametrize("value", ["", "  ", None, 7])
+def test_an_industry_without_text_is_none(value: object) -> None:
+    assert parse_industry(value) is None
+
+
+@pytest.mark.parametrize(
+    "submissions",
+    [
+        pytest.param({}, id="no lists"),
+        pytest.param({"tickers": ["A"], "exchanges": None}, id="not a list"),
+        pytest.param({"tickers": ["A", "B"], "exchanges": ["NYSE"]}, id="different lengths"),
+        pytest.param({"tickers": ["B"], "exchanges": ["NYSE"]}, id="our ticker is not there"),
+        pytest.param({"tickers": ["A"], "exchanges": [None]}, id="no exchange for it"),
+        pytest.param({"tickers": ["A"], "exchanges": [""]}, id="an empty one"),
+    ],
+)
+def test_an_exchange_that_cannot_be_matched_to_the_ticker_is_none(
+    submissions: dict[str, Any],
+) -> None:
+    assert exchange_of("A", submissions) is None
