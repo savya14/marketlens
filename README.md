@@ -23,8 +23,3 @@ curl localhost:8000/health
 make test   # needs Docker: the integration tests start a throwaway Postgres
 make lint
 ```
-
-## Docs
-
-- [Product requirements (PRD)](docs/PRD.md)
-- [Technical requirements (TRD)](docs/TRD.md)
