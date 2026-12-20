@@ -109,7 +109,7 @@ async def test_a_profile_has_the_latest_filings_and_the_years_with_data(
 
 
 @pytest.mark.parametrize("ticker", ["ZZZZ", OUTSIDER, "%00", "A" * 300])
-@pytest.mark.parametrize("path", ["", "/filings"])
+@pytest.mark.parametrize("path", ["", "/filings", "/financials"])
 async def test_an_unknown_ticker_is_a_404_that_names_it(
     read_api: httpx.AsyncClient, ticker: str, path: str
 ) -> None:

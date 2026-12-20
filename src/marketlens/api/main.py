@@ -11,7 +11,7 @@ from sqlalchemy import text
 from marketlens.api import problems
 from marketlens.api.deps import SettingsDep, close_clients, engine_for, redis_for
 from marketlens.api.problems import ProblemError, problem_responses
-from marketlens.api.routers import admin, companies, filings
+from marketlens.api.routers import admin, companies, filings, financials
 from marketlens.core.config import Settings, get_settings
 from marketlens.core.logging import configure_logging
 
@@ -86,7 +86,7 @@ class MarketLensAPI(FastAPI):
 def create_app() -> FastAPI:
     app = MarketLensAPI(title="MarketLens", lifespan=lifespan)
     problems.install(app)
-    for module in (companies, filings, admin):
+    for module in (companies, filings, financials, admin):
         app.include_router(module.router)
 
     @app.get(
