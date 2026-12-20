@@ -39,6 +39,7 @@ One row per Item the parser found. An Item it did not find has no row; its statu
 | `char_start`, `char_end`, `char_count` | int | offsets into the visible text, valid for the filing's `parser_version` |
 | `parse_method` | text | `heading`, `section_title`, `llm_assisted` (not built) |
 | `parse_confidence` | float | 0.5 to 1: the parser returns nothing below 0.5 |
+| `paragraph_starts` | int[], nullable | added by migration `0007` (W8a, `web-pages.md` 5): where lines start in `text`, the first always 0 |
 
 `UNIQUE (filing_id, item_code)`. CHECKs: the code, the kind and the method are known; `char_start >= 0`; `char_end > char_start`;
 `char_count = char_end - char_start`; `char_count = length(text)`; confidence between 0.5 and 1. The `length(text)` check is what makes

@@ -1,6 +1,6 @@
 # Spec: W8a the data site's pages
 
-Status: plan approved by Savya, 2026-12-20.
+Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a".
 Source: PRD F4 and "Screens", TRD sections 7 ("UI"), 8 and 12, `docs/specs/read-api.md` sections 4 and 5, `docs/specs/web-setup.md`.
 
 ## 1. Scope

@@ -4,44 +4,39 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-**W8a (the data site's pages) is in progress** on branch `week-8a-data-site`. **W7b (frontend setup) is merged** (PR 10, 2026-12-20), and `web` is a required check on `main` next to `lint` and `test`. Design: `docs/specs/web-setup.md`; decisions: `docs/decision-log.md`, "W7b". W5a is merged (PR 8); its full report is in the archive.
+**W8a (the data site's pages) is built** on branch `week-8a-data-site`, **not pushed and not merged**. Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
 **What was built**
 
-| Step | What | Commit |
-|---|---|---|
-| 1 | Spec and decisions | `d7e6314` |
-| 2 | `client_ip` reads `X-Forwarded-For` only from an address in `TRUSTED_PROXY_IPS`; Uvicorn with `--no-proxy-headers` | `1404e70` |
-| 3 | `src/marketlens/ui/` removed; `web/` scaffold: Next.js 16, strict TypeScript, Tailwind 4, the shadcn/ui table and theme | `2e6c7e4`, `c81073c` |
-| 4 | `web/lib/api/schema.d.ts` from the OpenAPI snapshot, `make web-types`, `npm run types:check` | `98fef8f` |
-| 5 | Companies page, typed `apiGet`, error page, 8 Vitest tests | `d7c1c01` |
-| 6 | `web` image and Compose service on the `edge` network | `16addc6` |
-| 7 | Caddy on `http://localhost:8080` (`make site-up`, `make site-down`) | `dca43c8` |
-| 8 | Playwright smoke test, `tests/seed_compose.py`, the `web` CI job | `5ecae0c` |
-| 9 | TRD, ADR-014, specs, this file | the last `docs:` commit |
+| What | Where |
+|---|---|
+| `sic`, `industry` and `exchange` filled by the company sync | `ingestion/company_master.py` |
+| A rate limit of its own for the `web` container (1,200 a minute), known by its socket address only | `limit_for` in `api/rate_limit.py`, `docker-compose.yml` |
+| Where paragraphs start: stored per section (migration `0007`), served per window | `ingestion/sections.py`, `api/routers/filings.py` |
+| Typed API client for the server and for the browser; `/v1` forwarded by `next dev` only | `web/lib/api/`, `web/next.config.ts` |
+| Landing page, company page, financials, compare, filing viewer, not-found page | `web/app/`, `web/components/`, `web/lib/` |
+| 5 Playwright tests through Caddy beside the smoke test; 62 Vitest tests | `web/tests/` |
 
 **Checked**
 
-- `make test`: 2,435 passed, 1 strict xfail (DE FY2025 Item 7, a known miss), coverage 99.6%. `make lint`, eslint, typecheck, Vitest and `types:check` are clean.
-- The `web` CI job's steps, rehearsed from a clean clone with `.env.example` and empty volumes: passed. With the admin rule removed from the Caddyfile the smoke test fails (503 instead of 404). It has since run on GitHub for PR 10.
-- 20 spellings of the admin path through Caddy (`%61dmin`, `%2F`, `//`, `..`, upper case): none reaches the API's admin routes.
-- A forged `X-Forwarded-For` never changes the bucket, through Caddy or straight to the API.
-- The page makes one API call per five minutes however often it is viewed. With the API down it still serves from its cache; with an empty cache it shows the error page with a 500, without the cause.
-- Memory of the `web` container on the laptop: 43 MiB after a start, 342 MiB after 2,000 page views (20 at a time, 4.6 s). Image 436 MB. Caddy: 14 MiB.
+- `make test`: 2,475 passed, 1 strict xfail (DE FY2025 Item 7, a known miss), coverage 99.6%. `make lint`, eslint, typecheck, Vitest and `types:check` are clean.
+- The browser tests pass through Caddy on the full local database, and on CI's test data (throwaway containers, `next dev`). The `web` CI job itself has not run on this branch yet.
+- Local database: migrated to `0007`, all 1,593 filings parsed again. All 3,915 sections have their paragraph starts; an MD5 over every other column is the same as before, ids included. All 50 companies have `sic`, `industry` and `exchange`.
+- With the `web` bucket kept empty for over five minutes: a page in the cache still shows its data, also after its five minutes when every refresh gets a 429; a page not in the cache shows the error page with a 500, without the cause, and works again seconds later; a visitor's own `/v1` calls are not affected.
+- The pages on a 375-pixel phone: wide tables scroll inside their frame, the page does not.
 
 **For you to decide or do**
 
-1. **Before W8a: the API's rate limit and server-rendered pages.** All calls from the `web` container share one bucket of 120 a minute. One cached page is fine; a crawler on the filing viewer is not. Choices are in the W8a prompt below.
-2. Done: `web` is in the required checks of the `protect main` ruleset.
-3. **Your README rewrite** is still uncommitted and untouched; neither version mentions `web/` or `make site-up` yet.
-4. **ESLint 9 is no longer supported upstream** (npm says so on install), but the plugins in `eslint-config-next` 16.5.3 do not accept ESLint 10. Upgrade when they do. Node 22 ends in April 2027.
-5. Still open from W5a: the local branch `week-5-chunking` (take its W5 plan text, then delete it), and the nightly chain has not run against the live SEC with its third step (`make run-task TASK=daily_filings`).
+1. **Push the branch and open the PR.** After the merge, every other copy of the database needs `make migrate`, `make sync-companies` and `make parse-sections ARGS="--all"` (5 minutes on the laptop), in that order.
+2. **Your README rewrite** is still uncommitted and untouched; neither version mentions `web/` or `make site-up` yet.
+3. **ESLint 9 is no longer supported upstream** (npm says so on install), but the plugins in `eslint-config-next` 16.5.3 do not accept ESLint 10. Upgrade when they do. Node 22 ends in April 2027.
+4. Still open from W5a: the local branch `week-5-chunking` (take its W5 plan text, then delete it), and the nightly chain has not run against the live SEC with its third step (`make run-task TASK=daily_filings`).
 
-**Read these first, in this order:** `docs/specs/web-setup.md`, `ops/caddy/Caddyfile`, `client_ip` in `src/marketlens/api/rate_limit.py`, the `edge` network in `docker-compose.yml`, `web/lib/api/client.ts`, `web/app/page.tsx`, `web/tests/e2e/smoke.spec.ts`, the `web` job in `.github/workflows/ci.yml`.
+**Read these first, in this order:** `docs/specs/web-pages.md`, `web/lib/api/server.ts`, `web/lib/api/browser.ts`, `web/app/companies/[ticker]/page.tsx`, `web/components/financials-table.tsx`, `web/app/filings/[accession]/page.tsx`, `web/lib/paragraphs.ts`, `paragraph_starts` in `src/marketlens/ingestion/sections.py`, `web/tests/e2e/pages.spec.ts`.
 
 ### Where the plan stands
 
-- **v0.2 is split in two (2026-12-20):** v0.2a "Data site, public", live by 2027-01-25: W5a and W7b (done), **W8a (next)**, W8b-1. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. Auth, API keys, watchlist and the MCP server come after that, then risk changes and the classifier. Order: TRD section 12; reasons: decision log.
+- **v0.2 is split in two (2026-12-20):** v0.2a "Data site, public", live by 2027-01-25: W5a and W7b (done), W8a (built, to be merged), **W8b-1 (next)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. Auth, API keys, watchlist and the MCP server come after that, then risk changes and the classifier. Order: TRD section 12; reasons: decision log.
 - **Data in the database:** 50 companies; 1,593 10-K and 10-Q documents, all parsed into 3,915 sections; 5,267 8-Ks (listed, not downloaded); 721,276 XBRL facts; 26,345 `metrics_resolved` rows. 462 MB in all.
 - **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2025 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
 
@@ -59,7 +54,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 - **Alert on failed `job_runs`** (and on `concept_choice_changed`). An unlisted stock split fails that company's facts job and stops its data until someone adds the split; nothing tells anyone yet.
 - **Predecessor/successor CIK mapping**, and a check that flags any universe company with no new 10-Q or 10-K in 120 days (XOM reorganised under a new CIK; it was already replaced by MPC, so nothing is stale today).
 - **On the VM, check that Caddy sees visitors' real addresses.** On the laptop Docker Desktop hides them: everything from the host arrives as the network's gateway, so all of it shares one bucket. Linux normally keeps the address for IPv4; IPv6 can differ.
-- **HTTPS and security headers** in the Caddyfile, and a memory limit for `web` after measuring it on the VM.
+- **HTTPS and security headers** in the Caddyfile, and a memory limit for `web` after measuring it on the VM. On the laptop in W7b, with one page: 43 MiB after a start, 342 MiB after 2,000 views.
+- **Made-up accession numbers can empty the `web` bucket.** A 404 is not cached, so each one costs a call (1,200 a minute for everybody's pages). Cached pages keep working; others show the error page until it refills. Caddy has no rate limit of its own yet. The load test should include this.
 - The CI runner is pinned to `ubuntu-24.04` (GitHub moves `ubuntu-latest` to Ubuntu 26 on 19 October 2026); upgrade deliberately.
 
 ## Rules the code now follows (keep them)
@@ -69,6 +65,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 - 10-Q section codes are `I.2` and `II.1A`: retrieval filters (W5) use `section_kind`, never `item_code`.
 - After a deliberate change to an endpoint: `make openapi`, then `make web-types`, and commit `tests/contract/openapi.json` and `web/lib/api/schema.d.ts`.
 - `X-Forwarded-For` is believed from Caddy's fixed address only, and Caddy never routes `/v1/admin/*` (the smoke test checks the second).
+- The `web` server asks the API only for URLs from a fixed set (`web/lib/api/server.ts`); what a visitor's input decides is fetched by the browser (`browser.ts`).
+- Financial values stay strings in `web/`: `Intl.NumberFormat` formats them exactly. Table columns are matched by fiscal year and period, never by position.
 
 ## Known gaps in the data (full list with causes in the archive)
 
@@ -79,25 +77,30 @@ Where we are now. Read this first in every session; update it at the end of ever
 - Not handled: co-registrant filings, predecessor CIKs, 10-K/A amendments (their facts are stored, the filings are not discovered); by-reference filers (RTX, VZ) have no MD&A until Exhibit 13 is fetched; 8-K use in v1 is an open PRD question (5,267 discovered, not downloaded).
 - Rate limit is not proven across OS processes, and no real 403 or 429 has been seen.
 - Follow-up, not built: let a series use two concepts where they agree within 0.5% on two shared periods, to win back rows lost to one concept per company.
-- Company profiles: `sic`, `industry` and `exchange` are null for all 50 companies, because the company sync writes only name, sector and fiscal year end. The SEC submissions payload has SIC and exchange. W8a's company page will want them.
+- The filing viewer shows plain text: tables keep one line per row but lose their columns, some headings of several cells break, and page numbers and "Table of Contents" lines stay in the text. The page links to the original.
+- The SEC's industry names can be dated (Netflix is "Services-Video Tape Rental"), so the page says "SEC industry" and shows our sector first.
+- Not built, left out of W8a on purpose: a chart on the financials page (PRD "Screens"; the library needs approval) and margins, growth and free cash flow (FR-4.2, a later step in the API).
 
 ## Next prompt
 
 ```
-Read CLAUDE.md and docs/STATUS.md first. W1 to W5a are merged; W7b (frontend setup) is on
-week-7b-frontend and must be merged before this starts. The data site goes live by 2027-01-25: next
-is W8a, the pages, then W8b-1, the deployment. Read docs/specs/web-setup.md, docs/specs/read-api.md
-sections 4 and 5, the PRD's "Screens" and TRD section 12. Scope: the landing page with company search
-and the latest filings; the company page with key financials; the financials table and compare; the
-filing viewer with windowed text. Everything is public and anonymous. Write the plan first and wait
-for my approval before any code. It must settle three things: (1) the rate limit for server-rendered
-pages, because all calls from the web container share one bucket of 120 a minute: for example a
-larger bucket of its own for that container, or letting the browser fetch the section text through
-Caddy, where each visitor has their own; trusting a header from web is out unless I say otherwise;
-(2) how local development reaches /v1 from the browser (through Caddy on 8080, or ALLOWED_ORIGINS);
-(3) filling sic, industry and exchange, which are null for all 50 companies. A chart library and any
-other package need my yes first; the shadcn CLI adds packages that are not approved (cn, shadcn,
-tw-animate-css), so copy components in by hand. Values are decimal strings: never parse them to a
-float for display. web/ talks only to /v1. Throwaway checks in scratch/<n>.py, no inline heredocs, no
-sed -i. Use the Edit tool. Do not build ahead of W8a: no Ask, no auth, no deployment.
+Read CLAUDE.md and docs/STATUS.md first. W1 to W5a, W7b and W8a (the data site's pages) must be
+merged before this starts: check it, and correct STATUS in your first docs commit. README.md has my
+uncommitted rewrite: leave it alone, and never add it to a commit. The data site goes live by
+2027-01-25: next is W8b-1, the public launch. Read docs/specs/web-setup.md, docs/specs/web-pages.md
+section 2, the deployment parts of the TRD (hosting, containers, security, CI/CD) and TRD section 12,
+ADR-014, and "Open before deployment" in STATUS. Scope: one Linux VM with Docker Compose behind Caddy
+with HTTPS and security headers, first as a staging deploy; a database dump restored from my laptop;
+backups with a tested restore; an alert on failed job_runs; the predecessor/successor CIK mapping with
+the check for 120 days without a new filing; Locust on the read endpoints and the pages with
+before-and-after numbers. Gate: a live URL and one measured p95. Write the plan first and wait for my
+approval before any code. It must settle: (1) the VM's size and monthly cost against my Azure student
+credit, and the domain name; (2) how releases reach the VM and how a bad one is rolled back; (3) where
+alerts go; (4) how we check that Caddy sees visitors' real addresses, over IPv4 and IPv6; (5) what
+protects the web bucket from made-up accession numbers. I create every account, VM, domain and secret
+myself: give me the exact steps, and never ask for a secret in chat. Any new package, service or file
+outside the TRD layout needs my yes first. Never push, open a PR, or touch the VM without my yes for
+that action: give me the commands. Work on a new branch from main, one logical step per commit,
+single-line messages. Throwaway checks in scratch/<n>.py, no inline heredocs, no sed -i. Use the Edit
+tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking.
 ```
