@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # 10 requests/second is the SEC's own limit; the default stays under it.
     sec_max_rps: float = Field(default=8, gt=0, le=10)
     raw_data_dir: Path = Path("data/raw")
+    # Requests a minute one address may make to the public read routes, all together (TRD 8).
+    public_rate_limit_per_minute: int = Field(default=120, ge=1)
 
     @field_validator("log_level", mode="before")
     @classmethod

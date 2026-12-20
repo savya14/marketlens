@@ -13,17 +13,16 @@ from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from redis.asyncio import Redis
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketlens.api.deps import (
     Publisher,
+    SessionDep,
     SettingsDep,
     get_publisher,
     get_redis,
-    get_session,
     require_admin,
 )
-from marketlens.api.problems import ProblemError
+from marketlens.api.problems import ProblemError, problem_responses
 from marketlens.db.models import JobRun
 from marketlens.db.models.job_run import JOB_STATUSES
 from marketlens.ingestion.xbrl import (
@@ -32,9 +31,19 @@ from marketlens.ingestion.xbrl import (
     queue_company_facts,
 )
 
-router = APIRouter(prefix="/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+router = APIRouter(
+    prefix="/v1/admin",
+    tags=["admin"],
+    dependencies=[Depends(require_admin)],
+    responses=problem_responses(
+        {
+            401: "No admin token, or the wrong one",
+            422: "A value is missing, unknown or out of range",
+            503: "No admin token is configured on this server",
+        }
+    ),
+)
 
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
 IDEMPOTENCY_TTL_SECONDS = 24 * 3600
 IDEMPOTENCY_PREFIX = "marketlens:idem:"
 MIN_START_YEAR = 2009
@@ -91,7 +100,9 @@ class JobsPage(BaseModel):
     next_cursor: int | None
 
 
-@router.post("/ingest", status_code=202, response_model=IngestResponse)
+@router.post(
+    "/ingest", status_code=202, response_model=IngestResponse, summary="Queue ingestion jobs"
+)
 async def ingest(
     body: IngestRequest,
     response: Response,
@@ -137,7 +148,7 @@ async def ingest(
     return result
 
 
-@router.get("/jobs", response_model=JobsPage)
+@router.get("/jobs", response_model=JobsPage, summary="List jobs")
 async def list_jobs(
     session: SessionDep,
     status: str | None = None,
@@ -162,7 +173,12 @@ async def list_jobs(
     )
 
 
-@router.get("/jobs/{job_id}", response_model=JobRunOut)
+@router.get(
+    "/jobs/{job_id}",
+    response_model=JobRunOut,
+    summary="One job",
+    responses=problem_responses({404: "No job has this id"}),
+)
 async def get_job(job_id: int, session: SessionDep) -> JobRunOut:
     job = await session.get(JobRun, job_id)
     if job is None:

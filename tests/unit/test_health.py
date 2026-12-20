@@ -6,6 +6,7 @@ import httpx
 import pytest
 import structlog
 
+from marketlens.api.deps import close_clients, engine_for, redis_for
 from marketlens.api.main import create_app
 from marketlens.core.config import get_settings
 
@@ -89,3 +90,15 @@ async def test_startup_applies_the_settings_log_level(
         structlog.get_logger().warning("shown")
 
     assert [e["event"] for e in read_events(capsys)] == ["shown"]
+
+
+async def test_shutdown_closes_the_shared_clients(monkeypatch: pytest.MonkeyPatch) -> None:
+    set_settings_env(monkeypatch, "ERROR")
+    app = create_app()
+
+    async with app.router.lifespan_context(app):
+        engine, redis = engine_for(get_settings()), redis_for(get_settings())
+        assert engine_for(get_settings()) is engine
+
+    assert engine_for(get_settings()) is not engine and redis_for(get_settings()) is not redis
+    await close_clients()

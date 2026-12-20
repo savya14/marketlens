@@ -194,3 +194,14 @@ def test_the_admin_token_comes_from_the_environment_and_is_trimmed(
 
     assert settings.admin_token is not None
     assert settings.admin_token.get_secret_value() == "y" * 32
+
+
+def test_the_public_rate_limit_is_120_unless_set_and_at_least_one(
+    required_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert Settings(_env_file=None).public_rate_limit_per_minute == 120
+
+    monkeypatch.setenv("PUBLIC_RATE_LIMIT_PER_MINUTE", "0")
+
+    with pytest.raises(ValidationError, match="public_rate_limit_per_minute"):
+        Settings(_env_file=None)

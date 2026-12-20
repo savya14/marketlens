@@ -13,7 +13,7 @@ import pytest_asyncio
 from redis.asyncio import Redis
 from structlog.testing import capture_logs
 
-from marketlens.api.deps import get_publisher
+from marketlens.api.deps import close_clients, get_publisher
 from marketlens.api.main import create_app
 from marketlens.core.config import Settings, get_settings
 from marketlens.db.job_runs import create_job, finish_job
@@ -36,6 +36,7 @@ class Published:
 @pytest_asyncio.fixture(autouse=True)
 async def clean_redis(redis_client: Redis) -> AsyncIterator[None]:
     yield
+    await close_clients()
 
 
 @pytest.fixture
