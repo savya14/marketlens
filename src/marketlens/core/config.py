@@ -1,10 +1,11 @@
 import re
 from functools import lru_cache
+from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, PostgresDsn, RedisDsn, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
@@ -34,6 +35,17 @@ class Settings(BaseSettings):
     raw_data_dir: Path = Path("data/raw")
     # Requests a minute one address may make to the public read routes, all together (TRD 8).
     public_rate_limit_per_minute: int = Field(default=120, ge=1)
+    # Comma-separated addresses whose X-Forwarded-For is believed: Caddy's, and no other. Single
+    # addresses, not ranges, so a neighbour on the same network is never trusted by accident.
+    # NoDecode: pydantic-settings would otherwise expect a JSON list in the variable.
+    trusted_proxy_ips: Annotated[tuple[IPv4Address | IPv6Address, ...], NoDecode] = ()
+
+    @field_validator("trusted_proxy_ips", mode="before")
+    @classmethod
+    def _split_trusted_proxy_ips(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        return [part.strip() for part in value.split(",") if part.strip()]
 
     @field_validator("log_level", mode="before")
     @classmethod

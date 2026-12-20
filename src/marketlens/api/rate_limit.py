@@ -7,6 +7,8 @@ a caller wait for its turn and never allows a burst; this one answers at once, y
 """
 
 import math
+from collections.abc import Collection
+from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import Annotated
 
 import structlog
@@ -44,14 +46,29 @@ return wait
 """
 
 
-def client_ip(request: Request) -> str:
-    """The address a request is counted under.
+def parse_ip(value: str) -> IPv4Address | IPv6Address | None:
+    try:
+        return ip_address(value.strip())
+    except ValueError:
+        return None
 
-    The one place that decides it. It is the socket address, because nothing in front of the API
-    can be trusted yet: a client can send any `X-Forwarded-For` it likes and would get a new
-    bucket each time. W7b makes this read the header that Caddy sets.
+
+def client_ip(request: Request, trusted_proxies: Collection[IPv4Address | IPv6Address]) -> str:
+    """The address a request is counted under (spec web-setup.md 2).
+
+    The one place that decides it. `X-Forwarded-For` counts only when the connection comes from
+    a trusted proxy, because any other client can write what it likes there and would get a new
+    bucket each time. The last entry is the one the proxy itself wrote. Whatever is not an
+    address falls back to the socket's.
     """
-    return request.client.host if request.client else "unknown"
+    if request.client is None:
+        return "unknown"
+    peer = request.client.host
+    if parse_ip(peer) not in trusted_proxies:
+        return peer
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+    client = parse_ip(forwarded.rpartition(",")[2])
+    return str(client) if client else peer
 
 
 async def take_token(redis: Redis, address: str, per_minute: int) -> int:
@@ -70,8 +87,9 @@ async def limit_public_reads(
     is in Postgres, and TRD 10 asks for a degraded service when a dependency fails, not none.
     """
     per_minute = settings.public_rate_limit_per_minute
+    address = client_ip(request, settings.trusted_proxy_ips)
     try:
-        wait = await take_token(redis, client_ip(request), per_minute)
+        wait = await take_token(redis, address, per_minute)
     except (RedisError, OSError) as exc:
         log.warning("rate_limit_unavailable", error=type(exc).__name__)
         return
