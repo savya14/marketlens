@@ -483,3 +483,9 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **Coverage now traces greenlets and threads** (`pyproject.toml`). SQLAlchemy's asyncio layer runs queries in greenlets, and after a switch coverage.py lost the trace, so lines that tests certainly run were reported as missed. Same tests, correct count.
 - **What broke on the way.** The contract tests' app fixture was first session-scoped, so its environment (`LOG_LEVEL=ERROR`) stayed for every test after it and 18 of them failed; it is module-scoped now. An earlier lint failure was hidden by a pipe to `tail`; checks run with `pipefail` since.
 - **README.** Savya has an uncommitted rewrite of `README.md` in the working tree. The README commit on this branch changes the committed text only; the same facts were added to the draft, which stays uncommitted.
+
+## W7b: frontend setup (2026-12-20)
+
+- Approved (Savya): the plan in `docs/specs/web-setup.md`. Five development packages beyond ADR-014: `@tailwindcss/postcss`, `eslint-config-next`, `@types/node`, `@types/react`, `@types/react-dom`. Three files outside the TRD layout: `ops/caddy/Caddyfile`, `web/Dockerfile`, `tests/seed_compose.py`.
+- Approved (Savya): the first staging deploy moves from W7b to W8b-1, and the check that Caddy does not buffer SSE to W8b-2, because no SSE endpoint exists before Ask.
+- **Caddy is trusted by one fixed address, not by subnet.** The subnet would include `web` and the gateway, from which every request through the published API port arrives. Rejected: a shared secret header (one more secret to keep) and Uvicorn's `--forwarded-allow-ips` (configuration outside Settings, and it rewrites the socket address for the whole app).
