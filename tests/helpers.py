@@ -63,6 +63,24 @@ class SecFixtures:
         return loaded
 
 
+def load_sec_fixtures() -> SecFixtures:
+    submissions_files = sorted(SEC_FIXTURES.glob("submissions_CIK*.json"))
+    assert len(submissions_files) == 1, f"expected one submissions_CIK*.json in {SEC_FIXTURES}"
+    submissions_path = submissions_files[0]
+    cik = int(submissions_path.stem.removeprefix("submissions_CIK"))
+    submissions = submissions_path.read_bytes()
+    page_name = json.loads(submissions)["filings"]["files"][0]["name"]
+    return SecFixtures(
+        cik=cik,
+        ticker_map=(SEC_FIXTURES / "company_tickers.json").read_bytes(),
+        submissions=submissions,
+        page_name=page_name,
+        page=(SEC_FIXTURES / page_name).read_bytes(),
+        company_facts=(SEC_FIXTURES / f"companyfacts_CIK{cik:010d}.json").read_bytes(),
+        document=(SEC_FIXTURES / "sample_filing.htm").read_bytes(),
+    )
+
+
 class FilingDocuments:
     """The 30 compressed filings in tests/fixtures/filings, read back byte for byte.
 
