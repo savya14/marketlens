@@ -12,7 +12,7 @@ from marketlens.api.main import create_app
 from marketlens.core.config import get_settings
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")  # not session: its environment must not reach other tests
 def api_schema(read_api_database_url: str, redis_url: str) -> Iterator[BaseSchema]:
     """The schema of a started app. Schemathesis runs the lifespan and every call on one event
     loop of its own, so the shared engine keeps its connections from one call to the next."""
