@@ -63,7 +63,7 @@ services:
       retries: 3
       start_period: 10s
 
-  # Runs the Celery tasks on the `io` queue: the company sync, discover and download. It refuses to
+  # Runs the Celery tasks on the `io` queue: the company sync, discover, download and facts. It refuses to
   # start without SEC_USER_AGENT, and Compose refuses to start anything without it in .env.
   worker-io:
     build: .
@@ -88,6 +88,40 @@ services:
     volumes:
       # The same directory `make download-filings` writes on the host: one store for documents, and
       # the relative `raw_path` values in the database are valid on both sides.
+      - ./data/raw:/data/raw
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A marketlens.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+
+  # Runs the Celery tasks on the `cpu` queue: parsing filings into sections (TRD section 4). It only
+  # reads the documents and never calls the SEC, so it gets no SEC_USER_AGENT.
+  worker-cpu:
+    build: .
+    command:
+      - celery
+      - -A
+      - marketlens.workers.celery_app
+      - worker
+      - -Q
+      - cpu
+      - -c
+      - "${WORKER_CPU_CONCURRENCY:-2}"
+      - --loglevel
+      - INFO
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/${POSTGRES_DB:?set it in .env}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set it in .env}@redis:6379/0
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      RAW_DATA_DIR: /data/raw
+    volumes:
       - ./data/raw:/data/raw
     depends_on:
       postgres:

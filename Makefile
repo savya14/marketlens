@@ -1,4 +1,4 @@
-.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings baseline lint test
+.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections baseline lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -11,7 +11,7 @@ down:
 	docker compose --profile scheduler down
 
 # Start and stop the scheduler explicitly. Once it runs it fires the weekly company sync (Sundays
-# 02:00 UTC) and the daily discover and download (03:00 UTC) against the live SEC.
+# 02:00 UTC) and the daily discover, download and parse (03:00 UTC) against the live SEC.
 scheduler-up:
 	mkdir -p data/raw
 	docker compose --profile scheduler up -d --build beat
@@ -21,7 +21,7 @@ scheduler-down:
 	docker compose --profile scheduler rm -f beat
 
 # Run a task now, through the worker. TASK is sync_company_master, discover_filings,
-# download_filings or daily_filings; KWARGS is optional JSON for the task, for example
+# download_filings, parse_sections or daily_filings; KWARGS is optional JSON for the task, e.g.
 #   make run-task TASK=download_filings KWARGS='{"limit": 10, "forms": ["10-K"]}'
 # The task id is printed; the result is in `docker compose logs worker-io` and, for a day, in
 # `docker compose exec worker-io celery -A marketlens.workers.celery_app result <id>`.
@@ -44,6 +44,12 @@ discover-filings:
 # or ARGS="--forms 10-K,10-Q,8-K". Documents land in RAW_DATA_DIR; failures are kept in filings.error.
 download-filings:
 	uv run python -m marketlens.ingestion.download $(ARGS)
+
+# Needs download-filings and `make migrate` first. Parses the downloaded 10-Ks and 10-Qs that the
+# current parser version has not parsed and stores their sections; offline. Options go in ARGS, e.g.
+# ARGS="--limit 20", ARGS="--forms 10-K" or ARGS="--all" (parse everything again).
+parse-sections:
+	uv run python -m marketlens.ingestion.sections $(ARGS)
 
 # Compare edgartools with the labels on the fixtures (ADR-013). Needs the `baseline` dependency
 # group, which `uv sync` does not install; `--group baseline` fetches it. Offline. See the script's

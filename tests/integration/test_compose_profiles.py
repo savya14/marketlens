@@ -48,8 +48,8 @@ def services(tmp_path: Path, *flags: str) -> set[str]:
     return set(done.stdout.split())
 
 
-def test_make_up_starts_the_worker_but_not_the_scheduler(tmp_path: Path) -> None:
-    assert services(tmp_path) == {"postgres", "redis", "api", "worker-io"}
+def test_make_up_starts_the_workers_but_not_the_scheduler(tmp_path: Path) -> None:
+    assert services(tmp_path) == {"postgres", "redis", "api", "worker-io", "worker-cpu"}
 
 
 def test_the_scheduler_profile_adds_beat(tmp_path: Path) -> None:
@@ -58,6 +58,7 @@ def test_the_scheduler_profile_adds_beat(tmp_path: Path) -> None:
         "redis",
         "api",
         "worker-io",
+        "worker-cpu",
         "beat",
     }
 

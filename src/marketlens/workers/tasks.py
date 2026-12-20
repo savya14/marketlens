@@ -1,9 +1,9 @@
 """Celery tasks: the ingestion functions, a lock so a task never overlaps itself, and the daily
-chain that discovers filings and then downloads them.
+chain that discovers filings, downloads them and parses them.
 
 Each ingestion function (`sync_company_master`, `discover_filings`, `download_filings`,
-`ingest_company_facts`) is async, idempotent and builds and closes its own Redis, engine and
-client, so a task is only a thin wrapper: take the lock, run the function with `asyncio.run`,
+`parse_sections`, `ingest_company_facts`) is async, idempotent and builds and closes its own
+clients, so a task is only a thin wrapper: take the lock, run the function with `asyncio.run`,
 return its result as a plain dict, and record the run in `job_runs` (spec xbrl-facts.md 8.3).
 
 What a task returns or raises decides what happens next:
@@ -44,6 +44,8 @@ from marketlens.ingestion.company_master import sync_company_master
 from marketlens.ingestion.download import DEFAULT_FORMS, download_filings
 from marketlens.ingestion.edgar_client import EdgarUnavailable
 from marketlens.ingestion.filings import discover_filings
+from marketlens.ingestion.sections import FORMS as PARSE_FORMS
+from marketlens.ingestion.sections import parse_sections
 from marketlens.ingestion.xbrl import (
     DEFAULT_START_YEAR,
     JOB_COMPANY_FACTS,
@@ -54,6 +56,7 @@ from marketlens.workers.celery_app import (
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
+    TASK_PARSE_SECTIONS,
     TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
 )
@@ -65,10 +68,15 @@ log = structlog.get_logger()
 SYNC_TIME_LIMIT = 15 * 60
 DISCOVER_TIME_LIMIT = 2 * 3600
 DOWNLOAD_TIME_LIMIT = 4 * 3600
+PARSE_TIME_LIMIT = 3600  # PARSE_LIMIT filings at up to a few seconds each, one at a time
 FACTS_TIME_LIMIT = 11 * 60  # one company: a fetch, a few hundred thousand rows, the resolver
 REFRESH_TIME_LIMIT = 10 * 60  # choosing companies and queueing their jobs
 SOFT_LIMIT_MARGIN = 60
 LOCK_MARGIN = 60
+
+# A normal night has a handful of filings. A new PARSER_VERSION makes all of them stale, and this
+# spreads them over a few nights instead of one long task; `make parse-sections` does it at once.
+PARSE_LIMIT = 500
 
 LOCK_PREFIX = "marketlens:lock:"
 ALREADY_RUNNING = "already running"
@@ -275,12 +283,31 @@ def download_filings_task(
     )
 
 
+@shared_task(bind=True, name=TASK_PARSE_SECTIONS, **_RETRY, **_limits(PARSE_TIME_LIMIT))
+def parse_sections_task(
+    self: Any, forms: list[str] | None = None, limit: int | None = PARSE_LIMIT
+) -> dict[str, Any]:
+    """Parse downloaded filings that the current parser version has not parsed (`cpu` queue).
+
+    It parses in this process (a Celery worker process may not start children), so a large
+    backfill belongs to `make parse-sections`, which uses a process pool.
+    """
+    chosen = PARSE_FORMS if forms is None else tuple(forms)
+    return run_exclusive(
+        self,
+        TASK_PARSE_SECTIONS,
+        PARSE_TIME_LIMIT,
+        lambda settings: parse_sections(settings, forms=chosen, limit=limit),
+    )
+
+
 @shared_task(bind=True, name=TASK_DAILY_FILINGS)
 def daily_filings_task(self: Any) -> dict[str, str | None]:
-    """Discover new filings, then download them: the daily run.
+    """Discover new filings, download them, then parse them: the daily run.
 
-    A chain publishes its second task only after the first succeeded, so download starts once
-    discover has finished and committed, and not at all if discover raised or was skipped.
+    A chain publishes each task only after the one before succeeded, so download starts once
+    discover has finished and committed, and nothing follows a task that raised or was skipped.
+    Parsing runs on the `cpu` queue, in another worker (spec read-api.md 3.5).
     """
     recorder = Recorder(get_settings(), TASK_DAILY_FILINGS, {}, self)
     recorder.start()
@@ -288,13 +315,18 @@ def daily_filings_task(self: Any) -> dict[str, str | None]:
         # Built from this task's own app, by task name, so it runs on whichever app executes it.
         discover = self.app.signature(TASK_DISCOVER_FILINGS, immutable=True)
         download = self.app.signature(TASK_DOWNLOAD_FILINGS, immutable=True)
-        last = chain(discover, download).apply_async()
+        parse = self.app.signature(TASK_PARSE_SECTIONS, immutable=True)
+        last = chain(discover, download, parse).apply_async()
     except BaseException as exc:
         recorder.failed(exc)
         raise
+    # apply_async returns the last task's result; each one's `parent` is the task before it.
+    download_result = last.parent
+    discover_result = download_result.parent if download_result is not None else None
     ids = {
-        "discover_task_id": last.parent.id if last.parent is not None else None,
-        "download_task_id": last.id,
+        "discover_task_id": discover_result.id if discover_result is not None else None,
+        "download_task_id": download_result.id if download_result is not None else None,
+        "parse_task_id": last.id,
     }
     recorder.finish("succeeded", ids)
     return ids

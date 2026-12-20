@@ -169,12 +169,17 @@ async def test_a_skipped_run_is_recorded_as_skipped(
 async def test_the_daily_task_records_the_ids_of_its_chain(
     monkeypatch: pytest.MonkeyPatch, migrated_database_url: str
 ) -> None:
-    class Parent:
+    class Discover:
         id = "discover-id"
+        parent = None
+
+    class Download:
+        id = "download-id"
+        parent = Discover()
 
     class Last:
-        id = "download-id"
-        parent = Parent()
+        id = "parse-id"
+        parent = Download()
 
     class FakeChain:
         def __init__(self, *signatures: Any) -> None: ...
@@ -186,7 +191,11 @@ async def test_the_daily_task_records_the_ids_of_its_chain(
 
     outcome = await _apply(tasks.daily_filings_task)
 
-    ids = {"discover_task_id": "discover-id", "download_task_id": "download-id"}
+    ids = {
+        "discover_task_id": "discover-id",
+        "download_task_id": "download-id",
+        "parse_task_id": "parse-id",
+    }
     assert outcome.get() == ids
     ((job_type, status, _, _, stats, *_),) = await select(migrated_database_url, JOBS)
     assert (job_type, status, stats) == ("marketlens.daily_filings", "succeeded", ids)
