@@ -21,6 +21,7 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "RAW_DATA_DIR",
         "ADMIN_TOKEN",
         "CONCEPT_MAP_FILE",
+        "PUBLIC_RATE_LIMIT_PER_MINUTE",
     ):
         monkeypatch.delenv(name, raising=False)
 
