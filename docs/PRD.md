@@ -373,20 +373,21 @@ All v1 data comes from free sources. The SEC is the backbone; every other source
 
 ## 8. Risks, release plan and open questions
 
-The biggest risk is scope, not technology. The plan ships five releases over about 21 weeks at 10–12 hours a week, and v0.2 is a public, measured portfolio piece on its own, about week 13 of the plan, if later work slips. The order was changed on 2026-10-12: the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those.
+The biggest risk is scope, not technology. The plan ships five releases over about 21 weeks at 10–12 hours a week, and v0.2 is a public, measured portfolio piece on its own, about week 13 of the plan, if later work slips. The order was changed on 2026-10-12: the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those. On 2026-12-20 v0.2 was split in two, so that a live URL exists in January: v0.2a is the data site (companies, filings, financials) and v0.2b adds the answers.
 
 ### Release plan
 
 ```mermaid
 flowchart LR
-  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B["v0.2 Filing answers, public<br/>W5 to W8b"]
-  B -- "recall@5 at 0.85, eval report out, live URL, one measured p95" --> C["v0.3 Accounts and agents<br/>W7c, W16, W17"]
+  A["v0.1 Foundations<br/>weeks 1–4"] -- "Items parsed for 95% of 10-Ks" --> B1["v0.2a Data site, public<br/>W5a, W7b, W8a, W8b-1<br/>live by 2027-01-25"]
+  B1 -- "live URL, one measured p95 on the read endpoints" --> B2["v0.2b Filing answers<br/>W5, W6, W7, W8, W8b-2<br/>before 2027-03-03"]
+  B2 -- "recall@5 at 0.85, eval report out, a measured Q&A p95" --> C["v0.3 Accounts and agents<br/>W7c, W16, W17"]
   C -- "sign-in, watchlist, API keys, MCP demo" --> D["v0.4 Risk changes<br/>W9 to W12"]
   D -- "precision 0.85, beats baselines" --> E["v1.0 Release<br/>W19"]
   E -- "full eval, 10 real users" --> F(["Done"])
 ```
 
-Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page are public and anonymous, and the anonymous Q&A limit is per IP. The load targets of PRD section 6 are first measured at the v0.2 launch (W8b) and again at v1.0.
+Each release starts only after the previous gate is met. The full gate criteria are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page are public and anonymous, and the anonymous Q&A limit is per IP. The load targets of PRD section 6 are first measured on the read endpoints at the v0.2a launch (W8b-1), on Q&A at v0.2b (W8b-2), and again at v1.0.
 
 Weeks are working weeks, not calendar weeks: pause the count during exams. Two buffer weeks follow v1.0.
 
@@ -408,7 +409,7 @@ Before any page that shows prices or news goes public, settle the provider terms
 | Risk                                                     | Likelihood | Impact | Mitigation                                                                                                         |
 |----------------------------------------------------------|------------|--------|--------------------------------------------------------------------------------------------------------------------|
 | Scope creep                                              | High       | High   | P2 features are frozen until v1.0; one release in progress at a time                                               |
-| Project time collides with DSA, exams and placement prep | High       | High   | Cap at 10–12 hours a week; v0.2 is a complete demo on its own                                                      |
+| Project time collides with DSA, exams and placement prep | High       | High   | Cap at 10–12 hours a week; v0.2a is a live site on its own and v0.2 a complete demo                                                      |
 | Section parsing is harder than expected                  | High       | Medium | Fixture-driven tests; accept 95% coverage, log failures, fall back to a named-section search for the rest (LLM-assisted boundary detection is not built in v0.1) |
 | You can't explain AI-generated code in interviews        | Medium     | High   | Write the core modules by hand; review every generated diff; keep the decision log current                         |
 | yfinance breaks                                          | Medium     | Medium | `PriceProvider` interface; cached history; second provider ready                                                   |

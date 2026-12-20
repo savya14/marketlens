@@ -109,6 +109,7 @@ marketlens/
 │   │   ├── edgar_client.py   # rate-limited SEC client
 │   │   ├── filings.py        # discover filings from submissions
 │   │   ├── download.py       # download filing documents into RAW_DATA_DIR
+│   │   ├── sections.py       # Item parser output -> filing_sections (parse_sections)
 │   │   ├── xbrl.py           # company facts -> financial_facts
 │   │   ├── fiscal.py         # cover-page tags and facts -> filings.fiscal_year, fiscal_period
 │   │   ├── metrics.py        # financial_facts -> metrics_resolved (pure: periods, dedupe, derived quarters)
@@ -135,6 +136,7 @@ marketlens/
 ├── tests/
 │   ├── unit/
 │   ├── integration/
+│   ├── contract/             # Schemathesis, and openapi.json, the snapshot the web types come from
 │   ├── fixtures/             # saved filings, XBRL JSON, recorded HTTP cassettes
 │   ├── helpers.py            # paths and fixture loaders; tests import from here, not conftest
 │   └── conftest.py
@@ -170,8 +172,8 @@ Twenty tables and a continuous aggregate in one PostgreSQL database, grouped int
 | Table                     | Key columns                                                                                                                                                                     | Constraints and indexes                                                                                                          | Notes                                                                                                       |
 |---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | `companies`               | id, cik (10-digit string), ticker, name, sector, industry, sic, exchange, fiscal_year_end, in_universe                                                                          | unique(cik), unique(ticker)                                                                                                      | Seeded from the SEC ticker map plus `universe.yaml`                                                         |
-| `filings`                 | id, company_id, accession_no, form_type, filing_date, filed_at, period_of_report, fiscal_year, fiscal_period, primary_doc_url, raw_path, status, parser_version, parsed_at| unique(accession_no); index(company_id, form_type, fiscal_year)                                                                  | `status`: discovered, downloaded, parsed, indexed, failed. `filing_date` is the SEC's filing date; `filed_at` is the acceptance time (start of the ingestion-lag measurement). `fiscal_year` and `fiscal_period` come from the XBRL cover-page tags and are NULL until parsed. `error` is the last failure as `<ExceptionName>: <message>`, set only with status `failed`; `failed` with `raw_path` NULL failed at download and is retried |
-| `filing_sections`         | id, filing_id, item_code, title, text, char_start, char_end, char_count, parse_method, parse_confidence                                                                              | unique(filing_id, item_code)                                                                                                     | `item_code`: 10-K `1`, `1A`, `7`, `7A`, `8`; 10-Q `I.2` (Part I MD&A) and `II.1A` (Part II risk factors). `text` is `visible_text(document)[char_start:char_end]`. `parse_method`: `heading`, `section_title`, `llm_assisted` (not built in v0.1). Design note, built in W5: a `section_kind` column (`business`, `risk_factors`, `mdna`, `market_risk`, `financials`), mapped from the item code for both forms and copied onto `chunks`; retrieval filters use `section_kind`, so one filter covers 10-K and 10-Q                                    |
+| `filings`                 | id, company_id, accession_no, form_type, filing_date, filed_at, period_of_report, fiscal_year, fiscal_period, primary_doc_url, raw_path, status, parser_version, parsed_at, parse_status, item_statuses (jsonb), error | unique(accession_no); index(company_id, form_type, fiscal_year)                                                                  | `status`: discovered, downloaded, parsed, indexed, failed. `filing_date` is the SEC's filing date; `filed_at` is the acceptance time (start of the ingestion-lag measurement). `fiscal_year` and `fiscal_period` come from the XBRL cover-page tags and are NULL until parsed. `error` is the last failure as `<ExceptionName>: <message>`, set only with status `failed`; `failed` with `raw_path` NULL failed at download and is retried. `parse_status` (`ok`, `partial`, `unsupported`) and `item_statuses` (Item code to `found`, `pointer`, `by_reference`, `combined` with `combined_into`, or `not_found`) hold what the Item parser concluded, so the API can say why an Item has no text and coverage is a SQL query; both are NULL until parsed |
+| `filing_sections`         | id, filing_id, item_code, section_kind, title, text, char_start, char_end, char_count, parse_method, parse_confidence                                                                              | unique(filing_id, item_code); FK to `filings` with `ON DELETE CASCADE`; CHECKs on every code, kind and method, and `char_count = length(text)`                                                                                                     | `item_code`: 10-K `1`, `1A`, `7`, `7A`, `8`; 10-Q `I.2` (Part I MD&A) and `II.1A` (Part II risk factors). `text` is `visible_text(document)[char_start:char_end]`. `parse_method`: `heading`, `section_title`, `llm_assisted` (not built in v0.1). `section_kind` (`business`, `risk_factors`, `mdna`, `market_risk`, `financials`) is mapped from the item code for both forms (built in W5a; W5 copies it onto `chunks`); retrieval filters use `section_kind`, so one filter covers 10-K and 10-Q. A re-parse is an upsert, so a section keeps its id                                    |
 | `chunks`                  | id, filing_id, section_id, company_id, fiscal_year, form_type, item_code, chunk_index, text, token_count, embedding vector(384), tsv tsvector, chunker_version, embedding_model | HNSW index on embedding (cosine, m=16, ef_construction=64); GIN on tsv; btree on (company_id, fiscal_year, form_type, item_code) | `tsv` is a generated column from `text`. Filter columns are copied from the filing so search needs no joins |
 | `financial_facts`         | id, company_id, taxonomy, concept, unit, value (numeric), period_start, period_end, filing_fy, filing_fp, form, frame, accession_no, filed_on, ingested_at, updated_at          | unique nulls not distinct(company_id, taxonomy, concept, unit, period_start, period_end, accession_no)                           | Keeps every reported value, including restatements. us-gaap and dei facts of 10-K, 10-Q and their amendments. `filing_fy` and `filing_fp` are the SEC's `fy` and `fp`, which label the filing, not the period. `accession_no` is not a foreign key (amendments are not in `filings`). Not a hypertable (spec `xbrl-facts.md` 3.5) |
 | `metrics_resolved`        | id, company_id, metric, fiscal_year, fiscal_period, period_start, period_end, value, unit, source_concept, source_accession, source_fact_ids, derivation, restated, resolver_version, resolved_at | unique(company_id, metric, fiscal_year, fiscal_period)                                                                           | A table, rebuilt per company by `ingestion/metrics.py`: one canonical value per metric and fiscal period. `derivation` is `reported`, `ytd_difference` or `fy_minus_9m`; a derived value is always labelled |
@@ -256,7 +258,7 @@ All tasks use `acks_late=True` so a crashed worker's task is redelivered, and ev
 
 US markets close at 20:00 or 21:00 UTC depending on daylight saving, so 23:00 is safe all year.
 
-**Implemented so far (W2).** `sync_company_master` (Sundays 02:00) and `daily-filings` (every day 03:00): the sweep above, followed by download. `daily-filings` publishes a chain, so download starts only after discover has succeeded and committed, and not at all if discover raised or was skipped. Each task takes a Redis lock, so a task never overlaps itself; a run that finds its lock held is skipped. Run any task now with `make run-task TASK=...`.
+**Implemented so far (W2, W3b, W5a).** `sync_company_master` (Sundays 02:00), `refresh_company_facts`, and `daily-filings` (every day 03:00): the sweep above, followed by download on `io` and `parse_sections` on `cpu`. `daily-filings` publishes a chain, so each step starts only after the one before has succeeded and committed, and not at all if that one raised or was skipped. Each task takes a Redis lock, so a task never overlaps itself; a run that finds its lock held is skipped. Run any task now with `make run-task TASK=...`.
 
 ### Filing pipeline
 
@@ -264,7 +266,7 @@ One Celery chain per filing, keyed by accession number:
 
 1. **discover** — read `data.sec.gov/submissions/CIK##########.json`. Recent filings are in `filings.recent`; older ones are in the extra files listed under `filings.files`. Insert unseen accession numbers with status `discovered`.
 2. **download** — fetch the primary document; save it under `data/raw/{cik}/{accession}/` and record the path. Never download the same file twice. Only filings of companies with `in_universe = true` are downloaded; 10-K and 10-Q by default, 8-K only when asked for.
-3. **parse_sections** — split into Items (algorithm below) and upsert `filing_sections`.
+3. **parse_sections** — split into Items (algorithm below), upsert `filing_sections` and set the filing's `parse_status` and `item_statuses`, one transaction per filing. Built in W5a (`ingestion/sections.py`, spec `docs/specs/read-api.md` section 3) as a batch over the filings that are downloaded but not parsed, parsed by another `PARSER_VERSION`, or failed after their download; the backfill is `make parse-sections`.
 4. **extract_risk_factors** — 10-K only: split Item 1A into individual risk factors (TRD 6).
 5. **chunk** — section-aware chunking (TRD 5).
 6. **embed** — batch-embed chunks and risk factors; write vectors.
@@ -301,7 +303,7 @@ Track **parser coverage** (share of filings whose required Items are all valid) 
 ### Idempotency, failure and reprocessing
 
 - **Upserts on natural keys** (`accession_no`, `(filing_id, item_code)`, `(company_id, date)`), so re-runs overwrite instead of duplicating.
-- **Version-driven reprocessing.** Raising `PARSER_VERSION` or `CHUNKER_VERSION` lets `make reprocess` find and redo stale rows only.
+- **Version-driven reprocessing.** Raising `PARSER_VERSION` or `CHUNKER_VERSION` makes the next run find and redo stale rows only: `make parse-sections` for the parser (built), the same rule for the chunker (W5).
 - **Failure states.** After the last retry a filing is marked `failed` with the stage and error in `job_runs`; `GET /v1/admin/jobs` lists failures. There is no retry endpoint: ingestion tasks are idempotent, so posting the same ingest again retries.
 - **Outbox pattern.** Domain events (`FilingIndexed`, `RiskChangesComputed`, `AnomalyFlagged`, `SentimentShift`) are written to an `events` table in the same transaction as the data that caused them. `dispatch_outbox` delivers them to the alert engine and marks them processed. An event can never be lost between "data saved" and "alert sent".
 
@@ -557,9 +559,12 @@ A versioned REST API under `/v1`, documented automatically by FastAPI's OpenAPI 
 
 - **Authentication.** JWT access tokens (15 minutes) and refresh tokens (7 days) for the UI; API keys of the form `ml_<prefix>_<secret>` for the MCP server, stored as a hash with the prefix used for lookup. Public endpoints are marked below.
 - **Errors.** Problem-details JSON (RFC 9457): `type`, `title`, `status`, `detail`, plus `request_id`. Domain errors map to fixed status codes (unknown ticker = 404, rate limited = 429, upstream unavailable = 503).
-- **Pagination.** Cursor-based (`?cursor=...&limit=50`), returning `next_cursor`.
+- **Pagination.** Cursor-based (`?cursor=...&limit=50`, at most 200), returning `next_cursor`, null on the last page. The cursor is an opaque keyset (sort key and id), never an offset; a malformed one is a 400.
 - **Tracing.** Every response carries `X-Request-ID`, which also appears in the logs.
-- **Rate limits.** Redis token buckets per user: 20 Q&A requests per minute, 120 other requests per minute; anonymous visitors get 5 Q&A requests per hour per IP.
+- **Rate limits.** Redis token buckets per user: 20 Q&A requests per minute, 120 other requests per minute; anonymous visitors get 5 Q&A requests per hour per IP. Until accounts exist the 120 are per IP, over all the public read routes together (`PUBLIC_RATE_LIMIT_PER_MINUTE`), and the limiter lets requests through if Redis is down.
+- **Caching.** Public reads carry `Cache-Control: public, max-age=300`; section windows `max-age=86400` and a strong `ETag`.
+- **Numbers.** Financial values are decimal strings, because `numeric(30,6)` does not survive a JSON float.
+- **Contract.** `tests/contract/openapi.json` is the committed schema; `make openapi` rewrites it and a test fails while it differs from the code. Details of the read endpoints: `docs/specs/read-api.md`.
 - **Idempotency.** `POST /v1/admin/ingest` accepts an `Idempotency-Key` header; repeating the key returns the original job IDs.
 
 ### Endpoints
@@ -568,16 +573,18 @@ Rows marked **After v1.0** (prices, sentiment, anomalies, screens, alerts and al
 
 | Method            | Path                                                               | Auth                             | Purpose                                                      |
 |-------------------|--------------------------------------------------------------------|----------------------------------|--------------------------------------------------------------|
-| GET               | `/health`, `/ready`                                                | Public                           | Liveness; readiness checks Postgres, Redis and model loading |
+| GET               | `/health`, `/ready`                                                | Public                           | Liveness; readiness checks Postgres and Redis and answers 503 naming what failed (model loading joins when a model is served) |
 | POST              | `/v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`          | Public                           | Accounts and tokens                                          |
 | DELETE            | `/v1/me`                                                           | User                             | Delete the account and its data                              |
 | POST, GET, DELETE | `/v1/me/api-keys`                                                  | User                             | Create, list and revoke API keys                             |
-| GET               | `/v1/companies?query=`                                             | Public                           | Search the universe                                          |
-| GET               | `/v1/companies/{ticker}`                                           | Public                           | Company profile, last close, latest filings                  |
-| GET               | `/v1/companies/{ticker}/filings?form=&from=`                       | Public                           | Filing list                                                  |
-| GET               | `/v1/filings/{accession}/sections/{item}`                          | Public                           | Section text with chunk anchors for highlighting             |
+| GET               | `/v1/companies?query=&cursor=&limit=`                              | Public                           | Search the universe by ticker prefix or name                 |
+| GET               | `/v1/companies/{ticker}`                                           | Public                           | Company profile, latest filings, fiscal years with data. No last close: prices are After v1.0 |
+| GET               | `/v1/companies/{ticker}/filings?form=&from=&to=&cursor=&limit=`    | Public                           | Filing list, newest first; 10-K and 10-Q unless `form` says otherwise |
+| GET               | `/v1/filings?form=&cursor=&limit=`                                 | Public                           | Latest filings across the universe, for the landing page     |
+| GET               | `/v1/filings/{accession}`                                          | Public                           | One filing: the status of each Item, and its sections without text |
+| GET               | `/v1/filings/{accession}/sections/{item}?offset=0&length=20000`    | Public                           | A window of the section text (ADR-014), at most 100,000 characters; a 404 says why an Item has no text. Chunk anchors for highlighting come with the chunks (W5) |
 | GET               | `/v1/companies/{ticker}/financials?metrics=&period=annual&years=5` | Public                           | Resolved metric series with sources                          |
-| GET               | `/v1/financials/compare?tickers=&metric=&years=`                   | Public                           | One metric across companies                                  |
+| GET               | `/v1/financials/compare?tickers=&metric=&years=&period=annual`     | Public                           | One metric across up to 5 companies                          |
 | POST              | `/v1/qa`                                                           | User or anonymous (rate limited) | Ask a question; full JSON answer                             |
 | POST              | `/v1/qa/stream`                                                    | User or anonymous (rate limited) | Same, as server-sent events                                  |
 | POST              | `/v1/qa/{id}/feedback`                                             | User or anonymous                | Thumbs up or down with an optional comment                   |
@@ -781,7 +788,7 @@ One Docker image, one Compose file with profiles, and one Linux VM in production
 | `redis`                 | `redis:7-alpine` with a password                                                         | default    | Broker, cache, rate limits                                                                      |
 | `api`                   | `uvicorn marketlens.api.main:app`                                                        | default    | 2 workers on the VM                                                                             |
 | `worker-io`             | `celery -A marketlens.workers.celery_app worker -Q io -c 4`                              | default    | Refuses to start without `SEC_USER_AGENT`. Bind-mounts `./data/raw` so documents have one store. At most 3 tasks run at once and each prefork slot is a full process, so 4 slots, not 8 |
-| `worker-cpu`            | `celery ... -Q cpu -c <cores>`                                                           | default    | Hugging Face cache on a named volume so models download once                                    |
+| `worker-cpu`            | `celery -A marketlens.workers.celery_app worker -Q cpu -c 2`                             | default    | Runs `parse_sections` (since W5a). Same image and `./data/raw` mount as `worker-io`; needs no `SEC_USER_AGENT`. `WORKER_CPU_CONCURRENCY` changes the 2. From W5: the Hugging Face cache on a named volume, so models download once |
 | `worker-default`        | `celery ... -Q default -c 2`                                                             | default    |                                                                                                 |
 | `beat`                  | `celery -A marketlens.workers.celery_app beat`                                           | scheduler  | Exactly one instance. Not started by `make up`; `make scheduler-up` and `make scheduler-down` start and stop it |
 | `web`                   | Next.js production server (`next start`) from `web/`                                     | default    | Stateless Node container; measure its memory on the VM (ADR-014)                                |
@@ -838,6 +845,7 @@ All settings come from environment variables through one pydantic-settings class
 | `RAW_DATA_DIR`                      | `/data/raw`                                            | Downloaded filings                                               |
 | `MLFLOW_TRACKING_URI`               | `http://mlflow:5000`                                   | Training and model registry                                      |
 | `LOG_LEVEL`                         | `INFO`                                                 |                                                                  |
+| `PUBLIC_RATE_LIMIT_PER_MINUTE`      | `120`                                                  | Public read requests a minute per client address                 |
 | `ALLOWED_ORIGINS`                   | `http://localhost:3000`                                | CORS for local development; production is same-origin            |
 
 Model names in the table are examples; confirm the exact model IDs your providers offer when you set up the keys.
@@ -879,15 +887,22 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 
 **Re-sequenced 2026-10-12 (see decision log).** The order below is the order of work; week ids are kept so older references still resolve. Three rules: the public deploy comes right after the web Ask page (not at the end), nothing before launch depends on accounts, and the risk-change and classifier work runs after launch alongside the 7th-semester mini project.
 
-**v0.2 Filing answers, public (W5 to W8b)**
+**Split in two on 2026-12-20 (see decision log):** v0.2a puts the data site online before the Q&A work starts, so a live URL exists in January while internship applications are decided. The order of work is W5a, W7b, W8a, W8b-1, then W5, W6, W7, W8, W8b-2.
 
-- [ ] W5: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes and the `section_kind` column; dense and sparse search (hybrid search is written by Savya, CLAUDE.md)
-- [ ] W5a (about 1 week, new): the public read API, which needs no retrieval and no auth. `GET /v1/companies`, `/v1/companies/{ticker}`, `/v1/companies/{ticker}/filings`, `/v1/filings/{accession}/sections/{item}` (windowed text), `/v1/companies/{ticker}/financials` and `/v1/financials/compare`, with cursor pagination, problem-details errors and the OpenAPI schema. The financials endpoint serves the FY balance as Q4 for balance-sheet metrics and returns the count date with every `shares_outstanding` value (STATUS, Known gaps). Schemathesis contract tests. This is what W7b generates its TypeScript types from
+**v0.2a Data site, public (target: live by 2027-01-25)**
+
+- [x] W5a (about 1 week, done 2026-12-20; spec `docs/specs/read-api.md`): stored filing sections (`filing_sections` with `section_kind`, the `parse_sections` task, `worker-cpu`) and the public read API, which needs no retrieval and no auth. `GET /v1/companies`, `/v1/companies/{ticker}`, `/v1/companies/{ticker}/filings`, `/v1/filings`, `/v1/filings/{accession}`, `/v1/filings/{accession}/sections/{item}` (windowed text), `/v1/companies/{ticker}/financials` and `/v1/financials/compare`, with cursor pagination, problem-details errors and the OpenAPI schema. The financials endpoint serves the FY balance as Q4 for balance-sheet metrics and returns the count date with every `shares_outstanding` value (STATUS, Known gaps). Schemathesis contract tests. This is what W7b generates its TypeScript types from
+- [ ] W7b: frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes and a first staging deploy that shows SSE is not buffered; trusted forwarded IP for the anonymous Q&A limit
+- [ ] W8a: the data site. Landing page with company search and the latest filings; company page with key financials; financials table and compare; filing viewer with windowed text. No Ask. Everything is public and anonymous
+- [ ] W8b-1: **public launch of the data site.** Deploy to the VM with Caddy (`web` and `api`; `/v1/admin/*` is not routed) and backups; the two pre-deployment items from STATUS (an alert on failed `job_runs`, and the predecessor/successor CIK mapping with a 120-day no-new-filing check); Locust on the read endpoints, with before-and-after numbers. **Gate: a live URL and one measured p95**
+
+**v0.2b Filing answers (target: before the midsems on 2027-03-03)**
+
+- [ ] W5: chunker with property tests; batch embedding job; `chunks` table with HNSW and full-text indexes and a copy of `section_kind`; dense and sparse search (hybrid search is written by Savya, CLAUDE.md)
 - [ ] W6: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
 - [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging; ablation A6 (facts tool against the LLM reading numbers from text), run here because the router exists and it is the strongest result in the project
-- [ ] W7b: frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes and a first staging deploy that shows SSE is not buffered; trusted forwarded IP for the anonymous Q&A limit
-- [ ] W8 (2.5 weeks): web Ask with streaming stages and `[n]` citation chips; filing viewer with windowed text (the section range or anchor parameter) and highlight; company page with key financials and latest filings; answer eval with a validated judge on the 100 golden questions; README with first results. Everything is public and anonymous
-- [ ] W8b (about 1 week, absorbs the old W18): **public launch.** Deploy to the VM with Caddy (`web` and `api`; `/v1/admin/*` is not routed) and backups; the two pre-deployment items from STATUS Known gaps (an alert on failed `job_runs`, and the predecessor/successor CIK mapping with a 120-day no-new-filing check); Locust load test, fix bottlenecks and record before-and-after numbers (at least one real p95 on the search or Q&A endpoint); README with the architecture diagram and the first results table. **Gate: a live URL.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b
+- [ ] W8: web Ask with streaming stages and `[n]` citation chips; the cited passage highlighted in the filing viewer (the anchor parameter); answer eval with a validated judge on the 100 golden questions; README with first results. Everything is public and anonymous
+- [ ] W8b-2 (with W8b-1, absorbs the old W18): redeploy with Ask; Locust on the search and Q&A endpoints, fix bottlenecks and record before-and-after numbers; README with the architecture diagram and the first results table. **Gate: recall@5 at 0.85, an eval report, and a measured Q&A p95.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b-2
 
 **v0.3 Accounts and agents (after launch)**
 
@@ -906,7 +921,7 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 
 - [ ] W19 (2 weeks): held-out eval run; golden set to 200 including the peer-written questions, with ablations A2 to A5 and A7; landing page (live example answer, latest filings and risk-factor changes across the universe), legal pages, SEO and an accessibility pass; README with results tables, ADR links and demo video; blog post on the ablations; recruit 10 users
 
-**Total: about 21 weeks.** Against the plan of 2026-10-08: +1 for W5a; W18 folds into W8b (0); the first golden set stays at 100 and the 200-question set with peer authors moves to W19 (the size of W8 is unchanged, W19 absorbs the rest); 300 hand labels instead of 800 save about 1 week in W11. The result is a live, measured product after about week 13 of the plan (W1 to W4 done, then W5 to W8b come to about 8.5 more), instead of at week 18. These are estimates at 10–12 hours a week; the plan is re-estimated at the W8b checkpoint.
+**Total: about 21 weeks.** Against the plan of 2026-10-08: +1 for W5a; W18 folds into W8b (0); the first golden set stays at 100 and the 200-question set with peer authors moves to W19 (the size of W8 is unchanged, W19 absorbs the rest); 300 hand labels instead of 800 save about 1 week in W11. The result is a live, measured product after about week 13 of the plan (W1 to W4 done, then W5 to W8b come to about 8.5 more), instead of at week 18. The split of 2026-12-20 changes the order and not the total: W8 and W8b are each cut in two, and the data site is live after about four of those weeks. These are estimates at 10–12 hours a week; the plan is re-estimated at the W8b checkpoint.
 
 **After v1.0**
 
