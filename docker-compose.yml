@@ -45,6 +45,8 @@ services:
       # The static token of /v1/admin/* until accounts exist (W7c). Empty: the admin routes answer 503.
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-120}
+      # The fixed address of the caddy service below.
+      TRUSTED_PROXY_IPS: 172.30.50.10
     ports:
       - "127.0.0.1:8000:8000"
     networks:
@@ -92,6 +94,30 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # The reverse proxy of production, here on http://localhost:8080 without HTTPS (`make site-up`).
+  # Its address is fixed, because the API believes the client address it forwards, and only its.
+  caddy:
+    profiles: ["prod"]
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      edge:
+        ipv4_address: 172.30.50.10
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
   # Runs the Celery tasks on the `io` queue: the company sync, discover, download and facts. It refuses to
   # start without SEC_USER_AGENT, and Compose refuses to start anything without it in .env.
@@ -191,6 +217,11 @@ services:
 networks:
   # Who may talk to the API from outside the data services (docs/specs/web-setup.md 2).
   edge:
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+          # Addresses given out automatically; Caddy's is outside, so no other container gets it.
+          ip_range: 172.30.50.128/25
 
 volumes:
   pgdata:

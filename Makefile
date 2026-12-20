@@ -1,4 +1,4 @@
-.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline lint test
+.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -6,9 +6,17 @@ up:
 	mkdir -p data/raw
 	docker compose up -d --build --wait
 
-# --profile scheduler so a running beat is stopped too.
+# With both profiles, so a running beat or Caddy is stopped too.
 down:
-	docker compose --profile scheduler down
+	docker compose --profile scheduler --profile prod down
+
+# The site as visitors see it: http://localhost:8080, the web app and /v1 on one origin behind
+# Caddy. Starts what it needs, but no workers. `make up` serves the two apart, on 3000 and 8000.
+site-up:
+	docker compose --profile prod up -d --build --wait caddy
+
+site-down:
+	docker compose --profile prod rm -sf caddy
 
 # Start and stop the scheduler explicitly. Once it runs it fires the weekly company sync (Sundays
 # 02:00 UTC) and the daily discover, download and parse (03:00 UTC) against the live SEC.

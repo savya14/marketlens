@@ -1,0 +1,24 @@
+# The one public entrance (docs/specs/web-setup.md 3): the site and the API on one origin.
+{
+	admin off
+}
+
+:80 {
+	# First, so nothing below can route it. Caddy compares the decoded, cleaned path without case,
+	# so other spellings of the same path are caught too.
+	@admin path /v1/admin /v1/admin/*
+	handle @admin {
+		respond 404
+	}
+
+	# Caddy replaces any X-Forwarded-For the client sent with the client's own address, as long as
+	# no `trusted_proxies` is set here. The API relies on that to count requests.
+	@api path /v1/* /health
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
