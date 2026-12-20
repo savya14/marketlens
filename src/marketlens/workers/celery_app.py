@@ -5,7 +5,7 @@ are taken from Settings when the app first configures, which happens in a worker
 that has one. `make_celery_app(settings)` builds the same app with explicit settings, for tests.
 
 All times are UTC. The schedule is the TRD's section 4: the weekly company sync, and the daily
-sweep, which discovers new filings and then downloads their documents.
+sweep, which discovers new filings, downloads their documents and parses them.
 """
 
 from typing import Any
@@ -16,14 +16,16 @@ from celery.schedules import crontab
 from marketlens.core.config import Settings, get_settings
 from marketlens.core.errors import MarketLensError
 from marketlens.core.logging import configure_logging
-from marketlens.core.queue import IO_QUEUE
+from marketlens.core.queue import CPU_QUEUE, IO_QUEUE
 
-# TRD section 4: `io` is for network-bound work. Nothing consumes `default` yet, so every task is
-# routed to `io` explicitly; a task without a route would wait unseen in a queue nobody reads.
+# TRD section 4: `io` is for network-bound work and `cpu` for parsing. Nothing consumes `default`
+# yet, so every task is routed explicitly; a task without a route would wait unseen in a queue
+# nobody reads.
 
 TASK_SYNC_COMPANY_MASTER = "marketlens.sync_company_master"
 TASK_DISCOVER_FILINGS = "marketlens.discover_filings"
 TASK_DOWNLOAD_FILINGS = "marketlens.download_filings"
+TASK_PARSE_SECTIONS = "marketlens.parse_sections"
 TASK_DAILY_FILINGS = "marketlens.daily_filings"
 TASK_REFRESH_COMPANY_FACTS = "marketlens.refresh_company_facts"
 
@@ -37,7 +39,7 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=0, hour=2, day_of_week="sunday"),
         "options": {"expires": 24 * 3600},
     },
-    # Discover, then download: one task that publishes the chain (see tasks.daily_filings_task).
+    # Discover, download, parse: one task that publishes the chain (tasks.daily_filings_task).
     "daily-filings": {
         "task": TASK_DAILY_FILINGS,
         "schedule": crontab(minute=0, hour=3),
@@ -80,7 +82,11 @@ def check_worker_settings(settings: Settings) -> None:
 def _static_config() -> dict[str, Any]:
     return {
         "task_default_queue": "default",
-        "task_routes": {"marketlens.*": {"queue": IO_QUEUE}},
+        # An exact name wins over a pattern, so only the parsing leaves the `io` queue.
+        "task_routes": {
+            TASK_PARSE_SECTIONS: {"queue": CPU_QUEUE},
+            "marketlens.*": {"queue": IO_QUEUE},
+        },
         "task_serializer": "json",
         "result_serializer": "json",
         "accept_content": ["json"],
@@ -112,13 +118,17 @@ class CheckSettingsStep(bootsteps.Step):  # type: ignore[misc]
     exception raised by a signal handler, so the worker would start anyway. An exception here stops
     the worker before it connects to the broker, and it only applies to workers: beat, `inspect`
     and `call` build no worker, so the health check and `make run-task` do not run it.
+
+    Only a worker that consumes the `io` queue calls the SEC, so only that one needs the contact
+    address; `worker-cpu` starts without it. Celery has selected the queues (`-Q`) by now.
     """
 
     def __init__(self, parent: Any, **kwargs: Any) -> None:
         super().__init__(parent, **kwargs)
         settings = get_settings()
         configure_logging(settings.log_level)
-        check_worker_settings(settings)
+        if IO_QUEUE in parent.app.amqp.queues.consume_from:
+            check_worker_settings(settings)
 
 
 def make_celery_app(settings: Settings | None = None, *, set_as_current: bool = True) -> Celery:

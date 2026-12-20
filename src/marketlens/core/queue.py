@@ -12,6 +12,7 @@ from celery import Celery
 from marketlens.core.config import Settings
 
 IO_QUEUE = "io"  # TRD section 4: network-bound work
+CPU_QUEUE = "cpu"  # TRD section 4: parsing now; chunking and models later
 TASK_INGEST_COMPANY_FACTS = "marketlens.ingest_company_facts"
 
 

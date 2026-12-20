@@ -1,7 +1,7 @@
 """A real Celery worker on a real Redis broker, running the daily chain (TRD section 10: Celery
 chains run eagerly, plus one test with a real worker).
 
-The worker runs in a thread of this process, so replacing the three ingestion functions with fakes
+The worker runs in a thread of this process, so replacing the ingestion functions with fakes
 that record their calls works. Everything else is real: the queue the tasks are routed to, the JSON
 serialization, the result backend, the chain, the lock, and the cancellation of the chain.
 
@@ -24,11 +24,13 @@ from marketlens.ingestion.company_master import SyncResult
 from marketlens.ingestion.download import DownloadResult
 from marketlens.ingestion.edgar_client import EdgarBlocked
 from marketlens.ingestion.filings import DiscoverResult
+from marketlens.ingestion.sections import ParseSectionsResult
 from marketlens.workers import tasks
 from marketlens.workers.celery_app import (
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
+    TASK_PARSE_SECTIONS,
     TASK_SYNC_COMPANY_MASTER,
     make_celery_app,
 )
@@ -50,6 +52,9 @@ DISCOVER_OK = DiscoverResult(
 )
 DOWNLOAD_OK = DownloadResult(
     selected=7, downloaded=7, bytes_downloaded=21_000_000, failed=[], remaining=0
+)
+PARSE_OK = ParseSectionsResult(
+    selected=7, parsed=7, sections=24, parse_status={"ok": 7}, failed=[], remaining=0
 )
 
 
@@ -75,7 +80,7 @@ def worker_app(worker_redis_url: str, tmp_path_factory: pytest.TempPathFactory) 
     app = make_celery_app(settings, set_as_current=False)
     try:
         with start_worker(
-            app, pool="solo", queues="io", perform_ping_check=False, loglevel="WARNING"
+            app, pool="solo", queues="io,cpu", perform_ping_check=False, loglevel="WARNING"
         ):
             yield app
     finally:
@@ -87,7 +92,12 @@ def worker_app(worker_redis_url: str, tmp_path_factory: pytest.TempPathFactory) 
 def redis(worker_redis_url: str, worker_app: Celery) -> Iterator[SyncRedis]:
     """No task lock is held at the start or the end of a test (tests that hold one on purpose)."""
     client = SyncRedis.from_url(worker_redis_url)
-    names = (TASK_SYNC_COMPANY_MASTER, TASK_DISCOVER_FILINGS, TASK_DOWNLOAD_FILINGS)
+    names = (
+        TASK_SYNC_COMPANY_MASTER,
+        TASK_DISCOVER_FILINGS,
+        TASK_DOWNLOAD_FILINGS,
+        TASK_PARSE_SECTIONS,
+    )
     for name in names:
         client.delete(LOCK_PREFIX + name)  # only our locks; never flushdb (see the module doc)
     yield client
@@ -120,6 +130,10 @@ class Recorder:
         self.download_kwargs.append(kwargs)
         return DOWNLOAD_OK
 
+    async def parse(self, settings: Settings, **kwargs: Any) -> ParseSectionsResult:
+        self.calls.append("parse")
+        return PARSE_OK
+
 
 @pytest.fixture
 def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
@@ -127,6 +141,7 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     monkeypatch.setattr(tasks, "sync_company_master", fake.sync)
     monkeypatch.setattr(tasks, "discover_filings", fake.discover)
     monkeypatch.setattr(tasks, "download_filings", fake.download)
+    monkeypatch.setattr(tasks, "parse_sections", fake.parse)
     return fake
 
 
@@ -150,7 +165,7 @@ def wait_for(app: Celery, task_id: str, *, propagate: bool = True) -> Any:
 
 
 def run_daily(app: Celery) -> dict[str, str]:
-    """Start the daily task through the broker and return the ids of the two chained tasks."""
+    """Start the daily task through the broker and return the ids of the three chained tasks."""
     ids: dict[str, str] = wait_for(app, app.send_task(TASK_DAILY_FILINGS).id)
     return ids
 
@@ -165,15 +180,19 @@ def settle() -> None:
 # --------------------------------------------------------------------------------------
 
 
-def test_download_runs_after_discover_has_finished(worker_app: Celery, recorder: Recorder) -> None:
+def test_discover_download_and_parse_run_in_that_order(
+    worker_app: Celery, recorder: Recorder
+) -> None:
     ids = run_daily(worker_app)
 
     discover = wait_for(worker_app, ids["discover_task_id"])
     download = wait_for(worker_app, ids["download_task_id"])
+    parse = wait_for(worker_app, ids["parse_task_id"])
 
-    assert recorder.calls == ["discover", "download"]
+    assert recorder.calls == ["discover", "download", "parse"]
     assert discover["inserted"] == 7
     assert download["downloaded"] == 7
+    assert parse["parsed"] == 7 and parse["parse_status"] == {"ok": 7}
 
 
 def test_a_partial_discover_still_leads_to_a_download(
@@ -192,10 +211,10 @@ def test_a_partial_discover_still_leads_to_a_download(
 
     ids = run_daily(worker_app)
     discover = wait_for(worker_app, ids["discover_task_id"])
-    wait_for(worker_app, ids["download_task_id"])
+    wait_for(worker_app, ids["parse_task_id"])
 
     assert discover["failed"] == ["PLTR", "XOM"]
-    assert recorder.calls == ["discover", "download"]
+    assert recorder.calls == ["discover", "download", "parse"]
 
 
 def test_a_blocked_discover_stops_the_chain_and_download_never_runs(
@@ -211,6 +230,7 @@ def test_a_blocked_discover_stops_the_chain_and_download_never_runs(
     assert recorder.calls == ["discover"]  # the download function never ran
     # Celery marks what was left of the chain as failed, without running it.
     assert result_of(worker_app, ids["download_task_id"]).state == "FAILURE"
+    assert result_of(worker_app, ids["parse_task_id"]).state == "FAILURE"
     assert redis.exists(LOCK_PREFIX + TASK_DISCOVER_FILINGS) == 0
 
 
@@ -241,7 +261,9 @@ def test_a_second_daily_run_while_a_download_is_running_skips_its_download(
     wait_for(worker_app, ids["discover_task_id"])
     download = wait_for(worker_app, ids["download_task_id"])
 
-    assert recorder.calls == ["discover"]  # discover ran; the download was skipped
+    settle()
+    # Discover ran and the download was skipped; the run that holds the lock will parse.
+    assert recorder.calls == ["discover"]
     assert download == {"skipped": True, "reason": "already running"}
 
 

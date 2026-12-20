@@ -7,24 +7,49 @@ downloaded document and keeps the result in `filing_sections` and on the filing.
     section_kind_for / item_statuses   a result -> the values to store             (pure)
     parse_file                         path -> ParseResult: CPU work, no database
     store_result / store_failure       one filing's outcome, in the caller's transaction
+    select_pending                     table -> the filings to parse, and how many are left
+    parse_sections                     Settings -> ParseSectionsResult: parse in a process pool,
+                                       store from this process, each filing in its own transaction
 
 An upsert, not delete and insert: a section keeps its id when its filing is parsed again, so rows
 that reference it (`chunks`, W5) stay valid until they are rebuilt.
+
+Run it by hand with `make parse-sections ARGS="--limit 20"`; the `marketlens.parse_sections` task
+runs it every night after the download.
 """
 
+import argparse
+import asyncio
+import os
+import sys
+from collections import Counter, deque
+from collections.abc import AsyncIterator, Iterable, Sequence
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from multiprocessing import get_context
 from pathlib import Path
 from typing import Literal, get_args
 
-from sqlalchemy import delete, func, update
+import structlog
+from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from marketlens.core.config import Settings, get_settings
+from marketlens.core.logging import configure_logging
 from marketlens.db.job_runs import error_text
 from marketlens.db.models import Filing, FilingSection
-from marketlens.ingestion.parsers.items import parse_items
-from marketlens.ingestion.parsers.models import ParseResult, Section
+from marketlens.db.session import create_engine, create_session_factory
+from marketlens.ingestion.parsers.items import PARSER_VERSION, parse_items
+from marketlens.ingestion.parsers.models import ITEM_CODES, ParseResult, Section
 
+log = structlog.get_logger()
+
+FORMS = tuple(ITEM_CODES)  # the forms the parser reads: 10-K and 10-Q
 ERROR_MAX_CHARS = 1000
+FAILED_SHOWN_ON_STDERR = 10
+POOL_WINDOW = 2  # parses in flight per worker process: one running, one waiting
 NUL = "\x00"
 SECTION_KEY = "uq_filing_sections_filing_id"  # the unique constraint on (filing_id, item_code)
 
@@ -144,3 +169,297 @@ async def store_failure(session: AsyncSession, filing_id: int, exc: Exception) -
         .where(Filing.id == filing_id)
         .values(status="failed", error=error_text(exc)[:ERROR_MAX_CHARS])
     )
+
+
+# --------------------------------------------------------------------------------------
+# Which filings
+# --------------------------------------------------------------------------------------
+
+
+def parse_forms(text: str) -> tuple[str, ...]:
+    """`"10-K, 10-Q"` -> `("10-K", "10-Q")`; a form the parser does not read is a ValueError."""
+    return validate_forms(part.strip() for part in text.split(","))
+
+
+def validate_forms(forms: Iterable[str]) -> tuple[str, ...]:
+    """The forms in the order given and without repeats."""
+    chosen = tuple(dict.fromkeys(forms))
+    unknown = [form for form in chosen if form not in FORMS]
+    if unknown or not chosen:
+        raise ValueError(f"unknown forms {unknown}; choose from {', '.join(FORMS)}")
+    return chosen
+
+
+@dataclass(frozen=True)
+class Pending:
+    id: int
+    accession_no: str
+    form_type: str
+    raw_path: str
+
+
+def _eligible(forms: Sequence[str], everything: bool) -> ColumnElement[bool]:
+    """Not parsed by the current parser version, with a file on disk (spec 3.3)."""
+    outdated = or_(
+        Filing.status.in_(("downloaded", "failed")),
+        Filing.parser_version.is_distinct_from(PARSER_VERSION),
+    )
+    return and_(
+        Filing.form_type.in_(forms),
+        Filing.raw_path.is_not(None),
+        true() if everything else outdated,
+    )
+
+
+async def select_pending(
+    session: AsyncSession, forms: Sequence[str], limit: int | None, *, everything: bool = False
+) -> tuple[list[Pending], int]:
+    """The filings to parse now, and how many eligible ones `limit` leaves for later (spec 3.3).
+
+    New downloads come first, then filings parsed by another version, then failed ones, newest
+    first in each group: a limited run always reaches tonight's filings, whatever else is waiting.
+    """
+    eligible = _eligible(forms, everything)
+    total = await session.scalar(select(func.count()).select_from(Filing).where(eligible))
+    rank = case((Filing.status == "downloaded", 0), (Filing.status == "failed", 2), else_=1)
+    statement = (
+        select(Filing.id, Filing.accession_no, Filing.form_type, Filing.raw_path)
+        .where(eligible)
+        .order_by(rank, Filing.filed_at.desc(), Filing.id)
+        .limit(limit)
+    )
+    # raw_path is never NULL here: `_eligible` requires it.
+    rows = [
+        Pending(id, accession_no, form_type, str(raw_path))
+        for id, accession_no, form_type, raw_path in (await session.execute(statement)).all()
+    ]
+    return rows, int(total or 0) - len(rows)
+
+
+# --------------------------------------------------------------------------------------
+# The whole run
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ParseSectionsResult:
+    selected: int  # filings this run tried to parse
+    parsed: int  # of those, filings now stored as parsed
+    sections: int  # section rows written
+    parse_status: dict[str, int]  # parsed filings by outcome: ok, partial, unsupported
+    failed: list[str]  # accession numbers recorded as failed, A to Z (see filings.error)
+    remaining: int  # eligible filings not tried because of `limit`
+
+
+@asynccontextmanager
+async def _pool(workers: int) -> AsyncIterator[ProcessPoolExecutor | None]:
+    """A process pool, or None for one worker: the caller then parses in its own process.
+
+    A Celery worker process may not start children, so the task runs with one worker. `spawn` on
+    every platform: forking a process that runs an event loop and a connection pool is unsafe.
+    """
+    if workers == 1:
+        yield None
+        return
+    pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
+    try:
+        yield pool
+    finally:
+        pool.shutdown(cancel_futures=True)
+
+
+async def _parse_all(
+    pool: ProcessPoolExecutor | None, raw_dir: Path, pending: Sequence[Pending], window: int
+) -> AsyncIterator[tuple[Pending, ParseResult | OSError | ValueError]]:
+    """Each filing with its result or the error its document gave, in order.
+
+    At most `window` parses are in flight, so results do not pile up in memory while the database
+    is the slower side. An error that is not about the document (a bug in the parser, a broken
+    pool, Celery's time limit) is not caught: it ends the run, and finished filings stay stored.
+    """
+
+    async def parse(item: Pending) -> ParseResult:
+        path = raw_dir / item.raw_path
+        if pool is None:
+            return parse_file(path, item.form_type)
+        return await asyncio.get_running_loop().run_in_executor(
+            pool, parse_file, path, item.form_type
+        )
+
+    running: deque[tuple[Pending, asyncio.Task[ParseResult]]] = deque()
+    waiting = iter(pending)
+    try:
+        while True:
+            while len(running) < window and (item := next(waiting, None)) is not None:
+                running.append((item, asyncio.create_task(parse(item))))
+            if not running:
+                return
+            item, task = running.popleft()
+            outcome: ParseResult | OSError | ValueError
+            try:
+                outcome = await task
+            except (OSError, ValueError) as exc:
+                outcome = exc
+            yield item, outcome
+    finally:
+        for _, task in running:
+            task.cancel()
+
+
+async def _store(
+    session_factory: async_sessionmaker[AsyncSession],
+    item: Pending,
+    outcome: ParseResult | OSError | ValueError,
+) -> int:
+    """Store one filing's outcome in its own transaction; returns the section rows written."""
+    async with session_factory() as session:
+        if isinstance(outcome, ParseResult):
+            written = await store_result(session, item.id, outcome)
+        else:
+            written = 0
+            await store_failure(session, item.id, outcome)
+        await session.commit()
+    return written
+
+
+async def parse_sections(
+    settings: Settings,
+    *,
+    forms: Sequence[str] = FORMS,
+    limit: int | None = None,
+    everything: bool = False,
+    workers: int = 1,
+) -> ParseSectionsResult:
+    """Parse every pending filing, up to `limit`, and store its sections (spec 3).
+
+    `everything` takes filings already parsed by the current version too. Parsing runs in
+    `workers` processes; only this process writes to the database. A document that cannot be read
+    fails its filing and the run goes on. Running again parses nothing that is already current.
+    """
+    chosen = validate_forms(forms)
+    if limit is not None and limit < 1:
+        raise ValueError(f"limit must be at least 1, got {limit}")
+    if workers < 1:
+        raise ValueError(f"workers must be at least 1, got {workers}")
+
+    engine = create_engine(str(settings.database_url))
+    session_factory = create_session_factory(engine)
+    sections = 0
+    statuses: Counter[str] = Counter()
+    failed: list[str] = []
+    try:
+        async with session_factory() as session:
+            pending, remaining = await select_pending(session, chosen, limit, everything=everything)
+        workers = min(workers, max(len(pending), 1))
+        window = 1 if workers == 1 else workers * POOL_WINDOW
+        async with _pool(workers) as pool:
+            async for item, outcome in _parse_all(pool, settings.raw_data_dir, pending, window):
+                written = await _store(session_factory, item, outcome)
+                if isinstance(outcome, ParseResult):
+                    sections += written
+                    statuses[outcome.status] += 1
+                    log.info(
+                        "filing_parsed",
+                        accession_no=item.accession_no,
+                        sections=written,
+                        parse_status=outcome.status,
+                    )
+                else:
+                    failed.append(item.accession_no)
+                    log.error(
+                        "filing_parse_failed",
+                        accession_no=item.accession_no,
+                        error=type(outcome).__name__,
+                        detail=str(outcome),
+                    )
+    finally:
+        await engine.dispose()
+    return ParseSectionsResult(
+        selected=len(pending),
+        parsed=statuses.total(),
+        sections=sections,
+        parse_status=dict(sorted(statuses.items())),
+        failed=sorted(failed),
+        remaining=remaining,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# Command line: python -m marketlens.ingestion.sections
+# --------------------------------------------------------------------------------------
+
+
+def default_workers() -> int:
+    """Two cores are left for the database and the parent process."""
+    return max(1, (os.cpu_count() or 1) - 2)
+
+
+def _forms_argument(text: str) -> tuple[str, ...]:
+    try:
+        return parse_forms(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse once with settings from the environment and print the ParseSectionsResult.
+
+    Returns the exit code. 0: every selected filing was parsed. 1: some are in `failed`; the first
+    ten are named on stderr and the errors are in `filings.error`. Bad options exit 2. Anything
+    unexpected is not caught, so it still shows a traceback.
+    """
+    parser = argparse.ArgumentParser(
+        prog="python -m marketlens.ingestion.sections",
+        description="Parse downloaded 10-K and 10-Q filings and store their sections.",
+    )
+    parser.add_argument(
+        "--limit",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="parse at most N filings, for a trial run (default: all that are pending)",
+    )
+    parser.add_argument(
+        "--forms",
+        type=_forms_argument,
+        default=FORMS,
+        metavar="FORMS",
+        help="comma-separated forms to parse, from 10-K, 10-Q (default: both)",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="also parse filings that the current parser version has already parsed",
+    )
+    args = parser.parse_args(argv)
+
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    result = asyncio.run(
+        parse_sections(
+            settings,
+            forms=args.forms,
+            limit=args.limit,
+            everything=args.all,
+            workers=default_workers(),
+        )
+    )
+    sys.stdout.write(f"{result}\n")
+    if result.failed:
+        shown = ", ".join(result.failed[:FAILED_SHOWN_ON_STDERR])
+        sys.stderr.write(f"error: {len(result.failed)} filings failed: {shown}\n")
+    return 1 if result.failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

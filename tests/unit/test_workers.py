@@ -28,10 +28,12 @@ from marketlens.ingestion.filings import NoCompaniesError
 from marketlens.workers import tasks
 from marketlens.workers.celery_app import (
     BEAT_SCHEDULE,
+    CPU_QUEUE,
     IO_QUEUE,
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
+    TASK_PARSE_SECTIONS,
     TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
     WorkerConfigError,
@@ -44,7 +46,7 @@ from tests.helpers import ROOT
 DATABASE_URL = "postgresql+asyncpg://ml:secret@localhost:5432/marketlens"
 REDIS_URL = "redis://:secret@localhost:6379/0"
 USER_AGENT = "MarketLens tests@marketlens.test"
-ALL_TASKS = (
+IO_TASKS = (
     TASK_SYNC_COMPANY_MASTER,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
@@ -118,6 +120,21 @@ def test_a_real_worker_refuses_to_start_without_a_user_agent(tmp_path: Path) -> 
     assert "WorkerConfigError: SEC_USER_AGENT must be set" in stderr
 
 
+def test_the_cpu_worker_starts_without_a_user_agent(tmp_path: Path) -> None:
+    # It only parses files that are already on disk and never calls the SEC.
+    process = run_celery("worker", "-Q", "cpu", "-c", "1", env=process_env(), cwd=tmp_path)
+
+    assert stays_running(process, 4)
+
+
+def test_a_worker_that_takes_both_queues_still_needs_the_user_agent(tmp_path: Path) -> None:
+    process = run_celery("worker", "-Q", "cpu,io", "-c", "1", env=process_env(), cwd=tmp_path)
+
+    _, stderr = process.communicate(timeout=30)
+
+    assert process.returncode == 1 and "SEC_USER_AGENT must be set" in stderr
+
+
 def stays_running(process: subprocess.Popen[str], seconds: float) -> bool:
     """Whether the process is still up after `seconds`; it is stopped either way."""
     time.sleep(seconds)
@@ -164,10 +181,12 @@ def test_importing_the_workers_needs_no_environment(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------------------
 
 
-def test_every_task_is_registered_and_routed_to_the_io_queue() -> None:
-    for name in ALL_TASKS:
+def test_every_task_is_registered_and_routed_to_a_queue_a_worker_reads() -> None:
+    queues = {name: IO_QUEUE for name in IO_TASKS} | {TASK_PARSE_SECTIONS: CPU_QUEUE}
+
+    for name, queue in queues.items():
         assert name in app.tasks
-        assert app.amqp.router.route({}, name)["queue"].name == IO_QUEUE
+        assert app.amqp.router.route({}, name)["queue"].name == queue
 
 
 def test_a_task_that_is_not_ours_is_not_routed_to_io() -> None:
@@ -217,7 +236,7 @@ def test_the_company_sync_runs_on_sundays_at_0200_utc() -> None:
     assert entry["schedule"].day_of_week == {0}  # Celery counts Sunday as 0
 
 
-def test_discover_and_download_run_daily_at_0300_utc_as_one_chain() -> None:
+def test_discover_download_and_parse_run_daily_at_0300_utc_as_one_chain() -> None:
     entry = BEAT_SCHEDULE["daily-filings"]
 
     assert entry["task"] == TASK_DAILY_FILINGS  # the orchestrator, not discover on its own
@@ -230,8 +249,9 @@ def test_the_schedule_has_exactly_these_tasks_and_nothing_scheduled_alone() -> N
 
     assert scheduled == {TASK_SYNC_COMPANY_MASTER, TASK_DAILY_FILINGS, TASK_REFRESH_COMPANY_FACTS}
     assert len(BEAT_SCHEDULE) == 4
-    # Download must never run on its own timer: only behind a discover, through the chain.
+    # Download and parse never run on their own timer: only behind a discover, through the chain.
     assert TASK_DOWNLOAD_FILINGS not in scheduled
+    assert TASK_PARSE_SECTIONS not in scheduled
     assert TASK_DISCOVER_FILINGS not in scheduled
 
 
@@ -269,6 +289,7 @@ def test_the_app_carries_the_schedule() -> None:
         (tasks.sync_company_master_task, tasks.SYNC_TIME_LIMIT),
         (tasks.discover_filings_task, tasks.DISCOVER_TIME_LIMIT),
         (tasks.download_filings_task, tasks.DOWNLOAD_TIME_LIMIT),
+        (tasks.parse_sections_task, tasks.PARSE_TIME_LIMIT),
     ],
 )
 def test_each_task_has_a_hard_limit_and_an_earlier_soft_limit(task: Any, hard: int) -> None:
@@ -285,7 +306,12 @@ def test_transient_errors_are_retried_and_a_block_never_is() -> None:
 
 @pytest.mark.parametrize(
     "task",
-    [tasks.sync_company_master_task, tasks.discover_filings_task, tasks.download_filings_task],
+    [
+        tasks.sync_company_master_task,
+        tasks.discover_filings_task,
+        tasks.download_filings_task,
+        tasks.parse_sections_task,
+    ],
 )
 def test_retries_back_off_and_are_capped(task: Any) -> None:
     assert task.max_retries == 3
@@ -389,6 +415,19 @@ def test_the_worker_waits_for_healthy_services_and_has_a_health_check(
     assert worker["depends_on"]["postgres"]["condition"] == "service_healthy"
     assert worker["depends_on"]["redis"]["condition"] == "service_healthy"
     assert "inspect ping" in worker["healthcheck"]["test"][1]
+
+
+def test_the_cpu_worker_reads_the_same_documents_and_gets_no_user_agent(
+    compose: dict[str, Any],
+) -> None:
+    cpu, io = compose["worker-cpu"], compose["worker-io"]
+    command = cpu["command"]
+
+    assert command[command.index("-Q") + 1] == "cpu"
+    assert command[command.index("-c") + 1] == "${WORKER_CPU_CONCURRENCY:-2}"
+    assert cpu["volumes"] == io["volumes"] and cpu["healthcheck"] == io["healthcheck"]
+    without_sec = {k: v for k, v in io["environment"].items() if not k.startswith("SEC_")}
+    assert cpu["environment"] == without_sec
 
 
 def test_beat_needs_the_broker_and_settings_but_not_the_sec(compose: dict[str, Any]) -> None:
