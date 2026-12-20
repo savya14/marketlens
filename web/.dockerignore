@@ -1,0 +1,10 @@
+# Allowlist, like the one at the root: nothing enters the image unless it is listed here.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.ts
+!postcss.config.mjs
+!app
+!components
+!lib

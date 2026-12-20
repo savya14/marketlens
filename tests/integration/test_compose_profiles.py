@@ -4,11 +4,15 @@ This starts nothing: it only reads the file. An empty env file is passed, so a d
 .env does not leak into the result.
 """
 
+import json
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from tests.helpers import ROOT
+
+DEFAULT = {"postgres", "redis", "api", "web", "worker-io", "worker-cpu"}
 
 REQUIRED = {
     "POSTGRES_USER": "u",
@@ -48,19 +52,29 @@ def services(tmp_path: Path, *flags: str) -> set[str]:
     return set(done.stdout.split())
 
 
-def test_make_up_starts_the_workers_but_not_the_scheduler(tmp_path: Path) -> None:
-    assert services(tmp_path) == {"postgres", "redis", "api", "worker-io", "worker-cpu"}
+def resolved(tmp_path: Path, *flags: str) -> dict[str, Any]:
+    """The whole file as Compose reads it, defaults filled in."""
+    done = compose(tmp_path, *flags, "config", "--format", "json")
+    assert done.returncode == 0, done.stderr
+    config: dict[str, Any] = json.loads(done.stdout)
+    return config
+
+
+def test_make_up_starts_the_site_and_the_workers_but_not_the_scheduler(tmp_path: Path) -> None:
+    assert services(tmp_path) == DEFAULT
 
 
 def test_the_scheduler_profile_adds_beat(tmp_path: Path) -> None:
-    assert services(tmp_path, "--profile", "scheduler") == {
-        "postgres",
-        "redis",
-        "api",
-        "worker-io",
-        "worker-cpu",
-        "beat",
-    }
+    assert services(tmp_path, "--profile", "scheduler") == DEFAULT | {"beat"}
+
+
+def test_the_web_server_cannot_reach_the_database(tmp_path: Path) -> None:
+    config = resolved(tmp_path)["services"]
+
+    assert set(config["web"]["networks"]) == {"edge"}
+    assert set(config["api"]["networks"]) == {"default", "edge"}
+    for name in ("postgres", "redis"):
+        assert set(config[name]["networks"]) == {"default"}
 
 
 def test_compose_refuses_to_start_without_the_user_agent(tmp_path: Path) -> None:
@@ -74,12 +88,7 @@ def test_compose_refuses_to_start_without_the_user_agent(tmp_path: Path) -> None
 def test_the_user_agent_reaches_the_worker_and_the_rate_limit_defaults_to_eight(
     tmp_path: Path,
 ) -> None:
-    done = compose(tmp_path, "config", "--format", "json")
-
-    assert done.returncode == 0, done.stderr
-    import json
-
-    environment = json.loads(done.stdout)["services"]["worker-io"]["environment"]
+    environment = resolved(tmp_path)["services"]["worker-io"]["environment"]
     assert environment["SEC_USER_AGENT"] == REQUIRED["SEC_USER_AGENT"]
     assert environment["SEC_MAX_RPS"] == "8"
     assert environment["RAW_DATA_DIR"] == "/data/raw"
