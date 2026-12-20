@@ -4,7 +4,9 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-**W5a is done** (2026-12-20) on branch `week-5a-read-api`: 16 commits on top of `origin/main`, nothing pushed, waiting for Savya's review. Spec: `docs/specs/read-api.md` (with "How it works" and 12 interview questions); every decision: `docs/decision-log.md`, "W5a".
+**W7b (frontend setup) is in progress** on branch `week-7b-frontend`; plan and design: `docs/specs/web-setup.md`.
+
+**W5a is done** and merged (2026-12-20, PR 8). Spec: `docs/specs/read-api.md` (with "How it works" and 12 interview questions); every decision: `docs/decision-log.md`, "W5a".
 
 **What was built**
 
@@ -104,7 +106,7 @@ gh pr merge week-5a-read-api --rebase --auto
 - **W2 (PR #2):** EDGAR client (shared Redis token bucket, disk cache); company sync; `filings` table; discover found 6,676 filings; download fetched 1,541 documents with 0 failures and idempotent re-runs; Celery `io` worker and opt-in beat; 33 compressed parser fixtures; ADR-008.
 - **W3:** Item parser (`docs/specs/item-parser.md`), 132 expected Item labels, per-Item status, coverage scripts, edgartools baseline, ADR-013; contents-page nesting tiebreaker; frozen 2026-10-08.
 - **W3b / week 4:** XBRL facts (`docs/specs/xbrl-facts.md`): `financial_facts`, `metrics_resolved` (a table), `job_runs`, fiscal labels on `filings`, `concept_map.yaml` (18 metrics), stock splits (`config/splits.yaml`, migration `0005`), `POST /v1/admin/ingest` and the jobs endpoints behind a static admin token that fails closed.
-- **W5a (branch `week-5a-read-api`, not merged yet):** stored sections (`filing_sections` with `section_kind`, `parse_status`, `item_statuses`, migration `0006`), the nightly `parse_sections` task on `worker-cpu`, the public read API (8 routes and `/ready`), Schemathesis contract tests and the OpenAPI snapshot.
+- **W5a (PR #8):** stored sections (`filing_sections` with `section_kind`, `parse_status`, `item_statuses`, migration `0006`), the nightly `parse_sections` task on `worker-cpu`, the public read API (8 routes and `/ready`), Schemathesis contract tests and the OpenAPI snapshot.
 
 ## Open before deployment (must be done in W8b-1 at the latest)
 
