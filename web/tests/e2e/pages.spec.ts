@@ -1,0 +1,99 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * The pages through Caddy. They pass on the test data of CI (tests/api_seed.py) and on a full local
+ * database: both have NVIDIA's 10-K for fiscal 2025 with its long risk factors.
+ */
+const NVDA_10K = "0001045810-25-000023";
+
+test("search leads to a company, and its key figures to all of them", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("region", { name: "Latest filings" }).getByRole("row").nth(1),
+  ).toBeVisible();
+
+  const companies = page.getByRole("region", { name: "Companies" });
+  await companies.getByRole("searchbox", { name: "Search companies" }).fill("nvid");
+  await expect(companies.getByRole("row")).toHaveCount(2);
+  await companies.getByRole("link", { name: "NVDA" }).click();
+
+  await expect(page).toHaveURL("/companies/NVDA");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("NVIDIA");
+  const key = page.getByRole("region", { name: "Key financials" });
+  await expect(key.getByRole("rowheader")).toHaveCount(6);
+  await expect(key.getByRole("link", { name: "130,497" })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.sec\.gov\//,
+  );
+
+  await key.getByRole("link", { name: "All metrics and quarters" }).click();
+  await expect(page.getByRole("rowheader")).toHaveCount(18);
+  await page.getByRole("link", { name: /^Quarterly/ }).click();
+  await expect(page).toHaveURL("/companies/NVDA/financials?period=quarterly");
+  await expect(page.getByRole("columnheader", { name: /^Q4 FY/ }).first()).toBeVisible();
+});
+
+test("a comparison is made in the browser and kept in the address", async ({ page }) => {
+  await page.goto("/compare?tickers=NVDA");
+  await expect(page.getByRole("link", { name: "NVDA" })).toBeVisible();
+
+  await page.getByRole("combobox", { name: "Company" }).selectOption("AAPL");
+  await page.getByRole("combobox", { name: "Metric" }).selectOption("net_income");
+
+  await expect(page).toHaveURL("/compare?tickers=NVDA,AAPL&metric=net_income");
+  await expect(page.getByRole("rowheader")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Net income" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("rowheader")).toHaveCount(2);
+  await page.getByRole("button", { name: "Remove NVDA" }).click();
+  await expect(page.getByRole("rowheader")).toHaveCount(1);
+});
+
+test("a visitor over the limit is told how long to wait, and can try again", async ({ page }) => {
+  let refused = true;
+  await page.route("**/v1/financials/compare?*", async (route) => {
+    if (!refused) return route.continue();
+    await route.fulfill({ status: 429, headers: { "Retry-After": "7" }, json: { detail: "x" } });
+  });
+
+  await page.goto("/compare?tickers=NVDA");
+  await expect(page.getByText("Try again in 7 s")).toBeVisible();
+  refused = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  await expect(page.getByRole("rowheader")).toHaveCount(1);
+});
+
+test("a long section is read one window after another", async ({ page }) => {
+  await page.goto(`/filings/${NVDA_10K}`);
+  await page.getByRole("link", { name: "Item 1A", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Item 1A: Risk factors" })).toBeVisible();
+  await expect(page.getByText("Shown so far: 20,000 of 110,756 characters.")).toBeVisible();
+  const paragraphs = page.getByRole("article").getByRole("paragraph");
+  const before = await paragraphs.count();
+  expect(before).toBeGreaterThan(10); // not one block of text
+
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(page.getByText("Shown so far: 70,000 of 110,756 characters.")).toBeVisible();
+  expect(await paragraphs.count()).toBeGreaterThan(before);
+
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(page.getByText("End of the section: 110,756 of 110,756 characters.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+});
+
+test("what does not exist is a 404 with a way back", async ({ page }) => {
+  for (const path of [
+    "/companies/ZZZZ",
+    "/companies/ZZZZ/financials",
+    "/filings/not-a-number",
+    "/filings/0000000000-00-000000",
+    `/filings/${NVDA_10K}?item=99`,
+    "/nothing",
+  ]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  }
+});
