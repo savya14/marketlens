@@ -298,6 +298,14 @@ def why_no_section(form_type: str, item: str, statuses: dict[str, dict[str, str]
     response_model=SectionWindow,
     summary="A window of a section's text",
     responses={
+        200: {
+            "headers": {
+                "ETag": {
+                    "description": "Version of this window; send it back in `If-None-Match`",
+                    "schema": {"type": "string"},
+                }
+            }
+        },
         304: {"description": "The text has not changed since the `ETag` in `If-None-Match`"},
         **problem_responses({404: "No such filing, or the Item has no text; `detail` says why"}),
     },

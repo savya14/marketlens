@@ -1,4 +1,4 @@
-.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections baseline lint test
+.PHONY: up down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi baseline lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -50,6 +50,11 @@ download-filings:
 # ARGS="--limit 20", ARGS="--forms 10-K" or ARGS="--all" (parse everything again).
 parse-sections:
 	uv run python -m marketlens.ingestion.sections $(ARGS)
+
+# Rewrite tests/contract/openapi.json after a deliberate change to the API's schema. The web app's
+# types are generated from that file, and a test fails while it differs from the code. Offline.
+openapi:
+	uv run python -m tests.contract.snapshot
 
 # Compare edgartools with the labels on the fixtures (ADR-013). Needs the `baseline` dependency
 # group, which `uv sync` does not install; `--group baseline` fetches it. Offline. See the script's

@@ -188,6 +188,8 @@ async def test_a_companys_filings_can_be_filtered_by_form_and_date(
         ("/v1/companies", {"query": "x" * 101}),
         ("/v1/filings", {"form": "S-1"}),
         ("/v1/companies/AAPL/filings", {"from": "soon"}),
+        ("/v1/companies/AAPL/filings", {"to": "0"}),  # not a Unix time
+        ("/v1/companies/AAPL/filings", {"from": "2025-02-30"}),
     ],
 )
 async def test_a_bad_parameter_is_a_422_that_names_it(
