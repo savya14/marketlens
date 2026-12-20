@@ -105,8 +105,8 @@ from filings where parse_status is not null group by form_type;
   next page is a keyset condition (`(filing_date, id) < (:date, :id)`), never an `OFFSET`, so a page costs the same however deep it is and
   a filing inserted meanwhile cannot shift it. `next_cursor` is null on the last page.
 - **Rate limit.** 120 requests a minute per client address (`PUBLIC_RATE_LIMIT_PER_MINUTE`) over all the public `/v1` GET routes
-  together, as a token bucket in Redis that holds one minute's worth. Over it: 429 with `Retry-After`. `client_ip(request)` is the one
-  place that reads the address; it is the socket address until W7b makes it trust Caddy's header. If Redis is down the limiter lets
+  together, as a token bucket in Redis that holds one minute's worth. Over it: 429 with `Retry-After`. `client_ip` is the one
+  place that reads the address: the one Caddy forwards, or the socket's (`web-setup.md` 2). If Redis is down the limiter lets
   requests through and logs it: the data is in Postgres, and TRD 10 asks for degraded service, not an outage. Admin routes, `/health` and
   `/ready` are not limited.
 - **Caching.** `Cache-Control: public, max-age=300` on every successful read. Section windows use `max-age=86400` and a strong `ETag`

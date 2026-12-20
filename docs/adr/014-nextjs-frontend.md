@@ -120,3 +120,7 @@ the decision log. CLAUDE.md needs nothing: `web/` is now in the TRD layout.
 ## Update, 2026-10-12
 
 The order of work changed (decision log, 2026-10-12): W7b stays before W8, but W7c (auth) moves after the public launch (W8b), because Ask, the filing viewer and the company page are public and anonymous. A read-API unit (W5a) comes first so the TypeScript types have a schema to be generated from. The re-estimate that this ADR attached to W7c now happens at the W8b checkpoint.
+
+## Update, 2026-12-20
+
+W7b built the setup (`docs/specs/web-setup.md`). Savya approved five more development packages: `@tailwindcss/postcss`, `eslint-config-next`, `@types/node`, `@types/react` and `@types/react-dom`. The image runs Next's standalone server instead of `next start`. Measured on the laptop, the `web` container uses 43 MiB after a start and 342 MiB after 2,000 page views. The staging deploy moved to W8b-1 and the SSE check to W8b-2. New question for W8a: server components all call the API from one address, so they share one bucket of the rate limit.

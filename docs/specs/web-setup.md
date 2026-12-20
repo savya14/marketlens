@@ -14,7 +14,7 @@ One page, a list of companies from `GET /v1/companies`, that proves the whole pa
 | `web` image and Compose service | `web/Dockerfile`, `docker-compose.yml` |
 | Caddy routes | `ops/caddy/Caddyfile`, `docker-compose.yml` (profile `prod`) |
 | The client address, read from Caddy only | `src/marketlens/api/rate_limit.py`, `core/config.py` |
-| One Playwright test through Caddy, and the `web` CI job | `web/e2e/`, `tests/seed_compose.py`, `.github/workflows/ci.yml` |
+| One Playwright test through Caddy, and the `web` CI job | `web/tests/e2e/`, `tests/seed_compose.py`, `.github/workflows/ci.yml` |
 
 Not in scope: every other page (W8a), CORS, HTTPS, security headers, deployment and a check of SSE buffering (W8b-1 and W8b-2), Ask, accounts,
 `npm audit` and Dependabot (there is no `security` CI job yet).
