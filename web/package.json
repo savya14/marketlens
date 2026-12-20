@@ -10,7 +10,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "types": "openapi-typescript ../tests/contract/openapi.json -o lib/api/schema.d.ts",
+    "types:check": "npm run types -- --check"
   },
   "dependencies": {
     "clsx": "2.1.1",
@@ -26,6 +28,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "openapi-typescript": "7.13.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
   }
