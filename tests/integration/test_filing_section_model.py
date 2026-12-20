@@ -107,6 +107,7 @@ async def test_deleting_a_filing_deletes_its_sections(db_session: AsyncSession) 
         ({"text": "", "char_end": 1_000, "char_count": 0}, "offsets_in_order"),
         ({"char_count": len(BODY) - 1}, "char_count_matches"),
         ({"char_end": 1_001 + len(BODY), "char_count": 1 + len(BODY)}, "char_count_matches_text"),
+        ({"paragraph_starts": [3, 9]}, "paragraph_starts_from_zero"),
     ],
 )
 async def test_the_checks_refuse_a_malformed_section(

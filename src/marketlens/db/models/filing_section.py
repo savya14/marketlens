@@ -9,6 +9,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from marketlens.db.base import Base
@@ -41,6 +42,9 @@ class FilingSection(Base):
         CheckConstraint("char_count = char_end - char_start", name="char_count_matches_offsets"),
         # The section endpoint serves char_count as the length of the text without reading it.
         CheckConstraint("char_count = length(text)", name="char_count_matches_text"),
+        # NULL passes: the positions are unknown. An empty array does too (its first element is
+        # NULL), but the code never writes one.
+        CheckConstraint("paragraph_starts[1] = 0", name="paragraph_starts_from_zero"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -54,3 +58,6 @@ class FilingSection(Base):
     char_count: Mapped[int] = mapped_column(Integer)
     parse_method: Mapped[str] = mapped_column(String)
     parse_confidence: Mapped[float] = mapped_column(Float)
+    # Offsets in `text` where a line starts, ascending: the text itself has no line breaks (spec
+    # web-pages.md 5). NULL for a row stored before the column existed.
+    paragraph_starts: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))

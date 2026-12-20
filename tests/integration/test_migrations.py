@@ -29,7 +29,7 @@ def query(url: str, sql: str) -> list[tuple[Any, ...]]:
     return asyncio.run(run())
 
 
-def test_upgrade_creates_the_tables_at_revision_0006(
+def test_upgrade_creates_the_tables_at_revision_0007(
     fresh_database_url: str, make_alembic_config: MakeConfig
 ) -> None:
     command.upgrade(make_alembic_config(fresh_database_url), "head")
@@ -43,7 +43,7 @@ def test_upgrade_creates_the_tables_at_revision_0006(
         "job_runs",
     ):
         assert query(fresh_database_url, f"select to_regclass('public.{table}')") == [(table,)]
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0006",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
 
 
 def test_downgrading_0006_drops_the_sections_and_the_parse_columns_and_keeps_filings(
@@ -68,7 +68,7 @@ def test_downgrading_0006_drops_the_sections_and_the_parse_columns_and_keeps_fil
     assert query(fresh_database_url, parse_columns) == [(0,)]
     assert query(fresh_database_url, parse_checks) == [(0,)]
     command.upgrade(config, "head")  # and it can come back
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0006",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
 
 
 def test_downgrading_to_0003_drops_the_new_tables_and_the_fiscal_checks(
@@ -120,7 +120,7 @@ def test_0005_adds_a_positive_split_factor_that_downgrading_removes(
     ) == [(0,)]
     assert query(fresh_database_url, "select version_num from alembic_version") == [("0004",)]
     command.upgrade(config, "head")  # and it can come back
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0006",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
 
 
 def test_downgrading_to_0002_drops_the_error_column_and_keeps_filings(
@@ -217,3 +217,24 @@ def test_models_match_migrations(database_url: str, make_alembic_config: MakeCon
     test_company_model.py and test_filing_model.py running against the migrated schema.
     """
     command.check(make_alembic_config(database_url))
+
+
+def test_0007_adds_the_paragraph_starts_that_downgrading_removes(
+    fresh_database_url: str, make_alembic_config: MakeConfig
+) -> None:
+    config = make_alembic_config(fresh_database_url)
+    column = (
+        "select udt_name, is_nullable from information_schema.columns"
+        " where table_name = 'filing_sections' and column_name = 'paragraph_starts'"
+    )
+    command.upgrade(config, "head")
+    assert query(fresh_database_url, column) == [("_int4", "YES")]
+
+    command.downgrade(config, "0006")
+
+    assert query(fresh_database_url, column) == []
+    assert query(fresh_database_url, "select to_regclass('public.filing_sections')") == [
+        ("filing_sections",)
+    ]
+    command.upgrade(config, "head")  # and it can come back
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]

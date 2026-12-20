@@ -64,9 +64,10 @@ The text of a section is one line: `visible_text` turns all white space into sin
 parser is frozen, so the text stays and the positions are stored beside it.
 
 - `filing_sections.paragraph_starts` (`integer[]`, null until computed): offsets in `text`, ascending, the first always 0.
-- They come from `visible_text_and_blocks`, whose blocks are paragraphs, headings, list items and table cells. A table would become one line
-  per cell, so a block of at most 15 characters that follows another such block continues its paragraph. Tables therefore read as run-on
-  lines; the page links to the original on sec.gov.
+- They come from `visible_text_and_blocks`, whose blocks are paragraphs, headings, list items and table cells. Two kinds of block continue
+  the line before them: a cell with a value (at most 20 characters, with a digit or without letters) after a block of at most 100
+  characters, and whatever follows a lone bullet. So a table row reads as one line, "Revenue $ 130,497 $ 60,922 Up 114%". Columns are not
+  aligned and a heading of several cells can break; the page links to the original on sec.gov.
 - `GET /v1/filings/{accession}/sections/{item}` returns `paragraph_starts` relative to the window: those inside it. A window that starts in
   the middle of a paragraph has no 0. Null when they are not stored. `SECTION_SHAPE` goes to 2, so old copies are refreshed.
 - `PARSER_VERSION` does not change, because no section does. Existing rows are filled by `make parse-sections ARGS="--all"`.
