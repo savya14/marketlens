@@ -48,3 +48,44 @@ jobs:
           version: "0.11.29"
       - run: uv sync
       - run: make test
+
+  # The web app (ADR-014): static checks and unit tests, then one Playwright test against the
+  # Compose stack behind Caddy. `test` fails when the OpenAPI snapshot is stale; `types:check` here
+  # fails when the TypeScript types are older than the snapshot. The image build is the app's build.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run types:check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.11.29"
+      - run: npx playwright install --with-deps --only-shell chromium
+      # The placeholder values of the example file; no worker starts, so nothing calls the SEC.
+      - name: Start the stack with test data
+        working-directory: .
+        run: |
+          cp .env.example .env
+          make site-up
+          make migrate
+          uv run python -m tests.seed_compose
+      - run: npm run e2e
+      - name: Service logs
+        if: failure()
+        working-directory: .
+        run: docker compose --profile prod logs --tail 100

@@ -1,5 +1,4 @@
 import asyncio
-import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 
@@ -23,9 +22,9 @@ from tests.api_seed import seed_read_api
 from tests.helpers import (
     COMPOSE_FILE,
     ROOT,
-    SEC_FIXTURES,
     FilingDocuments,
     SecFixtures,
+    load_sec_fixtures,
 )
 
 
@@ -220,21 +219,7 @@ async def redis_client(make_redis: Callable[[], Redis]) -> AsyncIterator[Redis]:
 
 @pytest.fixture(scope="session")
 def sec_fixtures() -> SecFixtures:
-    submissions_files = sorted(SEC_FIXTURES.glob("submissions_CIK*.json"))
-    assert len(submissions_files) == 1, f"expected one submissions_CIK*.json in {SEC_FIXTURES}"
-    submissions_path = submissions_files[0]
-    cik = int(submissions_path.stem.removeprefix("submissions_CIK"))
-    submissions = submissions_path.read_bytes()
-    page_name = json.loads(submissions)["filings"]["files"][0]["name"]
-    return SecFixtures(
-        cik=cik,
-        ticker_map=(SEC_FIXTURES / "company_tickers.json").read_bytes(),
-        submissions=submissions,
-        page_name=page_name,
-        page=(SEC_FIXTURES / page_name).read_bytes(),
-        company_facts=(SEC_FIXTURES / f"companyfacts_CIK{cik:010d}.json").read_bytes(),
-        document=(SEC_FIXTURES / "sample_filing.htm").read_bytes(),
-    )
+    return load_sec_fixtures()
 
 
 @pytest.fixture(scope="session")
