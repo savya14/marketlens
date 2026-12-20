@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from marketlens.db.base import Base
@@ -54,6 +56,14 @@ class Filing(Base):
         ),
         # A step that moves a failed row on must clear the message.
         CheckConstraint("error is null or status = 'failed'", name="error_only_when_failed"),
+        CheckConstraint(
+            "parse_status is null or parse_status in ('ok', 'partial', 'unsupported')",
+            name="parse_status_known",
+        ),
+        CheckConstraint(
+            "(parse_status is null) = (item_statuses is null)",
+            name="parse_status_and_item_statuses_together",
+        ),
         Index(
             "ix_filings_company_id_form_type_fiscal_year", "company_id", "form_type", "fiscal_year"
         ),
@@ -86,6 +96,10 @@ class Filing(Base):
     )
     parser_version: Mapped[str | None] = mapped_column(String)
     parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the Item parser concluded (spec read-api.md 2.2); both NULL until the filing is parsed.
+    # item_statuses: {"7": {"status": "found"}, "7A": {"status": "combined", "combined_into": "7"}}
+    parse_status: Mapped[str | None] = mapped_column(String)  # ok, partial, unsupported
+    item_statuses: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Why the last step failed, as '<ExceptionName>: <message>'. Set only with status 'failed'.
     # A failed row with raw_path NULL failed to download; one with raw_path set failed later.
     error: Mapped[str | None] = mapped_column(Text)

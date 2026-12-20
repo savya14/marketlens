@@ -4,6 +4,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
+- **W5a is in progress** (2026-12-20) on branch `week-5a-read-api`, nothing pushed. Spec: `docs/specs/read-api.md`, steps S1 to S11. Done: S0 baseline, S1 spec, S2 schema (migration `0006`). **Resume at S3** (`ingestion/sections.py`).
 - **Plan re-sequenced (2026-10-12):** the public launch comes right after the web Ask page; auth, API keys, watchlist and the MCP server come after launch; risk changes and the classifier come after those. The order is in TRD section 12 and the reasons in the decision log. A read-API unit, **W5a**, is new, and the public launch, **W8b**, absorbs the old W18.
 - **Week 4 is done** (W3 follow-up and W3b); the branch `week-4-xbrl` and the pre-push fixes of 2026-10-09 are in `docs/status-archive.md` ("Now"). **Next: W5** (chunker with property tests, batch embedding job, `chunks` table with HNSW and full-text indexes, `section_kind`, dense and sparse search). Hybrid search is Savya's to write; Claude reviews it and suggests tests. After W5 comes W5a.
 - **Numbers:** `make test` 2,184 passed, 1 strict xfail (DE FY2025 Item 7, a known miss); `make lint` clean; coverage 99.3%; mypy strict on `src/`. ADRs 001, 002, 008, 013 and 014 are written.
