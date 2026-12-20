@@ -1,0 +1,2664 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MarketLens",
+    "summary": "SEC filings and financials of 50 US companies",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/companies": {
+      "get": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "Search companies",
+        "description": "The companies of the universe, sorted by ticker.",
+        "operationId": "list_companies_v1_companies_get",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Start of a ticker, or any part of a name, in any case",
+              "examples": [
+                "app"
+              ],
+              "default": "",
+              "title": "Query"
+            },
+            "description": "Start of a ticker, or any part of a name, in any case"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit it for the first page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page; omit it for the first page"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompaniesPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The cursor is not one this API returned",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/companies/{ticker}": {
+      "get": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "One company",
+        "description": "The profile, the latest filings, and the years that the financials endpoint can serve.",
+        "operationId": "get_company_v1_companies__ticker__get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Ticker, in any case",
+              "examples": [
+                "AAPL"
+              ],
+              "title": "Ticker"
+            },
+            "description": "Ticker, in any case"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No company in the universe has this ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/companies/{ticker}/filings": {
+      "get": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "One company's filings",
+        "description": "The company's filings, newest first. A `from` after `to` matches nothing.",
+        "operationId": "company_filings_v1_companies__ticker__filings_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Ticker, in any case",
+              "examples": [
+                "AAPL"
+              ],
+              "title": "Ticker"
+            },
+            "description": "Ticker, in any case"
+          },
+          {
+            "name": "form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "10-K",
+                    "10-Q",
+                    "8-K"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One form; 10-K and 10-Q when omitted",
+              "title": "Form"
+            },
+            "description": "One form; 10-K and 10-Q when omitted"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filed on or after this date",
+              "title": "From"
+            },
+            "description": "Filed on or after this date"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filed on or before this date",
+              "title": "To"
+            },
+            "description": "Filed on or before this date"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit it for the first page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page; omit it for the first page"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilingsPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The cursor is not one this API returned",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No company in the universe has this ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/filings": {
+      "get": {
+        "tags": [
+          "filings"
+        ],
+        "summary": "Latest filings",
+        "description": "The latest filings of every company in the universe, newest first.",
+        "operationId": "latest_filings_v1_filings_get",
+        "parameters": [
+          {
+            "name": "form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "10-K",
+                    "10-Q",
+                    "8-K"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One form; 10-K and 10-Q when omitted",
+              "title": "Form"
+            },
+            "description": "One form; 10-K and 10-Q when omitted"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit it for the first page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page; omit it for the first page"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilingsPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The cursor is not one this API returned",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/filings/{accession}": {
+      "get": {
+        "tags": [
+          "filings"
+        ],
+        "summary": "One filing and its sections",
+        "description": "A filing, the status of each Item, and its sections without their text.\n\nAn Item whose status is not `found` has no section: `by_reference` means that its text is in\nanother document, `combined` that another Item holds it.",
+        "operationId": "get_filing_v1_filings__accession__get",
+        "parameters": [
+          {
+            "name": "accession",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Accession number, with dashes",
+              "examples": [
+                "0000320193-25-000079"
+              ],
+              "title": "Accession"
+            },
+            "description": "Accession number, with dashes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilingDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such filing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/filings/{accession}/sections/{item}": {
+      "get": {
+        "tags": [
+          "filings"
+        ],
+        "summary": "A window of a section's text",
+        "description": "Part of one section, cut in the database: a section can be a million characters long.\n\nFollow `next_offset` until it is null to read all of it. The text never changes for a given\nparser version, so a window may be cached for a day and has a strong `ETag`.",
+        "operationId": "get_section_v1_filings__accession__sections__item__get",
+        "parameters": [
+          {
+            "name": "accession",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Accession number, with dashes",
+              "examples": [
+                "0000320193-25-000079"
+              ],
+              "title": "Accession"
+            },
+            "description": "Accession number, with dashes"
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Item code as stored",
+              "examples": [
+                "1A",
+                "7",
+                "I.2"
+              ],
+              "title": "Item"
+            },
+            "description": "Item code as stored"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "First character of the window",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "First character of the window"
+          },
+          {
+            "name": "length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "description": "Characters wanted",
+              "default": 20000,
+              "title": "Length"
+            },
+            "description": "Characters wanted"
+          },
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionWindow"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Version of this window; send it back in `If-None-Match`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The text has not changed since the `ETag` in `If-None-Match`"
+          },
+          "404": {
+            "description": "No such filing, or the Item has no text; `detail` says why",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/companies/{ticker}/financials": {
+      "get": {
+        "tags": [
+          "financials"
+        ],
+        "summary": "One company's financials",
+        "description": "Each metric as a series of fiscal years or quarters, every value with its source filing.\n\nIn the quarterly series the year-end balance is served as Q4 (`served_from` is `FY`).",
+        "operationId": "company_financials_v1_companies__ticker__financials_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Ticker, in any case",
+              "examples": [
+                "AAPL"
+              ],
+              "title": "Ticker"
+            },
+            "description": "Ticker, in any case"
+          },
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "Metric names, separated by commas; all of them when omitted",
+              "examples": [
+                "revenue,net_income"
+              ],
+              "default": "",
+              "title": "Metrics"
+            },
+            "description": "Metric names, separated by commas; all of them when omitted"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "annual",
+                "quarterly"
+              ],
+              "type": "string",
+              "default": "annual",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "years",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Fiscal years, counted back from the latest with data",
+              "default": 5,
+              "title": "Years"
+            },
+            "description": "Fiscal years, counted back from the latest with data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyFinancials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No company in the universe has this ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range, or a metric is unknown",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/financials/compare": {
+      "get": {
+        "tags": [
+          "financials"
+        ],
+        "summary": "One metric across companies",
+        "description": "The same metric for up to five companies; one without data has an empty series.",
+        "operationId": "compare_v1_financials_compare_get",
+        "parameters": [
+          {
+            "name": "tickers",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "1 to 5 tickers, separated by commas",
+              "examples": [
+                "AAPL,NVDA"
+              ],
+              "title": "Tickers"
+            },
+            "description": "1 to 5 tickers, separated by commas"
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "Metric name",
+              "examples": [
+                "revenue"
+              ],
+              "title": "Metric"
+            },
+            "description": "Metric name"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "annual",
+                "quarterly"
+              ],
+              "type": "string",
+              "default": "annual",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "years",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "description": "Fiscal years, counted back from the latest with data",
+              "default": 5,
+              "title": "Years"
+            },
+            "description": "Fiscal years, counted back from the latest with data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No company in the universe has this ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A parameter is out of range, or a metric is unknown",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/ingest": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Queue ingestion jobs",
+        "description": "Queue a facts job for each ticker (all of the universe if none are given).\n\nA repeated `Idempotency-Key` returns the first response and starts nothing. A ticker that\nalready has a queued or running job gets that job back (`reused`).",
+        "operationId": "ingest_v1_admin_ingest_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No admin token, or the wrong one",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is missing, unknown or out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No admin token is configured on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/jobs": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List jobs",
+        "description": "Jobs, newest first; `next_cursor` is the id to pass as `cursor` for the next page.",
+        "operationId": "list_jobs_v1_admin_jobs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "job_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No admin token, or the wrong one",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is missing, unknown or out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No admin token is configured on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "One job",
+        "description": "One job of any type, with its parameters, outcome and counts.",
+        "operationId": "get_job_v1_admin_jobs__job_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRunOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No admin token, or the wrong one",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is missing, unknown or out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No admin token is configured on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No job has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Is the process running",
+        "description": "Liveness only: the process is up. Database and Redis are not touched.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Can the process serve requests",
+        "description": "Readiness: Postgres answers `SELECT 1` and Redis answers `PING`. Deploys poll this.",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Postgres or Redis does not answer; `failed` says which",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CompaniesPage": {
+        "properties": {
+          "companies": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyItem"
+            },
+            "type": "array",
+            "title": "Companies"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor`; null on the last page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "companies",
+          "next_cursor"
+        ],
+        "title": "CompaniesPage"
+      },
+      "CompanyFinancials": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "annual",
+              "quarterly"
+            ],
+            "title": "Period"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricSeries"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "period",
+          "metrics"
+        ],
+        "title": "CompanyFinancials"
+      },
+      "CompanyItem": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker",
+            "examples": [
+              "AAPL"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "examples": [
+              "Apple Inc."
+            ]
+          },
+          "cik": {
+            "type": "string",
+            "title": "Cik",
+            "description": "SEC company number, ten digits",
+            "examples": [
+              "0000320193"
+            ]
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector",
+            "examples": [
+              "Technology"
+            ]
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "examples": [
+              "Consumer electronics"
+            ]
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange",
+            "examples": [
+              "Nasdaq"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "cik",
+          "sector",
+          "industry",
+          "exchange"
+        ],
+        "title": "CompanyItem",
+        "description": "One company in a list."
+      },
+      "CompanyProfile": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker",
+            "examples": [
+              "AAPL"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "examples": [
+              "Apple Inc."
+            ]
+          },
+          "cik": {
+            "type": "string",
+            "title": "Cik",
+            "description": "SEC company number, ten digits",
+            "examples": [
+              "0000320193"
+            ]
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector",
+            "examples": [
+              "Technology"
+            ]
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "examples": [
+              "Consumer electronics"
+            ]
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange",
+            "examples": [
+              "Nasdaq"
+            ]
+          },
+          "sic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sic",
+            "description": "SEC industry code",
+            "examples": [
+              "3571"
+            ]
+          },
+          "fiscal_year_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year End",
+            "description": "Month and day, MMDD",
+            "examples": [
+              "0926"
+            ]
+          },
+          "latest_filings": {
+            "items": {
+              "$ref": "#/components/schemas/FilingItem"
+            },
+            "type": "array",
+            "title": "Latest Filings",
+            "description": "The five latest 10-K and 10-Q filings"
+          },
+          "fiscal_years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Fiscal Years",
+            "description": "Fiscal years with financial data, newest first",
+            "examples": [
+              [
+                2025,
+                2024
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "cik",
+          "sector",
+          "industry",
+          "exchange",
+          "sic",
+          "fiscal_year_end",
+          "latest_filings",
+          "fiscal_years"
+        ],
+        "title": "CompanyProfile"
+      },
+      "CompanySeries": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/MetricValue"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Oldest first; empty when there is no data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "values"
+        ],
+        "title": "CompanySeries"
+      },
+      "Comparison": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "annual",
+              "quarterly"
+            ],
+            "title": "Period"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/CompanySeries"
+            },
+            "type": "array",
+            "title": "Series",
+            "description": "In the order the tickers were given"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "label",
+          "unit",
+          "period",
+          "series"
+        ],
+        "title": "Comparison"
+      },
+      "FilingDetail": {
+        "properties": {
+          "accession_no": {
+            "type": "string",
+            "title": "Accession No",
+            "examples": [
+              "0000320193-25-000079"
+            ]
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker",
+            "examples": [
+              "AAPL"
+            ]
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name",
+            "examples": [
+              "Apple Inc."
+            ]
+          },
+          "form_type": {
+            "type": "string",
+            "title": "Form Type",
+            "examples": [
+              "10-K"
+            ]
+          },
+          "filing_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Filing Date"
+          },
+          "period_of_report": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Of Report",
+            "description": "End of the period the filing covers"
+          },
+          "fiscal_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year",
+            "examples": [
+              2025
+            ]
+          },
+          "fiscal_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Period",
+            "description": "FY, Q1, Q2 or Q3",
+            "examples": [
+              "FY"
+            ]
+          },
+          "parse_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "partial",
+                  "unsupported"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parse Status",
+            "description": "Whether the Items the form requires were found; null until parsed"
+          },
+          "sec_url": {
+            "type": "string",
+            "title": "Sec Url",
+            "description": "The document on sec.gov"
+          },
+          "item_statuses": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ItemState"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Statuses",
+            "description": "Every Item the form can have, by code; null until the filing is parsed"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionSummary"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "In document order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accession_no",
+          "ticker",
+          "company_name",
+          "form_type",
+          "filing_date",
+          "period_of_report",
+          "fiscal_year",
+          "fiscal_period",
+          "parse_status",
+          "sec_url",
+          "item_statuses",
+          "sections"
+        ],
+        "title": "FilingDetail"
+      },
+      "FilingItem": {
+        "properties": {
+          "accession_no": {
+            "type": "string",
+            "title": "Accession No",
+            "examples": [
+              "0000320193-25-000079"
+            ]
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker",
+            "examples": [
+              "AAPL"
+            ]
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name",
+            "examples": [
+              "Apple Inc."
+            ]
+          },
+          "form_type": {
+            "type": "string",
+            "title": "Form Type",
+            "examples": [
+              "10-K"
+            ]
+          },
+          "filing_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Filing Date"
+          },
+          "period_of_report": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Of Report",
+            "description": "End of the period the filing covers"
+          },
+          "fiscal_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year",
+            "examples": [
+              2025
+            ]
+          },
+          "fiscal_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Period",
+            "description": "FY, Q1, Q2 or Q3",
+            "examples": [
+              "FY"
+            ]
+          },
+          "parse_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "partial",
+                  "unsupported"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parse Status",
+            "description": "Whether the Items the form requires were found; null until parsed"
+          },
+          "sec_url": {
+            "type": "string",
+            "title": "Sec Url",
+            "description": "The document on sec.gov"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accession_no",
+          "ticker",
+          "company_name",
+          "form_type",
+          "filing_date",
+          "period_of_report",
+          "fiscal_year",
+          "fiscal_period",
+          "parse_status",
+          "sec_url"
+        ],
+        "title": "FilingItem",
+        "description": "One filing in a list."
+      },
+      "FilingsPage": {
+        "properties": {
+          "filings": {
+            "items": {
+              "$ref": "#/components/schemas/FilingItem"
+            },
+            "type": "array",
+            "title": "Filings"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor`; null on the last page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filings",
+          "next_cursor"
+        ],
+        "title": "FilingsPage"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse"
+      },
+      "IngestRequest": {
+        "properties": {
+          "tickers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tickers",
+            "description": "Null or omitted: the whole universe"
+          },
+          "start_year": {
+            "type": "integer",
+            "maximum": 2100.0,
+            "minimum": 2009.0,
+            "title": "Start Year",
+            "default": 2019
+          },
+          "stages": {
+            "items": {
+              "type": "string",
+              "const": "facts"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "IngestRequest"
+      },
+      "IngestResponse": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "title": "Batch Id"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "jobs"
+        ],
+        "title": "IngestResponse"
+      },
+      "ItemState": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "found",
+              "pointer",
+              "by_reference",
+              "combined",
+              "not_found"
+            ],
+            "title": "Status"
+          },
+          "combined_into": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Combined Into",
+            "description": "With status `combined`: the Item that holds the text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ItemState",
+        "description": "What the parser concluded about one Item (item-parser.md section 2)."
+      },
+      "JobOut": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "stage": {
+            "type": "string",
+            "const": "facts",
+            "title": "Stage"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "reused": {
+            "type": "boolean",
+            "title": "Reused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "ticker",
+          "stage",
+          "status",
+          "reused"
+        ],
+        "title": "JobOut"
+      },
+      "JobRunOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "job_type": {
+            "type": "string",
+            "title": "Job Type"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "stats": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Stats"
+          },
+          "celery_task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Celery Task Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_type",
+          "params",
+          "status",
+          "attempt",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "error",
+          "stats",
+          "celery_task_id"
+        ],
+        "title": "JobRunOut"
+      },
+      "JobsPage": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRunOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "next_cursor"
+        ],
+        "title": "JobsPage"
+      },
+      "MetricSeries": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric",
+            "examples": [
+              "net_income"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/MetricValue"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Oldest first; empty when there is no data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "label",
+          "unit",
+          "values"
+        ],
+        "title": "MetricSeries"
+      },
+      "MetricValue": {
+        "properties": {
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year",
+            "examples": [
+              2025
+            ]
+          },
+          "fiscal_period": {
+            "type": "string",
+            "enum": [
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4",
+              "FY"
+            ],
+            "title": "Fiscal Period"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start",
+            "description": "Null for a balance-sheet metric"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "Exact decimal, as a string: a JSON number would be rounded to a float",
+            "examples": [
+              "416161000000",
+              "7.46"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "examples": [
+              "USD"
+            ]
+          },
+          "derivation": {
+            "type": "string",
+            "enum": [
+              "reported",
+              "ytd_difference",
+              "fy_minus_9m"
+            ],
+            "title": "Derivation",
+            "description": "`reported`, or how a quarter was computed from longer periods"
+          },
+          "restated": {
+            "type": "boolean",
+            "title": "Restated",
+            "description": "A later filing changed the first reported value"
+          },
+          "split_factor": {
+            "type": "string",
+            "title": "Split Factor",
+            "description": "What the filed figure was adjusted by to today's share basis",
+            "examples": [
+              "1"
+            ]
+          },
+          "source_concept": {
+            "type": "string",
+            "title": "Source Concept",
+            "examples": [
+              "us-gaap:NetIncomeLoss"
+            ]
+          },
+          "source_accession": {
+            "type": "string",
+            "title": "Source Accession",
+            "examples": [
+              "0000320193-25-000079"
+            ]
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "The source filing on sec.gov; it can be an amendment"
+          },
+          "served_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "FY"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served From",
+            "description": "`FY` on a Q4 balance that is stored as the year-end balance"
+          },
+          "count_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Date",
+            "description": "`shares_outstanding` only: the date on which the shares were counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fiscal_year",
+          "fiscal_period",
+          "period_start",
+          "period_end",
+          "value",
+          "unit",
+          "derivation",
+          "restated",
+          "split_factor",
+          "source_concept",
+          "source_accession",
+          "source_url",
+          "served_from",
+          "count_date"
+        ],
+        "title": "MetricValue",
+        "description": "One value and where it came from."
+      },
+      "ReadyChecks": {
+        "properties": {
+          "postgres": {
+            "type": "string",
+            "const": "ok",
+            "title": "Postgres"
+          },
+          "redis": {
+            "type": "string",
+            "const": "ok",
+            "title": "Redis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "postgres",
+          "redis"
+        ],
+        "title": "ReadyChecks"
+      },
+      "ReadyResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready",
+            "title": "Status"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/ReadyChecks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadyResponse"
+      },
+      "SectionSummary": {
+        "properties": {
+          "item_code": {
+            "type": "string",
+            "title": "Item Code",
+            "examples": [
+              "1A"
+            ]
+          },
+          "section_kind": {
+            "type": "string",
+            "enum": [
+              "business",
+              "risk_factors",
+              "mdna",
+              "market_risk",
+              "financials"
+            ],
+            "title": "Section Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The heading as printed",
+            "examples": [
+              "Risk Factors"
+            ]
+          },
+          "char_count": {
+            "type": "integer",
+            "title": "Char Count"
+          },
+          "parse_method": {
+            "type": "string",
+            "enum": [
+              "heading",
+              "section_title",
+              "llm_assisted"
+            ],
+            "title": "Parse Method"
+          },
+          "parse_confidence": {
+            "type": "number",
+            "title": "Parse Confidence",
+            "description": "0.5 to 1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_code",
+          "section_kind",
+          "title",
+          "char_count",
+          "parse_method",
+          "parse_confidence"
+        ],
+        "title": "SectionSummary",
+        "description": "One stored section without its text."
+      },
+      "SectionWindow": {
+        "properties": {
+          "accession_no": {
+            "type": "string",
+            "title": "Accession No"
+          },
+          "item_code": {
+            "type": "string",
+            "title": "Item Code"
+          },
+          "section_kind": {
+            "type": "string",
+            "enum": [
+              "business",
+              "risk_factors",
+              "mdna",
+              "market_risk",
+              "financials"
+            ],
+            "title": "Section Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "parse_method": {
+            "type": "string",
+            "enum": [
+              "heading",
+              "section_title",
+              "llm_assisted"
+            ],
+            "title": "Parse Method"
+          },
+          "parse_confidence": {
+            "type": "number",
+            "title": "Parse Confidence"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Where the window starts, in characters"
+          },
+          "length": {
+            "type": "integer",
+            "title": "Length",
+            "description": "Characters in `text`"
+          },
+          "total_chars": {
+            "type": "integer",
+            "title": "Total Chars",
+            "description": "Characters in the whole section"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset",
+            "description": "Where the next window starts; null at the end"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accession_no",
+          "item_code",
+          "section_kind",
+          "title",
+          "parse_method",
+          "parse_confidence",
+          "text",
+          "offset",
+          "length",
+          "total_chars",
+          "next_offset"
+        ],
+        "title": "SectionWindow",
+        "description": "A window of one section's text."
+      },
+      "FieldProblem": {
+        "description": "One parameter or body field that did not validate.",
+        "properties": {
+          "where": {
+            "examples": [
+              "query.limit"
+            ],
+            "title": "Where",
+            "type": "string"
+          },
+          "message": {
+            "examples": [
+              "Input should be less than or equal to 200"
+            ],
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "where",
+          "message"
+        ],
+        "title": "FieldProblem",
+        "type": "object"
+      },
+      "Problem": {
+        "description": "Every error body of the API (RFC 9457).",
+        "properties": {
+          "type": {
+            "examples": [
+              "about:blank"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "title": {
+            "examples": [
+              "Not found"
+            ],
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "examples": [
+              404
+            ],
+            "title": "Status",
+            "type": "integer"
+          },
+          "detail": {
+            "examples": [
+              "no company in the universe has the ticker 'ZZZZ'"
+            ],
+            "title": "Detail",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "The `X-Request-ID` of the response",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldProblem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "On a validation error: what was wrong, field by field",
+            "title": "Errors"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "On a 503 of `/ready`: the checks that failed",
+            "title": "Failed"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "request_id"
+        ],
+        "title": "Problem",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "The admin token (ADMIN_TOKEN) until accounts exist",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "companies",
+      "description": "The companies of the universe"
+    },
+    {
+      "name": "filings",
+      "description": "10-K, 10-Q and 8-K filings, and the text of their Items"
+    },
+    {
+      "name": "financials",
+      "description": "Metrics resolved from XBRL facts, with their sources"
+    },
+    {
+      "name": "ops",
+      "description": "Health checks"
+    },
+    {
+      "name": "admin",
+      "description": "Ingestion jobs; needs the admin token"
+    }
+  ]
+}

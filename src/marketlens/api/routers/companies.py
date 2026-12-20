@@ -7,7 +7,6 @@
 No last close on the profile: prices come after v1.0 (PRD section 8).
 """
 
-from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -16,7 +15,7 @@ from sqlalchemy import or_, select, tuple_
 
 from marketlens.api.caching import cache_publicly
 from marketlens.api.deps import SessionDep
-from marketlens.api.lookups import company_by_ticker, is_storable
+from marketlens.api.lookups import IsoDate, company_by_ticker, is_storable
 from marketlens.api.pagination import (
     DEFAULT_LIMIT,
     CursorParam,
@@ -165,10 +164,10 @@ async def company_filings(
         FormType | None, Query(description="One form; 10-K and 10-Q when omitted")
     ] = None,
     filed_from: Annotated[
-        date | None, Query(alias="from", description="Filed on or after this date")
+        IsoDate | None, Query(alias="from", description="Filed on or after this date")
     ] = None,
     filed_to: Annotated[
-        date | None, Query(alias="to", description="Filed on or before this date")
+        IsoDate | None, Query(alias="to", description="Filed on or before this date")
     ] = None,
     cursor: CursorParam = None,
     limit: LimitParam = DEFAULT_LIMIT,

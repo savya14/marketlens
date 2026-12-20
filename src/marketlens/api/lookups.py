@@ -1,7 +1,11 @@
 """Find the company a public request is about, and check the text a client sent (read-api.md 4)."""
 
+import re
 from collections.abc import Sequence
+from datetime import date
+from typing import Annotated, Any
 
+from pydantic import BeforeValidator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +13,20 @@ from marketlens.api.problems import ProblemError
 from marketlens.db.models import Company
 
 MAX_TICKER_CHARS = 20
+_ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def only_iso(value: Any) -> Any:
+    """Refuse every text that is not YYYY-MM-DD before Pydantic reads it.
+
+    Pydantic takes a bare number for a Unix time, so `?from=0` would quietly mean 1970-01-01.
+    """
+    if isinstance(value, str) and not _ISO_DATE.fullmatch(value):
+        raise ValueError("a date is written YYYY-MM-DD")
+    return value
+
+
+IsoDate = Annotated[date, BeforeValidator(only_iso)]
 
 
 def not_found(detail: str) -> ProblemError:

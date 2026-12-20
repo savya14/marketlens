@@ -16,6 +16,13 @@ from marketlens.core.config import Settings, get_settings
 from marketlens.core.logging import configure_logging
 
 READY_TIMEOUT_SECONDS = 2.0  # per check; the deploy step polls, so a slow answer is a "no"
+OPENAPI_TAGS = [
+    {"name": "companies", "description": "The companies of the universe"},
+    {"name": "filings", "description": "10-K, 10-Q and 8-K filings, and the text of their Items"},
+    {"name": "financials", "description": "Metrics resolved from XBRL facts, with their sources"},
+    {"name": "ops", "description": "Health checks"},
+    {"name": "admin", "description": "Ingestion jobs; needs the admin token"},
+]
 log = structlog.get_logger()
 
 
@@ -84,7 +91,12 @@ class MarketLensAPI(FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = MarketLensAPI(title="MarketLens", lifespan=lifespan)
+    app = MarketLensAPI(
+        title="MarketLens",
+        summary="SEC filings and financials of 50 US companies",
+        openapi_tags=OPENAPI_TAGS,
+        lifespan=lifespan,
+    )
     problems.install(app)
     for module in (companies, filings, financials, admin):
         app.include_router(module.router)

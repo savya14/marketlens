@@ -180,6 +180,7 @@ async def list_jobs(
     responses=problem_responses({404: "No job has this id"}),
 )
 async def get_job(job_id: int, session: SessionDep) -> JobRunOut:
+    """One job of any type, with its parameters, outcome and counts."""
     job = await session.get(JobRun, job_id)
     if job is None:
         raise ProblemError(404, "Not found", f"no job {job_id}")
