@@ -2507,6 +2507,28 @@
             ],
             "title": "Next Offset",
             "description": "Where the next window starts; null at the end"
+          },
+          "paragraph_starts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph Starts",
+            "description": "Where lines start, as positions in `text`, which has no line breaks of its own. Without a 0 the window starts inside a line. Null when they are not known",
+            "examples": [
+              [
+                0,
+                22,
+                431
+              ]
+            ]
           }
         },
         "type": "object",
@@ -2521,7 +2543,8 @@
           "offset",
           "length",
           "total_chars",
-          "next_offset"
+          "next_offset",
+          "paragraph_starts"
         ],
         "title": "SectionWindow",
         "description": "A window of one section's text."

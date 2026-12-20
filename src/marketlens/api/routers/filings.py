@@ -7,6 +7,7 @@
 `list_filings` is also what the company pages use (`routers/companies.py`).
 """
 
+from bisect import bisect_left
 from collections.abc import Sequence
 from datetime import date
 from typing import Annotated, Any, Literal
@@ -52,7 +53,7 @@ DEFAULT_WINDOW = 20_000
 MAX_WINDOW = 100_000
 # Part of every section ETag. Raise it when the fields of `SectionWindow` change, or a client
 # would be told that its copy of the old shape is still current.
-SECTION_SHAPE = "1"
+SECTION_SHAPE = "2"
 
 router = APIRouter(
     prefix="/v1/filings",
@@ -135,6 +136,13 @@ class SectionWindow(BaseModel):
     length: int = Field(description="Characters in `text`")
     total_chars: int = Field(description="Characters in the whole section")
     next_offset: int | None = Field(description="Where the next window starts; null at the end")
+    paragraph_starts: list[int] | None = Field(
+        description=(
+            "Where lines start, as positions in `text`, which has no line breaks of its own. "
+            "Without a 0 the window starts inside a line. Null when they are not known"
+        ),
+        examples=[[0, 22, 431]],
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -293,6 +301,14 @@ def why_no_section(form_type: str, item: str, statuses: dict[str, dict[str, str]
             return f"the parser did not find Item {item} in this filing (not_found)"
 
 
+def starts_in_window(starts: list[int] | None, offset: int, length: int) -> list[int] | None:
+    """The line starts inside a window, counted from the window's first character."""
+    if starts is None:
+        return None
+    inside = starts[bisect_left(starts, offset) : bisect_left(starts, offset + length)]
+    return [start - offset for start in inside]
+
+
 @router.get(
     "/{accession}/sections/{item}",
     response_model=SectionWindow,
@@ -360,11 +376,13 @@ async def get_section(
         return Response(status_code=304, headers=headers)  # the text was never read
     response.headers.update(headers)
 
-    text = ""
+    text, starts = "", None
     if offset < found.char_count:  # also keeps a huge offset away from SQL's 32-bit integer
         window = func.substr(FilingSection.text, offset + 1, length)  # SQL counts from 1
-        query = select(window).where(FilingSection.id == found.section_id)
-        text = (await session.execute(query)).scalar_one()
+        query = select(window, FilingSection.paragraph_starts).where(
+            FilingSection.id == found.section_id
+        )
+        text, starts = (await session.execute(query)).one()
     end = offset + len(text)
     return SectionWindow(
         accession_no=accession,
@@ -378,4 +396,5 @@ async def get_section(
         length=len(text),
         total_chars=found.char_count,
         next_offset=end if text and end < found.char_count else None,
+        paragraph_starts=starts_in_window(starts, offset, len(text)),
     )
