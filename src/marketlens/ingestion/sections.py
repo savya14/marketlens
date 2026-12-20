@@ -5,7 +5,8 @@ section 3. `parse_items` is a pure function (bytes in, `ParseResult` out); this 
 downloaded document and keeps the result in `filing_sections` and on the filing.
 
     section_kind_for / item_statuses   a result -> the values to store             (pure)
-    parse_file                         path -> ParseResult: CPU work, no database
+    paragraph_starts                   a section and the document's blocks -> offsets (pure)
+    parse_file                         path -> ParsedFiling: CPU work, no database
     store_result / store_failure       one filing's outcome, in the caller's transaction
     select_pending                     table -> the filings to parse, and how many are left
     parse_sections                     Settings -> ParseSectionsResult: parse in a process pool,
@@ -22,8 +23,9 @@ import argparse
 import asyncio
 import os
 import sys
+from bisect import bisect_left
 from collections import Counter, deque
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -43,6 +45,7 @@ from marketlens.db.models import Filing, FilingSection
 from marketlens.db.session import create_engine, create_session_factory
 from marketlens.ingestion.parsers.items import PARSER_VERSION, parse_items
 from marketlens.ingestion.parsers.models import ITEM_CODES, ParseResult, Section
+from marketlens.ingestion.parsers.text import visible_text_and_blocks
 
 log = structlog.get_logger()
 
@@ -93,7 +96,51 @@ def item_statuses(result: ParseResult) -> dict[str, dict[str, str]]:
     return statuses
 
 
-def _section_values(filing_id: int, section: Section) -> dict[str, object]:
+VALUE_MAX_CHARS = 20  # a table cell with a number, a sign or a date: "$", "215,938", "Jan 25, 2026"
+LABEL_MAX_CHARS = 100  # what such a cell may follow on its line; longer is prose
+BULLETS = frozenset("•●▪■◦○·")
+
+
+def continues_line(previous: str, block: str) -> bool:
+    """Whether a block goes on the line of the one before it (spec web-pages.md 5).
+
+    The document's blocks are paragraphs, headings and list items, but also every cell of a table
+    and, in some filings, the bullet of a list item. A cell with a value follows its label, so a
+    table row reads as one line; a bullet is followed by its text.
+    """
+    if previous in BULLETS:
+        return True
+    is_value = len(block) <= VALUE_MAX_CHARS and (
+        any(char.isdigit() for char in block) or not any(char.isalpha() for char in block)
+    )
+    return is_value and block not in BULLETS and len(previous) <= LABEL_MAX_CHARS
+
+
+def paragraph_starts(section: Section, block_starts: Sequence[int]) -> list[int]:
+    """Where the lines of a section start, as offsets in its text; the first is always 0.
+
+    `block_starts` are offsets in the whole document's visible text, in ascending order.
+    """
+    inside = block_starts[
+        bisect_left(block_starts, section.char_start) : bisect_left(block_starts, section.char_end)
+    ]
+    offsets = [start - section.char_start for start in inside]
+    if not offsets or offsets[0] != 0:
+        offsets.insert(0, 0)
+    starts = [0]
+    previous = ""
+    for position, offset in enumerate(offsets):
+        end = offsets[position + 1] if position + 1 < len(offsets) else section.char_count
+        block = section.text[offset:end].strip()
+        if offset and not continues_line(previous, block):
+            starts.append(offset)
+        previous = block
+    return starts
+
+
+def _section_values(
+    filing_id: int, section: Section, starts: Sequence[int] | None
+) -> dict[str, object]:
     """One `filing_sections` row. Postgres cannot store NUL in text, so each one becomes a space:
     one character for one, and every offset stays right (spec 3.2)."""
     return {
@@ -107,6 +154,7 @@ def _section_values(filing_id: int, section: Section) -> dict[str, object]:
         "char_count": section.char_count,
         "parse_method": section.parse_method,
         "parse_confidence": section.parse_confidence,
+        "paragraph_starts": starts,
     }
 
 
@@ -115,16 +163,42 @@ def _section_values(filing_id: int, section: Section) -> dict[str, object]:
 # --------------------------------------------------------------------------------------
 
 
-def parse_file(path: Path, form_type: str) -> ParseResult:
+@dataclass(frozen=True)
+class ParsedFiling:
+    result: ParseResult
+    paragraphs: dict[str, list[int]]  # Item code -> paragraph starts, for every found section
+
+
+def parse_document(document: bytes, form_type: str) -> ParsedFiling:
+    """The Items of one document, and where the paragraphs of each section start.
+
+    The blocks are read a second time here, because the parser does not return them and is frozen.
+    """
+    result = parse_items(document, form_type)
+    _, blocks = visible_text_and_blocks(document)
+    return ParsedFiling(
+        result,
+        {section.item_code: paragraph_starts(section, blocks) for section in result.sections},
+    )
+
+
+def parse_file(path: Path, form_type: str) -> ParsedFiling:
     """Read one document and parse it. CPU work without a database, so it can run in a pool."""
-    return parse_items(path.read_bytes(), form_type)
+    return parse_document(path.read_bytes(), form_type)
 
 
-async def store_result(session: AsyncSession, filing_id: int, result: ParseResult) -> int:
+async def store_result(
+    session: AsyncSession,
+    filing_id: int,
+    result: ParseResult,
+    paragraphs: Mapping[str, Sequence[int]] | None = None,
+) -> int:
     """Store one filing's sections and its parse columns (spec 3.2, step 2); returns the rows.
 
     Everything happens in the caller's transaction, so a reader never sees sections of two parses
     side by side. A second run with the same result leaves the same rows, with the same ids.
+    Without `paragraphs` the positions are stored as unknown, never left from an earlier parse:
+    they would not fit the new text.
     """
     found = [section.item_code for section in result.sections]
     await session.execute(
@@ -134,7 +208,10 @@ async def store_result(session: AsyncSession, filing_id: int, result: ParseResul
     )
     if found:
         statement = insert(FilingSection).values(
-            [_section_values(filing_id, section) for section in result.sections]
+            [
+                _section_values(filing_id, section, (paragraphs or {}).get(section.item_code))
+                for section in result.sections
+            ]
         )
         replaced = {
             column.name: column
@@ -270,7 +347,7 @@ async def _pool(workers: int) -> AsyncIterator[ProcessPoolExecutor | None]:
 
 async def _parse_all(
     pool: ProcessPoolExecutor | None, raw_dir: Path, pending: Sequence[Pending], window: int
-) -> AsyncIterator[tuple[Pending, ParseResult | OSError | ValueError]]:
+) -> AsyncIterator[tuple[Pending, ParsedFiling | OSError | ValueError]]:
     """Each filing with its result or the error its document gave, in order.
 
     At most `window` parses are in flight, so results do not pile up in memory while the database
@@ -278,7 +355,7 @@ async def _parse_all(
     pool, Celery's time limit) is not caught: it ends the run, and finished filings stay stored.
     """
 
-    async def parse(item: Pending) -> ParseResult:
+    async def parse(item: Pending) -> ParsedFiling:
         path = raw_dir / item.raw_path
         if pool is None:
             return parse_file(path, item.form_type)
@@ -286,7 +363,7 @@ async def _parse_all(
             pool, parse_file, path, item.form_type
         )
 
-    running: deque[tuple[Pending, asyncio.Task[ParseResult]]] = deque()
+    running: deque[tuple[Pending, asyncio.Task[ParsedFiling]]] = deque()
     waiting = iter(pending)
     try:
         while True:
@@ -295,7 +372,7 @@ async def _parse_all(
             if not running:
                 return
             item, task = running.popleft()
-            outcome: ParseResult | OSError | ValueError
+            outcome: ParsedFiling | OSError | ValueError
             try:
                 outcome = await task
             except (OSError, ValueError) as exc:
@@ -309,12 +386,12 @@ async def _parse_all(
 async def _store(
     session_factory: async_sessionmaker[AsyncSession],
     item: Pending,
-    outcome: ParseResult | OSError | ValueError,
+    outcome: ParsedFiling | OSError | ValueError,
 ) -> int:
     """Store one filing's outcome in its own transaction; returns the section rows written."""
     async with session_factory() as session:
-        if isinstance(outcome, ParseResult):
-            written = await store_result(session, item.id, outcome)
+        if isinstance(outcome, ParsedFiling):
+            written = await store_result(session, item.id, outcome.result, outcome.paragraphs)
         else:
             written = 0
             await store_failure(session, item.id, outcome)
@@ -355,14 +432,14 @@ async def parse_sections(
         async with _pool(workers) as pool:
             async for item, outcome in _parse_all(pool, settings.raw_data_dir, pending, window):
                 written = await _store(session_factory, item, outcome)
-                if isinstance(outcome, ParseResult):
+                if isinstance(outcome, ParsedFiling):
                     sections += written
-                    statuses[outcome.status] += 1
+                    statuses[outcome.result.status] += 1
                     log.info(
                         "filing_parsed",
                         accession_no=item.accession_no,
                         sections=written,
-                        parse_status=outcome.status,
+                        parse_status=outcome.result.status,
                     )
                 else:
                     failed.append(item.accession_no)

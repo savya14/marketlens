@@ -25,8 +25,7 @@ from marketlens.ingestion.metrics import (
     load_splits,
     resolve_company,
 )
-from marketlens.ingestion.parsers.items import parse_items
-from marketlens.ingestion.sections import store_result
+from marketlens.ingestion.sections import parse_document, store_result
 from marketlens.ingestion.xbrl import (
     flatten_company_facts,
     load_filing_rows,
@@ -155,4 +154,5 @@ async def _parsed_filing(
         )
         session.add(filing)
         await session.flush()
-    await store_result(session, filing.id, parse_items(documents.read(doc_id), entry["form"]))
+    parsed = parse_document(documents.read(doc_id), entry["form"])
+    await store_result(session, filing.id, parsed.result, parsed.paragraphs)

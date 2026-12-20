@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketlens.db.models import Company, Filing, FilingSection
 from marketlens.ingestion.parsers.items import PARSER_VERSION, parse_items
-from marketlens.ingestion.parsers.models import ItemResult, ParseResult
+from marketlens.ingestion.parsers.models import ItemResult, ParseResult, Section
 from marketlens.ingestion.sections import (
     item_statuses,
+    paragraph_starts,
+    parse_document,
     parse_file,
     section_kind_for,
     store_failure,
@@ -97,6 +99,75 @@ async def test_a_filing_is_stored_as_the_parser_returned_it_and_a_second_run_cha
     ids = [row.id for row in stored]
     assert await store_result(db_session, filing.id, result) == written
     assert [row.id for row in await sections_of(db_session, filing.id)] == ids
+
+
+async def test_paragraph_starts_are_stored_and_never_outlive_their_text(
+    db_session: AsyncSession, company_id: int, filing_documents: FilingDocuments
+) -> None:
+    parsed = parse_document(filing_documents.read("nvda-10k-2025-02-26"), "10-K")
+    filing = await add_filing(db_session, company_id, "0001045810-25-000023", "10-K")
+
+    await store_result(db_session, filing.id, parsed.result, parsed.paragraphs)
+    rows = {row.item_code: row for row in await sections_of(db_session, filing.id)}
+
+    assert set(parsed.paragraphs) == set(rows) == {"1", "1A", "7", "7A"}
+    for code, row in rows.items():
+        starts = row.paragraph_starts
+        assert starts == parsed.paragraphs[code] and starts is not None
+        assert starts[0] == 0 and starts == sorted(set(starts)) and starts[-1] < row.char_count
+        assert all(row.text[start - 1] == " " for start in starts[1:])  # never inside a word
+    mdna = rows["7"]
+    assert mdna.paragraph_starts is not None
+    ends = [*mdna.paragraph_starts[1:], mdna.char_count]
+    lines = [mdna.text[a:b].strip() for a, b in zip(mdna.paragraph_starts, ends, strict=True)]
+    assert "Revenue $ 130,497 $ 60,922 Up 114%" in lines  # a table row is one line
+    assert "Operating expenses $ 16,405 $ 11,329 Up 45%" in lines
+
+    await store_result(db_session, filing.id, parsed.result)  # positions not given: unknown
+    assert [r.paragraph_starts for r in await sections_of(db_session, filing.id)] == [None] * 4
+
+
+def lines_of(*blocks: str, char_start: int = 100) -> list[str]:
+    """The lines that a section made of these blocks is cut into."""
+    text = " ".join(blocks)
+    offsets = [char_start + len(" ".join(blocks[:i])) + (1 if i else 0) for i in range(len(blocks))]
+    section = Section("7", "t", text, char_start, char_start + len(text), len(text), "heading", 0.9)
+    # Blocks of the sections before and after it must not matter.
+    starts = paragraph_starts(section, [0, 50, *offsets, char_start + len(text) + 1])
+    ends = [*starts[1:], len(text)]
+    return [text[a:b].strip() for a, b in zip(starts, ends, strict=True)]
+
+
+PROSE = (
+    "We compete with many companies, and this sentence is longer than any label in a table can be,"
+    " so it is prose."
+)
+
+
+@pytest.mark.parametrize(
+    ("blocks", "lines"),
+    [
+        pytest.param([PROSE, PROSE], [PROSE, PROSE], id="paragraphs"),
+        pytest.param(
+            ["Revenue", "$", "10", "%", "Cost of revenue", "—", "(3)"],
+            ["Revenue $ 10 %", "Cost of revenue — (3)"],
+            id="table rows",
+        ),
+        pytest.param(["Year Ended", "Jan 25, 2026"], ["Year Ended Jan 25, 2026"], id="a date"),
+        pytest.param([PROSE, "12", "Next"], [PROSE, "12", "Next"], id="a page number after prose"),
+        pytest.param(["•", PROSE, "•", "Two"], [f"• {PROSE}", "• Two"], id="bullets on their own"),
+        pytest.param(["One"], ["One"], id="one block"),
+    ],
+)
+def test_where_lines_start(blocks: list[str], lines: list[str]) -> None:
+    assert lines_of(*blocks) == lines
+
+
+def test_a_section_that_starts_inside_a_block_still_starts_a_line() -> None:
+    section = Section("7", "t", "two three", 4, 13, 9, "heading", 0.9)
+
+    assert paragraph_starts(section, [0, 8]) == [0, 4]
+    assert paragraph_starts(section, []) == [0]
 
 
 async def test_a_reparse_replaces_changed_text_and_removes_an_item_that_is_gone(
