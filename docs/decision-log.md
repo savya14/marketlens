@@ -536,3 +536,16 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Open, each blocking a stage: a price source with display rights (3), a news source (5), the legal check (6), commercial terms for every source (7), and a monthly budget.
 - Known weakness: large companies file a 10-Q or 10-K four times a year, so the feed is quiet between seasons. 8-Ks count as changes, and with nothing recent the page shows each company's last change.
 - Files changed: PRD (all sections), TRD (mainly sections 7, 8 and 12), STATUS.md.
+
+## W8b-1: the launch plan (2026-12-21)
+
+- Approved (Savya): the plan in `docs/specs/launch.md`, as written. New files `ops/deploy.sh`, `ops/backup.sh` and `ops/systemd/`, and `locust` as a development package. Accounts, the VM, the domain and every secret are created by Savya.
+- **An Azure B2s (2 vCPU, 4 GiB) for W8b-1, not the TRD's 8 GB.** Measured on the laptop, the whole stack uses about 1.6 GiB idle; no model is loaded before W8b-2, where the VM is resized to B2ms. Rejected: B2ms now, at about twice the cost for memory nothing uses yet.
+- **The student credit does not reach July.** At about $40 a month (estimated from list prices, not checked) the $100 credit lasts to about mid-March. Where the site runs after that is decided by mid-February; this is the PRD's open question on monthly spending.
+- **Releases are tags; images are built by CI on a tag and pulled from GHCR; `ops/deploy.sh` is run by hand over SSH.** Rejected for now: the TRD's `deploy` job in GitHub Actions, which needs a private SSH key in GitHub and SSH open to its runners. It can call the same script later.
+- **Migrations may only add**, so the previous release runs on the new schema and a rollback is a restart with the old images. Anything else is split over two releases.
+- **Backups: the VM can write to Blob storage but not delete.** Retention is a lifecycle rule on the storage account, so a broken or compromised VM cannot remove old copies.
+- **IPv4 only at launch.** Without IPv6 on the Docker network every IPv6 visitor would arrive with the gateway's address and share one bucket. Before IPv6: IPv6 buckets per /64.
+- **A 404 answered to `web` is not counted in its bucket**, so made-up accession numbers cannot empty it. Rejected: a rate limit in Caddy (a third-party module and a custom image), the visitor's address forwarded by `web` (it may split Next's fetch cache per visitor, and it is a second header to trust), and caching 404s (an attacker never repeats a number).
+- **Alerts: a Discord webhook from inside, UptimeRobot from outside**, because the VM cannot report its own outage.
+- **The predecessor/successor CIK mapping moves to W20.** No company needs it today, it would be the first hand-typed CIK, and the 120-day check built now finds the case it is for.
