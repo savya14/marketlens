@@ -33,6 +33,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
 COPY --from=builder /app/.venv /app/.venv
 # The company sync reads config/universe.yaml, found at the default path relative to /app.
 COPY config /app/config
+# The migrations, so a release can run `alembic upgrade head` in a one-off container of this image
+# (docs/specs/launch.md 3); alembic.ini finds them next to itself.
+COPY alembic.ini /app/alembic.ini
+COPY alembic /app/alembic
 
 USER app
 WORKDIR /app
