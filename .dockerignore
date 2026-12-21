@@ -5,3 +5,7 @@
 !uv.lock
 !src
 !config
+!alembic
+!alembic.ini
+# ...except the bytecode the host leaves inside them.
+**/__pycache__

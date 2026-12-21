@@ -6,7 +6,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the public launch, is still next, with the same scope and date.
 
-**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: none yet.
+**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: 1 (the `api` image carries `alembic/` and `alembic.ini`, so `docker compose run --rm api alembic upgrade head` works; the API's worker count will come from uvicorn's own `WEB_CONCURRENCY`, set in step 2). Next: step 2, `docker-compose.prod.yml`.
 
 **W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
@@ -91,23 +91,18 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Next prompt
 
 ```
-Read CLAUDE.md and docs/STATUS.md first. W1 to W5a, W7b and W8a are merged. The docs change that
-plans the match with StocksBrew in seven stages must be merged too: check it. README.md has my
-uncommitted rewrite: leave it alone, and never add it to a commit. The data site goes live by
-2027-01-25: next is W8b-1, the public launch. Read docs/specs/web-setup.md, docs/specs/web-pages.md
-section 2, the deployment parts of the TRD (hosting, containers, security, CI/CD) and TRD section 12,
-ADR-014, and "Open before deployment" in STATUS. Scope: one Linux VM with Docker Compose behind Caddy
-with HTTPS and security headers, first as a staging deploy; a database dump restored from my laptop;
-backups with a tested restore; an alert on failed job_runs; the predecessor/successor CIK mapping with
-the check for 120 days without a new filing; Locust on the read endpoints and the pages with
-before-and-after numbers. Gate: a live URL and one measured p95. Write the plan first and wait for my
-approval before any code. It must settle: (1) the VM's size and monthly cost against my Azure student
-credit, and the domain name; (2) how releases reach the VM and how a bad one is rolled back; (3) where
-alerts go; (4) how we check that Caddy sees visitors' real addresses, over IPv4 and IPv6; (5) what
-protects the web bucket from made-up accession numbers. I create every account, VM, domain and secret
-myself: give me the exact steps, and never ask for a secret in chat. Any new package, service or file
-outside the TRD layout needs my yes first. Never push, open a PR, or touch the VM without my yes for
-that action: give me the commands. Work on a new branch from main, one logical step per commit,
-single-line messages. Throwaway checks in scratch/<n>.py, no inline heredocs, no sed -i. Use the Edit
-tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices.
+Read CLAUDE.md and docs/STATUS.md first. W8b-1, the public launch, is in progress on branch
+week-8b1-launch; the site goes live by 2027-01-25. The plan is approved: docs/specs/launch.md (read
+all of it; section 11 is the order of work) and the decision log entry "W8b-1". README.md has my
+uncommitted rewrite: leave it alone, and never add it to a commit. Code step 1 is done (migrations
+in the api image). Next is step 2: docker-compose.prod.yml, the VM's overrides on top of
+docker-compose.yml: api and web images from ghcr.io/savya14/marketlens-{app,web}:${RELEASE}, no
+builds; only Caddy published, on 80 and 443; no host ports for postgres, redis, api and web;
+restart: unless-stopped; json-file log rotation (3 x 10 MB); WEB_CONCURRENCY=2 for the API; named
+volumes for Caddy's data and config; no memory limits until measured on the VM. Then steps 3 to 9
+in order, one commit each, and tell me after each what you did and why. Steps A to F are mine: give
+me exact steps and commands, never ask for a secret in chat, and never push, open a PR or touch the
+VM without my yes for that action. Throwaway checks in scratch/<n>.py, one script per step, no
+inline heredocs, no sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no
+chunking, no prices, no CIK mapping (moved to W20).
 ```
