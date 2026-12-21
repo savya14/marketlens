@@ -6,6 +6,8 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the public launch, is still next, with the same scope and date.
 
+**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: none yet.
+
 **W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
 **What was built**
@@ -57,7 +59,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Open before deployment (must be done in W8b-1 at the latest)
 
 - **Alert on failed `job_runs`** (and on `concept_choice_changed`). An unlisted stock split fails that company's facts job and stops its data until someone adds the split; nothing tells anyone yet.
-- **Predecessor/successor CIK mapping**, and a check that flags any universe company with no new 10-Q or 10-K in 120 days (XOM reorganised under a new CIK; it was already replaced by MPC, so nothing is stale today).
+- **A check that flags any universe company with no new 10-Q or 10-K in 120 days** (XOM reorganised under a new CIK; it was already replaced by MPC, so nothing is stale today). The predecessor/successor CIK mapping itself moved to W20 (decision log, "W8b-1").
 - **On the VM, check that Caddy sees visitors' real addresses.** On the laptop Docker Desktop hides them: everything from the host arrives as the network's gateway, so all of it shares one bucket. Linux normally keeps the address for IPv4; IPv6 can differ.
 - **HTTPS and security headers** in the Caddyfile, and a memory limit for `web` after measuring it on the VM. On the laptop in W7b, with one page: 43 MiB after a start, 342 MiB after 2,000 views.
 - **Made-up accession numbers can empty the `web` bucket.** A 404 is not cached, so each one costs a call (1,200 a minute for everybody's pages). Cached pages keep working; others show the error page until it refills. Caddy has no rate limit of its own yet. The load test should include this.
