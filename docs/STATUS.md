@@ -8,17 +8,19 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **There is no server (Savya, 2026-12-22).** The full app runs on the user's own computer in Docker, with a ready-made database, and a free showcase site on GitHub Pages has a video and three demos that refresh themselves. Do not ask for a VM, Azure, a paid domain or any paid service. Savya had decided this on 2026-12-20, it was not written down, and the launch plan of 2026-12-21 was wrongly built around an Azure VM; `docs/specs/launch.md` is rewritten and the decision log says what changed ("W8b-1: no server").
 
-**W8b-1, the launch, is in progress** on branch `week-8b1-launch` (nothing pushed). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Step 1, these documents, is done. **Next: step 2, the release files for a user's computer.**
+**W8b-1, the launch, is in progress** on branch `week-8b1-launch` (nothing pushed). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents) and 2 (the release files) are done. **Next: step 3, the database file.**
 
-What the old plan built (8 commits), and what becomes of it:
+**Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. **Not checked:** the CI jobs `build` and `release-images` on GitHub (their scripts ran here for arm64, the join as a dry run), the amd64 images in a release, and Linux.
+
+What the old plan built, and what became of it:
 
 | Built | Now |
 |---|---|
-| `alembic/` in the `api` image; the CI `build` job on a `v*` tag; `docker-compose.prod.yml` | Kept. Still to do: arm64 images, and no `SITE_ADDRESS`, `SITE_NOINDEX` or ports 80 and 443. GitHub has not run the job yet: it runs at the first tag |
+| `alembic/` in the `api` image; the CI `build` job on a `v*` tag; `docker-compose.prod.yml` | Kept, and changed for a user's computer in step 2 |
 | Security headers in the Caddyfile | Kept. Its HTTPS part is not used |
 | `make restore-check`; the dump in `ops/backup.sh` | Kept for the release's database file. A real dump is 83 MB and restored with all 758,499 rows in about 10 s |
 | A 404 answered to `web` is not counted; `workers/operator_alerts.py` | Kept |
-| `ops/deploy.sh`, `ops/systemd/`, the Azure upload in `ops/backup.sh` | Not used. Proposed: delete in step 2, Git keeps them |
+| `ops/deploy.sh`, `ops/systemd/`; the Azure upload in `ops/backup.sh` | Deleted in step 2; the upload goes in step 3 |
 
 **W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
@@ -76,8 +78,7 @@ What the old plan built (8 commits), and what becomes of it:
 - **A job whose process is killed stays `running`, and no alert sees it.** For a facts job it also blocks the company: the refresh finds the row and queues no new job. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
 - **The daily facts task only looks at companies with a filing in the last 7 days**, so an app that was closed for longer needs the full refresh (step 5).
 - **120 days gives about three false alerts a year** (COST nearly every October; the longest gap since 2019 is 132 days). Proposed: 135. The predecessor/successor CIK mapping moved to W20 (decision log, "W8b-1").
-- **On Linux, `data/raw` must belong to uid 10001**, the image's user, or the workers cannot write to it. The install command has to take care of it.
-- After the first tag, Savya sets both GHCR packages to public, or nobody can pull them.
+- **The first tag is a trial, `v0.2.0-rc.1`**, after the merge: it is the first run of the CI jobs that build the images. After it, Savya sets both GHCR packages to public, or nobody can pull them.
 - The CI runner is pinned to `ubuntu-24.04` (GitHub moves `ubuntu-latest` to Ubuntu 26 on 19 October 2026); upgrade deliberately.
 
 ## Rules the code now follows (keep them)
@@ -112,11 +113,11 @@ free showcase site on GitHub Pages has a video and three demos. I approved that 
 2026-12-22: docs/specs/launch.md (read all of it; section 11 is the order of work, section 13 what is
 still open) and the decision log entry "W8b-1: no server". Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
-Next is step 2, the release files for a user's computer: docker-compose.prod.yml without SITE_ADDRESS,
-SITE_NOINDEX and ports 80 and 443, only Caddy on 127.0.0.1:8080; images for amd64 and arm64 in the CI
-build job; and an app that starts without SEC_USER_AGENT and only then does not update. Ask me whether
-to delete the server-only files (launch.md section 14). Write a short plan first and wait for my
-approval before any code.
+Steps 1 and 2 are done. Next is step 3, the database file of a release (launch.md section 4): a script that makes
+the dump with its row counts from my local database, leaves job_runs out, and refuses a file that contains my
+contact address or anything else personal; `make restore-check` must pass on it. It takes the dump over from
+ops/backup.sh, which is then deleted. My database is only read, never changed. Write a short plan first and wait
+for my approval before any code.
 One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the
 commands. Never ask for a secret in chat. Throwaway checks in scratch/<n>.py, no inline heredocs, no
 sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices, no

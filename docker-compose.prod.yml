@@ -5,7 +5,8 @@
 # RELEASE           The Git tag being run; CI pushed one image per tag for each of the two names below.
 # MARKETLENS_PORT   The port of the site on this computer. 8080 if unset.
 # COMPOSE_PROFILES  `updates` also starts the two workers, which fetch new filings and need
-#                   SEC_USER_AGENT. Unset: the site shows the data it has, with 0.7 GiB less memory.
+#                   SEC_USER_AGENT. Unset: the site shows the data it has, and the memory of the
+#                   workers is saved: 0.3 GiB just started, 0.7 after long use.
 #
 # `!reset` and `!override` are Compose's own tags. Without them a list here would be added to the
 # one in docker-compose.yml, so the ports published there would stay published.
