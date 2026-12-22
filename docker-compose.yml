@@ -125,7 +125,8 @@ services:
       start_period: 5s
 
   # Runs the Celery tasks on the `io` queue: the company sync, discover, download and facts. It refuses to
-  # start without SEC_USER_AGENT, and Compose refuses to start anything without it in .env.
+  # start without SEC_USER_AGENT. Compose does not: the pages work without updates, so everything
+  # else starts (docs/specs/launch.md 2).
   worker-io:
     build: .
     command:
@@ -143,7 +144,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/${POSTGRES_DB:?set it in .env}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set it in .env}@redis:6379/0
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      SEC_USER_AGENT: ${SEC_USER_AGENT:?set it in .env}
+      SEC_USER_AGENT: ${SEC_USER_AGENT:-}
       SEC_MAX_RPS: ${SEC_MAX_RPS:-8}
       RAW_DATA_DIR: /data/raw
       # Where alerts about failed jobs go (docs/specs/launch.md 6). Empty: they are only logged.
