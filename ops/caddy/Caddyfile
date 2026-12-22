@@ -1,9 +1,55 @@
-# The one public entrance (docs/specs/web-setup.md 3): the site and the API on one origin.
+# The one public entrance (docs/specs/web-setup.md 3, docs/specs/launch.md 9): the site and the API
+# on one origin.
+#
+# SITE_ADDRESS   Host names, separated by ", ". With names, Caddy gets the certificates itself and
+#                sends HTTP to HTTPS. Unset: plain HTTP on port 80 for any host (`make site-up`).
+# SITE_NOINDEX   "true" while staging: asks search engines to stay away.
 {
 	admin off
+	servers {
+		# No HTTP/3: it needs UDP 443, and only TCP is published. Caddy would still advertise it.
+		protocols h1 h2
+	}
 }
 
-:80 {
+(security_headers) {
+	header {
+		# One day at first. A year once HTTPS has worked for a week: browsers do not forget it.
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# 'unsafe-inline' for scripts: Next.js writes inline scripts, and nonces would need code on
+		# every page. Look at it again before pages show generated text (W8).
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+		-Via
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	# One JSON line per request, with the visitor's address (`remote_ip`). Docker rotates the file.
+	log {
+		output stdout
+		format json
+	}
+
+	import security_headers
+
+	# Caddy's own errors, such as the 502 while `web` or `api` restarts. They skip everything set
+	# above, so the headers are repeated here.
+	handle_errors {
+		import security_headers
+		respond "MarketLens is not available right now. Please try again in a minute." {err.status_code}
+	}
+
+	@noindex expression `"{$SITE_NOINDEX:false}" == "true"`
+	header @noindex X-Robots-Tag noindex
+
+	# One address for every page: www goes to the bare domain.
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www {scheme}://{re.www.1}{uri} permanent
+
 	# First, so nothing below can route it. Caddy compares the decoded, cleaned path without case,
 	# so other spellings of the same path are caught too.
 	@admin path /v1/admin /v1/admin/*
