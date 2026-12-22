@@ -71,9 +71,10 @@ creates a package private, so after the first tag Savya sets both to public (pac
   3. `docker compose pull`;
   4. takes a `pg_dump` into `/opt/marketlens/backups/pre-<tag>.dump` (kept for the last 3 releases);
   5. `alembic upgrade head` in a one-off `api` container (needs `alembic/` and `alembic.ini` in the image: a change to the Dockerfile);
-  6. `docker compose up -d --wait`;
+  6. `docker compose up -d --wait`, then a restart of Caddy, which reads its Caddyfile only at a start;
   7. checks: `/ready` from inside `api`, and through Caddy: `/health`, `/`, `/companies/NVDA`, `/v1/companies` all 200, `/v1/admin/jobs` 404;
   8. on any failure: checks out the old tag and runs `up -d --wait` again with the old images, then exits non-zero.
+  Going back by hand is `ops/deploy.sh <old tag> --no-migrate`: the old image does not know newer migrations, so Alembic would refuse.
 - **The rule that makes rollback safe:** a migration may only add (tables, nullable columns, indexes), so the previous release still
   runs on the new schema. A migration that removes or renames is split over two releases. If a release ever has to go back across a
   migration that is not additive, restore `pre-<tag>.dump`; the steps are in section 9.
