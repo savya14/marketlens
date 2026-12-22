@@ -11,8 +11,8 @@
 # `!reset` and `!override` are Compose's own tags. Without them a list here would be added to the
 # one in docker-compose.yml, so the ports published there would stay published.
 
-# Not the name of the development stack: its containers and its database are never touched. The two
-# share the addresses of the `edge` network, so only one of them can run at a time.
+# Not the name of the development stack: its containers and its database are never touched. The `edge`
+# network has a range of its own as well (below), so both can run on one computer.
 name: marketlens-app
 
 # Started again after a crash, but not when Docker starts: the app runs when its user starts it.
@@ -43,6 +43,8 @@ services:
   # Only Caddy is published. The rest is reached through `docker compose exec`.
   postgres:
     <<: *service
+    # TimescaleDB reports its usage to its makers unless told not to.
+    command: ["postgres", "-c", "timescaledb.telemetry_level=off"]
     ports: !reset []
 
   redis:
@@ -52,12 +54,18 @@ services:
   api:
     <<: *app
     ports: !reset []
+    environment:
+      TRUSTED_PROXY_IPS: 172.30.51.10
+      WEB_SERVER_IPS: 172.30.51.11
 
   web:
     <<: *service
     build: !reset null
     image: ghcr.io/savya14/marketlens-web:${RELEASE:?set it to the release tag}
     ports: !reset []
+    networks:
+      edge:
+        ipv4_address: 172.30.51.11
 
   caddy:
     <<: *service
@@ -65,6 +73,9 @@ services:
     # This computer only: without the address Docker would publish it to the whole network.
     ports: !override
       - "127.0.0.1:${MARKETLENS_PORT:-8080}:80"
+    networks:
+      edge:
+        ipv4_address: 172.30.51.10
 
   worker-io:
     <<: *worker
@@ -74,6 +85,14 @@ services:
 
   beat:
     <<: *app
+
+networks:
+  # 172.30.50.0/24 belongs to the development stack, and Docker keeps it reserved while that is stopped.
+  edge:
+    ipam: !override
+      config:
+        - subnet: 172.30.51.0/24
+          ip_range: 172.30.51.128/25
 
 volumes:
   rawdata:
