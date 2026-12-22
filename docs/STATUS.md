@@ -8,7 +8,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **There is no server (Savya, 2026-12-22).** The full app runs on the user's own computer in Docker, with a ready-made database, and a free showcase site on GitHub Pages has a video and three demos that refresh themselves. Do not ask for a VM, Azure, a paid domain or any paid service. Savya had decided this on 2026-12-20, it was not written down, and the launch plan of 2026-12-21 was wrongly built around an Azure VM; `docs/specs/launch.md` is rewritten and the decision log says what changed ("W8b-1: no server").
 
-**W8b-1, the launch, is in progress** on branch `week-8b1-launch` (nothing pushed). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file) and 4 (the install command) are done. **Next: push, merge and make the trial release `v0.2.0-rc.1`, then step 5, updates when the app opens.**
+**W8b-1, the launch, is in progress**. Steps 1 to 4 are on `main` (PR #13). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file) and 4 (the install command) are done. **Next: the trial release `v0.2.0-rc.2`, then step 5, updates when the app opens.**
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. **Not checked:** the CI jobs `build` and `release-images` on GitHub (their scripts ran here for arm64, the join as a dry run), the amd64 images in a release, and Linux.
 
@@ -82,7 +82,7 @@ What the old plan built, and what became of it:
 - **A job whose process is killed stays `running`, and no alert sees it.** For a facts job it also blocks the company: the refresh finds the row and queues no new job. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
 - **The daily facts task only looks at companies with a filing in the last 7 days**, so an app that was closed for longer needs the full refresh (step 5).
 - **120 days gives about three false alerts a year** (COST nearly every October; the longest gap since 2019 is 132 days). Proposed: 135. The predecessor/successor CIK mapping moved to W20 (decision log, "W8b-1").
-- **The first tag is a trial, `v0.2.0-rc.1`**, after the merge: the first run of the CI jobs that build the images, and the first real install. After it, Savya sets both GHCR packages to public, or nobody can pull them, and attaches the six files (`launch.md` section 2) to a pre-release. GitHub does not count a pre-release as the latest, so install it with `MARKETLENS_RELEASE=v0.2.0-rc.1`.
+- **The trial release is `v0.2.0-rc.2`**: the first complete run of the CI jobs that build the images, and the first real install. The tag `v0.2.0-rc.1` made no release: its uploads to GHCR failed twice (decision log, "W8b-1, step 4"). After that run, Savya sets both GHCR packages to public, or nobody can pull them, and attaches the six files (`launch.md` section 2) to a pre-release. GitHub does not count a pre-release as the latest, so install it with `MARKETLENS_RELEASE=v0.2.0-rc.2`.
 - The CI runner is pinned to `ubuntu-24.04` (GitHub moves `ubuntu-latest` to Ubuntu 26 on 19 October 2026); upgrade deliberately.
 
 ## Rules the code now follows (keep them)
@@ -117,7 +117,7 @@ free showcase site on GitHub Pages has a video and three demos. I approved that 
 2026-12-22: docs/specs/launch.md (read all of it; section 11 is the order of work, section 13 what is
 still open) and the decision log entry "W8b-1: no server". Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
-Steps 1 to 4 are done. If the trial release v0.2.0-rc.1 is not made yet (STATUS, "Open before the first release"), ask me
+Steps 1 to 4 are done. If the trial release v0.2.0-rc.2 is not made yet (STATUS, "Open before the first release"), ask me
 about it first. Then step 5, updates when the app opens (launch.md section 5): if the last update is more than a day
 old, discover, download and parse new filings, then the figures, with the full refresh after a break of more than 7
 days; opening the app never waits for it; the page says how old the data is. The job history is not in the database
