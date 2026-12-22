@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Dump the database and upload it to Azure Blob storage (docs/specs/launch.md 4). Every night on
-# the VM, from ops/systemd/marketlens-backup.timer; by hand: ops/backup.sh
+# NOT IN USE. Written for a server, which there is not (docs/specs/launch.md 14). Kept until step 3 of
+# W8b-1 turns the dump and the row counts into the database file of a release (launch.md 4).
+#
+# Dump the database and upload it to Azure Blob storage.
 #
 # Uploads daily/<time>.dump and daily/<time>.json, the number of rows of every table in that same
 # dump, which `make restore-check` compares; on Sundays the same two under weekly/.
