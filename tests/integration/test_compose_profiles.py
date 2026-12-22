@@ -99,12 +99,26 @@ def test_the_public_side_cannot_reach_the_database(tmp_path: Path) -> None:
         assert set(config[name]["networks"]) == {"default"}
 
 
-def test_compose_refuses_to_start_without_the_user_agent(tmp_path: Path) -> None:
-    done = compose(tmp_path, "config", "--services", SEC_USER_AGENT=None)
+def test_without_a_user_agent_the_site_starts_and_the_worker_gets_an_empty_one(
+    tmp_path: Path,
+) -> None:
+    # Empty counts as missing: the worker then refuses to start (tests/unit/test_workers.py).
+    done = compose(tmp_path, "config", "--format", "json", SEC_USER_AGENT=None)
+
+    assert done.returncode == 0, done.stderr
+    config = json.loads(done.stdout)["services"]
+    assert set(config) == DEFAULT
+    assert config["worker-io"]["environment"]["SEC_USER_AGENT"] == ""
+
+
+@pytest.mark.parametrize("name", sorted(REQUIRED.keys() - {"SEC_USER_AGENT"}))
+def test_compose_refuses_to_start_without_a_password_or_a_database_name(
+    tmp_path: Path, name: str
+) -> None:
+    done = compose(tmp_path, "config", "--services", **{name: None})
 
     assert done.returncode != 0
-    assert "SEC_USER_AGENT" in done.stderr
-    assert "set it in .env" in done.stderr
+    assert name in done.stderr and "set it in .env" in done.stderr
 
 
 def test_the_user_agent_reaches_the_worker_and_the_rate_limit_defaults_to_eight(

@@ -114,9 +114,13 @@ def process_env(**extra: str) -> dict[str, str]:
     }
 
 
-def test_a_real_worker_refuses_to_start_without_a_user_agent(tmp_path: Path) -> None:
+@pytest.mark.parametrize("given", [{}, {"SEC_USER_AGENT": ""}], ids=["missing", "empty"])
+def test_a_real_worker_refuses_to_start_without_a_user_agent(
+    tmp_path: Path, given: dict[str, str]
+) -> None:
     # A bootstep, not a signal handler: Celery swallows exceptions raised by signal handlers.
-    process = run_celery("worker", "-Q", "io", "-c", "1", env=process_env(), cwd=tmp_path)
+    # Empty is what Compose passes when .env has none.
+    process = run_celery("worker", "-Q", "io", "-c", "1", env=process_env(**given), cwd=tmp_path)
 
     _, stderr = process.communicate(timeout=30)
 
@@ -412,12 +416,12 @@ def test_the_worker_runs_the_io_queue_with_four_slots(compose: dict[str, Any]) -
     assert command[command.index("-c") + 1] == "4"
 
 
-def test_the_worker_gets_the_user_agent_from_env_and_compose_requires_it(
+def test_the_worker_gets_the_user_agent_from_env_and_compose_starts_without_it(
     compose: dict[str, Any],
 ) -> None:
     environment = compose["worker-io"]["environment"]
 
-    assert environment["SEC_USER_AGENT"] == "${SEC_USER_AGENT:?set it in .env}"
+    assert environment["SEC_USER_AGENT"] == "${SEC_USER_AGENT:-}"
     assert environment["SEC_MAX_RPS"] == "${SEC_MAX_RPS:-8}"
     assert environment["RAW_DATA_DIR"] == "/data/raw"
     assert "@postgres:5432/" in environment["DATABASE_URL"]
