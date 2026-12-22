@@ -27,8 +27,6 @@ scratch/
 # Runtime data
 data/
 
-# Dumps of the database (ops/backup.sh)
-backups/
 
 # Editors and OS
 .idea/
