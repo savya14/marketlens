@@ -1,0 +1,13 @@
+# Every night after the facts jobs of 04:00 and 04:30 UTC. Installed once, on the VM:
+#   sudo systemctl link /opt/marketlens/ops/systemd/marketlens-backup.service
+#   sudo systemctl enable --now /opt/marketlens/ops/systemd/marketlens-backup.timer
+[Unit]
+Description=MarketLens: nightly backup
+
+[Timer]
+OnCalendar=*-*-* 05:30:00 UTC
+# A run missed while the VM was off is made up for at the next start.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
