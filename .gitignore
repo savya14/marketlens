@@ -27,7 +27,7 @@ scratch/
 # Runtime data
 data/
 
-# Written on the VM by ops/deploy.sh
+# Written on the VM by ops/deploy.sh and ops/backup.sh
 .release
 backups/
 

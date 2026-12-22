@@ -1,4 +1,4 @@
-.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline lint test
+.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline restore-check lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -74,6 +74,12 @@ web-types:
 # docstring for ARGS, for example ARGS="--all" or ARGS="ms-10k-2019-02-26".
 baseline:
 	uv run --group baseline python scripts/edgartools_baseline.py $(ARGS)
+
+# Restore a backup into a throwaway Postgres and compare its row counts with the .json beside it, e.g.
+# make restore-check FILE=2027-01-10T053000Z.dump (docs/specs/launch.md 4). Once a month.
+restore-check:
+	$(if $(FILE),,$(error FILE is required, e.g. make restore-check FILE=2027-01-10T053000Z.dump))
+	uv run python scripts/restore_check.py $(FILE)
 
 # mypy: src/ is strict (pyproject.toml); tests/ and scripts/ are checked too, with strict's typing
 # requirements turned off, so unannotated test code passes but wrong types still fail.

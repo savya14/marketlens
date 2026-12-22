@@ -77,7 +77,7 @@ creates a package private, so after the first tag Savya sets both to public (pac
   Going back by hand is `ops/deploy.sh <old tag> --no-migrate`: the old image does not know newer migrations, so Alembic would refuse.
 - **The rule that makes rollback safe:** a migration may only add (tables, nullable columns, indexes), so the previous release still
   runs on the new schema. A migration that removes or renames is split over two releases. If a release ever has to go back across a
-  migration that is not additive, restore `pre-<tag>.dump`; the steps are in section 9.
+  migration that is not additive, restore `pre-<tag>.dump`; the steps are in section 13.
 - **Rejected for now: the TRD's `deploy` job in GitHub Actions** (SSH from GitHub with a manual approval). It needs a private SSH key in
   GitHub secrets and the VM's SSH port open to GitHub's runners. The script is the same one that job would run, so it can come later
   (W8b-2) without rework. This is a deviation from TRD 11 that I'd record in the decision log.
@@ -90,7 +90,8 @@ TRD 10: a nightly `pg_dump` to object storage, 7 daily and 4 weekly copies, a re
 - `ops/backup.sh`, from a systemd timer at 05:30 UTC (after the 04:00 and 04:30 facts jobs): `pg_dump -Fc` inside the `postgres`
   container, a small JSON beside it with the row count of every table, then both uploaded to an Azure Blob container under `daily/`,
   and on Sundays also `weekly/`.
-- **The VM can write backups but not delete them:** it holds a SAS token for that container with create and write only. Retention is a
+- **The VM can write backups but not delete them:** it holds a SAS token for that container with "create" only, which cannot overwrite either (corrected 2026-12-22: the plan said
+  create and write, and write may overwrite). Retention is a
   lifecycle rule on the storage account (`daily/` deleted after 7 days, `weekly/` after 28), so a broken or compromised VM cannot remove
   old copies.
 - Upload with `curl` and the Blob REST API (a PUT with the SAS URL), so no Azure CLI on the VM.
@@ -223,3 +224,27 @@ Each code step is one commit on a branch from `main`; the operations steps are c
 - The address check of section 5 passed and is written down.
 - The load test table: p95 per route at 50 requests a second, before and after one fix. **Gate: the live URL and that p95.**
 - `make lint`, `make test` and the `web` job pass.
+
+## 13. Restoring a dump on the VM
+
+For the first data (step B), for a disaster, and for going back across a migration that did more than add. The old database is kept under
+another name until you drop it. Set the first two lines; before the first deploy there is no `.release`, so write the tag itself.
+
+```bash
+cd /opt/marketlens
+export RELEASE="$(cat .release)" DUMP=backups/pre-v0.2.0.dump
+export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml COMPOSE_PROFILES=prod,scheduler
+pg() { docker compose exec -T postgres sh -c "$1"; }
+
+docker compose up -d --wait postgres
+docker compose stop caddy web api worker-io worker-cpu beat
+pg 'createdb -U "$POSTGRES_USER" restored'
+pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d restored -c "create extension if not exists timescaledb" -c "select timescaledb_pre_restore()"'
+pg 'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d restored' < "$DUMP"
+pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d restored -c "select timescaledb_post_restore()" -c "analyze"'
+pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "alter database \"$POSTGRES_DB\" rename to before_restore" -c "alter database restored rename to \"$POSTGRES_DB\""'
+```
+
+Run them one at a time and stop at the first error: until the last one, the old database is untouched. Then start the site with
+`ops/deploy.sh <tag>` (with `--no-migrate` when going back to an older release). When all is well:
+`pg 'dropdb -U "$POSTGRES_USER" before_restore'`.
