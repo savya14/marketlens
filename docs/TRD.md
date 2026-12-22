@@ -131,6 +131,7 @@ marketlens/
 │   └── mcp_server/           # MCP tools over the API
 ├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests/, its Dockerfile
 ├── ops/caddy/Caddyfile       # public routes: the site and /v1 on one origin
+├── ops/install.sh            # installs or updates a release on a user's computer
 ├── evals/
 │   ├── datasets/             # golden_v1.jsonl, risk_pairs_v1.jsonl
 │   ├── run_retrieval_eval.py
@@ -873,6 +874,7 @@ One Docker image for the Python services and one for `web`, and one Compose file
 | `test`           | Every PR                         | Unit and integration tests with Postgres and Redis services; coverage ≥ 75%                                                                    | Yes          |
 | `retrieval-eval` | Every PR                         | Restore the cached 5-company index; run the retrieval suite; compare to baseline                                                               | Yes          |
 | `web`            | Every PR                         | Typecheck, eslint, Vitest, build, a check that the generated API types are current, a Playwright smoke test against Compose                    | Yes          |
+| `install`        | Every PR                         | shellcheck; then `ops/install.sh`, twice, on a clean amd64 Linux machine, with this commit's images and files and the test database | Not yet      |
 | `security`       | Every PR and weekly              | pip-audit, npm audit, gitleaks (Dependabot covers Python and npm)                                                                              | Yes          |
 | `build`          | Tags `v*`                        | Both images on an amd64 and an arm64 machine, each started once; then one tag for both platforms on GHCR                                                                        | —            |
 | `showcase`       | Daily, and by hand (W8b-1, not built) | Restore the release's database file, update the demo companies, build the pages, publish them to GitHub Pages if every step passed | —            |
@@ -900,9 +902,9 @@ All settings come from environment variables through one pydantic-settings class
 | `MLFLOW_TRACKING_URI`               | `http://mlflow:5000`                                   | Training and model registry                                      |
 | `LOG_LEVEL`                         | `INFO`                                                 |                                                                  |
 | `PUBLIC_RATE_LIMIT_PER_MINUTE`      | `120`                                                  | Public read requests a minute per client address                 |
-| `TRUSTED_PROXY_IPS`                 | `172.30.50.10`                                         | Addresses whose `X-Forwarded-For` is believed: Caddy's only      |
+| `TRUSTED_PROXY_IPS`                 | `172.30.50.10`                                         | Addresses whose `X-Forwarded-For` is believed: Caddy's only. `172.30.51.10` in a release |
 | `API_BASE_URL`                      | `http://api:8000`                                      | Read by `web`: the API as its server components reach it         |
-| `WEB_SERVER_IPS`                    | `172.30.50.11`                                         | Socket addresses of the `web` container, which has its own rate limit |
+| `WEB_SERVER_IPS`                    | `172.30.50.11`                                         | Socket addresses of the `web` container, which has its own rate limit. `172.30.51.11` in a release |
 | `WEB_RATE_LIMIT_PER_MINUTE`         | `1200`                                                 | Public read requests a minute from `web`, for server-rendered pages |
 
 Model names in the table are examples; confirm the exact model IDs your providers offer when you set up the keys.
