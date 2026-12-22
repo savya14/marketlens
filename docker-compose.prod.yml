@@ -9,7 +9,8 @@
 #                   workers is saved: 0.3 GiB just started, 0.7 after long use.
 #
 # `!reset` and `!override` are Compose's own tags. Without them a list here would be added to the
-# one in docker-compose.yml, so the ports published there would stay published.
+# one in docker-compose.yml, so the ports published there would stay published. They stand in every
+# service itself: Compose 5.0.1 and older ignore them in a shared block that `<<` merges in.
 
 # Not the name of the development stack: its containers and its database are never touched. The `edge`
 # network has a range of its own as well (below), so both can run on one computer.
@@ -25,19 +26,16 @@ x-service: &service
       max-size: 10m
       max-file: "3"
 
-# One image for every Python service, pulled and never built here.
+# One image for every Python service, pulled and never built here: each one also resets `build`.
 x-app: &app
   <<: *service
-  build: !reset null
   image: ghcr.io/savya14/marketlens-app:${RELEASE:?set it to the release tag}
 
-# Documents live in Docker's own storage. A folder of the host would belong to the host's user on
-# Linux, and the user of the image could not write to it.
+# Documents live in Docker's own storage, `rawdata`. A folder of the host would belong to the host's
+# user on Linux, and the user of the image could not write to it.
 x-worker: &worker
   <<: *app
   profiles: ["updates"]
-  volumes: !override
-    - rawdata:/data/raw
 
 services:
   # Only Caddy is published. The rest is reached through `docker compose exec`.
@@ -53,6 +51,7 @@ services:
 
   api:
     <<: *app
+    build: !reset null
     ports: !reset []
     environment:
       TRUSTED_PROXY_IPS: 172.30.51.10
@@ -79,12 +78,19 @@ services:
 
   worker-io:
     <<: *worker
+    build: !reset null
+    volumes: !override
+      - rawdata:/data/raw
 
   worker-cpu:
     <<: *worker
+    build: !reset null
+    volumes: !override
+      - rawdata:/data/raw
 
   beat:
     <<: *app
+    build: !reset null
 
 networks:
   # 172.30.50.0/24 belongs to the development stack, and Docker keeps it reserved while that is stopped.
