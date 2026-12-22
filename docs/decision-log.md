@@ -566,3 +566,14 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - Found while rewriting: the Postgres image is 930 MB to download and 4.2 GB unpacked, and TimescaleDB is not used before stage 3; the daily facts task looks back 7 days only; Compose starts nothing without `SEC_USER_AGENT`; the CI job builds no image for Apple Silicon. All in the spec.
 - Open: the licence, the systems the install command supports, whether the SEC answers GitHub's machines, and how stages 4, 6 and 7 work without a server.
 - Files changed: PRD (goals, scope, release plan, risks, open questions), TRD (sections 1, 2, 7, 10, 11 and 12), ADR-014 (dated update), `launch.md`, `web-pages.md`, STATUS.md.
+
+## W8b-1, step 2: a release for the user's own computer (2026-12-22)
+
+- Approved (Savya): the plan, including deleting `ops/deploy.sh` and `ops/systemd/`.
+- **Compose no longer requires `SEC_USER_AGENT`; the worker still does.** This reverses a choice of week 2, when Compose refused the whole project without it. Pages need no address, and only the worker talks to the SEC. Cost: a developer who forgets it sees `make up` fail at `worker-io`, not at once.
+- **The workers of a release are behind a profile, `updates`.** Rejected: starting them always and letting one fail without an address, because `up --wait` then reports a failed start for an app that works. It also saves their memory.
+- **Documents of a release are in a named volume, not in `./data/raw`.** On Linux a host folder belongs to the host's user and the image's user, uid 10001, cannot write to it. Tested: a new volume belongs to root too, unless the image has the folder, so the Dockerfile makes it.
+- **`restart: on-failure:5`, not `unless-stopped`.** On a laptop the app should not start with Docker and run all day.
+- **A project name of its own, `marketlens-app`.** With the name of the development stack an installed release on Savya's laptop would have used the development database.
+- **Each platform is built on a machine of its own and started once before it is pushed.** Rejected: emulating arm64 on amd64, which is slow, and proves less. The tag for both is made last, so it never exists for one platform only.
+- Caddy's HTTPS settings stay in the Caddyfile: they are off unless `SITE_ADDRESS` is set.

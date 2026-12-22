@@ -44,17 +44,18 @@ Running it again is safe: it finishes what is missing. Updating to a newer relea
 Migrations may still only add, so going back is starting the old images again.
 
 **The SEC contact address.** The SEC asks for one in every request, so each user gives their own; Savya's is never in a release. It stays in
-that computer's `.env`. Without it the app works on the data it came with and does not update. Today Compose refuses to start *anything*
-without `SEC_USER_AGENT`; it must only stop the updates.
+that computer's `.env`. Without it the app works on the data it came with and does not update (built: only `worker-io` refuses to start without
+`SEC_USER_AGENT`). The two workers start only with the Compose profile `updates`, which the install command switches on when there is an address.
 
-**Reachable from that computer only.** Caddy is published on `127.0.0.1:8080` and nothing else is. `docker-compose.prod.yml` publishes ports
-80 and 443 to the network and requires `SITE_ADDRESS`, `SITE_NOINDEX`; it becomes the file for releases without them.
+**Reachable from that computer only** (built, `docker-compose.prod.yml`). Caddy is published on `127.0.0.1:8080` and nothing else is;
+`MARKETLENS_PORT` changes the port. The app restarts after a crash, not when Docker starts. It is a Compose project of its own,
+`marketlens-app`, so on Savya's laptop it never touches the development database; the two share a network range and cannot run at the same time.
 
 **What it needs** [Measured on the laptop unless marked]:
 
 | | |
 |---|---|
-| Memory | about 1.6 GiB idle, of which the two workers take 0.74 |
+| Memory | about 0.6 GiB without the workers and 0.9 with them, just started, with test data. The development stack after long use: 1.6 GiB, of which the workers 0.74 |
 | Download | Postgres image 930 MB (arm64) or 966 MB (amd64), Redis 17, Caddy 25, the database file 83. Our own two images: 374 and 436 MB unpacked, download not measured |
 | Disk | the Postgres image alone unpacks to 4.2 GB; the database 462 MB |
 | Not needed | the 6.1 GB of raw filings |
@@ -65,8 +66,9 @@ The Postgres image is by far the largest part, and nothing uses TimescaleDB befo
 
 - A release is a Git tag. The CI `build` job (built) pushes both images to `ghcr.io/savya14/marketlens-{app,web}:<tag>` after `lint`, `test`
   and `web` have passed.
-- **Missing: arm64.** The job builds for amd64 only, and Macs with Apple Silicon need arm64. GitHub's `ubuntu-24.04-arm` machines are free
-  for public repositories [GitHub docs], so each image is built on its own platform and joined under one tag.
+- **Both kinds of computer** (built): each image is built and started once on a machine of its own kind, amd64 and GitHub's `ubuntu-24.04-arm`,
+  which is free for public repositories [GitHub docs], and then joined under one tag. GitHub has not run this yet: it runs at the first tag, so
+  the first tag is a trial, `v0.2.0-rc.1`.
 - The packages start private. After the first tag Savya sets both to public. Public packages are free [GitHub docs].
 - The database file (section 4) and its checksum are attached to the GitHub release. GitHub sets no bandwidth limit on release files [GitHub docs].
 
@@ -172,7 +174,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | # | Step | New files or changes to approve then |
 |---|---|---|
 | 1 | These documents | none |
-| 2 | Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
+| 2 | Done 2026-12-22. Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
 | 3 | The database file: dump, counts, nothing private in it, `make restore-check` | a script |
 | 4 | The install command; tested on a clean Mac and on Linux | a script |
 | 5 | Update when the app opens; the age of the data on the page | a task |
@@ -205,7 +207,6 @@ launch: the app then updates by a command.
 |---|---|---|
 | **Licence.** The repository is public but has none, so nobody has clear permission to use the app | Savya's choice; MIT is the simplest that allows it | the first release |
 | Which systems the install command supports | macOS and Linux. Windows visitors have the showcase; WSL 2 later | step 4 |
-| The server-only files (section 14) | delete them; Git keeps them | step 2 |
 | How the showcase pages are made | reuse the components of `web/`, so demos look like the app; prove it on one page first | step 7 |
 | Where the video is | a file on the site if it stays small, otherwise a link | step 9 |
 | The large Postgres image | keep it for this launch: changing it touches the migrations, CI and ADR-002. An image with pgvector only is 170 MB | stage 3, with prices |
@@ -216,7 +217,8 @@ launch: the app then updates by a command.
 **Stages that assumed a server.** Accounts and email alerts (stage 4), a hosted MCP endpoint (6) and paid plans (7) are planned around one.
 They are not changed here; each is planned again in its own spec.
 
-## 14. Built for the server, not used
+## 14. Built for the server, and removed
 
-`ops/deploy.sh`, `ops/systemd/`, the Azure upload in `ops/backup.sh`, and the server settings in `docker-compose.prod.yml` and
-`.env.example`. They ran on the laptop with stand-ins, never on a real server. If a server is ever wanted, start from commit `edf18a9`.
+`ops/deploy.sh`, `ops/systemd/` and the server settings in `docker-compose.prod.yml` and `.env.example` were deleted in step 2. They ran on the
+laptop with stand-ins, never on a real server. `ops/backup.sh` stays until step 3 takes its dump over. If a server is ever wanted, start from
+commit `edf18a9`.
