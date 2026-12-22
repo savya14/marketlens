@@ -31,17 +31,27 @@ Not in scope: Ask, auth, chunking, prices, the crash-recovery design (section 13
 
 ## 2. The full app on the user's computer
 
-**Installing.** One command that:
+**Installing** (built, `ops/install.sh`), on macOS and Linux:
 
-1. checks that Docker runs and has enough memory and disk;
-2. writes `.env` with random passwords, made on that computer and never printed;
-3. asks for a contact address for the SEC (below), which may be left empty;
-4. pulls the images of the release and downloads its database file, and checks the file's checksum;
-5. restores the database if there is none yet, and never over an existing one;
-6. runs `alembic upgrade head`, starts the app and prints `http://localhost:8080`.
+```
+curl -fsSL https://github.com/savya14/marketlens/releases/latest/download/install.sh | bash
+```
 
-Running it again is safe: it finishes what is missing. Updating to a newer release is the same command: new images, then the migrations.
-Migrations may still only add, so going back is starting the old images again.
+1. checks that Docker runs and has 2 GB of memory, that 7 GB of disk are free and that the port is;
+2. makes `~/marketlens` with an `.env`: random passwords, made on that computer, never printed, readable by that user only;
+3. asks for a contact address for the SEC (below), which may be left empty. It asks the terminal, because its input is the script itself;
+   without a terminal it asks nothing;
+4. downloads the two Compose files and the Caddyfile of the release, and Docker pulls the images;
+5. if there is no database yet, downloads its file, checks the checksum and restores it under the name `incoming`, which gets the real
+   name only when it is complete. An existing database is never replaced, and one that cannot be asked is not taken for an empty one;
+6. runs `alembic upgrade head`, starts the app, opens its first page and prints the address and how to stop, start and delete the app.
+
+Running it again is safe: it finishes what is missing. Updating to a newer release is the same command; a download that fails leaves the
+installed release as it is. Settings: `MARKETLENS_PORT`, `MARKETLENS_SEC_EMAIL`, `MARKETLENS_DIR`, `MARKETLENS_RELEASE`.
+Migrations may still only add. Going back to an older release has not been tried.
+
+**A release needs these files attached:** `install.sh`, `docker-compose.yml`, `docker-compose.prod.yml`, `Caddyfile` (from `ops/caddy/`),
+`marketlens-db.dump` and `marketlens-db.dump.sha256`.
 
 **The SEC contact address.** The SEC asks for one in every request, so each user gives their own; Savya's is never in a release. It stays in
 that computer's `.env`. Without it the app works on the data it came with and does not update (built: only `worker-io` refuses to start without
@@ -49,14 +59,14 @@ that computer's `.env`. Without it the app works on the data it came with and do
 
 **Reachable from that computer only** (built, `docker-compose.prod.yml`). Caddy is published on `127.0.0.1:8080` and nothing else is;
 `MARKETLENS_PORT` changes the port. The app restarts after a crash, not when Docker starts. It is a Compose project of its own,
-`marketlens-app`, so on Savya's laptop it never touches the development database; the two share a network range and cannot run at the same time.
+`marketlens-app`, so on Savya's laptop it never touches the development database; since step 4 it has a network range of its own too, so both can run.
 
 **What it needs** [Measured on the laptop unless marked]:
 
 | | |
 |---|---|
 | Memory | about 0.6 GiB without the workers and 0.9 with them, just started, with test data. The development stack after long use: 1.6 GiB, of which the workers 0.74 |
-| Download | Postgres image 930 MB (arm64) or 966 MB (amd64), Redis 17, Caddy 25, the database file 53. Our own two images: 374 and 436 MB unpacked, download not measured |
+| Download | Postgres image 930 MB (arm64) or 966 MB (amd64), Redis 17, Caddy 25, the database file 53. Our own two images: about 79 and 103 (arm64). Together about 1.2 GB |
 | Disk | the Postgres image alone unpacks to 4.2 GB; the database 377 MB |
 | Not needed | the 6.1 GB of raw filings |
 
@@ -64,8 +74,8 @@ The Postgres image is by far the largest part, and nothing uses TimescaleDB befo
 
 ## 3. Releases
 
-- A release is a Git tag. The CI `build` job (built) pushes both images to `ghcr.io/savya14/marketlens-{app,web}:<tag>` after `lint`, `test`
-  and `web` have passed.
+- A release is a Git tag. The CI `build` job (built) pushes both images to `ghcr.io/savya14/marketlens-{app,web}:<tag>` after `lint`, `test`,
+  `web` and `install` have passed.
 - **Both kinds of computer** (built): each image is built and started once on a machine of its own kind, amd64 and GitHub's `ubuntu-24.04-arm`,
   which is free for public repositories [GitHub docs], and then joined under one tag. GitHub has not run this yet: it runs at the first tag, so
   the first tag is a trial, `v0.2.0-rc.1`.
@@ -184,7 +194,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 1 | These documents | none |
 | 2 | Done 2026-12-22. Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
 | 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
-| 4 | The install command; tested on a clean Mac and on Linux. Also: turn off TimescaleDB's usage reports, which its image has on (`timescaledb.telemetry_level` is `basic`) | a script |
+| 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Update when the app opens; the age of the data on the page | a task |
 | 6 | Try the SEC from GitHub's machines | a workflow |
 | 7 | The showcase website and its daily refresh | a folder and a workflow |
@@ -214,7 +224,7 @@ launch: the app then updates by a command.
 | Decision | Recommendation | Needed before |
 |---|---|---|
 | **Licence.** The repository is public but has none, so nobody has clear permission to use the app | Savya's choice; MIT is the simplest that allows it | the first release |
-| Which systems the install command supports | macOS and Linux. Windows visitors have the showcase; WSL 2 later | step 4 |
+| Windows | not supported: its visitors have the showcase. WSL 2 later, if somebody asks | open |
 | How the showcase pages are made | reuse the components of `web/`, so demos look like the app; prove it on one page first | step 7 |
 | Where the video is | a file on the site if it stays small, otherwise a link | step 9 |
 | The large Postgres image | keep it for this launch: changing it touches the migrations, CI and ADR-002. An image with pgvector only is 170 MB | stage 3, with prices |

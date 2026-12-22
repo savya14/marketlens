@@ -588,3 +588,16 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **zstd 15.** 52.8 MB instead of 82.8, for about 40 seconds on the laptop at each release. It restores in 5 seconds.
 - **One JSON beside the dump, and the checksum in its own file**, in the format `shasum -c` reads, so the install command needs neither Python nor `jq`.
 - Lost with `ops/backup.sh`: a backup that includes the job history. Everything else in the database can be built again from the SEC.
+
+## W8b-1, step 4: the install command (2026-12-22)
+
+- Approved (Savya): the plan, the new file `ops/install.sh` and the new CI job `install`.
+- **One Bash script, for Bash 3.2, with nothing but Docker and curl.** macOS has no newer Bash, and no `jq`. Everything is in functions that the last line starts, so half a download does nothing.
+- **All files come from the release**, not from `main`: what is installed is what was tested, and one setting points a test at other files.
+- **The database is restored under another name and renamed when it is complete.** A restore stopped halfway leaves tables without rows, which looks like an installed database. A restore in one transaction was not tried: the rename also covers a computer that is switched off.
+- **A question to the database that fails ends the script.** Bash ignores `set -e` inside `$(...)`, so the first draft would have taken "no answer" for "has data" and made an empty app. Found by reading it again; a test holds it.
+- **Passwords come from a fixed amount of random bytes.** Reading `/dev/urandom` until there are enough hung for ever where the signal for a closed pipe is ignored, which is what Python passes to its children. Found by a test.
+- **A release has its own network range, 172.30.51.0/24.** Corrects step 2: Docker keeps the range of a stopped stack reserved, so an installed release could not even start on a laptop with the development stack stopped.
+- **TimescaleDB's usage reports are off in a release.** Its image has them on. The development stack is unchanged.
+- **Compose does not notice a changed Caddyfile** in a mounted path, so an update removes the Caddy container first if the file differs.
+- No script to start and stop the app: `COMPOSE_FILE` is in its `.env`, so plain `docker compose` commands work in the folder.
