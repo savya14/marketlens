@@ -48,6 +48,8 @@ flowchart TB
 
 The web app and MCP server reach data only through the API. Beat enqueues jobs in Redis, workers pull them, call the external sources and write to Postgres.
 
+**Where it runs** (since 2026-12-22): all of this runs on the user's own computer in Docker. The only public part is a showcase site of finished pages on GitHub Pages, without a backend. Section 11 and `docs/specs/launch.md`.
+
 ### Two paths through the system
 
 - **Write path (background).** Beat schedules jobs; workers fetch from SEC, Yahoo and Finnhub, store raw documents on disk, parse, chunk, embed, score and write to Postgres. Nothing on this path runs inside an API request.
@@ -80,7 +82,7 @@ The web app and MCP server reach data only through the API. Beat enqueues jobs i
 | Code quality               | ruff (lint and format), mypy (strict on `src/`), pre-commit                    | Catch errors before review                                                            | —                                                                    |
 | Observability              | structlog JSON logs, Prometheus metrics, Grafana dashboards, Sentry (optional) | Find failures without guessing                                                        | print statements                                                     |
 | Load testing               | Locust                                                                         | Python scenarios, clear reports                                                       | JMeter                                                               |
-| Containers and hosting     | Docker, Docker Compose, one Linux VM behind Caddy (automatic HTTPS)            | Whole stack from one command; cheap to host                                           | Kubernetes (not needed at this scale)                                |
+| Containers and hosting     | Docker and Docker Compose on the user's computer, behind Caddy; a showcase site on GitHub Pages | Whole stack from one command; nothing to pay for                                      | Kubernetes (not needed at this scale)                                |
 | CI/CD                      | GitHub Actions, images pushed to GitHub Container Registry                     | Free for public repos                                                                 | —                                                                    |
 
 ## 2. Repository structure and engineering conventions
@@ -94,7 +96,7 @@ marketlens/
 ├── pyproject.toml            # dependencies, ruff, mypy, pytest config
 ├── uv.lock
 ├── docker-compose.yml        # full local stack
-├── docker-compose.prod.yml   # overrides for the VM
+├── docker-compose.prod.yml   # overrides for a release: finished images instead of a build
 ├── Dockerfile                # one image, different entrypoints
 ├── Makefile                  # make up, make test, make eval, make migrate
 ├── .env.example
@@ -530,7 +532,7 @@ The Today page (PRD F13) reads changes from data that is already stored. Nothing
 
 Measured on 2026-12-20 with 50 companies: 458 MB of database without chunks, and 6.1 GB of raw filings and facts. Ten times that is about 4.6 GB and 61 GB, before chunks and embeddings, which the estimate in section 3 puts at about 180,000 chunks for 50 companies. So:
 
-- **Raw filings stay on the laptop.** The VM gets the database only. Decide there which companies get chunks and Ask: all 500, or the first 50 until the size is measured.
+- **Raw filings stay on the laptop.** A release ships the database only, so its size is also every user's download. Decide there which companies get chunks and Ask: all 500, or the first 50 until the size is measured.
 - **The backfill is about 16,000 SEC requests** for 450 more companies (35 each), roughly half an hour at 8 per second. Parsing takes longer; run it overnight.
 - **The frozen Item parser has only seen 50 companies.** Measure its coverage on the new ones before they go public. A filing that fails still gets its price, financials and link. Changing the parser needs Savya's decision.
 - **Each new company needs its facts checked:** concept choices, splits (`config/splits.yaml`) and unusual fiscal years were reviewed by hand for 50 and cannot be for 500, so the checks have to flag the doubtful ones.
@@ -784,22 +786,22 @@ Line coverage of at least 75% on `src/` is enforced in CI. For load tests, keep 
 | Area            | Requirement                                                                                                                                                                                          |
 |-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Performance     | Q&A p95 ≤ 8 s at 10 concurrent users; other endpoints p95 ≤ 200 ms at 50 requests per second; screen ≤ 1 s                                                                                           |
-| Availability    | 99% monthly for the demo deployment on one VM                                                                                                                                                        |
+| Availability    | None promised: the app runs on the user's computer. The showcase keeps its last good pages when a refresh fails                                                                                                                                                        |
 | Degradation     | LLM down: financial facts, search results and all non-Q&A pages still work. Yahoo down: last stored prices shown with their date. SEC down: polling backs off and the lag is shown on the Admin page |
 | Freshness       | Watchlisted filings indexed ≤ 30 minutes after appearing on EDGAR; prices for day T stored by 23:30 UTC on day T                                                                                     |
-| Durability      | Nightly `pg_dump` to object storage, keeping 7 daily and 4 weekly copies; a restore is tested once a month                                                                                           |
+| Durability      | Everything stored today can be built again from the SEC or the release's database file, which must pass `make restore-check`. What a user types in (stage 4) needs a backup of its own                                                                                           |
 | Scalability     | Workers scale horizontally. `docs/architecture.md` explains what would change at 10× and 100× data, which interviewers often ask                                                                     |
 | Maintainability | mypy strict, ruff, import-linter boundaries, ADRs for every major choice                                                                                                                             |
 
 ### Security
 
-- **Secrets.** Environment variables only; `.env` is git-ignored; gitleaks runs in pre-commit and CI; production secrets live in GitHub Actions secrets and on the VM.
+- **Secrets.** Environment variables only; `.env` is git-ignored; gitleaks runs in pre-commit and CI; an installed app makes its own passwords in `.env`; GitHub Actions secrets hold only what the showcase refresh needs.
 - **Passwords and tokens.** Argon2id hashing; short-lived access tokens; refresh tokens stored hashed, rotated on use and revocable.
 - **API keys.** High-entropy and shown once; stored as SHA-256 hashes; scopes limited to read.
 - **Input.** Pydantic validation on every request; questions capped at 500 characters; tickers checked against the universe.
 - **SQL.** ORM or bound parameters everywhere; the screener uses an allow-list of fields and operators.
 - **Prompt injection.** Filing and news text is wrapped in delimiters and labelled as data. The generation step has no tools. Answers render as Markdown with raw HTML disabled, so injected links or scripts cannot run. Citations are validated, and the MCP tools are read-only.
-- **Network.** HTTPS through Caddy with security headers. Production is same-origin: Caddy serves `/v1/*` and `/health` from `api` and everything else from `web`, so no CORS is involved. Local development is same-origin too: `next dev` forwards `/v1/*` to the API. Only split hosting would need an `ALLOWED_ORIGINS` setting (not built), with an exact origin, never `*`. The refresh cookie is read only by `/v1/auth/refresh` and `/v1/auth/logout`, which need a custom header and an `Origin` check. The API trusts the forwarded client IP from Caddy only. Postgres and Redis reachable only on the internal Docker network, Redis with a password; admin endpoints need the admin role.
+- **Network.** An installed app is published on `127.0.0.1` only, through Caddy with security headers; GitHub gives the showcase HTTPS. Caddy's own HTTPS setup is built and would be used on a server. The app is same-origin: Caddy serves `/v1/*` and `/health` from `api` and everything else from `web`, so no CORS is involved. Local development is same-origin too: `next dev` forwards `/v1/*` to the API. Only split hosting would need an `ALLOWED_ORIGINS` setting (not built), with an exact origin, never `*`. The refresh cookie is read only by `/v1/auth/refresh` and `/v1/auth/logout`, which need a custom header and an `Origin` check. The API trusts the forwarded client IP from Caddy only. Postgres and Redis reachable only on the internal Docker network, Redis with a password; admin endpoints need the admin role.
 - **Supply chain.** pip-audit in CI and Dependabot updates; containers run as a non-root user on a `python:3.12-slim` base pinned by digest.
 - **Logs.** Never log passwords, tokens or keys. Questions are logged for quality review, and the privacy note says so.
 
@@ -828,7 +830,7 @@ Line coverage of at least 75% on `src/` is enforced in CI. For load tests, keep 
 
 ## 11. Infrastructure, deployment, CI/CD and configuration
 
-One Docker image for the Python services and one for `web`, one Compose file with profiles, and one Linux VM in production. Releases are Git tags: CI builds the image, runs every gate, and deploys only after a manual approval.
+One Docker image for the Python services and one for `web`, and one Compose file with profiles, running on the user's own computer. There is no server (Savya, 2026-12-22). Releases are Git tags: CI runs every gate and pushes the images, and the release carries a ready-made database. Details: `docs/specs/launch.md`.
 
 ### Docker Compose services
 
@@ -836,16 +838,16 @@ One Docker image for the Python services and one for `web`, one Compose file wit
 |-------------------------|------------------------------------------------------------------------------------------|------------|-------------------------------------------------------------------------------------------------|
 | `postgres`              | TimescaleDB image that bundles pgvector (for example `timescale/timescaledb-ha`, pinned) | default    | Verify the bundled pgvector version is 0.8 or later; otherwise build a small image that adds it |
 | `redis`                 | `redis:7-alpine` with a password                                                         | default    | Broker, cache, rate limits                                                                      |
-| `api`                   | `uvicorn marketlens.api.main:app`                                                        | default    | 2 workers on the VM                                                                             |
+| `api`                   | `uvicorn marketlens.api.main:app`                                                        | default    | 1 worker process, 2 in `docker-compose.prod.yml` (about 250 MiB more)                                                                           |
 | `worker-io`             | `celery -A marketlens.workers.celery_app worker -Q io -c 4`                              | default    | Refuses to start without `SEC_USER_AGENT`. Bind-mounts `./data/raw` so documents have one store. At most 3 tasks run at once and each prefork slot is a full process, so 4 slots, not 8 |
 | `worker-cpu`            | `celery -A marketlens.workers.celery_app worker -Q cpu -c 2`                             | default    | Runs `parse_sections` (since W5a). Same image and `./data/raw` mount as `worker-io`; needs no `SEC_USER_AGENT`. `WORKER_CPU_CONCURRENCY` changes the 2. From W5: the Hugging Face cache on a named volume, so models download once |
 | `worker-default`        | `celery ... -Q default -c 2`                                                             | default    |                                                                                                 |
 | `beat`                  | `celery -A marketlens.workers.celery_app beat`                                           | scheduler  | Exactly one instance. Not started by `make up`; `make scheduler-up` and `make scheduler-down` start and stop it |
-| `web`                   | Next.js standalone server (`node server.js`), built from `web/Dockerfile`                | default    | Stateless Node container on the `edge` network, so it cannot reach Postgres or Redis. On the laptop 43 MiB idle and 342 MiB after 2,000 page views; measure it again on the VM (ADR-014) |
+| `web`                   | Next.js standalone server (`node server.js`), built from `web/Dockerfile`                | default    | Stateless Node container on the `edge` network, so it cannot reach Postgres or Redis. On the laptop 43 MiB idle and 342 MiB after 2,000 page views (ADR-014) |
 | `mcp`                   | `python -m marketlens.mcp_server --http`                                                 | mcp        | Optional hosted MCP endpoint                                                                    |
 | `mlflow`                | MLflow tracking server with a SQLite or Postgres backend                                 | dev        | Local training and evaluation runs                                                              |
 | `prometheus`, `grafana` | Official images                                                                          | monitoring | Dashboards provisioned from `ops/grafana/`                                                      |
-| `caddy`                 | `caddy:2`                                                                                | prod       | Reverse proxy: `/v1/*` and `/health` to `api`, the rest to `web`, a 404 for `/v1/admin/*`. Fixed address on the `edge` network, the only one in the API's `TRUSTED_PROXY_IPS`. Locally `make site-up`, plain HTTP on 8080; HTTPS comes in W8b-1, a check of SSE buffering (`flush_interval -1`) in W8b-2 |
+| `caddy`                 | `caddy:2`                                                                                | prod       | Reverse proxy: `/v1/*` and `/health` to `api`, the rest to `web`, a 404 for `/v1/admin/*`. Fixed address on the `edge` network, the only one in the API's `TRUSTED_PROXY_IPS`. Plain HTTP on `127.0.0.1:8080` (`make site-up`); its HTTPS setup is built but not used without a server; a check of SSE buffering (`flush_interval -1`) in W8b-2 |
 
 **Dockerfile.** Multi-stage: a builder stage runs `uv sync --frozen --no-dev`; the runtime stage copies the virtual environment onto `python:3.12-slim`, runs as a non-root user, and each service picks its entrypoint by command.
 
@@ -855,11 +857,12 @@ One Docker image for the Python services and one for `web`, one Compose file wit
 |-------------|-------------------------------------|------------------------------------------------------|
 | Local       | Docker Compose on your laptop       | Full universe, with the raw filings                  |
 | CI          | GitHub Actions service containers   | Fixtures, cassettes and the 5-company cached index   |
-| Production  | One Linux VM running Docker Compose | Full universe, restored from a dump prepared locally |
+| Release     | Docker Compose on the user's computer | Full universe, restored from the release's database file, without the raw filings |
+| Showcase    | GitHub Pages, refreshed daily by GitHub Actions | A few demo companies, as finished pages |
 
-**Hosting.** Use your Azure student credits on one VM with at least 2 vCPUs and 8 GB of RAM (Postgres, the reranker and FinBERT are the memory users). Check the monthly cost against the remaining credit before you start it, and stop it when idle. If the credits run out, fall back to another free VM tier or a local demo with a recorded video.
+**Hosting.** No paid cloud (decision log, 2026-12-22). GitHub's free services carry the images, the database file, the showcase and its refresh. The app needs about 1.6 GiB of memory idle, measured before any model is loaded; Postgres, the reranker and FinBERT are the memory users, so measure again in W6 and W14 and write down what a user's computer needs.
 
-**Keep heavy work off the server.** Run the full backfill and document embedding on your laptop, then restore the database dump to the VM. The server only embeds queries, reranks and runs the daily incremental jobs.
+**Keep heavy work off the user's computer.** The full backfill and document embedding run on Savya's laptop and ship in the release's database file. An installed app only embeds questions, reranks and fetches what is new.
 
 ### CI/CD (GitHub Actions)
 
@@ -870,8 +873,8 @@ One Docker image for the Python services and one for `web`, one Compose file wit
 | `retrieval-eval` | Every PR                         | Restore the cached 5-company index; run the retrieval suite; compare to baseline                                                               | Yes          |
 | `web`            | Every PR                         | Typecheck, eslint, Vitest, build, a check that the generated API types are current, a Playwright smoke test against Compose                    | Yes          |
 | `security`       | Every PR and weekly              | pip-audit, npm audit, gitleaks (Dependabot covers Python and npm)                                                                              | Yes          |
-| `build`          | Merge to main and tags           | Docker buildx with layer cache; push to GHCR tagged with the commit SHA                                                                        | —            |
-| `deploy`         | Tags `v*`, after manual approval | SSH to the VM; `docker compose pull`; `alembic upgrade head`; `docker compose up -d`; poll `/ready`; roll back to the previous tag if it fails | —            |
+| `build`          | Tags `v*`                        | Both images, tagged like the release and pushed to GHCR. amd64 today; arm64 comes in W8b-1                                                                        | —            |
+| `showcase`       | Daily, and by hand (W8b-1, not built) | Restore the release's database file, update the demo companies, build the pages, publish them to GitHub Pages if every step passed | —            |
 
 ### Configuration
 
@@ -924,7 +927,7 @@ Fourteen architecture decisions frame the build, a plan in seven stages delivers
 | 011 | Outbox table for domain events                | Direct calls, Redis pub/sub                        | Events cannot be lost between saving data and sending alerts                                                                         |
 | 012 | LLM behind an interface, Groq by default      | One vendor's SDK throughout                        | Cost now; ablation A7 decides the final generator                                                                                    |
 | 013 | Own Item parser                               | edgartools, paid filing APIs                       | The hard part worth owning; edgartools is the coverage baseline (docs/adr/013-own-item-parser.md)                                    |
-| 014 | Next.js web frontend, on the VM behind Caddy  | Streamlit; Vite React SPA; Vercel for `web`        | A public site needs crawlable pages, design control and a real sign-up flow; same origin keeps cookies simple (docs/adr/014-nextjs-frontend.md) |
+| 014 | Next.js web frontend, behind Caddy            | Streamlit; Vite React SPA; Vercel for `web`        | A public site needs crawlable pages, design control and a real sign-up flow; same origin keeps cookies simple (docs/adr/014-nextjs-frontend.md) |
 
 ### Build plan
 
@@ -944,12 +947,14 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 
 **Matching StocksBrew, 2026-12-20 (see decision log):** v0.2a and v0.2b are stages 1 and 2 and stay as they are. Everything after them is planned again in stages 3 to 7 (PRD section 8). New week ids start at W20. Only stage 3 is estimated; each later stage is estimated in its own spec.
 
-**v0.2a Data site, public (target: live by 2027-01-25)**
+**No server, 2026-12-22 (see decision log):** W8b-1 releases the app for the user's own computer and a free showcase site, instead of a deployment to a VM. The order of work and the dates stay. Where an older entry says "public launch" or "live URL", read it that way.
+
+**v0.2a Data site (target: released by 2027-01-25)**
 
 - [x] W5a (about 1 week, done 2026-12-20; spec `docs/specs/read-api.md`): stored filing sections (`filing_sections` with `section_kind`, the `parse_sections` task, `worker-cpu`) and the public read API, which needs no retrieval and no auth. `GET /v1/companies`, `/v1/companies/{ticker}`, `/v1/companies/{ticker}/filings`, `/v1/filings`, `/v1/filings/{accession}`, `/v1/filings/{accession}/sections/{item}` (windowed text), `/v1/companies/{ticker}/financials` and `/v1/financials/compare`, with cursor pagination, problem-details errors and the OpenAPI schema. The financials endpoint serves the FY balance as Q4 for balance-sheet metrics and returns the count date with every `shares_outstanding` value (STATUS, Known gaps). Schemathesis contract tests. This is what W7b generates its TypeScript types from
 - [x] W7b (done 2026-12-20; spec `docs/specs/web-setup.md`): frontend setup, ADR-014. `web/` scaffold with Tailwind and shadcn/ui defaults (no bespoke design system), eslint, Vitest and a Playwright smoke test; OpenAPI types with `openapi-typescript`; the `web` CI job and Compose service; Caddy routes; the forwarded client IP, trusted from Caddy only. The first staging deploy moved to W8b-1 and the SSE check to W8b-2
 - [x] W8a (built 2026-12-20; spec `docs/specs/web-pages.md`): the data site. Landing page with company search and the latest filings; company page with key financials; financials table and compare; filing viewer with windowed text. No Ask. Everything is public and anonymous
-- [ ] W8b-1: **public launch of the data site.** Deploy to the VM with Caddy (`web` and `api`; `/v1/admin/*` is not routed), first as a staging deploy, with HTTPS, security headers and backups; check that visitors' real addresses reach Caddy; the two pre-deployment items from STATUS (an alert on failed `job_runs`, and a 120-day no-new-filing check; the predecessor/successor CIK mapping moved to W20, decision log "W8b-1"); Locust on the read endpoints, with before-and-after numbers. Spec `docs/specs/launch.md`, approved 2026-12-21. **Gate: a live URL and one measured p95**
+- [ ] W8b-1: **launch without a server.** One command installs the full app on the user's computer, with a ready-made database, images for Intel and Apple Silicon, and an update when it opens; a free showcase site on GitHub Pages with a video and three demos that refresh daily; Locust on the read endpoints on the laptop, with before-and-after numbers. Built already, on the earlier VM plan, and kept: migrations in the image, the CI image build, security headers, the restore check, the alerts on failed jobs and on companies without a new filing for 120 days. Spec `docs/specs/launch.md`, architecture approved 2026-12-22. **Gate: the public showcase, a clean install, and one measured p95**
 
 **v0.2b Filing answers (target: before the midsems on 2027-03-03)**
 
@@ -957,7 +962,7 @@ Weeks are working weeks of 10–12 hours. Each release ends at its gate from PRD
 - [ ] W6: first 100 golden questions; retrieval eval script; RRF and reranker; ablation A1; CI retrieval gate
 - [ ] W7: query parser, router and facts tool; generation with citations and verification; `/v1/qa` and streaming; `llm_calls` logging; ablation A6 (facts tool against the LLM reading numbers from text), run here because the router exists and it is the strongest result in the project
 - [ ] W8: web Ask with streaming stages and `[n]` citation chips; the cited passage highlighted in the filing viewer (the anchor parameter); answer eval with a validated judge on the 100 golden questions; README with first results. Everything is public and anonymous
-- [ ] W8b-2 (with W8b-1, absorbs the old W18): redeploy with Ask, and check that Caddy does not buffer SSE; Locust on the search and Q&A endpoints, fix bottlenecks and record before-and-after numbers; README with the architecture diagram and the first results table. **Gate: recall@5 at 0.85, an eval report, and a measured Q&A p95.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b-2
+- [ ] W8b-2 (with W8b-1, absorbs the old W18): a release with Ask, answered questions as the showcase's demos, and a check that Caddy does not buffer SSE; Locust on the search and Q&A endpoints, fix bottlenecks and record before-and-after numbers; README with the architecture diagram and the first results table. **Gate: recall@5 at 0.85, an eval report, and a measured Q&A p95.** Checkpoint: re-estimate the rest of the plan from the real hours of W5a to W8b-2
 
 **v0.3 Stock page, stage 3 (target: before the campus drive in July 2027; about 9 weeks)**
 
@@ -1015,5 +1020,5 @@ How stages 1 and 2 were sized, from the earlier 21-week plan. Against the plan o
 | CPU reranking too slow                         | Rerank stage over 1 s at p95                    | Rerank top 20 instead of 30; ONNX or quantised model; cache                           |
 | LLM returns invalid JSON                       | Validation errors in `llm_calls`                | One retry with the error shown to the model, then fall back to rules-only parsing     |
 | Companies switch XBRL concepts across years    | Gaps or jumps in a metric series                | Per-company overrides in `concept_map.yaml`; a series-continuity test on 10 companies |
-| VM runs out of memory                          | Container restarts, swap use                    | Load only the models each worker needs; move to a larger VM size                      |
+| A user's computer runs out of memory           | Container restarts, swap use                    | Load only the models each worker needs; stop the workers when nothing is updating     |
 | Duplicate scheduled jobs                       | The same job twice in `job_runs`                | Exactly one `beat` container; a Redis lock on scheduled tasks                         |

@@ -539,6 +539,8 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 
 ## W8b-1: the launch plan (2026-12-21)
 
+**The server parts are replaced by the next entry, "W8b-1: no server" (2026-12-22).**
+
 - Approved (Savya): the plan in `docs/specs/launch.md`, as written. New files `ops/deploy.sh`, `ops/backup.sh` and `ops/systemd/`, and `locust` as a development package. Accounts, the VM, the domain and every secret are created by Savya.
 - **An Azure B2s (2 vCPU, 4 GiB) for W8b-1, not the TRD's 8 GB.** Measured on the laptop, the whole stack uses about 1.6 GiB idle; no model is loaded before W8b-2, where the VM is resized to B2ms. Rejected: B2ms now, at about twice the cost for memory nothing uses yet.
 - **The student credit does not reach July.** At about $40 a month (estimated from list prices, not checked) the $100 credit lasts to about mid-March. Where the site runs after that is decided by mid-February; this is the PRD's open question on monthly spending.
@@ -549,3 +551,18 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **A 404 answered to `web` is not counted in its bucket**, so made-up accession numbers cannot empty it. Rejected: a rate limit in Caddy (a third-party module and a custom image), the visitor's address forwarded by `web` (it may split Next's fetch cache per visitor, and it is a second header to trust), and caching 404s (an attacker never repeats a number).
 - **Alerts: a Discord webhook from inside, UptimeRobot from outside**, because the VM cannot report its own outage.
 - **The predecessor/successor CIK mapping moves to W20.** No company needs it today, it would be the first hand-typed CIK, and the 120-day check built now finds the case it is for.
+
+## W8b-1: no server (2026-12-22)
+
+- Decided (Savya): **no paid cloud and no server.** The full app runs on the user's own computer in Docker, with a ready-made database. A free showcase site on GitHub Pages has a video and three demos that a daily GitHub Actions job refreshes. Spec: `docs/specs/launch.md`, rewritten.
+- Why: cost. The VM was estimated at about $40 a month, and the student credit would have ended around March, before the placement drive in July 2027.
+- **What went wrong:** Savya decided this on 2026-12-20, in chat. It was not written into the documents, so the plan of 2026-12-21 was written from documents that still said Azure, approved, and mostly built. Nothing was pushed, bought or created online. Lesson: a decision that contradicts a document goes into that document the same day.
+- Rejected: Oracle's free server with a free database elsewhere (Savya, 2026-12-20); a small paid VM; only a recorded video, because nobody could try anything.
+- **What it costs us:** the backend is not live on the internet, so the claim is "anyone can install and run it". Performance numbers come from the laptop and are always labelled so. Company pages are no longer crawlable; only the showcase is.
+- **The demos are a company page, a comparison and a filing**, not searches, because Ask does not exist before W8. Real answered questions replace them in W8b-2.
+- **The gate changed** from a live URL and one p95 to: the public showcase, a clean install, and one p95 on the laptop. The date, 2027-01-25, did not.
+- Kept from the old plan: migrations in the image, images built by CI, security headers, the restore check, the `web` rate limit, the alerts. Not used: the deploy script, the systemd timer, the upload to Azure, Caddy's HTTPS setup.
+- **The limit of `web` stays at 1,200 a minute.** The question was open for the load test; on one person's computer nobody shares that bucket.
+- Found while rewriting: the Postgres image is 930 MB to download and 4.2 GB unpacked, and TimescaleDB is not used before stage 3; the daily facts task looks back 7 days only; Compose starts nothing without `SEC_USER_AGENT`; the CI job builds no image for Apple Silicon. All in the spec.
+- Open: the licence, the systems the install command supports, whether the SEC answers GitHub's machines, and how stages 4, 6 and 7 work without a server.
+- Files changed: PRD (goals, scope, release plan, risks, open questions), TRD (sections 1, 2, 7, 10, 11 and 12), ADR-014 (dated update), `launch.md`, `web-pages.md`, STATUS.md.

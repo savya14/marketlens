@@ -124,3 +124,11 @@ The order of work changed (decision log, 2026-10-12): W7b stays before W8, but W
 ## Update, 2026-12-20
 
 W7b built the setup (`docs/specs/web-setup.md`). Savya approved five more development packages: `@tailwindcss/postcss`, `eslint-config-next`, `@types/node`, `@types/react` and `@types/react-dom`. The image runs Next's standalone server instead of `next start`. Measured on the laptop, the `web` container uses 43 MiB after a start and 342 MiB after 2,000 page views. The staging deploy moved to W8b-1 and the SSE check to W8b-2. New question for W8a: server components all call the API from one address, so they share one bucket of the rate limit.
+
+## Update, 2026-12-22
+
+**There is no server** (decision log, "W8b-1: no server"), so the choice in "Deployment" between a VM and Vercel falls away: `web` runs beside the API on the user's own computer, behind Caddy, and a separate showcase site of finished pages goes on GitHub Pages.
+
+- **Unchanged:** the stack, the boundary (`web/` talks only to `/v1`), one origin behind Caddy, and the pages already built.
+- **Weaker than before:** the first reason for Next.js was crawlable company pages. Pages on a user's computer are not crawled; only the showcase is. Next.js stays because it is built and works, not because server rendering is still needed.
+- **Open:** sign-up, sessions and the refresh cookie ("Auth") assumed a public site with many users. The spec of stage 4 decides what of it an app for one person needs.

@@ -1,281 +1,222 @@
-# Spec: W8b-1 public launch of the data site
+# Spec: W8b-1 launch without a server
 
-Status: plan approved by Savya, 2026-12-21, as written: B2s for W8b-1, the CIK mapping deferred to W20, `ops/deploy.sh`,
-`ops/backup.sh`, `ops/systemd/` and `locust` approved. Decisions: `docs/decision-log.md`, "W8b-1".
-Source: TRD sections 10, 11 and 12 (W8b-1), ADR-014 ("Deployment"), `docs/specs/web-setup.md`, `docs/specs/web-pages.md` section 2,
-STATUS "Open before deployment". Gate (PRD section 8): **a live URL and one measured p95 on the read endpoints.**
+Status: **architecture approved by Savya, 2026-12-22.** It replaces the plan of 2026-12-21 around an Azure VM (last version: commit
+`edf18a9`), which went against Savya's decision of 2026-12-20 not to pay for cloud. Not approved yet: the open decisions of section 13,
+and the new files each step of section 11 names. Every code step still starts with a short plan and a yes.
+Source: decision log "W8b-1: no server" (2026-12-22), TRD sections 10 to 12, `docs/specs/web-pages.md`.
+Markers: [Measured], [GitHub docs] (read on 2026-12-22), [Not tested].
 
-## 1. Scope
+## 1. What launches
 
-| Piece | Where |
-|---|---|
-| Migrations runnable from the image; the API with 2 workers on the VM | `Dockerfile`, `docker-compose.prod.yml` |
-| The VM's Compose overrides: images from GHCR, only Caddy published, restart, log rotation, memory limits | `docker-compose.prod.yml` (in the TRD layout, not yet written) |
-| HTTPS, security headers, access log, `noindex` while staging | `ops/caddy/Caddyfile` |
-| Images built and pushed on a release tag | `.github/workflows/ci.yml`, a `build` job |
-| Release and roll back | `ops/deploy.sh` (**new file, needs your yes**) |
-| Nightly backup to object storage; a tested restore | `ops/backup.sh`, `ops/systemd/` (**new, needs your yes**), `make restore-check` |
-| The `web` bucket safe from made-up accession numbers | `api/rate_limit.py` |
-| Operator alerts: failed jobs, concept changes, stale filers | `core/config.py`, a small sender, two beat tasks in `workers/` |
-| Load test of the read endpoints and the pages | `load/locustfile.py` (in the TRD layout); `locust` (**new dev package, needs your yes**) |
+Two things, both free. No server, no paid domain, no monthly bill.
 
-Not in scope: Ask, auth, chunking, prices, SSE (W8b-2), IPv6 (section 5), Grafana and Prometheus, the CI `security` job, the
-predecessor/successor CIK mapping if you take the recommendation in section 7.
-
-## 2. Decision 1: the VM, its cost, and the domain
-
-**Memory, measured today on the laptop** (`docker stats`, idle, the whole stack): Postgres 387 MiB, worker-io 425, worker-cpu 334, api 272,
-web 92 (342 after 2,000 page views, W7b), Caddy 31, Redis 20. About 1.6 GiB, 1.9 GiB with a warm `web`. A second uvicorn worker adds
-about 250 MiB. Nothing in W8b-1 loads a model; the reranker and embedder arrive in W8b-2.
-
-**Recommended: Azure B2s (2 vCPU, 4 GiB), Ubuntu 24.04 LTS, 64 GB Standard SSD, a 2 GiB swap file.** That leaves about 1.5 GiB of
-headroom. Resize to B2ms (8 GiB) at W8b-2, when the models come; a resize is a reboot, not a rebuild. The TRD's "at least 8 GB" is
-for the models, so this is a deviation for W8b-1 only.
-
-| Monthly item (estimates, **not checked**: from memory of Azure's list prices) | B2s | B2ms |
+| | Showcase website | The full app |
 |---|---|---|
-| VM, Linux, pay as you go, running all month | about $30 | about $60 |
-| 64 GB Standard SSD (E6) | about $5 | about $5 |
-| Static public IPv4 | about $4 | about $4 |
-| Blob storage for backups (a few GB, cool tier) | under $1 | under $1 |
-| Outbound traffic (the first 100 GB a month are free) | $0 | $0 |
-| **Total** | **about $40** | **about $70** |
+| Where | GitHub Pages, public, HTTPS from GitHub | The user's own computer, in Docker |
+| What | A video, three demos with real data, how to install | Every page and the API, over the whole database |
+| Backend | None: finished pages and files | Postgres, Redis, API, workers, `web`, Caddy |
+| Updated by | A daily GitHub Actions job | The app itself, when it opens |
 
-**The problem:** the Azure for Students credit is $100 for 12 months (check what is left in the portal). At $40 a month it lasts about
-**two and a half months**, to about mid-March, not to July. "Stop it when idle" (TRD 11) does not work for a public site. So:
-
-- Launch on Azure as planned; nothing in the deploy is Azure-specific except the backup upload (section 4) and the firewall.
-- **By mid-February, choose where it runs after the credit** (it is the PRD's open question "what may be spent per month"). Candidates
-  to check, none verified: the GitHub Student Pack's DigitalOcean credit; Oracle Cloud's always-free ARM VM (free, but arm64 images and
-  its capacity limits); a small paid VM (Hetzner, about EUR 5 to 8 a month). Moving is: new VM, restore the last backup, change DNS.
-- Pick the region by price and by distance from you: Central India or South India against East US. Check both in the pricing calculator.
-
-**Domain.** Recommended: buy a `.com` (or another TLD you like) at a registrar that sells at cost (Cloudflare Registrar, about $10 a
-year), and use its DNS **without** Cloudflare's proxy: the proxy would hide visitors' addresses behind Cloudflare's and add another
-proxy to trust. Free first-year domains (Student Pack) renew at full price, and a URL on a CV should not change. The name is yours to
-choose; check that `marketlens` is not someone else's product first. Records: `A staging.<domain>` first, then `A <domain>` and
-`www` at launch. **No AAAA record** (section 5).
-
-## 3. Decision 2: how a release reaches the VM, and how a bad one is rolled back
-
-The repository is public, so `git clone` needs no token on the VM. Neither do the images once their two GHCR packages are public: GitHub
-creates a package private, so after the first tag Savya sets both to public (package settings, "Change visibility").
-
-- **Build.** A new CI job, `build`, on tags `v*` only and after `lint`, `test` and `web` have passed on that tag: builds both images
-  (`app` for all Python services, and `web`) with plain `docker build`, without a layer cache because GitHub does not let one tag read
-  another's (corrected 2026-12-22), and pushes them to `ghcr.io/savya14/marketlens-{app,web}:<tag>`. Only on tags, to keep it simple and storage
-  small. (The TRD also builds on every merge to `main`; not needed yet.)
-- **Deploy.** `ops/deploy.sh <tag>`, run on the VM by you over SSH. It:
-  1. records the tag now running (`.release`);
-  2. `git fetch --tags && git checkout <tag>` in `/opt/marketlens`, so the Compose files and the Caddyfile match the images;
-  3. `docker compose pull`;
-  4. takes a `pg_dump` into `/opt/marketlens/backups/pre-<tag>.dump` (kept for the last 3 releases);
-  5. `alembic upgrade head` in a one-off `api` container (needs `alembic/` and `alembic.ini` in the image: a change to the Dockerfile);
-  6. `docker compose up -d --wait`, then a restart of Caddy, which reads its Caddyfile only at a start;
-  7. checks: `/ready` from inside `api`, and through Caddy: `/health`, `/`, `/companies/NVDA`, `/v1/companies` all 200, `/v1/admin/jobs` 404;
-  8. on any failure: checks out the old tag and runs `up -d --wait` again with the old images, then exits non-zero.
-  Going back by hand is `ops/deploy.sh <old tag> --no-migrate`: the old image does not know newer migrations, so Alembic would refuse.
-- **The rule that makes rollback safe:** a migration may only add (tables, nullable columns, indexes), so the previous release still
-  runs on the new schema. A migration that removes or renames is split over two releases. If a release ever has to go back across a
-  migration that is not additive, restore `pre-<tag>.dump`; the steps are in section 13.
-- **Rejected for now: the TRD's `deploy` job in GitHub Actions** (SSH from GitHub with a manual approval). It needs a private SSH key in
-  GitHub secrets and the VM's SSH port open to GitHub's runners. The script is the same one that job would run, so it can come later
-  (W8b-2) without rework. This is a deviation from TRD 11 that I'd record in the decision log.
-- **Release names:** `v0.2.0-rc.1`, `-rc.2` on staging; `v0.2.0` at launch.
-
-## 4. Durability: backups and a tested restore
-
-TRD 10: a nightly `pg_dump` to object storage, 7 daily and 4 weekly copies, a restore tested once a month.
-
-- `ops/backup.sh`, from a systemd timer at 05:30 UTC (after the 04:00 and 04:30 facts jobs): `pg_dump -Fc` inside the `postgres`
-  container, a small JSON beside it with the row count of every table, then both uploaded to an Azure Blob container under `daily/`,
-  and on Sundays also `weekly/`.
-- **The VM can write backups but not delete them:** it holds a SAS token for that container with "create" only, which cannot overwrite either (corrected 2026-12-22: the plan said
-  create and write, and write may overwrite). Retention is a
-  lifecycle rule on the storage account (`daily/` deleted after 7 days, `weekly/` after 28), so a broken or compromised VM cannot remove
-  old copies.
-- Upload with `curl` and the Blob REST API (a PUT with the SAS URL), so no Azure CLI on the VM.
-- A failed backup sends an alert (section 6).
-- **Restore check:** `make restore-check FILE=<dump>` on the laptop: restores into a throwaway Postgres container (same pinned image,
-  with TimescaleDB's `timescaledb_pre_restore()` and `post_restore()`), runs `alembic current`, and compares every table's row count
-  with the JSON. Done once in W8b-1 with a real nightly copy, then monthly (a line in STATUS).
-- **First data:** a `pg_dump -Fc` of the laptop (462 MB), copied with `scp`, restored the same way. From then on **the VM is the
-  source of truth** and the laptop is for development. The raw filings (6 GB) stay on the laptop; the VM downloads only new ones.
-
-## 5. Decision 4: does Caddy see visitors' real addresses?
-
-- **IPv4.** Docker publishes Caddy's ports through iptables NAT, which keeps the source address. Checked on staging:
-  1. From home Wi-Fi, and from your phone on mobile data with Wi-Fi off, open the site and `/v1/companies`. Note each device's address
-     from `https://api.ipify.org`.
-  2. On the VM: both addresses appear as `remote_ip` in Caddy's access log, and as buckets in Redis
-     (`redis-cli --scan --pattern 'marketlens:ratelimit:public:*'`). Neither is a `172.x` address.
-  3. From the laptop, 130 quick requests to `/v1/companies`: 429 after 120, while the phone still gets 200.
-- **IPv6: not at launch.** Azure VNets are IPv4-only unless set up dual-stack, and without IPv6 on the Docker network an IPv6 visitor
-  would arrive through `docker-proxy` with the gateway's address, all in one bucket. So: no AAAA record, and step 4 of the check is
-  `dig AAAA <domain>` returning nothing. Before IPv6 is ever turned on: IPv6 on the `edge` network, and IPv6 buckets per /64 instead of
-  per address (one home gets a whole /64, so per-address buckets are free for the taking).
-- **A known limit to write down:** many Indian mobile users share one IPv4 address through their carrier's NAT, so they share a bucket.
-  It matters little now, because pages are rendered by `web` from its own bucket; only later section windows and comparisons are counted
-  per visitor.
-
-## 6. Decision 3: where alerts go
-
-Two things, because the VM cannot report its own death:
-
-- **From inside: one webhook, `ALERT_WEBHOOK_URL`** (a secret in `.env`; empty means alerts are only logged). Recommended target: a
-  **Discord channel webhook**, which is one URL, no bot, and pushes to your phone. A Telegram bot is the alternative (a bot token and a
-  chat id). The sender is one small function, so the target can change later.
-  - Hourly beat task (`alert_jobs`, at :20): `job_runs` that failed in the last week and were not reported yet, each with its type, params
-    and error; and finished facts jobs whose stats count `concept_choice_changed`.
-  - Daily beat task (`alert_stale_filers`, 06:30): universe companies with no new 10-K or 10-Q in 120 days, repeated weekly while it lasts.
-  - Built 2026-12-22 in `workers/operator_alerts.py`, with two changes from the plan. **Every alerted job is remembered in Redis, not the
-    last id:** jobs do not finish in the order of their ids, so a slow job that fails after a newer one would never be reported. **One
-    message a run with a line per alert** (10 lines, then a count), not one message each: when the SEC blocks us all 50 facts jobs fail at
-    once, and Discord refuses a burst. A message that could not be sent is found again by the next run.
-  - The two tasks leave no `job_runs` row: a webhook that is down would otherwise add a failure every hour to the next message.
-  - **120 days is a little short.** Since 2019, 21 of the 1,543 gaps between two filings of a universe company were longer (11 companies;
-    COST nearly every October), the longest 132 days: about three false alerts a year. At 135 there would have been none.
-  - `ops/backup.sh` posts on failure.
-- **From outside: UptimeRobot's free plan** (a new account, yours): an HTTPS check of `/health` and of `/companies/NVDA` every 5 minutes,
-  alerting by email and its app. It also warns when the certificate is close to expiry.
-- Not built: the TRD's Prometheus alerts (failure rate, lag, 5xx rate, disk). Disk: `ops/backup.sh` also posts when the disk is over 80%.
-- **What these alerts cannot see.** A job whose process was killed (out of memory) stays `running`, which is not `failed`; for a facts job
-  this also blocks the company, because the refresh finds the row and queues no new job. And both checks run on `beat` and `worker-io`, so
-  they say nothing when one of those is down.
-
-To see it work on staging, a facts job for a company that does not exist, which fails before it asks the SEC anything (`COMPOSE_FILE` and
-`RELEASE` as in section 13). The message arrives within seconds; the failed row stays in `job_runs`:
-
-```bash
-JOB="$(docker compose exec -T postgres sh -c 'psql -qAt -U "$POSTGRES_USER" "$POSTGRES_DB"' <<'SQL'
-insert into job_runs (job_type, params, stats, attempt)
-values ('company_facts', '{"ticker": "ZZZZ"}', '{}', 0) returning id;
-SQL
-)"
-call() { docker compose exec -T worker-io celery -A marketlens.workers.celery_app call "$@"; }
-call marketlens.ingest_company_facts --args="[$JOB]"
-sleep 10
-call marketlens.alert_jobs
+```text
+GitHub (free)
+├── Code
+├── Release: app images + database file ──► User's computer (Docker): the full app
+├── Daily job: refreshes the demos
+└── GitHub Pages: video, three demos, how to install
 ```
 
-## 7. The predecessor/successor CIK mapping
+**What this does not give:** the backend is not live on the internet. It can be installed and run, and that is the claim to make.
 
-STATUS lists it before deployment. **Recommendation: build the 120-day check now (section 6), and defer the mapping to W20.**
+Not in scope: Ask, auth, chunking, prices, the crash-recovery design (section 13), a server of any kind.
 
-- No universe company needs it today: XOM was replaced by MPC on 2026-10-03.
-- The mapping is not small. CIKs come from the SEC's ticker map and are never typed by hand (`universe.yaml`); a predecessor CIK has no
-  SEC source, so it would be the first hand-typed CIK, with its own check. Discover and facts would read two CIKs per company, and the
-  concept choice per metric could differ between the two.
-- The 120-day check finds exactly the case the mapping is for, and at 500 companies (W20) such cases become likely, so the mapping is
-  designed there with real examples.
+## 2. The full app on the user's computer
 
-If you want it in W8b-1 anyway, it gets its own short spec first.
+**Installing.** One command that:
 
-## 8. Decision 5: made-up accession numbers and the `web` bucket
+1. checks that Docker runs and has enough memory and disk;
+2. writes `.env` with random passwords, made on that computer and never printed;
+3. asks for a contact address for the SEC (below), which may be left empty;
+4. pulls the images of the release and downloads its database file, and checks the file's checksum;
+5. restores the database if there is none yet, and never over an existing one;
+6. runs `alembic upgrade head`, starts the app and prints `http://localhost:8080`.
 
-Today a made-up accession number of the right form costs one call from `web`'s bucket (1,200 a minute, shared by every visitor's pages),
-because a 404 is not cached. About 20 such requests a second empty it, and pages not in the cache then fail for everyone.
+Running it again is safe: it finishes what is missing. Updating to a newer release is the same command: new images, then the migrations.
+Migrations may still only add, so going back is starting the old images again.
 
-**Recommended: a 404 answered to `web` is not counted in its bucket.** The token is taken before the handler runs, as now, and given
-back when the answer is a 404 and the caller is `web` (known by its socket address, as now; no header). A real filing is unaffected; a
-made-up one costs one indexed lookup of about a millisecond and nothing from the bucket. The load test runs real pages while another
-client sends made-up numbers, and the real pages' p95 is compared with and without it. (Built 2026-12-22.)
+**The SEC contact address.** The SEC asks for one in every request, so each user gives their own; Savya's is never in a release. It stays in
+that computer's `.env`. Without it the app works on the data it came with and does not update. Today Compose refuses to start *anything*
+without `SEC_USER_AGENT`; it must only stop the updates.
 
-**Still open, for the load test to settle: real numbers can empty the bucket too.** The API also has the 5,267 listed 8-Ks, and `web`
-shows a page for each, though no page links to them; `web-pages.md` section 2 counted only the 1,593 10-Ks and 10-Qs. Each page is cached
-for five minutes, so 6,860 filings can cost up to 1,372 calls a minute, more than the 1,200. Checked with a limit of 60: of 100 8-K pages
-40 failed, and so did the next company page. A limit of about 2,000 a minute would cover every page there is; whether the VM carries that
-(the target of 50 requests a second is 3,000 a minute) is what the load test shows.
+**Reachable from that computer only.** Caddy is published on `127.0.0.1:8080` and nothing else is. `docker-compose.prod.yml` publishes ports
+80 and 443 to the network and requires `SITE_ADDRESS`, `SITE_NOINDEX`; it becomes the file for releases without them.
 
-Rejected:
-- **A rate limit in Caddy per visitor address.** The right general defence, but Caddy has none built in: it needs a third-party module
-  (`caddy-ratelimit`) and a custom Caddy image. Worth reconsidering if the load test shows Caddy or `web` saturating.
-- **`web` forwards the visitor's address and the API charges the visitor too.** Next.js may put request headers into its fetch cache
-  key, which would give every visitor their own cache copy; not verified, and it adds trust in a second header.
-- **Caching 404s in `web`.** Does not help: an attacker never repeats a number.
+**What it needs** [Measured on the laptop unless marked]:
 
-## 9. HTTPS, headers and the Caddyfile
+| | |
+|---|---|
+| Memory | about 1.6 GiB idle, of which the two workers take 0.74 |
+| Download | Postgres image 930 MB (arm64) or 966 MB (amd64), Redis 17, Caddy 25, the database file 83. Our own two images: 374 and 436 MB unpacked, download not measured |
+| Disk | the Postgres image alone unpacks to 4.2 GB; the database 462 MB |
+| Not needed | the 6.1 GB of raw filings |
 
-- The site address comes from `{$SITE_ADDRESS}`: `:80` locally (`make site-up` keeps working on 8080), `staging.<domain>` and later
-  `<domain>, www.<domain>` on the VM. Caddy gets the certificates from Let's Encrypt by itself; its `/data` goes on a named volume so
-  restarts do not ask again. `www` redirects to the bare domain.
-- Headers on every answer: `Strict-Transport-Security: max-age=86400` at first (raised to a year after a week without problems, no
-  `preload`); `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy` with camera,
-  microphone and geolocation off; `Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'
-  'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src
-  'none'`; the `Server` header removed.
-  - `'unsafe-inline'` for scripts because Next.js writes inline scripts; nonces need middleware on every page. Acceptable while every page
-    shows only our data and filing text rendered as text. Revisit in W8, before answers render Markdown.
-- While staging: `X-Robots-Tag: noindex`, removed at launch.
-- Access log: JSON to stdout, rotated by Docker (`json-file`, 3 files of 10 MB), so addresses are kept for a few days only.
+The Postgres image is by far the largest part, and nothing uses TimescaleDB before prices (stage 3): see section 13.
 
-## 10. Load test (the gate)
+## 3. Releases
 
-- `load/locustfile.py`, two user classes. **Browsing** (through Caddy, over HTTPS): landing, a company, its financials, a comparison, a
-  filing and a second window of a section, spread over all 50 companies and real accession numbers read from `/v1/filings` at start.
-  **API** (`/v1` routes directly through Caddy). A third, off by default: made-up accession numbers (section 8).
-- Target from TRD 10: **p95 at or under 200 ms at 50 requests a second** on the read endpoints.
-- Locust runs from the laptop against staging; the laptop-to-VM round trip is measured and reported beside it. During a run,
-  `PUBLIC_RATE_LIMIT_PER_MINUTE` is raised on staging (the limit is per address, and all of Locust is one address), and set back after; a
-  separate check shows the 121st request gets a 429.
-- **Before and after:** measure, profile the worst route, fix one bottleneck, measure again. The first candidate, already known: the API
-  runs one uvicorn worker today and the TRD wants 2 on the VM. The table goes in the decision log.
+- A release is a Git tag. The CI `build` job (built) pushes both images to `ghcr.io/savya14/marketlens-{app,web}:<tag>` after `lint`, `test`
+  and `web` have passed.
+- **Missing: arm64.** The job builds for amd64 only, and Macs with Apple Silicon need arm64. GitHub's `ubuntu-24.04-arm` machines are free
+  for public repositories [GitHub docs], so each image is built on its own platform and joined under one tag.
+- The packages start private. After the first tag Savya sets both to public. Public packages are free [GitHub docs].
+- The database file (section 4) and its checksum are attached to the GitHub release. GitHub sets no bandwidth limit on release files [GitHub docs].
+
+## 4. The ready-made database, and checking it
+
+- Made on the laptop with `pg_dump -Fc`, with a small JSON of every table's row count beside it. `ops/backup.sh` does this today, tied to
+  Azure's storage; the dump and the counts are what is kept.
+- **The job history is left out** (`job_runs`): it holds internal error messages and nothing a user needs. Before the first release, look
+  through the file for anything personal, above all the contact address.
+- **`make restore-check FILE=<dump>`** (built) restores it into a throwaway Postgres and compares every count. A release needs a pass.
+  A dump of 83 MB restored with all 758,499 rows in about 10 seconds [Measured].
+- **Without the raw filings:** a filing is parsed again only when the parser's version changes, and the parser is frozen. If it ever changes,
+  the release ships a new database file, because users cannot parse filings they do not have.
+
+## 5. Updates when the app opens
+
+The scheduler runs at 03:00 and 04:00 UTC, about 8:30 and 9:30 in India, when a laptop may be closed. So the app also updates when it is
+opened, if the last successful update is more than a day old:
+
+1. discover, download and parse new filings (`daily_filings`, exists);
+2. then the figures. **The daily facts task only looks at companies with a filing in the last 7 days**, so after a longer break it would miss
+   some. Then the full refresh runs instead (`refresh_company_facts` with `full`, exists).
+
+- The page says how old the data is, and that an update is running. Opening the app never waits for it.
+- A second start does not run it twice: the tasks take a lock.
+- The nightly schedule stays, off by default, for a computer that is always on.
+- Each user's requests come from their own address and stay under the SEC's limit through the existing token bucket.
+
+## 6. Alerts (built)
+
+`workers/operator_alerts.py`: `alert_jobs` (hourly) reports failed jobs and changed XBRL concepts, `alert_stale_filers` (daily) universe
+companies with no 10-K or 10-Q for 120 days, to `ALERT_WEBHOOK_URL`. Empty, the default, means they are only logged. They run with the
+scheduler, so on an installed app they are off unless someone turns both on; for Savya's own copy they are useful.
+
+- **Every alerted job is remembered in Redis, not the last id:** jobs do not finish in the order of their ids. **One message a run**, 10 lines
+  and then a count. A message that could not be sent is found again by the next run.
+- The two tasks leave no `job_runs` row: a webhook that is down would otherwise add a failure every hour to the next message.
+- **120 days is a little short:** 21 of 1,543 gaps since 2019 were longer, the longest 132 days. At 135 there would have been none.
+- **What they cannot see:** a job whose process was killed stays `running`, which is not `failed`. For a facts job this also blocks the
+  company.
+- UptimeRobot and the backup alerts are dropped with the server.
+
+## 7. The showcase website
+
+On `https://savya14.github.io/marketlens/`: what MarketLens is, the video, the three demos, the measured numbers, how to install, and the
+"no investment advice" line on every page.
+
+**The three demos** are real output of the real code, not mock-ups:
+
+| Demo | Shows |
+|---|---|
+| A company page | Key figures, each with its source filing |
+| A comparison | One metric over several companies and years |
+| A filing | A section in the viewer, with a link to the original |
+
+They are not searches yet, because Ask does not exist. In W8b-2 real questions with cited answers replace them.
+
+**The daily refresh**, a scheduled GitHub Actions job:
+
+1. starts Postgres and Redis on GitHub's machine and restores the release's database file;
+2. runs the normal ingestion for the few demo companies only;
+3. reads the demos from the API and builds the pages;
+4. publishes them, only if every step passed. Otherwise yesterday's pages stay.
+
+Each demo shows the date of its data and of its last refresh, so an old one never looks new. Nothing is kept between runs.
+
+**Risks:**
+
+- **The SEC may refuse GitHub's machines**, whose addresses are shared by many [Not tested]. This is tried first, before the rest is built.
+  If it fails, the demos are refreshed from the laptop, and say so by their date.
+- The job needs a contact address too: a GitHub Actions secret, set by Savya.
+- GitHub runs schedules only on `main`, can start them late, and switches them off after 60 days without activity in the repository
+  [GitHub docs].
+- GitHub Pages: at most 1 GB, about 100 GB of traffic a month, and no commercial service [GitHub docs]. Enough here; not for stage 7.
+
+## 8. The rate limit of `web` (built)
+
+A 404 answered to `web` is not counted in its bucket, so made-up accession numbers cannot empty it (`api/rate_limit.py`). Real ones still
+could: 6,860 filing pages, each cached five minutes, are up to 1,372 calls a minute against a limit of 1,200. **Settled 2026-12-22: it stays at
+1,200.** On one person's computer nobody else shares the bucket. Look at it again if the app ever runs on a server.
+
+## 9. Security headers and the network (built)
+
+- The Caddyfile sends the security headers on every answer, its own errors included, and answers 404 for `/v1/admin/*`.
+- Its HTTPS part (`SITE_ADDRESS`, certificates, `www`, `SITE_NOINDEX`) is not used: `localhost` needs none, and GitHub gives the showcase
+  site its certificate. `Strict-Transport-Security` is ignored by browsers over plain HTTP.
+- GitHub Pages does not let us set headers, so the showcase loads nothing from other sites unless section 13 decides otherwise.
+
+## 10. Load test (the gate's number)
+
+- `load/locustfile.py` (in the TRD layout; `locust` is approved as a development package). **Browsing:** landing, a company, its financials, a
+  comparison, a filing. **API:** the `/v1` routes. Both through Caddy, with real tickers and accession numbers.
+- Target from TRD 10: p95 at or under 200 ms at 50 requests a second.
+- **Run on the laptop, and labelled so everywhere it is quoted:** which machine, that Locust shares it with the app, and that there is no
+  network in between. The rate limits are raised for the run and set back after it.
+- Measure, fix one bottleneck, measure again. The table goes into the decision log.
 
 ## 11. Order of work
 
-Each code step is one commit on a branch from `main`; the operations steps are commands I give you and you run.
+Done on the old plan and kept: migrations in the image, the CI `build` job, security headers, `make restore-check`, the `web` rate limit,
+the alerts. Each code step below is one or a few commits, after its own short plan and a yes.
 
-| # | Step | Who |
+| # | Step | New files or changes to approve then |
 |---|---|---|
-| 1 | Dockerfile: `alembic/` in the image; prod command with 2 uvicorn workers | code |
-| 2 | `docker-compose.prod.yml` | code |
-| 3 | Caddyfile: site address, HTTPS, headers, access log, `noindex` switch | code |
-| 4 | CI `build` job on tags | code |
-| 5 | `ops/deploy.sh` with rollback | code |
-| 6 | `ops/backup.sh`, systemd timer, `make restore-check` | code |
-| 7 | `web`'s 404s not counted, with tests | code |
-| 8 | `ALERT_WEBHOOK_URL`, failed-jobs and stale-filers tasks, beat entries, tests | code |
-| 9 | `load/locustfile.py` and `locust` | code |
-| A | Accounts and resources: VM, firewall, domain, storage account, Discord webhook, UptimeRobot | you, with my exact steps |
-| B | VM set-up: Docker, swap, unattended upgrades, `/opt/marketlens`, `.env`; restore the laptop's dump | you, my commands |
-| C | Tag `v0.2.0-rc.1`, deploy to `staging.<domain>`; the address check (section 5); backup and restore check | you, my commands |
-| D | Start `beat` on the VM; watch one nightly chain, the first against the live SEC with its third step | you |
-| E | Load test, fix one bottleneck, test again | both |
-| F | Tag `v0.2.0`: main domain, `noindex` off; decision log, STATUS, TRD 11 and ADR-014 updated | both |
+| 1 | These documents | none |
+| 2 | Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
+| 3 | The database file: dump, counts, nothing private in it, `make restore-check` | a script |
+| 4 | The install command; tested on a clean Mac and on Linux | a script |
+| 5 | Update when the app opens; the age of the data on the page | a task |
+| 6 | Try the SEC from GitHub's machines | a workflow |
+| 7 | The showcase website and its daily refresh | a folder and a workflow |
+| 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
+| 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
-**Rough timing** at 10 to 12 hours a week: steps 1 to 6 and A to B by 2027-01-04; C and 7 to 8 by 01-11; D, 9 and E by 01-18; F by
-01-25. Tight but possible; if it slips, step 9's third user class and the IPv4 burst test are the first to give.
+Savya does: the push and PR of each part, the first tag, both packages set to public, Pages switched on, the contact-address secret, the video
+and the README.
+
+The date stays 2027-01-25. That is about five weeks at 10 to 12 hours (an estimate). If it slips, step 5 is the first to move after the
+launch: the app then updates by a command.
 
 ## 12. Acceptance
 
-- `https://<domain>` serves the site over HTTPS with the headers of section 9; `/v1/admin/*` is 404 from outside.
-- A deploy of a new tag and a rollback to the old one have both been run on the VM.
-- A nightly backup exists in Blob storage and `make restore-check` passed on it.
-- A failed job, made on purpose on staging, reaches the webhook; UptimeRobot reports the site up.
-- The address check of section 5 passed and is written down.
-- The load test table: p95 per route at 50 requests a second, before and after one fix. **Gate: the live URL and that p95.**
+- The showcase is public, with the video and three demos, and has refreshed by itself on three days in a row (or, if the SEC refuses GitHub,
+  from the laptop).
+- On a computer that never had the project: the install command brings up the app with data, on an Apple Silicon Mac and on Linux amd64. How
+  long it took is written down.
+- After an update, a filing newer than the release's database file is in the app.
+- Nothing but `127.0.0.1:8080` is open; `/v1/admin/*` is 404 there.
+- The release's database file passed `make restore-check` and contains no contact address.
+- The load-test table exists, before and after one fix. **Gate: the public showcase, a clean install, and that p95.**
 - `make lint`, `make test` and the `web` job pass.
 
-## 13. Restoring a dump on the VM
+## 13. Open decisions
 
-For the first data (step B), for a disaster, and for going back across a migration that did more than add. The old database is kept under
-another name until you drop it. Set the first two lines; before the first deploy there is no `.release`, so write the tag itself.
+| Decision | Recommendation | Needed before |
+|---|---|---|
+| **Licence.** The repository is public but has none, so nobody has clear permission to use the app | Savya's choice; MIT is the simplest that allows it | the first release |
+| Which systems the install command supports | macOS and Linux. Windows visitors have the showcase; WSL 2 later | step 4 |
+| The server-only files (section 14) | delete them; Git keeps them | step 2 |
+| How the showcase pages are made | reuse the components of `web/`, so demos look like the app; prove it on one page first | step 7 |
+| Where the video is | a file on the site if it stays small, otherwise a link | step 9 |
+| The large Postgres image | keep it for this launch: changing it touches the migrations, CI and ADR-002. An image with pgvector only is 170 MB | stage 3, with prices |
+| 135 days instead of 120; an alert for jobs running over a day | yes to both, small changes; not needed for the launch | any time |
+| **Crash recovery** (a job whose worker dies): designed in `scratch/`, not built, no version approved | a much smaller version than the current draft, on its own branch | not part of this launch |
+| Ask needs an LLM key | each user's own key in their `.env`; the showcase shows stored answers | W7 |
 
-```bash
-cd /opt/marketlens
-export RELEASE="$(cat .release)" DUMP=backups/pre-v0.2.0.dump
-export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml COMPOSE_PROFILES=prod,scheduler
-pg() { docker compose exec -T postgres sh -c "$1"; }
+**Stages that assumed a server.** Accounts and email alerts (stage 4), a hosted MCP endpoint (6) and paid plans (7) are planned around one.
+They are not changed here; each is planned again in its own spec.
 
-docker compose up -d --wait postgres
-docker compose stop caddy web api worker-io worker-cpu beat
-pg 'createdb -U "$POSTGRES_USER" restored'
-pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d restored -c "create extension if not exists timescaledb" -c "select timescaledb_pre_restore()"'
-pg 'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d restored' < "$DUMP"
-pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d restored -c "select timescaledb_post_restore()" -c "analyze"'
-pg 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "alter database \"$POSTGRES_DB\" rename to before_restore" -c "alter database restored rename to \"$POSTGRES_DB\""'
-```
+## 14. Built for the server, not used
 
-Run them one at a time and stop at the first error: until the last one, the old database is untouched. Then start the site with
-`ops/deploy.sh <tag>` (with `--no-migrate` when going back to an older release). When all is well:
-`pg 'dropdb -U "$POSTGRES_USER" before_restore'`.
+`ops/deploy.sh`, `ops/systemd/`, the Azure upload in `ops/backup.sh`, and the server settings in `docker-compose.prod.yml` and
+`.env.example`. They ran on the laptop with stand-ins, never on a real server. If a server is ever wanted, start from commit `edf18a9`.
