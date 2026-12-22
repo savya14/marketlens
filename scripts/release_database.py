@@ -42,7 +42,7 @@ from marketlens.ingestion.sections import FORMS  # noqa: E402
 NAME = "marketlens-db.dump"
 JOB_HISTORY = "job_runs"  # internal error messages, and nothing a user needs
 COMPOSE_POSTGRES = ("docker", "compose", "exec", "-T", "postgres")
-# zstd 15 makes the file a third smaller than pg_dump's default, and restores as fast.
+# zstd 15 makes the file a third smaller than pg_dump's default, and it restores in seconds.
 DUMP = (
     f"exec pg_dump -Fc -Z zstd:15 --no-privileges --exclude-table-data=public.{JOB_HISTORY} "
     '-U "$POSTGRES_USER" "$POSTGRES_DB"'

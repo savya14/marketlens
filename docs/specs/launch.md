@@ -56,8 +56,8 @@ that computer's `.env`. Without it the app works on the data it came with and do
 | | |
 |---|---|
 | Memory | about 0.6 GiB without the workers and 0.9 with them, just started, with test data. The development stack after long use: 1.6 GiB, of which the workers 0.74 |
-| Download | Postgres image 930 MB (arm64) or 966 MB (amd64), Redis 17, Caddy 25, the database file 83. Our own two images: 374 and 436 MB unpacked, download not measured |
-| Disk | the Postgres image alone unpacks to 4.2 GB; the database 462 MB |
+| Download | Postgres image 930 MB (arm64) or 966 MB (amd64), Redis 17, Caddy 25, the database file 53. Our own two images: 374 and 436 MB unpacked, download not measured |
+| Disk | the Postgres image alone unpacks to 4.2 GB; the database 377 MB |
 | Not needed | the 6.1 GB of raw filings |
 
 The Postgres image is by far the largest part, and nothing uses TimescaleDB before prices (stage 3): see section 13.
@@ -74,12 +74,20 @@ The Postgres image is by far the largest part, and nothing uses TimescaleDB befo
 
 ## 4. The ready-made database, and checking it
 
-- Made on the laptop with `pg_dump -Fc`, with a small JSON of every table's row count beside it. `ops/backup.sh` does this today, tied to
-  Azure's storage; the dump and the counts are what is kept.
-- **The job history is left out** (`job_runs`): it holds internal error messages and nothing a user needs. Before the first release, look
-  through the file for anything personal, above all the contact address.
-- **`make restore-check FILE=<dump>`** (built) restores it into a throwaway Postgres and compares every count. A release needs a pass.
-  A dump of 83 MB restored with all 758,499 rows in about 10 seconds [Measured].
+Built in step 3. `make release-database` (`scripts/release_database.py`) reads the local database and writes three files to `dist/`:
+`marketlens-db.dump`, its checksum (`.dump.sha256`) and a small JSON with the rows of every table, the Alembic revision and the date of the
+newest filing.
+
+- **It reads the finished file, all of it, and refuses it** if it holds the contact address, a password or token from `.env`, the home folder,
+  or the name and address in Git's settings; if a table is empty or unknown; if the database is not at the newest migration; or if a
+  downloaded 10-K or 10-Q is not parsed. Then there is no file, not even an older one.
+- **The job history is left out** (`job_runs`): it holds internal error messages and nothing a user needs.
+- The addresses that are in the file are in the text of filings: 40, all at `gs.com` and `amd.com` [Measured 2026-12-22].
+- 52.8 MB for 758,447 rows. zstd 15 takes about 40 seconds and saves a third over the default (82.8 MB); it restores in 5 seconds [Measured].
+- **`make restore-check`** restores it into a throwaway Postgres and compares the checksum, every count and the revision. A release needs a pass.
+- How the install command restores it: `timescaledb_pre_restore()`, `pg_restore --no-owner --exit-on-error`, `timescaledb_post_restore()`, then
+  `alembic upgrade head`. Tested with another user and database name than the laptop's.
+- The file made on 2026-12-22 is a trial: its newest filing is of 2026-12-18. The one for `v0.2.0` is made in step 9, after an update.
 - **Without the raw filings:** a filing is parsed again only when the parser's version changes, and the parser is frozen. If it ever changes,
   the release ships a new database file, because users cannot parse filings they do not have.
 
@@ -175,8 +183,8 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 |---|---|---|
 | 1 | These documents | none |
 | 2 | Done 2026-12-22. Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
-| 3 | The database file: dump, counts, nothing private in it, `make restore-check` | a script |
-| 4 | The install command; tested on a clean Mac and on Linux | a script |
+| 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
+| 4 | The install command; tested on a clean Mac and on Linux. Also: turn off TimescaleDB's usage reports, which its image has on (`timescaledb.telemetry_level` is `basic`) | a script |
 | 5 | Update when the app opens; the age of the data on the page | a task |
 | 6 | Try the SEC from GitHub's machines | a workflow |
 | 7 | The showcase website and its daily refresh | a folder and a workflow |
@@ -220,5 +228,5 @@ They are not changed here; each is planned again in its own spec.
 ## 14. Built for the server, and removed
 
 `ops/deploy.sh`, `ops/systemd/` and the server settings in `docker-compose.prod.yml` and `.env.example` were deleted in step 2. They ran on the
-laptop with stand-ins, never on a real server. `ops/backup.sh` stays until step 3 takes its dump over. If a server is ever wanted, start from
+laptop with stand-ins, never on a real server. `ops/backup.sh` followed in step 3; `make release-database` makes the dump now. If a server is ever wanted, start from
 commit `edf18a9`.

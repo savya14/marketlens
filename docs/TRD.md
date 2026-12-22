@@ -145,6 +145,7 @@ marketlens/
 │   ├── seed_compose.py       # test data for an empty Compose database (the web smoke test)
 │   └── conftest.py
 ├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline), facts_coverage.py
+│                             # release_database.py (make release-database), restore_check.py
 ├── load/locustfile.py
 ├── notebooks/                # exploration only
 └── docs/
