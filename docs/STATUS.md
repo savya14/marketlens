@@ -6,7 +6,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the public launch, is still next, with the same scope and date.
 
-**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: 1 (the `api` image carries `alembic/` and `alembic.ini`, so `docker compose run --rm api alembic upgrade head` works; the API's worker count will come from uvicorn's own `WEB_CONCURRENCY`, set in step 2). Next: step 2, `docker-compose.prod.yml`.
+**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: 1 (the `api` image carries `alembic/` and `alembic.ini`, so `docker compose run --rm api alembic upgrade head` works; the API's worker count will come from uvicorn's own `WEB_CONCURRENCY`, set in step 2); 2 (`docker-compose.prod.yml`: images from GHCR by `RELEASE`, only Caddy published, over IPv4; restart, log rotation, Caddy's volumes. Started on the laptop as a separate project with local images: 200 through Caddy, 2 uvicorn workers, the API at 247 MiB). Next: step 3, the Caddyfile. For the VM set-up (step B): `data/raw` must belong to uid 10001, the image's user, or the workers cannot write to it on Linux.
 
 **W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
@@ -94,13 +94,12 @@ Where we are now. Read this first in every session; update it at the end of ever
 Read CLAUDE.md and docs/STATUS.md first. W8b-1, the public launch, is in progress on branch
 week-8b1-launch; the site goes live by 2027-01-25. The plan is approved: docs/specs/launch.md (read
 all of it; section 11 is the order of work) and the decision log entry "W8b-1". README.md has my
-uncommitted rewrite: leave it alone, and never add it to a commit. Code step 1 is done (migrations
-in the api image). Next is step 2: docker-compose.prod.yml, the VM's overrides on top of
-docker-compose.yml: api and web images from ghcr.io/savya14/marketlens-{app,web}:${RELEASE}, no
-builds; only Caddy published, on 80 and 443; no host ports for postgres, redis, api and web;
-restart: unless-stopped; json-file log rotation (3 x 10 MB); WEB_CONCURRENCY=2 for the API; named
-volumes for Caddy's data and config; no memory limits until measured on the VM. Then steps 3 to 9
-in order, one commit each, and tell me after each what you did and why. Steps A to F are mine: give
+uncommitted rewrite: leave it alone, and never add it to a commit. Code steps 1 (migrations in
+the api image) and 2 (docker-compose.prod.yml) are done. Next is step 3, the Caddyfile (launch.md
+section 9): the site address from {$SITE_ADDRESS}, :80 by default so make site-up still works on
+8080; HTTPS by Caddy itself; www to the bare domain; the security headers; a JSON access log;
+noindex while staging, switched by an environment variable; HTTP/3 off, because only TCP 443 is
+published. No memory limits until measured on the VM. Then steps 4 to 9 in order, one commit each, and tell me after each what you did and why. Steps A to F are mine: give
 me exact steps and commands, never ask for a secret in chat, and never push, open a PR or touch the
 VM without my yes for that action. Throwaway checks in scratch/<n>.py, one script per step, no
 inline heredocs, no sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no

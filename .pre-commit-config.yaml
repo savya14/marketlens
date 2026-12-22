@@ -5,6 +5,13 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        exclude: ^docker-compose\.prod\.yml$
+      # Syntax only: this file uses Compose's own tags (!reset, !override), which the full check
+      # refuses because it does not know them.
+      - id: check-yaml
+        name: check yaml (syntax only)
+        args: [--unsafe]
+        files: ^docker-compose\.prod\.yml$
       - id: check-added-large-files
         # The compressed filing fixtures are up to about 770 KB each; a test caps each one at
         # 1 MB and the whole set at 10 MB. Everything else keeps the 500 KB default.
