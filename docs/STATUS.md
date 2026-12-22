@@ -14,7 +14,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **Step 3, checked on the laptop:** `make release-database` made a trial file from the real database (52.8 MB, 758,447 rows, 62 s), wrote nothing to it, and `make restore-check` passes. The release of step 2 ran on that file as a throwaway project: all 152 pages tried answer 200 (every company, its financials, its newest report) and all 8 browser tests pass. 2,534 tests pass, coverage 99%. The trial file is in `dist/`, not in Git and not uploaded. **Not checked:** the file on an amd64 computer.
 
-**Step 4, checked on the laptop** with local images and the trial file: the installer was killed during the restore and finished when run again (25 s without downloads); a third run changed nothing; an update kept a changed row and took a new Caddyfile; it also runs in Debian (arm64). The steps of the CI job `install` ran here in a copy of the project. 2,564 tests pass, coverage 99%. **Not checked before there is a release:** the real downloads from GitHub and GHCR; and before the push: amd64.
+**Step 4, checked on the laptop** with local images and the trial file: the installer was killed during the restore and finished when run again (25 s without downloads); a third run changed nothing; an update kept a changed row and took a new Caddyfile; it also runs in Debian (arm64). The steps of the CI job `install` ran here in a copy of the project. 2,564 tests pass, coverage 99%. **Not checked before there is a release:** the real downloads from GitHub and GHCR. The CI job `install` passed on GitHub's amd64 machine (2026-12-23).
 
 What the old plan built, and what became of it:
 

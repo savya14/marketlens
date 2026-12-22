@@ -601,3 +601,4 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **TimescaleDB's usage reports are off in a release.** Its image has them on. The development stack is unchanged.
 - **Compose does not notice a changed Caddyfile** in a mounted path, so an update removes the Caddy container first if the file differs.
 - No script to start and stop the app: `COMPOSE_FILE` is in its `.env`, so plain `docker compose` commands work in the folder.
+- **`!reset` and `!override` are written in every service, not in a shared block** (2026-12-23). Found by the first CI run of the PR, on Compose 2.38.2: it ignores them in a block that `<<` merges in, so the Python services kept `build`. Read with eight versions from 2.20.3 to 5.0.1: all ignored them, and all read the corrected file right. The laptop's 5.6.1 reads both right, so nothing showed there. The job `install` could not see it, because it builds the images first.
