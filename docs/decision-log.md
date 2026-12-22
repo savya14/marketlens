@@ -577,3 +577,14 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **A project name of its own, `marketlens-app`.** With the name of the development stack an installed release on Savya's laptop would have used the development database.
 - **Each platform is built on a machine of its own and started once before it is pushed.** Rejected: emulating arm64 on amd64, which is slow, and proves less. The tag for both is made last, so it never exists for one platform only.
 - Caddy's HTTPS settings stay in the Caddyfile: they are off unless `SITE_ADDRESS` is set.
+
+## W8b-1, step 3: the database file of a release (2026-12-22)
+
+- Approved (Savya): the plan, the new script `scripts/release_database.py`, and deleting `ops/backup.sh`.
+- **The finished file is checked, not the database.** Everything it is refused for (private strings, empty tables, an old revision, unparsed filings) and the recorded counts are read from the dump as SQL text, in one pass over 408 MB. So the check covers what people download, also what no table shows, such as comments. Rejected: queries on the database beside the dump, which need a shared snapshot to be about the same data; `ops/backup.sh` did that.
+- **A refusal leaves no file, and removes the one of an earlier run**, so an old file cannot be uploaded by mistake.
+- **It names what it found, never the value**, because its output may be pasted somewhere.
+- **Without `SEC_USER_AGENT` it refuses**: it could not look for the address.
+- **zstd 15.** 52.8 MB instead of 82.8, for about 40 seconds on the laptop at each release. It restores in 5 seconds.
+- **One JSON beside the dump, and the checksum in its own file**, in the format `shasum -c` reads, so the install command needs neither Python nor `jq`.
+- Lost with `ops/backup.sh`: a backup that includes the job history. Everything else in the database can be built again from the SEC.
