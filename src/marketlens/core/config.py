@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # every visitor, so its requests are counted in a bucket of their own (spec web-pages.md 2).
     web_server_ips: Annotated[tuple[IPv4Address | IPv6Address, ...], NoDecode] = ()
     web_rate_limit_per_minute: int = Field(default=1200, ge=1)
+    # Where alerts to the operator go (spec launch.md 6): a Discord webhook. Whoever has the URL can
+    # post to the channel, so it is a secret. Unset: alerts are only logged.
+    alert_webhook_url: SecretStr | None = None
 
     @field_validator("trusted_proxy_ips", "web_server_ips", mode="before")
     @classmethod
@@ -78,6 +81,18 @@ class Settings(BaseSettings):
             return None
         if len(value) < MIN_ADMIN_TOKEN_CHARS:
             raise ValueError(f"must be at least {MIN_ADMIN_TOKEN_CHARS} characters")
+        return value
+
+    @field_validator("alert_webhook_url", mode="before")
+    @classmethod
+    def _validate_alert_webhook_url(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if not value:
+            return None
+        if not value.startswith(("https://", "http://")):
+            raise ValueError("must be a URL that starts with https://")
         return value
 
 

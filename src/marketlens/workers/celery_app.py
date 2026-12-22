@@ -28,6 +28,8 @@ TASK_DOWNLOAD_FILINGS = "marketlens.download_filings"
 TASK_PARSE_SECTIONS = "marketlens.parse_sections"
 TASK_DAILY_FILINGS = "marketlens.daily_filings"
 TASK_REFRESH_COMPANY_FACTS = "marketlens.refresh_company_facts"
+TASK_ALERT_JOBS = "marketlens.alert_jobs"
+TASK_ALERT_STALE_FILERS = "marketlens.alert_stale_filers"
 
 RESULT_TTL_SECONDS = 24 * 3600  # how long `celery result` can still show a finished task
 
@@ -58,6 +60,19 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=30, hour=4, day_of_week="sunday"),
         "kwargs": {"full": True},
         "options": {"expires": 24 * 3600},
+    },
+    # Alerts to the operator (spec launch.md 6). A run that no worker takes within the hour is
+    # dropped: the next one finds the same jobs.
+    "alert-jobs": {
+        "task": TASK_ALERT_JOBS,
+        "schedule": crontab(minute=20),
+        "options": {"expires": 3600},
+    },
+    # After the 03:00 chain, so that a filing found this morning counts.
+    "alert-stale-filers": {
+        "task": TASK_ALERT_STALE_FILERS,
+        "schedule": crontab(minute=30, hour=6),
+        "options": {"expires": 12 * 3600},
     },
 }
 
