@@ -57,7 +57,9 @@ The stage in brackets is when it arrives (section 8).
 
 ### Scope summary
 
-Stages 1 and 2 cover 50 US large-cap companies with filings from fiscal 2020 onward, stage 3 about 500, and stage 7 every US-listed stock. The backend, pipelines and ML are written in Python; the public web UI is Next.js with TypeScript (ADR-014). The site is free until stage 7, which adds a paid plan.
+Stages 1 and 2 cover 50 US large-cap companies with filings from fiscal 2020 onward, stage 3 about 500, and stage 7 every US-listed stock. The backend, pipelines and ML are written in Python; the web UI is Next.js with TypeScript (ADR-014). Everything is free until stage 7, which adds a paid plan.
+
+**Where it runs (Savya, 2026-12-22):** the full app runs on the user's own computer in Docker, with a ready-made database. A free showcase site on GitHub Pages has a video and three demos that refresh themselves. There is no server and nothing to pay for (`docs/specs/launch.md`).
 
 ## 2. Goals, non-goals and principles
 
@@ -69,7 +71,7 @@ Version 1 succeeds if it answers filing questions accurately with citations, det
 |-----|---------------------------------------------|-----------------------------------------------------------------------------------|
 | G1  | Accurate, cited answers to filing questions | Retrieval recall@5 ≥ 0.85; numeric answers ≥ 95% correct on XBRL-backed questions |
 | G2  | Reliable risk-factor change detection       | Precision ≥ 0.85 and recall ≥ 0.80 on a hand-labeled set                          |
-| G3  | A working, deployed system                  | `docker compose up` brings up every service; public demo URL                      |
+| G3  | A working system anyone can run             | One command installs the full app on a clean computer; a public showcase site with demos that refresh themselves |
 | G4  | Interview-ready evidence                    | Ablation tables, load-test results and a decision log in the repo                 |
 | G5  | Close the model-training gap                | One fine-tuned model that beats its baselines on macro-F1                         |
 
@@ -512,15 +514,15 @@ Later stages add sources, each approved before it is used:
 
 The biggest risk is scope, not technology. Matching StocksBrew is far more work than the first plan, so it is cut into seven stages, each useful on its own if the next one slips. Stages 1 to 3 are planned week by week at 10–12 hours a week; stages 4 to 7 are not estimated yet, and the full match will not be done by the campus drive in July 2027.
 
-How the order came about: on 2026-10-12 the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those. On 2026-12-20 v0.2 was split in two, so that a live URL exists in January: v0.2a is the data site (companies, filings, financials) and v0.2b adds the answers. Also on 2026-12-20 the goal became matching StocksBrew, and everything after v0.2b was planned again.
+How the order came about: on 2026-10-12 the public launch moved from the end to the end of v0.2, accounts and the MCP server follow it, and the risk-change and classifier work comes after those. On 2026-12-20 v0.2 was split in two, so that a live URL exists in January: v0.2a is the data site (companies, filings, financials) and v0.2b adds the answers. Also on 2026-12-20 the goal became matching StocksBrew, and everything after v0.2b was planned again. On 2026-12-22 the launch changed from a paid server to the full app on the user's computer plus a free showcase site.
 
 ### Release plan
 
-| Stage | Release | What a visitor gets | Target | Done when |
+| Stage | Release | What a user gets | Target | Done when |
 |---|---|---|---|---|
 | — | v0.1 Foundations | Nothing public | Done | Items parsed for 95% of 10-Ks |
-| 1 | v0.2a Data site, public | Companies, financials, compare, filing viewer | Live by 2027-01-25 | A live URL and one measured p95 on the read endpoints |
-| 2 | v0.2b Filing answers | Ask, with citations | Before 2027-03-03 | Recall@5 at 0.85, an eval report, a measured Q&A p95 |
+| 1 | v0.2a Data site | The app to install: companies, financials, compare, filing viewer. The public showcase: a video and three demos | Out by 2027-01-25 | The showcase is public, a clean install works, and one measured p95 on the read endpoints, on the laptop |
+| 2 | v0.2b Filing answers | Ask, with citations; answered questions as demos | Before 2027-03-03 | Recall@5 at 0.85, an eval report, a measured Q&A p95 |
 | 3 | v0.3 Stock page | Prices, key facts, earnings, what changed, Today; about 500 stocks | Before July 2027 | F13 and F14 accepted; risk changes at precision 0.85 and recall 0.80; full eval published |
 | 4 | v0.4 My stocks | Accounts, holdings, daily briefing, email alerts | Start before July if time allows | F9 and F15 accepted |
 | 5 | v0.5 Explore | News, calendar, screener, markets, insiders, funds, Congress | After July | F5, F6, F16 and F17 accepted |
@@ -529,7 +531,7 @@ How the order came about: on 2026-10-12 the public launch moved from the end to 
 
 The risk-factor classifier (F7) and anomaly flags (F8) run beside the stages, with the 7th-semester mini project, and block none of them.
 
-Each stage starts only after the previous gate is met, and starts with a spec. The metrics are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page are public and anonymous, and the anonymous Q&A limit is per IP. The load targets of PRD section 6 are first measured on the read endpoints at the v0.2a launch (W8b-1), on Q&A at v0.2b (W8b-2), and again when coverage grows (stages 3 and 7).
+Each stage starts only after the previous gate is met, and starts with a spec. The metrics are in PRD section 6, and the week-by-week tasks are in TRD section 12. Nothing in v0.2 needs accounts: Ask, the filing viewer and the company page work without one, and the Q&A limit is per IP. Accounts and email alerts (stage 4), a hosted MCP endpoint (6) and paid plans (7) were planned around a server; since 2026-12-22 there is none, so the spec of each of those stages first settles how it works without one, or what a server would cost. The load targets of PRD section 6 are first measured on the read endpoints at the v0.2a launch (W8b-1), on Q&A at v0.2b (W8b-2), and again when coverage grows (stages 3 and 7).
 
 Weeks are working weeks, not calendar weeks: pause the count during exams.
 
@@ -549,21 +551,25 @@ Weeks are working weeks, not calendar weeks: pause the count during exams.
 | Breadth without depth: many thin pages, nothing to explain in an interview | High | High | Stages 1 to 3 keep the measured parts (retrieval, evals, risk changes); every area has its own acceptance test |
 | No affordable price or news source allows public display | Medium     | High   | Settle it before the stage starts; ship the section empty rather than break a source's terms                       |
 | Calls lose to the index, or may not be published         | High       | High   | 8 private weeks first, the whole record public, a legal check; fall back to a scorecard without a call             |
-| Data outgrows the VM                                     | Medium     | Medium | Filing documents stay on the laptop; measure the database at 500 companies before choosing a size (TRD 7)          |
-| Project time collides with DSA, exams and placement prep | High       | High   | Cap at 10–12 hours a week; v0.2a is a live site on its own and v0.2 a complete demo                                                      |
+| Data outgrows a user's computer or the download          | Medium     | Medium | Filing documents stay on Savya's laptop; measure the database at 500 companies before releasing it (TRD 7)         |
+| Nobody installs it: Docker and a download of over 1 GB   | High       | Medium | The showcase shows the product without installing anything; the video shows the full app                           |
+| The demos stop refreshing (the SEC refuses GitHub's machines, or GitHub pauses the job) | Medium | Medium | Try it first; the last good demos stay, with their date; refresh from the laptop instead |
+| Project time collides with DSA, exams and placement prep | High       | High   | Cap at 10–12 hours a week; v0.2a is a finished release on its own and v0.2 a complete demo                                               |
 | Section parsing is harder than expected                  | High       | Medium | Fixture-driven tests; accept 95% coverage, log failures, fall back to a named-section search for the rest (LLM-assisted boundary detection is not built in v0.1) |
 | The feed is quiet between filing seasons                 | High       | Medium | 8-Ks count as changes; with nothing recent, Today shows each company's last change instead of an empty page        |
 | You can't explain AI-generated code in interviews        | Medium     | High   | Write the core modules by hand; review every generated diff; keep the decision log current                         |
 | yfinance breaks                                          | Medium     | Medium | `PriceProvider` interface; cached history; second provider ready                                                   |
 | Golden set is biased because you wrote it                | Medium     | Medium | At least 50 questions written by three other people; a held-out split never used for tuning                        |
-| CPU inference too slow on the deployed server            | Medium     | Medium | Embed documents offline in batch; only query embedding runs online; ONNX runtime if needed                         |
-| Cloud credits run out                                    | Medium     | Medium | One small VM, stopped when idle; recorded demo video as fallback                                                   |
+| CPU inference too slow on a user's computer              | Medium     | Medium | Embed documents in batch before a release; only the question is embedded there; ONNX runtime if needed             |
 | LLM cost or rate limits                                  | Medium     | Low    | Answer cache, small model for routing, Groq free tier                                                              |
 
 ### Open questions
 
 - [ ] Which price source allows public display on a free site, and which one backs it up? yfinance alone does not settle it: it is research use only. Decide before stage 3, from a comparison of terms and prices.
-- [ ] What may be spent per month on data, email and the server once the student credit ends?
+- [x] Where does it run, and what does that cost per month? On the user's own computer, with a free showcase site on GitHub Pages. No paid cloud (Savya, 2026-12-22).
+- [ ] What may be spent per month on price data, news and email? Decide before stage 3.
+- [ ] Which licence does the repository get? It is public and has none, so nobody has clear permission to use the app. Decide before the first release.
+- [ ] Whose LLM key does Ask use when the app runs on the user's computer? Proposed: the user's own. Decide before W7.
 - [ ] May the site publish buy, keep and sell calls (section 7)? Decide before stage 6.
 - [ ] Which news source allows showing headlines? Decide before stage 5.
 - [x] Which 50 companies? Proposal: the largest S&P 500 companies by market cap, spread over at least 8 sectors.

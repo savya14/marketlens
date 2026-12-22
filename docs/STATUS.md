@@ -4,9 +4,21 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ## Now
 
-**The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the public launch, is still next, with the same scope and date.
+**The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the launch, keeps its date, but since 2026-12-22 not its scope (below).
 
-**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: 1 (the `api` image carries `alembic/` and `alembic.ini`, so `docker compose run --rm api alembic upgrade head` works; the API's worker count will come from uvicorn's own `WEB_CONCURRENCY`, set in step 2); 2 (`docker-compose.prod.yml`: images from GHCR by `RELEASE`, only Caddy published, over IPv4; restart, log rotation, Caddy's volumes. Started on the laptop as a separate project with local images: 200 through Caddy, 2 uvicorn workers, the API at 247 MiB). 3 (the Caddyfile: HTTPS for the names in `SITE_ADDRESS`, `www` to the bare domain, security headers also on Caddy's own errors, JSON access log, `SITE_NOINDEX`; both variables are required on the VM. Checked over HTTPS with Caddy's own certificates, not Let's Encrypt's; 8 browser tests pass). 4 (the CI `build` job: on a `v*` tag, after the three gates, both images to GHCR. Its scripts ran on the laptop with a stand-in for the push; GitHub runs it at the first tag). 5 (`ops/deploy.sh <tag>`, with `--no-migrate` to go back by hand. Run for real on the laptop in a throwaway clone: 3 good releases, a missing image, broken pages after a migration, a container that never starts, each back on the old release. Not yet run on Linux). 6 (`ops/backup.sh`, its systemd timer, `make restore-check FILE=...`, and the steps to restore on the VM in launch.md 13. A real dump of the laptop's database is 83 MB and restores with all 758,499 rows, in about 10 s by the VM's steps. Azure and Discord were a stand-in, and the timer has not run on Linux). 7 (a 404 answered to `web` is not counted, `api/rate_limit.py`. Through Caddy with the limit set to 60: 300 made-up filings gave 300 plain 404s and left the bucket full). 8 (`workers/operator_alerts.py`: `alert_jobs` hourly and `alert_stale_filers` daily, to `ALERT_WEBHOOK_URL` of `worker-io`. A real worker container reported a job that failed, once, and sent again what a webhook that was down had refused; Discord was a stand-in). Next: step 9, the load test. The backup unit runs as a user `marketlens` in `/opt/marketlens`, so the VM's admin user gets that name. After the first tag, Savya sets both GHCR packages to public, or the VM cannot pull them. For the VM set-up (step B): `data/raw` must belong to uid 10001, the image's user, or the workers cannot write to it on Linux.
+**There is no server (Savya, 2026-12-22).** The full app runs on the user's own computer in Docker, with a ready-made database, and a free showcase site on GitHub Pages has a video and three demos that refresh themselves. Do not ask for a VM, Azure, a paid domain or any paid service. Savya had decided this on 2026-12-20, it was not written down, and the launch plan of 2026-12-21 was wrongly built around an Azure VM; `docs/specs/launch.md` is rewritten and the decision log says what changed ("W8b-1: no server").
+
+**W8b-1, the launch, is in progress** on branch `week-8b1-launch` (nothing pushed). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Step 1, these documents, is done. **Next: step 2, the release files for a user's computer.**
+
+What the old plan built (8 commits), and what becomes of it:
+
+| Built | Now |
+|---|---|
+| `alembic/` in the `api` image; the CI `build` job on a `v*` tag; `docker-compose.prod.yml` | Kept. Still to do: arm64 images, and no `SITE_ADDRESS`, `SITE_NOINDEX` or ports 80 and 443. GitHub has not run the job yet: it runs at the first tag |
+| Security headers in the Caddyfile | Kept. Its HTTPS part is not used |
+| `make restore-check`; the dump in `ops/backup.sh` | Kept for the release's database file. A real dump is 83 MB and restored with all 758,499 rows in about 10 s |
+| A 404 answered to `web` is not counted; `workers/operator_alerts.py` | Kept |
+| `ops/deploy.sh`, `ops/systemd/`, the Azure upload in `ops/backup.sh` | Not used. Proposed: delete in step 2, Git keeps them |
 
 **W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
@@ -41,7 +53,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 ### Where the plan stands
 
-- **v0.2 is split in two (2026-12-20):** v0.2a "Data site, public", live by 2027-01-25: W5a, W7b and W8a (done), **W8b-1 (next)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. These are stages 1 and 2. Stage 3 (v0.3), before the campus drive in July 2027: prices and the stock page (W13a, W21), risk changes (W9, W10), about 500 companies (W20), the full eval (W19). After that: My stocks (4), Explore (5), calls and agents (6), the whole market and paid plans (7). The classifier is a side track. Order: TRD section 12; reasons: decision log.
+- **v0.2 is split in two (2026-12-20):** v0.2a "Data site", released by 2027-01-25: W5a, W7b and W8a (done), **W8b-1 (in progress)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. These are stages 1 and 2. Stage 3 (v0.3), before the campus drive in July 2027: prices and the stock page (W13a, W21), risk changes (W9, W10), about 500 companies (W20), the full eval (W19). After that: My stocks (4), Explore (5), calls and agents (6), the whole market and paid plans (7). The classifier is a side track. Order: TRD section 12; reasons: decision log.
 - **Data in the database:** 50 companies; 1,593 10-K and 10-Q documents, all parsed into 3,915 sections; 5,267 8-Ks (listed, not downloaded); 721,276 XBRL facts; 26,345 `metrics_resolved` rows. 462 MB in all.
 - **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2025 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
 
@@ -56,13 +68,16 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 - **W8a (PR #11):** the data site's pages: landing with company search, company page, financials, compare and the filing viewer; paragraph starts (migration `0007`), `sic`, `industry` and `exchange`, and a rate limit of its own for `web`.
 
-## Open before deployment (must be done in W8b-1 at the latest)
+## Open before the first release
 
-- **A job whose process is killed stays `running`, and no alert sees it** (failed jobs, changed concepts and companies silent for 120 days are reported since step 8). For a facts job it also blocks the company: the refresh finds the row and queues no new job. Likeliest cause: out of memory on the 4 GiB VM. Proposed: `alert_jobs` also reports jobs that run for more than a day.
+- **No licence.** The repository is public without one, so nobody has clear permission to use the app. Savya chooses.
+- **It is not tested that the SEC answers GitHub's machines.** The daily refresh of the demos depends on it, so it is tried first (step 6).
+- **Look through the database file for anything personal** before it is public, above all the contact address; `job_runs` is left out.
+- **A job whose process is killed stays `running`, and no alert sees it.** For a facts job it also blocks the company: the refresh finds the row and queues no new job. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
+- **The daily facts task only looks at companies with a filing in the last 7 days**, so an app that was closed for longer needs the full refresh (step 5).
 - **120 days gives about three false alerts a year** (COST nearly every October; the longest gap since 2019 is 132 days). Proposed: 135. The predecessor/successor CIK mapping moved to W20 (decision log, "W8b-1").
-- **On the VM, check that Caddy sees visitors' real addresses.** On the laptop Docker Desktop hides them: everything from the host arrives as the network's gateway, so all of it shares one bucket. Linux normally keeps the address for IPv4; IPv6 can differ.
-- **HTTPS and security headers** in the Caddyfile, and a memory limit for `web` after measuring it on the VM. On the laptop in W7b, with one page: 43 MiB after a start, 342 MiB after 2,000 views.
-- **Real accession numbers can still empty the `web` bucket** (made-up ones no longer can). With the 5,267 8-Ks, which no page links to, there are 6,860 filing pages, each cached for five minutes: up to 1,372 calls a minute against a limit of 1,200. Cached pages keep working; others show the error page until it refills. The load test decides whether the limit can go to about 2,000 (`launch.md` section 8). Caddy has no rate limit of its own.
+- **On Linux, `data/raw` must belong to uid 10001**, the image's user, or the workers cannot write to it. The install command has to take care of it.
+- After the first tag, Savya sets both GHCR packages to public, or nobody can pull them.
 - The CI runner is pinned to `ubuntu-24.04` (GitHub moves `ubuntu-latest` to Ubuntu 26 on 19 October 2026); upgrade deliberately.
 
 ## Rules the code now follows (keep them)
@@ -91,18 +106,19 @@ Where we are now. Read this first in every session; update it at the end of ever
 ## Next prompt
 
 ```
-Read CLAUDE.md and docs/STATUS.md first. W8b-1, the public launch, is in progress on branch
-week-8b1-launch; the site goes live by 2027-01-25. The plan is approved: docs/specs/launch.md (read
-all of it; section 11 is the order of work) and the decision log entry "W8b-1". README.md has my
-uncommitted rewrite: leave it alone, and never add it to a commit. Code steps 1 (migrations in
-the api image), 2 (docker-compose.prod.yml), 3 (the Caddyfile), 4 (the CI build job), 5 (ops/deploy.sh), 6 (backups and restore), 7 (web's 404s not counted) and 8 (alerts) are done. Next
-is step 9, the last code step: load/locustfile.py and locust as a dev package (approved), as launch.md
-says. It also settles WEB_RATE_LIMIT_PER_MINUTE (section 8, "Still open"), so include made-up and real
-accession numbers. Two proposals wait for my answer: alert on jobs that run for more than a day, and
-135 days instead of 120 ("Open before deployment"). No memory limits until measured on the VM. One
-commit, and tell me what you did and why. After it come steps A to F.
-Steps A to F are mine: give me exact steps and commands, never ask for a secret in chat, and never push, open a PR or touch the
-VM without my yes for that action. Throwaway checks in scratch/<n>.py, one script per step, no
-inline heredocs, no sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no
-chunking, no prices, no CIK mapping (moved to W20).
+Read CLAUDE.md and docs/STATUS.md first. W8b-1, the launch, is in progress on branch week-8b1-launch.
+There is NO server and no paid service: the full app runs on the user's own computer in Docker, and a
+free showcase site on GitHub Pages has a video and three demos. I approved that architecture on
+2026-12-22: docs/specs/launch.md (read all of it; section 11 is the order of work, section 13 what is
+still open) and the decision log entry "W8b-1: no server". Never ask me for a VM, Azure or a domain.
+README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
+Next is step 2, the release files for a user's computer: docker-compose.prod.yml without SITE_ADDRESS,
+SITE_NOINDEX and ports 80 and 443, only Caddy on 127.0.0.1:8080; images for amd64 and arm64 in the CI
+build job; and an app that starts without SEC_USER_AGENT and only then does not update. Ask me whether
+to delete the server-only files (launch.md section 14). Write a short plan first and wait for my
+approval before any code.
+One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the
+commands. Never ask for a secret in chat. Throwaway checks in scratch/<n>.py, no inline heredocs, no
+sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices, no
+crash recovery, no CIK mapping (moved to W20).
 ```
