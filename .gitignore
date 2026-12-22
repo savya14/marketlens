@@ -27,6 +27,10 @@ scratch/
 # Runtime data
 data/
 
+# Written on the VM by ops/deploy.sh
+.release
+backups/
+
 # Editors and OS
 .idea/
 .vscode/
