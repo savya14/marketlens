@@ -25,7 +25,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.12-slim@sha256:dddfd7e07f9d15aeeca61529320492139d21cac7f0070c00609243e51e4e0016 AS runtime
 
-RUN useradd --system --uid 10001 --user-group --no-create-home app
+# A new volume mounted on /data/raw takes the owner of this folder; without it, it belongs to root and
+# the workers of a release cannot write to it (docker-compose.prod.yml).
+RUN useradd --system --uid 10001 --user-group --no-create-home app \
+    && install -d -o app -g app /data/raw
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1

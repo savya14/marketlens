@@ -1,6 +1,6 @@
-"""What Docker Compose itself makes of docker-compose.yml, using `docker compose config`.
+"""What Docker Compose itself makes of our Compose files, using `docker compose config`.
 
-This starts nothing: it only reads the file. An empty env file is passed, so a developer's real
+This starts nothing: it only reads the files. An empty env file is passed, so a developer's real
 .env does not leak into the result.
 """
 
@@ -24,6 +24,12 @@ REQUIRED = {
     "REDIS_PASSWORD": "r",
     "SEC_USER_AGENT": "MarketLens tests@marketlens.test",
 }
+# Also read by Compose. What the developer's shell has set must not decide a test.
+OPTIONAL = {"SEC_MAX_RPS", "COMPOSE_FILE", "COMPOSE_PROFILES", "RELEASE", "MARKETLENS_PORT"}
+
+# A release on the user's own computer (docs/specs/launch.md 2).
+RELEASE_FILES = ("-f", "docker-compose.yml", "-f", "docker-compose.prod.yml")
+SITE = {"postgres", "redis", "api", "web", "caddy"}
 
 
 def compose(
@@ -31,7 +37,7 @@ def compose(
 ) -> subprocess.CompletedProcess[str]:
     empty_env = tmp_path / "empty.env"
     empty_env.write_text("")
-    env = {k: v for k, v in os.environ.items() if k not in REQUIRED and k != "SEC_MAX_RPS"}
+    env = {k: v for k, v in os.environ.items() if k not in REQUIRED and k not in OPTIONAL}
     env.update(REQUIRED)
     for name, value in overrides.items():
         if value is None:
@@ -55,9 +61,9 @@ def services(tmp_path: Path, *flags: str) -> set[str]:
     return set(done.stdout.split())
 
 
-def resolved(tmp_path: Path, *flags: str) -> dict[str, Any]:
+def resolved(tmp_path: Path, *flags: str, **overrides: str | None) -> dict[str, Any]:
     """The whole file as Compose reads it, defaults filled in."""
-    done = compose(tmp_path, *flags, "config", "--format", "json")
+    done = compose(tmp_path, *flags, "config", "--format", "json", **overrides)
     assert done.returncode == 0, done.stderr
     config: dict[str, Any] = json.loads(done.stdout)
     return config
@@ -103,10 +109,8 @@ def test_without_a_user_agent_the_site_starts_and_the_worker_gets_an_empty_one(
     tmp_path: Path,
 ) -> None:
     # Empty counts as missing: the worker then refuses to start (tests/unit/test_workers.py).
-    done = compose(tmp_path, "config", "--format", "json", SEC_USER_AGENT=None)
+    config = resolved(tmp_path, SEC_USER_AGENT=None)["services"]
 
-    assert done.returncode == 0, done.stderr
-    config = json.loads(done.stdout)["services"]
     assert set(config) == DEFAULT
     assert config["worker-io"]["environment"]["SEC_USER_AGENT"] == ""
 
@@ -128,3 +132,86 @@ def test_the_user_agent_reaches_the_worker_and_the_rate_limit_defaults_to_eight(
     assert environment["SEC_USER_AGENT"] == REQUIRED["SEC_USER_AGENT"]
     assert environment["SEC_MAX_RPS"] == "8"
     assert environment["RAW_DATA_DIR"] == "/data/raw"
+
+
+def release(tmp_path: Path, **overrides: str | None) -> dict[str, Any]:
+    return resolved(tmp_path, *RELEASE_FILES, **{"RELEASE": "v9.9.9", **overrides})
+
+
+def test_a_release_starts_the_site_without_updates_and_without_a_user_agent(tmp_path: Path) -> None:
+    assert set(release(tmp_path, SEC_USER_AGENT=None)["services"]) == SITE
+
+
+def test_the_updates_profile_adds_the_two_workers_to_a_release(tmp_path: Path) -> None:
+    config = release(tmp_path, COMPOSE_PROFILES="updates")["services"]
+
+    assert set(config) == SITE | {"worker-io", "worker-cpu"}
+    assert config["worker-io"]["environment"]["SEC_USER_AGENT"] == REQUIRED["SEC_USER_AGENT"]
+
+
+def test_a_release_is_reachable_from_this_computer_only_and_through_caddy_only(
+    tmp_path: Path,
+) -> None:
+    config = release(tmp_path, COMPOSE_PROFILES="updates,scheduler")["services"]
+    published = {name: s["ports"] for name, s in config.items() if s.get("ports")}
+
+    assert set(published) == {"caddy"}
+    (port,) = published["caddy"]
+    assert (port["host_ip"], port["published"], port["target"]) == ("127.0.0.1", "8080", 80)
+
+
+def test_the_port_of_a_release_can_be_changed(tmp_path: Path) -> None:
+    (port,) = release(tmp_path, MARKETLENS_PORT="9000")["services"]["caddy"]["ports"]
+
+    assert (port["host_ip"], port["published"]) == ("127.0.0.1", "9000")
+
+
+def test_a_release_runs_finished_images_of_one_tag_and_builds_nothing(tmp_path: Path) -> None:
+    config = release(tmp_path, COMPOSE_PROFILES="updates,scheduler")["services"]
+    ours = {name: s["image"] for name, s in config.items() if "marketlens" in s["image"]}
+
+    assert not [name for name, s in config.items() if "build" in s]
+    app = "ghcr.io/savya14/marketlens-app:v9.9.9"
+    web = "ghcr.io/savya14/marketlens-web:v9.9.9"
+    assert ours == {
+        "api": app,
+        "worker-io": app,
+        "worker-cpu": app,
+        "beat": app,
+        "web": web,
+    }
+
+
+def test_a_release_needs_its_tag(tmp_path: Path) -> None:
+    done = compose(tmp_path, *RELEASE_FILES, "config", "--services")
+
+    assert done.returncode != 0
+    assert "RELEASE" in done.stderr
+
+
+def test_a_release_cannot_touch_the_development_database(tmp_path: Path) -> None:
+    ours, development = release(tmp_path), resolved(tmp_path)
+    volumes = [{v["name"] for v in config["volumes"].values()} for config in (ours, development)]
+
+    assert ours["name"] != development["name"]
+    assert volumes[0] and volumes[1] and not volumes[0] & volumes[1]
+
+
+def test_the_workers_of_a_release_share_documents_in_a_volume_not_a_host_folder(
+    tmp_path: Path,
+) -> None:
+    config = release(tmp_path, COMPOSE_PROFILES="updates")["services"]
+
+    for name in ("worker-io", "worker-cpu"):
+        (mount,) = config[name]["volumes"]
+        assert (mount["type"], mount["source"], mount["target"]) == (
+            "volume",
+            "rawdata",
+            "/data/raw",
+        )
+
+
+def test_a_release_restarts_after_a_crash_but_not_when_docker_starts(tmp_path: Path) -> None:
+    config = release(tmp_path, COMPOSE_PROFILES="updates,scheduler")["services"]
+
+    assert {s["restart"] for s in config.values()} == {"on-failure:5"}
