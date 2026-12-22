@@ -81,13 +81,14 @@ def test_the_prod_profile_adds_caddy(tmp_path: Path) -> None:
     assert services(tmp_path, "--profile", "prod") == DEFAULT | {"caddy"}
 
 
+@pytest.mark.parametrize("files", [(), RELEASE_FILES], ids=["development", "release"])
 @pytest.mark.parametrize(
     ("service", "setting"), [("caddy", "TRUSTED_PROXY_IPS"), ("web", "WEB_SERVER_IPS")]
 )
 def test_the_api_knows_caddy_and_web_by_an_address_nobody_else_can_get(
-    tmp_path: Path, service: str, setting: str
+    tmp_path: Path, service: str, setting: str, files: tuple[str, ...]
 ) -> None:
-    config = resolved(tmp_path, "--profile", "prod")
+    config = resolved(tmp_path, *files, "--profile", "prod", RELEASE="v9.9.9")
     address = config["services"][service]["networks"]["edge"]["ipv4_address"]
     (pool,) = config["networks"]["edge"]["ipam"]["config"]
 
@@ -195,6 +196,22 @@ def test_a_release_cannot_touch_the_development_database(tmp_path: Path) -> None
 
     assert ours["name"] != development["name"]
     assert volumes[0] and volumes[1] and not volumes[0] & volumes[1]
+
+
+def test_a_release_and_the_development_stack_can_run_side_by_side(tmp_path: Path) -> None:
+    """Docker refuses a network that overlaps another, even one whose containers are stopped."""
+    pools = [
+        ip_network(config["networks"]["edge"]["ipam"]["config"][0]["subnet"])
+        for config in (release(tmp_path), resolved(tmp_path, "--profile", "prod"))
+    ]
+
+    assert not pools[0].overlaps(pools[1])
+
+
+def test_the_database_of_a_release_reports_no_usage(tmp_path: Path) -> None:
+    command = release(tmp_path)["services"]["postgres"]["command"]
+
+    assert command == ["postgres", "-c", "timescaledb.telemetry_level=off"]
 
 
 def test_the_workers_of_a_release_share_documents_in_a_volume_not_a_host_folder(
