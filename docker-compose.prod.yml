@@ -46,6 +46,11 @@ services:
 
   caddy:
     <<: *service
+    # Both required, so neither a staging site in search engines nor a hidden live one can happen
+    # by forgetting a line. What they do: ops/caddy/Caddyfile.
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set it to the host names of the site}
+      SITE_NOINDEX: ${SITE_NOINDEX:?set it to true while staging, false once live}
     # 0.0.0.0 means IPv4 only: over IPv6 Docker would hide visitors' addresses (launch.md 5).
     ports: !override
       - "0.0.0.0:80:80"
