@@ -1,0 +1,70 @@
+# The VM's differences from docker-compose.yml (docs/specs/launch.md 3). Always used on top of it:
+#   RELEASE=v0.2.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile prod up -d
+# RELEASE is the Git tag being run; CI pushed one image per tag for each of the two names below.
+#
+# `!reset` and `!override` are Compose's own tags. Without them a list here would be added to the
+# one in docker-compose.yml, so the ports published there would stay published.
+
+# Started again after a crash or a reboot, but not after a deliberate stop. Logs are cut at 30 MB a
+# service: they fill the disk otherwise, and Caddy's hold visitors' addresses.
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+# One image for every Python service, pulled and never built on the VM.
+x-app: &app
+  <<: *service
+  build: !reset null
+  image: ghcr.io/savya14/marketlens-app:${RELEASE:?set it to the release tag}
+
+services:
+  # Only Caddy is published. The rest is reached through `docker compose exec`.
+  postgres:
+    <<: *service
+    ports: !reset []
+
+  redis:
+    <<: *service
+    ports: !reset []
+
+  api:
+    <<: *app
+    ports: !reset []
+    environment:
+      # Read by uvicorn itself: how many worker processes it starts.
+      WEB_CONCURRENCY: "2"
+
+  web:
+    <<: *service
+    build: !reset null
+    image: ghcr.io/savya14/marketlens-web:${RELEASE:?set it to the release tag}
+    ports: !reset []
+
+  caddy:
+    <<: *service
+    # 0.0.0.0 means IPv4 only: over IPv6 Docker would hide visitors' addresses (launch.md 5).
+    ports: !override
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      # Certificates and the Let's Encrypt account. Lost with the container otherwise, and asking
+      # again at every deploy would hit Let's Encrypt's limits.
+      - caddy_data:/data
+      - caddy_config:/config
+
+  worker-io:
+    <<: *app
+
+  worker-cpu:
+    <<: *app
+
+  beat:
+    <<: *app
+
+volumes:
+  caddy_data:
+  caddy_config:
