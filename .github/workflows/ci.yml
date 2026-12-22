@@ -92,27 +92,35 @@ jobs:
         working-directory: .
         run: docker compose --profile prod logs --tail 100
 
-  # Only on a release tag, and only when everything above passed: the two images the VM pulls
-  # (docker-compose.prod.yml), tagged like the release. The runner is amd64, like the VM. No layer
-  # cache: GitHub does not let one tag read the cache of another.
+  # Only on a release tag, and only when everything above passed: the two images a release runs
+  # (docker-compose.prod.yml), each for Intel and AMD computers (amd64) and for Apple Silicon (arm64).
+  # Every image is built and started on a machine of its own kind; `release-images` then joins the two
+  # under the release's tag. No layer cache: GitHub does not let one tag read the cache of another.
   build:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [lint, test, web]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
     strategy:
       matrix:
+        name: [app, web]
+        arch: [amd64, arm64]
+        # Each line adds its values to the combinations with that name or that arch.
         include:
-          - name: app
-            context: .
-          - name: web
-            context: web
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { name: app, context: ., url: "localhost:8000/health", answer: "200" }
+          # The web server's health check too: any answer will do, and this page does not exist.
+          - { name: web, context: web, url: "localhost:3000/healthcheck", answer: "404" }
     env:
       NAME: ${{ matrix.name }}
+      ARCH: ${{ matrix.arch }}
       CONTEXT: ${{ matrix.context }}
+      URL: ${{ matrix.url }}
+      ANSWER: ${{ matrix.answer }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,14 +129,58 @@ jobs:
       - name: Build
         run: |
           docker build \
-            --tag "ghcr.io/$GITHUB_REPOSITORY-$NAME:$GITHUB_REF_NAME" \
+            --tag "ghcr.io/$GITHUB_REPOSITORY-$NAME:$GITHUB_REF_NAME-$ARCH" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             "$CONTEXT"
+      # The tests above ran on amd64 only. This finds an image that cannot start on its platform.
+      # Nothing listens at the two addresses: neither answer needs a database.
+      - name: Start it once
+        run: |
+          docker run --detach --name started --publish 8000:8000 --publish 3000:3000 \
+            --env DATABASE_URL=postgresql+asyncpg://none:none@localhost:1/none \
+            --env REDIS_URL=redis://localhost:1/0 \
+            "ghcr.io/$GITHUB_REPOSITORY-$NAME:$GITHUB_REF_NAME-$ARCH"
+          for _ in $(seq 30); do
+            got="$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "$URL" || true)"
+            if [ "$got" = "$ANSWER" ]; then echo "$URL answered $got"; exit 0; fi
+            sleep 1
+          done
+          echo "$URL answered $got, not $ANSWER"
+          docker logs started
+          exit 1
       # The token is the job's own and ends with it.
       - name: Push
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "ghcr.io/$GITHUB_REPOSITORY-$NAME:$GITHUB_REF_NAME"
+          docker push "ghcr.io/$GITHUB_REPOSITORY-$NAME:$GITHUB_REF_NAME-$ARCH"
+
+  # One tag for both platforms: Docker picks the right image by itself. Needs all four builds, so a
+  # release tag never exists for one platform only.
+  release-images:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Join
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for name in app web; do
+            image="ghcr.io/$GITHUB_REPOSITORY-$name:$GITHUB_REF_NAME"
+            docker buildx imagetools create --tag "$image" "$image-amd64" "$image-arm64"
+          done
+      - name: Check that both platforms are there
+        run: |
+          for name in app web; do
+            image="ghcr.io/$GITHUB_REPOSITORY-$name:$GITHUB_REF_NAME"
+            found="$(docker buildx imagetools inspect --raw "$image" | jq --raw-output \
+              '[.manifests[].platform | select(.os == "linux") | .architecture] | sort | join(" ")')"
+            echo "$image: $found"
+            [ "$found" = "amd64 arm64" ]
+          done
