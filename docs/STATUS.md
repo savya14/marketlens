@@ -6,7 +6,7 @@ Where we are now. Read this first in every session; update it at the end of ever
 
 **The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the public launch, is still next, with the same scope and date.
 
-**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: 1 (the `api` image carries `alembic/` and `alembic.ini`, so `docker compose run --rm api alembic upgrade head` works; the API's worker count will come from uvicorn's own `WEB_CONCURRENCY`, set in step 2); 2 (`docker-compose.prod.yml`: images from GHCR by `RELEASE`, only Caddy published, over IPv4; restart, log rotation, Caddy's volumes. Started on the laptop as a separate project with local images: 200 through Caddy, 2 uvicorn workers, the API at 247 MiB). 3 (the Caddyfile: HTTPS for the names in `SITE_ADDRESS`, `www` to the bare domain, security headers also on Caddy's own errors, JSON access log, `SITE_NOINDEX`; both variables are required on the VM. Checked over HTTPS with Caddy's own certificates, not Let's Encrypt's; 8 browser tests pass). Next: step 4, the CI `build` job. For the VM set-up (step B): `data/raw` must belong to uid 10001, the image's user, or the workers cannot write to it on Linux.
+**W8b-1 is in progress** on branch `week-8b1-launch`. Plan approved 2026-12-21: `docs/specs/launch.md` (section 11 is the order of work); decisions: `docs/decision-log.md`, "W8b-1". Code steps done: 1 (the `api` image carries `alembic/` and `alembic.ini`, so `docker compose run --rm api alembic upgrade head` works; the API's worker count will come from uvicorn's own `WEB_CONCURRENCY`, set in step 2); 2 (`docker-compose.prod.yml`: images from GHCR by `RELEASE`, only Caddy published, over IPv4; restart, log rotation, Caddy's volumes. Started on the laptop as a separate project with local images: 200 through Caddy, 2 uvicorn workers, the API at 247 MiB). 3 (the Caddyfile: HTTPS for the names in `SITE_ADDRESS`, `www` to the bare domain, security headers also on Caddy's own errors, JSON access log, `SITE_NOINDEX`; both variables are required on the VM. Checked over HTTPS with Caddy's own certificates, not Let's Encrypt's; 8 browser tests pass). 4 (the CI `build` job: on a `v*` tag, after the three gates, both images to GHCR. Its scripts ran on the laptop with a stand-in for the push; GitHub runs it at the first tag). Next: step 5, `ops/deploy.sh`. After the first tag, Savya sets both GHCR packages to public, or the VM cannot pull them. For the VM set-up (step B): `data/raw` must belong to uid 10001, the image's user, or the workers cannot write to it on Linux.
 
 **W8a (the data site's pages) is merged** (PR 11, 2026-12-20). Design: `docs/specs/web-pages.md`; decisions and measurements: `docs/decision-log.md`, "W8a". W7b (PR 10) is merged, and `web` is a required check on `main` next to `lint` and `test`.
 
@@ -95,11 +95,11 @@ Read CLAUDE.md and docs/STATUS.md first. W8b-1, the public launch, is in progres
 week-8b1-launch; the site goes live by 2027-01-25. The plan is approved: docs/specs/launch.md (read
 all of it; section 11 is the order of work) and the decision log entry "W8b-1". README.md has my
 uncommitted rewrite: leave it alone, and never add it to a commit. Code steps 1 (migrations in
-the api image), 2 (docker-compose.prod.yml) and 3 (the Caddyfile) are done. Next is step 4, the CI
-build job (launch.md section 3): on tags v* only, build the app and web images with buildx and its
-cache and push them to ghcr.io/savya14/marketlens-{app,web}:<tag>, for the VM's architecture;
-actions pinned by commit SHA, packages: write for that job alone. No memory limits until measured on
-the VM. Then steps 5 to 9 in order, one commit each, and tell me after each what you did and why.
+the api image), 2 (docker-compose.prod.yml), 3 (the Caddyfile) and 4 (the CI build job) are done. Next is
+step 5, ops/deploy.sh <tag> (launch.md section 3): checkout of the tag, pull, a dump before the
+migration, alembic upgrade head, up --wait, checks inside and through Caddy, and back to the old tag
+on any failure; test the failure paths too. No memory limits until measured on the VM. Then steps 6
+to 9 in order, one commit each, and tell me after each what you did and why.
 Steps A to F are mine: give me exact steps and commands, never ask for a secret in chat, and never push, open a PR or touch the
 VM without my yes for that action. Throwaway checks in scratch/<n>.py, one script per step, no
 inline heredocs, no sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no

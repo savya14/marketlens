@@ -58,10 +58,12 @@ choose; check that `marketlens` is not someone else's product first. Records: `A
 
 ## 3. Decision 2: how a release reaches the VM, and how a bad one is rolled back
 
-The repository is public, so images on GHCR and `git clone` need no token on the VM.
+The repository is public, so `git clone` needs no token on the VM. Neither do the images once their two GHCR packages are public: GitHub
+creates a package private, so after the first tag Savya sets both to public (package settings, "Change visibility").
 
-- **Build.** A new CI job, `build`, on tags `v*` only: builds both images (`api` image for all Python services, and `web`) with
-  buildx and its cache, and pushes them to `ghcr.io/savya14/marketlens-{app,web}:<tag>`. Only on tags, to keep it simple and storage
+- **Build.** A new CI job, `build`, on tags `v*` only and after `lint`, `test` and `web` have passed on that tag: builds both images
+  (`app` for all Python services, and `web`) with plain `docker build`, without a layer cache because GitHub does not let one tag read
+  another's (corrected 2026-12-22), and pushes them to `ghcr.io/savya14/marketlens-{app,web}:<tag>`. Only on tags, to keep it simple and storage
   small. (The TRD also builds on every merge to `main`; not needed yet.)
 - **Deploy.** `ops/deploy.sh <tag>`, run on the VM by you over SSH. It:
   1. records the tag now running (`.release`);
