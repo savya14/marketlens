@@ -92,13 +92,60 @@ jobs:
         working-directory: .
         run: docker compose --profile prod logs --tail 100
 
+  # The install command, on a computer that never had the project and with the processor of most PCs. It
+  # installs what this commit would release: its own images and files, and the small test database.
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MARKETLENS_RELEASE: v0.0.0-ci
+      MARKETLENS_FILES: file://${{ github.workspace }}/dist
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.11.29"
+      - run: shellcheck ops/install.sh
+      - name: Build the images
+        run: |
+          docker build --tag "ghcr.io/savya14/marketlens-app:$MARKETLENS_RELEASE" .
+          docker build --tag "ghcr.io/savya14/marketlens-web:$MARKETLENS_RELEASE" web
+      - name: Make the files of a release
+        run: |
+          cp .env.example .env
+          docker compose up --detach --wait postgres
+          make migrate
+          uv run python -m tests.seed_compose
+          make release-database
+          cp docker-compose.yml docker-compose.prod.yml ops/caddy/Caddyfile dist/
+      - name: Install
+        run: bash < ops/install.sh
+      - name: Open the pages
+        run: |
+          for page in / /companies/NVDA /companies/NVDA/financials /v1/companies; do
+            curl --fail --silent --show-error --output /dev/null \
+              --write-out "%{http_code} $page\n" "http://localhost:8080$page"
+          done
+      # Now the workers start too. No task is sent, so nothing calls the SEC.
+      - name: Install again, with an address for the SEC
+        run: |
+          MARKETLENS_SEC_EMAIL=you@example.com bash < ops/install.sh
+          cd ~/marketlens
+          docker compose ps --status running --services | sort | tee /tmp/running
+          [ "$(wc -l < /tmp/running)" -eq 7 ]
+      - name: Service logs
+        if: failure()
+        run: docker compose --project-name marketlens-app logs --tail 100
+
   # Only on a release tag, and only when everything above passed: the two images a release runs
   # (docker-compose.prod.yml), each for Intel and AMD computers (amd64) and for Apple Silicon (arm64).
   # Every image is built and started on a machine of its own kind; `release-images` then joins the two
   # under the release's tag. No layer cache: GitHub does not let one tag read the cache of another.
   build:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, test, web]
+    needs: [lint, test, web, install]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
