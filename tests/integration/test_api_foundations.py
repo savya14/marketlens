@@ -10,6 +10,7 @@ import pytest
 import pytest_asyncio
 from fastapi import APIRouter, Depends, Request
 from redis.asyncio import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from structlog.testing import capture_logs
 
 from marketlens.api import main, rate_limit
@@ -17,7 +18,12 @@ from marketlens.api.deps import close_clients, engine_for, redis_for
 from marketlens.api.lookups import companies_by_ticker, company_by_ticker
 from marketlens.api.main import create_app
 from marketlens.api.problems import ProblemError
-from marketlens.api.rate_limit import client_ip, limit_public_reads, take_token
+from marketlens.api.rate_limit import (
+    client_ip,
+    give_back_token,
+    limit_public_reads,
+    take_token,
+)
 from marketlens.core.config import Settings, get_settings
 from marketlens.db.models import Company
 from marketlens.db.session import create_session_factory
@@ -41,13 +47,20 @@ def make_settings(database_url: str, redis_url: str) -> Callable[..., Settings]:
 
 
 def client_for(settings: Settings) -> httpx.AsyncClient:
-    """The app with one limited route, so the limiter is tested apart from any endpoint."""
+    """The app with limited routes, so the limiter is tested apart from any endpoint.
+
+    `/limited` answers 200 and `/limited/<status>` raises a problem with that status.
+    """
     app = create_app()
     router = APIRouter(dependencies=[Depends(limit_public_reads)])
 
     @router.get("/limited")
     async def limited() -> str:
         return "ok"
+
+    @router.get("/limited/{status}")
+    async def refused(status: int) -> None:
+        raise ProblemError(status, "Refused", "by the test")
 
     app.include_router(router)
     app.dependency_overrides[get_settings] = lambda: settings
@@ -276,6 +289,68 @@ async def test_a_visitor_behind_caddy_cannot_claim_to_be_the_web_server(
         codes = [(await client.get("/limited", headers=claim)).status_code for _ in range(2)]
 
     assert codes == [200, 429]
+
+
+async def test_a_token_given_back_can_be_taken_again_and_never_adds_to_a_full_bucket(
+    redis_client: Redis,
+) -> None:
+    await give_back_token(redis_client, "1.1.1.1")
+    assert await redis_client.keys("*1.1.1.1") == []  # no bucket is made: none means a full one
+
+    assert await take_token(redis_client, "1.1.1.1", 3) == 0
+    for _ in range(5):
+        await give_back_token(redis_client, "1.1.1.1")
+    waits = [await take_token(redis_client, "1.1.1.1", 3) for _ in range(4)]
+
+    assert waits[:3] == [0, 0, 0] and waits[3] > 0
+    (key,) = await redis_client.keys("*1.1.1.1")
+    assert 0 < await redis_client.pttl(key) <= 60_000
+
+
+async def test_only_a_404_for_the_web_server_is_not_counted(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """Made-up accession numbers must not use up the bucket that everybody's pages share."""
+    settings = make_settings(web_rate_limit_per_minute=2, web_server_ips="127.0.0.1")
+
+    async def codes(client: httpx.AsyncClient, *paths: str) -> list[int]:
+        return [(await client.get(path)).status_code for path in paths]
+
+    async with client_for(settings) as client:
+        assert await codes(client, *["/limited/404"] * 5) == [404] * 5
+        # Another error costs a token, as an answer does, and then the bucket is empty: a 404 is
+        # refused like the rest, and a refusal gives nothing back.
+        assert await codes(client, "/limited/400", "/limited") == [400, 200]
+        assert await codes(client, "/limited/404", "/limited") == [429, 429]
+
+
+async def test_a_visitors_own_404_is_counted_whatever_the_headers_say(
+    make_settings: Callable[..., Settings],
+) -> None:
+    settings = make_settings(
+        public_rate_limit_per_minute=2, trusted_proxy_ips="127.0.0.1", web_server_ips="10.9.9.9"
+    )
+
+    async with client_for(settings) as client:
+        claim = {"X-Forwarded-For": "10.9.9.9"}
+        codes = [(await client.get("/limited/404", headers=claim)).status_code for _ in range(3)]
+
+    assert codes == [404, 404, 429]
+
+
+async def test_a_404_stays_a_404_when_the_token_cannot_be_given_back(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def lost(redis: Redis, address: str) -> None:
+        raise RedisConnectionError("gone")
+
+    monkeypatch.setattr(rate_limit, "give_back_token", lost)
+    async with client_for(make_settings(web_server_ips="127.0.0.1")) as client:
+        with capture_logs() as logs:
+            response = await client.get("/limited/404")
+
+    assert response.status_code == 404
+    assert [e["event"] for e in logs] == ["rate_limit_unavailable"]
 
 
 # --------------------------------------------------------------------------------------

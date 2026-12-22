@@ -154,7 +154,13 @@ because a 404 is not cached. About 20 such requests a second empty it, and pages
 **Recommended: a 404 answered to `web` is not counted in its bucket.** The token is taken before the handler runs, as now, and given
 back when the answer is a 404 and the caller is `web` (known by its socket address, as now; no header). A real filing is unaffected; a
 made-up one costs one indexed lookup of about a millisecond and nothing from the bucket. The load test runs real pages while another
-client sends made-up numbers, and the real pages' p95 is compared with and without it.
+client sends made-up numbers, and the real pages' p95 is compared with and without it. (Built 2026-12-22.)
+
+**Still open, for the load test to settle: real numbers can empty the bucket too.** The API also has the 5,267 listed 8-Ks, and `web`
+shows a page for each, though no page links to them; `web-pages.md` section 2 counted only the 1,593 10-Ks and 10-Qs. Each page is cached
+for five minutes, so 6,860 filings can cost up to 1,372 calls a minute, more than the 1,200. Checked with a limit of 60: of 100 8-K pages
+40 failed, and so did the next company page. A limit of about 2,000 a minute would cover every page there is; whether the VM carries that
+(the target of 50 requests a second is 3,000 a minute) is what the load test shows.
 
 Rejected:
 - **A rate limit in Caddy per visitor address.** The right general defence, but Caddy has none built in: it needs a third-party module

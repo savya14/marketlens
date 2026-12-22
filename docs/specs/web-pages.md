@@ -35,8 +35,9 @@ The server fetches from a fixed set of URLs. What is built from a visitor's inpu
   and not `PUBLIC_RATE_LIMIT_PER_MINUTE` (120). Compose gives `web` the fixed address 172.30.50.11. No header takes part: a visitor behind
   Caddy who claims that address is still a visitor. 1,200 a minute is 40% of TRD 10's 50 requests a second; reading every URL above once
   takes about five minutes. The load test of W8b-1 checks the number.
-- **What stays open.** Someone who asks for made-up accession numbers can empty that bucket, because a 404 is not cached. Addresses that
-  cannot be an accession number or a ticker are refused without a call. Pages already in the cache keep working.
+- **Made-up accession numbers** cost nothing from that bucket: a 404 answered to `web` is not counted (since W8b-1, `launch.md` section 8,
+  which also says what is still open: the table above leaves out the 5,267 8-Ks). Addresses that cannot be an accession number or a
+  ticker are refused without a call. Pages already in the cache keep working.
 - **Caching.** Server fetches are reused for 300 seconds, section windows for a day, the API's own `max-age`.
 
 ## 3. `/v1` from the browser
