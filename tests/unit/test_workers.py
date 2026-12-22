@@ -30,6 +30,8 @@ from marketlens.workers.celery_app import (
     BEAT_SCHEDULE,
     CPU_QUEUE,
     IO_QUEUE,
+    TASK_ALERT_JOBS,
+    TASK_ALERT_STALE_FILERS,
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
@@ -52,6 +54,8 @@ IO_TASKS = (
     TASK_DOWNLOAD_FILINGS,
     TASK_REFRESH_COMPANY_FACTS,
     TASK_DAILY_FILINGS,
+    TASK_ALERT_JOBS,
+    TASK_ALERT_STALE_FILERS,
 )
 
 
@@ -247,8 +251,14 @@ def test_discover_download_and_parse_run_daily_at_0300_utc_as_one_chain() -> Non
 def test_the_schedule_has_exactly_these_tasks_and_nothing_scheduled_alone() -> None:
     scheduled = {entry["task"] for entry in BEAT_SCHEDULE.values()}
 
-    assert scheduled == {TASK_SYNC_COMPANY_MASTER, TASK_DAILY_FILINGS, TASK_REFRESH_COMPANY_FACTS}
-    assert len(BEAT_SCHEDULE) == 4
+    assert scheduled == {
+        TASK_SYNC_COMPANY_MASTER,
+        TASK_DAILY_FILINGS,
+        TASK_REFRESH_COMPANY_FACTS,
+        TASK_ALERT_JOBS,
+        TASK_ALERT_STALE_FILERS,
+    }
+    assert len(BEAT_SCHEDULE) == 6
     # Download and parse never run on their own timer: only behind a discover, through the chain.
     assert TASK_DOWNLOAD_FILINGS not in scheduled
     assert TASK_PARSE_SECTIONS not in scheduled
@@ -266,6 +276,15 @@ def test_facts_are_refreshed_daily_at_0400_for_recent_filings_and_on_sundays_at_
     assert weekly["kwargs"] == {"full": True}
     # After the 03:00 chain that downloads the day's filings.
     assert daily["schedule"].hour == {4} and BEAT_SCHEDULE["daily-filings"]["schedule"].hour == {3}
+
+
+def test_jobs_are_checked_every_hour_and_silent_companies_after_the_mornings_chain() -> None:
+    jobs, filers = BEAT_SCHEDULE["alert-jobs"], BEAT_SCHEDULE["alert-stale-filers"]
+
+    assert jobs["task"] == TASK_ALERT_JOBS and jobs["schedule"] == crontab(minute=20)
+    assert jobs["options"]["expires"] <= 3600  # never a backlog: the next run finds the same jobs
+    assert filers["task"] == TASK_ALERT_STALE_FILERS
+    assert filers["schedule"] == crontab(minute=30, hour=6)
 
 
 def test_scheduled_tasks_exist_and_expire_if_no_worker_takes_them() -> None:
@@ -290,6 +309,8 @@ def test_the_app_carries_the_schedule() -> None:
         (tasks.discover_filings_task, tasks.DISCOVER_TIME_LIMIT),
         (tasks.download_filings_task, tasks.DOWNLOAD_TIME_LIMIT),
         (tasks.parse_sections_task, tasks.PARSE_TIME_LIMIT),
+        (tasks.alert_jobs_task, tasks.ALERT_TIME_LIMIT),
+        (tasks.alert_stale_filers_task, tasks.ALERT_TIME_LIMIT),
     ],
 )
 def test_each_task_has_a_hard_limit_and_an_earlier_soft_limit(task: Any, hard: int) -> None:
@@ -426,8 +447,19 @@ def test_the_cpu_worker_reads_the_same_documents_and_gets_no_user_agent(
     assert command[command.index("-Q") + 1] == "cpu"
     assert command[command.index("-c") + 1] == "${WORKER_CPU_CONCURRENCY:-2}"
     assert cpu["volumes"] == io["volumes"] and cpu["healthcheck"] == io["healthcheck"]
-    without_sec = {k: v for k, v in io["environment"].items() if not k.startswith("SEC_")}
-    assert cpu["environment"] == without_sec
+    # Nor the alert webhook: the tasks that send alerts run on the `io` queue.
+    only_io = {"SEC_USER_AGENT", "SEC_MAX_RPS", "ALERT_WEBHOOK_URL"}
+    assert cpu["environment"] == {k: v for k, v in io["environment"].items() if k not in only_io}
+
+
+def test_only_the_io_worker_gets_the_alert_webhook_and_starts_without_one(
+    compose: dict[str, Any],
+) -> None:
+    given = {name: s.get("environment", {}).get("ALERT_WEBHOOK_URL") for name, s in compose.items()}
+
+    assert {name: value for name, value in given.items() if value is not None} == {
+        "worker-io": "${ALERT_WEBHOOK_URL:-}"
+    }
 
 
 def test_beat_needs_the_broker_and_settings_but_not_the_sec(compose: dict[str, Any]) -> None:

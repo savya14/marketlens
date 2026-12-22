@@ -250,6 +250,8 @@ All tasks use `acks_late=True` so a crashed worker's task is redelivered, and ev
 | `poll_new_filings`       | Every 15 min, 11:00–02:00                      | io      | Check `submissions` for watchlisted companies; queue new accession numbers     |
 | `sweep_universe_filings` | Daily 03:00                                    | io      | Same check for the whole universe                                              |
 | `refresh_company_facts`  | Daily 04:00; Sundays 04:30 for every company   | io      | Re-pull XBRL facts for companies with a filing in the last 7 days; the weekly run covers the universe, because amendments (10-K/A) are not discovered |
+| `alert_jobs`             | Every hour, at :20                             | io      | Report failed jobs and changed XBRL concepts to the operator's webhook (W8b-1) |
+| `alert_stale_filers`     | Daily 06:30                                    | io      | Report universe companies without a new 10-K or 10-Q in 120 days (W8b-1)       |
 | `fetch_daily_prices`     | Mon–Fri 23:00                                  | io      | Pull the last 10 trading days per ticker and upsert (catches late corrections) |
 | `compute_indicators`     | After prices succeed                           | cpu     | Incremental indicator update                                                   |
 | `fetch_news`             | Every 3 h (universe), every hour (watchlisted) | io      | Fetch headlines, deduplicate by URL                                            |

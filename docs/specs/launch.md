@@ -125,13 +125,38 @@ Two things, because the VM cannot report its own death:
 - **From inside: one webhook, `ALERT_WEBHOOK_URL`** (a secret in `.env`; empty means alerts are only logged). Recommended target: a
   **Discord channel webhook**, which is one URL, no bot, and pushes to your phone. A Telegram bot is the alternative (a bot token and a
   chat id). The sender is one small function, so the target can change later.
-  - Hourly beat task: `job_runs` that failed since the last alert (the last alerted id kept in Redis), each with its type, params and
-    error; and finished facts jobs whose stats count `concept_choice_changed`.
-  - Daily beat task: universe companies with no new 10-K or 10-Q in 120 days, one message per company, repeated weekly while it lasts.
+  - Hourly beat task (`alert_jobs`, at :20): `job_runs` that failed in the last week and were not reported yet, each with its type, params
+    and error; and finished facts jobs whose stats count `concept_choice_changed`.
+  - Daily beat task (`alert_stale_filers`, 06:30): universe companies with no new 10-K or 10-Q in 120 days, repeated weekly while it lasts.
+  - Built 2026-12-22 in `workers/operator_alerts.py`, with two changes from the plan. **Every alerted job is remembered in Redis, not the
+    last id:** jobs do not finish in the order of their ids, so a slow job that fails after a newer one would never be reported. **One
+    message a run with a line per alert** (10 lines, then a count), not one message each: when the SEC blocks us all 50 facts jobs fail at
+    once, and Discord refuses a burst. A message that could not be sent is found again by the next run.
+  - The two tasks leave no `job_runs` row: a webhook that is down would otherwise add a failure every hour to the next message.
+  - **120 days is a little short.** Since 2019, 21 of the 1,543 gaps between two filings of a universe company were longer (11 companies;
+    COST nearly every October), the longest 132 days: about three false alerts a year. At 135 there would have been none.
   - `ops/backup.sh` posts on failure.
 - **From outside: UptimeRobot's free plan** (a new account, yours): an HTTPS check of `/health` and of `/companies/NVDA` every 5 minutes,
   alerting by email and its app. It also warns when the certificate is close to expiry.
 - Not built: the TRD's Prometheus alerts (failure rate, lag, 5xx rate, disk). Disk: `ops/backup.sh` also posts when the disk is over 80%.
+- **What these alerts cannot see.** A job whose process was killed (out of memory) stays `running`, which is not `failed`; for a facts job
+  this also blocks the company, because the refresh finds the row and queues no new job. And both checks run on `beat` and `worker-io`, so
+  they say nothing when one of those is down.
+
+To see it work on staging, a facts job for a company that does not exist, which fails before it asks the SEC anything (`COMPOSE_FILE` and
+`RELEASE` as in section 13). The message arrives within seconds; the failed row stays in `job_runs`:
+
+```bash
+JOB="$(docker compose exec -T postgres sh -c 'psql -qAt -U "$POSTGRES_USER" "$POSTGRES_DB"' <<'SQL'
+insert into job_runs (job_type, params, stats, attempt)
+values ('company_facts', '{"ticker": "ZZZZ"}', '{}', 0) returning id;
+SQL
+)"
+call() { docker compose exec -T worker-io celery -A marketlens.workers.celery_app call "$@"; }
+call marketlens.ingest_company_facts --args="[$JOB]"
+sleep 10
+call marketlens.alert_jobs
+```
 
 ## 7. The predecessor/successor CIK mapping
 

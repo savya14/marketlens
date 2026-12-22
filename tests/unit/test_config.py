@@ -200,6 +200,23 @@ def test_the_admin_token_comes_from_the_environment_and_is_trimmed(
     assert settings.admin_token.get_secret_value() == "y" * 32
 
 
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_a_blank_alert_webhook_means_none(required_env: None, blank: str) -> None:
+    """Compose passes an empty string when .env has no line for it."""
+    assert Settings(_env_file=None).alert_webhook_url is None
+    assert Settings(_env_file=None, alert_webhook_url=blank).alert_webhook_url is None
+
+
+def test_the_alert_webhook_is_a_url_and_is_never_printed(required_env: None) -> None:
+    settings = Settings(_env_file=None, alert_webhook_url=" https://discord.test/hook/s3cret\n")
+
+    assert settings.alert_webhook_url is not None
+    assert settings.alert_webhook_url.get_secret_value() == "https://discord.test/hook/s3cret"
+    assert "s3cret" not in repr(settings)
+    with pytest.raises(ValidationError, match="starts with https://"):
+        Settings(_env_file=None, alert_webhook_url="discord.test/hook")
+
+
 def test_the_public_rate_limit_is_120_unless_set_and_at_least_one(
     required_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

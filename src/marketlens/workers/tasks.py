@@ -53,6 +53,8 @@ from marketlens.ingestion.xbrl import (
     refresh_company_facts,
 )
 from marketlens.workers.celery_app import (
+    TASK_ALERT_JOBS,
+    TASK_ALERT_STALE_FILERS,
     TASK_DAILY_FILINGS,
     TASK_DISCOVER_FILINGS,
     TASK_DOWNLOAD_FILINGS,
@@ -60,6 +62,7 @@ from marketlens.workers.celery_app import (
     TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
 )
+from marketlens.workers.operator_alerts import alert_jobs, alert_stale_filers
 
 log = structlog.get_logger()
 
@@ -71,6 +74,7 @@ DOWNLOAD_TIME_LIMIT = 4 * 3600
 PARSE_TIME_LIMIT = 3600  # PARSE_LIMIT filings at up to a few seconds each, one at a time
 FACTS_TIME_LIMIT = 11 * 60  # one company: a fetch, a few hundred thousand rows, the resolver
 REFRESH_TIME_LIMIT = 10 * 60  # choosing companies and queueing their jobs
+ALERT_TIME_LIMIT = 3 * 60  # one query and one message
 SOFT_LIMIT_MARGIN = 60
 LOCK_MARGIN = 60
 
@@ -381,3 +385,24 @@ def refresh_company_facts_task(self: Any, full: bool = False) -> dict[str, Any]:
         lambda settings: refresh_company_facts(settings, full=full),
         params={"full": full},
     )
+
+
+# --------------------------------------------------------------------------------------
+# Alerts to the operator (spec launch.md 6)
+#
+# These two do not go through `run_exclusive`. They leave no `job_runs` row, or a webhook that is
+# down would add a failed job every hour to the next message. They take no lock and are not retried:
+# running twice repeats a message at worst, and what was not sent is found again by the next run.
+# --------------------------------------------------------------------------------------
+
+
+@shared_task(name=TASK_ALERT_JOBS, **_limits(ALERT_TIME_LIMIT))
+def alert_jobs_task() -> dict[str, int]:
+    """Report jobs that failed and concepts that changed since the last run (hourly)."""
+    return {"alerted": asyncio.run(alert_jobs(get_settings()))}
+
+
+@shared_task(name=TASK_ALERT_STALE_FILERS, **_limits(ALERT_TIME_LIMIT))
+def alert_stale_filers_task() -> dict[str, int]:
+    """Report universe companies without a new 10-K or 10-Q for too long (daily)."""
+    return {"alerted": asyncio.run(alert_stale_filers(get_settings()))}

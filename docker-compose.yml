@@ -146,6 +146,8 @@ services:
       SEC_USER_AGENT: ${SEC_USER_AGENT:?set it in .env}
       SEC_MAX_RPS: ${SEC_MAX_RPS:-8}
       RAW_DATA_DIR: /data/raw
+      # Where alerts about failed jobs go (docs/specs/launch.md 6). Empty: they are only logged.
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     volumes:
       # The same directory `make download-filings` writes on the host: one store for documents, and
       # the relative `raw_path` values in the database are valid on both sides.
