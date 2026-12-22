@@ -1,25 +1,42 @@
-# The VM's differences from docker-compose.yml (docs/specs/launch.md 3). Always used on top of it:
-#   RELEASE=v0.2.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile prod up -d
-# RELEASE is the Git tag being run; CI pushed one image per tag for each of the two names below.
+# A release on the user's own computer (docs/specs/launch.md 2 and 3): what differs from
+# docker-compose.yml. Always used on top of it:
+#   RELEASE=v0.2.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
+#
+# RELEASE           The Git tag being run; CI pushed one image per tag for each of the two names below.
+# MARKETLENS_PORT   The port of the site on this computer. 8080 if unset.
+# COMPOSE_PROFILES  `updates` also starts the two workers, which fetch new filings and need
+#                   SEC_USER_AGENT. Unset: the site shows the data it has, with 0.7 GiB less memory.
 #
 # `!reset` and `!override` are Compose's own tags. Without them a list here would be added to the
 # one in docker-compose.yml, so the ports published there would stay published.
 
-# Started again after a crash or a reboot, but not after a deliberate stop. Logs are cut at 30 MB a
-# service: they fill the disk otherwise, and Caddy's hold visitors' addresses.
+# Not the name of the development stack: its containers and its database are never touched. The two
+# share the addresses of the `edge` network, so only one of them can run at a time.
+name: marketlens-app
+
+# Started again after a crash, but not when Docker starts: the app runs when its user starts it.
+# Logs are cut at 30 MB a service, or they fill the disk.
 x-service: &service
-  restart: unless-stopped
+  restart: on-failure:5
   logging:
     driver: json-file
     options:
       max-size: 10m
       max-file: "3"
 
-# One image for every Python service, pulled and never built on the VM.
+# One image for every Python service, pulled and never built here.
 x-app: &app
   <<: *service
   build: !reset null
   image: ghcr.io/savya14/marketlens-app:${RELEASE:?set it to the release tag}
+
+# Documents live in Docker's own storage. A folder of the host would belong to the host's user on
+# Linux, and the user of the image could not write to it.
+x-worker: &worker
+  <<: *app
+  profiles: ["updates"]
+  volumes: !override
+    - rawdata:/data/raw
 
 services:
   # Only Caddy is published. The rest is reached through `docker compose exec`.
@@ -34,9 +51,6 @@ services:
   api:
     <<: *app
     ports: !reset []
-    environment:
-      # Read by uvicorn itself: how many worker processes it starts.
-      WEB_CONCURRENCY: "2"
 
   web:
     <<: *service
@@ -46,30 +60,19 @@ services:
 
   caddy:
     <<: *service
-    # Both required, so neither a staging site in search engines nor a hidden live one can happen
-    # by forgetting a line. What they do: ops/caddy/Caddyfile.
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set it to the host names of the site}
-      SITE_NOINDEX: ${SITE_NOINDEX:?set it to true while staging, false once live}
-    # 0.0.0.0 means IPv4 only: over IPv6 Docker would hide visitors' addresses (launch.md 5).
+    profiles: !reset []
+    # This computer only: without the address Docker would publish it to the whole network.
     ports: !override
-      - "0.0.0.0:80:80"
-      - "0.0.0.0:443:443"
-    volumes:
-      # Certificates and the Let's Encrypt account. Lost with the container otherwise, and asking
-      # again at every deploy would hit Let's Encrypt's limits.
-      - caddy_data:/data
-      - caddy_config:/config
+      - "127.0.0.1:${MARKETLENS_PORT:-8080}:80"
 
   worker-io:
-    <<: *app
+    <<: *worker
 
   worker-cpu:
-    <<: *app
+    <<: *worker
 
   beat:
     <<: *app
 
 volumes:
-  caddy_data:
-  caddy_config:
+  rawdata:
