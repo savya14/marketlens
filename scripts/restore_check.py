@@ -1,12 +1,15 @@
-"""Restore a backup into a throwaway Postgres and count its rows (docs/specs/launch.md 4).
+"""Restore the database file of a release into a throwaway Postgres (docs/specs/launch.md 4).
 
-    make restore-check FILE=2027-01-10T053000Z.dump
+    make restore-check                      # dist/marketlens-db.dump
+    make restore-check FILE=some/other.dump
 
-The file of row counts that ops/backup.sh uploads with every dump must lie beside it, with the same
-name and `.json`. Needs Docker and nothing else: no running stack, no .env. The container and the
-restored data are removed at the end. Exit code 1 if anything differs or cannot be restored.
+Its checksum, the rows of every table and the Alembic revision must be the ones in the two files
+that scripts/release_database.py writes beside it. Needs Docker and nothing else: no running stack,
+no .env. The container and the restored data are removed at the end. Exit code 1 if anything differs
+or cannot be restored.
 """
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -17,7 +20,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 READY_TIMEOUT_SECONDS = 60
-# The same statement as in ops/backup.sh.
 COUNT_ROWS = """
 select json_object_agg(relname, (xpath('/row/n/text()',
     query_to_xml(format('select count(*) as n from public.%I', relname), false, true, '')
@@ -27,17 +29,17 @@ from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
 
 
 class CheckFailed(Exception):
-    """The backup is not usable, or this machine cannot check it."""
+    """The file is not usable, or this machine cannot check it."""
 
 
 def differences(expected: dict[str, int], restored: dict[str, int]) -> list[str]:
-    """One line for every table whose number of rows is not what the backup recorded."""
+    """One line for every table whose number of rows is not the recorded one."""
     lines = []
     for table in sorted(expected.keys() | restored.keys()):
         want, got = expected.get(table), restored.get(table)
         if want != got:
             lines.append(
-                f"{table}: {'no such table' if want is None else want} in the backup, "
+                f"{table}: {'no such table' if want is None else want} recorded, "
                 f"{'no such table' if got is None else got} restored"
             )
     return lines
@@ -84,11 +86,15 @@ def restore(container: str, dump: Path) -> tuple[dict[str, int], str]:
 
 def check(dump: Path) -> str:
     """Restore and compare; return the summary or raise `CheckFailed`."""
-    counts_file = dump.with_suffix(".json")
-    for file in (dump, counts_file):
+    facts_file, checksum_file = dump.with_suffix(".json"), dump.with_name(f"{dump.name}.sha256")
+    for file in (dump, facts_file, checksum_file):
         if not file.is_file():
             raise CheckFailed(f"{file} does not exist")
-    expected = json.loads(counts_file.read_text())
+    with dump.open("rb") as opened:
+        digest = hashlib.file_digest(opened, "sha256").hexdigest()
+    if checksum_file.read_text().split() != [digest, dump.name]:
+        raise CheckFailed(f"{dump.name} is not the file that {checksum_file.name} was made for")
+    expected = json.loads(facts_file.read_text())
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
     image = compose["services"]["postgres"]["image"]
     # Trust: the container is reachable from nowhere and lives for a minute.
@@ -98,7 +104,10 @@ def check(dump: Path) -> str:
         restored, revision = restore(container, dump)
     finally:
         docker("rm", "-f", "-v", container)
-    if wrong := differences(expected, restored):
+    wrong = differences(expected["rows"], restored)
+    if revision != expected["revision"]:
+        wrong.append(f"Alembic revision: {expected['revision']} recorded, {revision} restored")
+    if wrong:
         raise CheckFailed("the restored database differs:\n" + "\n".join(wrong))
     return (
         f"OK: {dump.name} restores. {len(restored)} tables, {sum(restored.values()):,} rows, "

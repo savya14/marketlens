@@ -81,10 +81,10 @@ release-database:
 	docker compose up -d --wait postgres
 	uv run python scripts/release_database.py
 
-# Restore a backup into a throwaway Postgres and compare its row counts with the .json beside it, e.g.
-# make restore-check FILE=2027-01-10T053000Z.dump (docs/specs/launch.md 4). Once a month.
+# Restore that file into a throwaway Postgres and compare it with the two files beside it. A release
+# needs a pass. For another file: make restore-check FILE=some/other.dump
+restore-check: FILE ?= dist/marketlens-db.dump
 restore-check:
-	$(if $(FILE),,$(error FILE is required, e.g. make restore-check FILE=2027-01-10T053000Z.dump))
 	uv run python scripts/restore_check.py $(FILE)
 
 # mypy: src/ is strict (pyproject.toml); tests/ and scripts/ are checked too, with strict's typing
