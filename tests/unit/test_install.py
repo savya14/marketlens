@@ -6,6 +6,7 @@ Docker is a stand-in that notes its calls. The CI job `install` runs the script 
 import os
 import pty
 import select
+import shutil
 import signal
 import socket
 import stat
@@ -224,9 +225,12 @@ def test_it_stops_before_it_makes_anything(
 
 
 def test_without_docker_it_says_where_to_get_it(computer: Computer) -> None:
-    (computer.root / "bin" / "docker").unlink()
+    # Only what the script needs until then: a real Docker may be in the same folder as `uname`.
+    tools = computer.root / "bin"
+    (tools / "docker").unlink()
+    (tools / "uname").symlink_to(shutil.which("uname") or "")
 
-    stopped(computer.install(), "https://docs.docker.com/get-docker/")
+    stopped(computer.install(PATH=str(tools)), "https://docs.docker.com/get-docker/")
 
 
 def test_the_latest_release_is_the_default(computer: Computer) -> None:
