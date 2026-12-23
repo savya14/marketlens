@@ -33,7 +33,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **There is no server (Savya, 2026-12-22).** The full app runs on the user's own computer in Docker, with a ready-made database, and a free showcase site on GitHub Pages has a video and three demos that refresh themselves. Do not ask for a VM, Azure, a paid domain or any paid service. Savya had decided this on 2026-12-20, it was not written down, and the launch plan of 2026-12-21 was wrongly built around an Azure VM; `docs/specs/launch.md` is rewritten and the decision log says what changed ("W8b-1: no server").
 
-**W8b-1, the launch, is in progress**. Steps 1 to 4 are on `main` (PR #13, #14 and #15). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file), 4 (the install command) and 5 (updates when the app opens) are done; step 5 is on the branch `week-8b1-app-update` until its PR is merged. The trial release `v0.2.0-rc.2` is out and installs; it does not have step 5. **Next: step 6, try whether the SEC answers GitHub's machines.** It needs its own short plan.
+**W8b-1, the launch, is in progress**. The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file), 4 (the install command) and 5 (updates when the app opens, PR #16) are done and on `main`. The trial release `v0.2.0-rc.2` is out and installs; it does not have step 5. **Next: step 6, try whether the SEC answers GitHub's machines.** Its plan is in `launch.md` 7.1, approved 2026-12-23. It is built on the branch `week-8b1-sec-check`.
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
@@ -43,7 +43,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **The trial release `v0.2.0-rc.2`, checked on the laptop (2026-12-23):** its public install command, with both of our images and all files from GitHub: 324 s, all rows, 152 of 152 pages answer 200, all 8 browser tests pass, refused from the laptop's network address; run again it changes nothing; stop, start and delete work. One of the four addresses of GitHub's download server does not answer from the laptop's network, which cost 30 s a file; with a limit on connecting the same install took 123 s, and a second run 6 s instead of 157. That change is in the next release, not in `v0.2.0-rc.2`. **Not checked:** the released images on an amd64 computer (CI started each once), a first install without Postgres, Redis and Caddy already there, and an update from one published release to another.
 
-**Step 5, checked on the laptop (2026-12-23)** with a stand-in for the SEC, on throwaway copies of the release: the site is up after 20 s and a made-up new filing is on its page after 150 s; opened again it asks for nothing; closed or killed during an update, it finishes the update when opened again; offline it says that the update did not finish. The table is in `launch.md` 5.5. 2,611 Python tests pass (1 strict xfail), coverage 99%; 67 Vitest and 9 browser tests pass. **Not checked:** the chain against the live SEC. Savya starts it once, when they want, on the development copy: `make up`, then `make run-task TASK=update_if_due`.
+**Step 5, checked on the laptop (2026-12-23)** with a stand-in for the SEC, on throwaway copies of the release: the site is up after 20 s and a made-up new filing is on its page after 150 s; opened again it asks for nothing; closed or killed during an update, it finishes the update when opened again; offline it says that the update did not finish. The table is in `launch.md` 5.5. 2,611 Python tests pass (1 strict xfail), coverage 99%; 67 Vitest and 9 browser tests pass. **Run against the live SEC (2026-12-23, started by Savya on the development copy):** `make run-task TASK=update_if_due` took about 90 s, and every step succeeded. The SEC's lists of all 50 companies had one new filing that we track, an 8-K of DE, and it is in the database. **Not checked:** a new 10-K or 10-Q on the way through the live chain; there was none that day.
 
 What the old plan built, and what became of it:
 
@@ -109,7 +109,7 @@ What the old plan built, and what became of it:
 - **It is not tested that the SEC answers GitHub's machines.** The daily refresh of the demos depends on it, so it is tried first (step 6).
 - **Make the database file again just before the first release** (step 9), after an update: `make release-database`, then `make restore-check`. It refuses a file with anything private in it.
 - **A job whose process is killed while its worker lives stays `running`, and no alert sees it.** For a facts job it also blocks the company, until the app is opened again: since step 5 a starting worker closes such rows. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
-- **The whole update chain has not run against the live SEC** (step 5 used a stand-in). Do it before step 9, which needs the fresh data anyway.
+- **No new 10-K or 10-Q has come through the update chain from the live SEC yet** (on 2026-12-23 there was none; the stand-in had one). The update before step 9 will most likely bring some: look at one of them on its page.
 - **Offline, the page says "Updating now…" for about four minutes** before it says that the update did not finish: discover is retried first.
 - **120 days gives about three false alerts a year** (COST nearly every October; the longest gap since 2019 is 132 days). Proposed: 135. The predecessor/successor CIK mapping moved to W20 (decision log, "W8b-1").
 - **`v0.2.0-rc.2` is a trial**, a pre-release that the normal install command does not find; install it with `MARKETLENS_RELEASE=v0.2.0-rc.2`. The tag `v0.2.0-rc.1` made no release. Both GHCR packages are public.
@@ -143,10 +143,9 @@ What the old plan built, and what became of it:
 ```
 Read CLAUDE.md and docs/STATUS.md first; its section "The project in short" is the whole project on one page.
 Then read docs/specs/launch.md: all of section 5, and sections 11 and 13. W8b-1, the launch, is in progress.
-Steps 1 to 5 and the trial release v0.2.0-rc.2 are done. Check with `git log main..week-8b1-app-update` and `gh pr list` that step 5 is
-merged; if not, tell me what is left to run. We are at step 6: try whether the SEC answers GitHub's machines, because the daily refresh of the
-showcase (section 7) depends on it. Write a short plan first and wait for my yes. It needs a workflow and my contact address as a GitHub
-secret: I create the secret myself.
+Steps 1 to 5 and the trial release v0.2.0-rc.2 are done and on main. We are at step 6: try whether the SEC answers GitHub's machines, because the daily refresh of the
+showcase (section 7) depends on it. The plan is in section 7.1, approved. It is built on the branch
+week-8b1-sec-check: look at `git log main..` for the commits that exist, and continue with the next one. My contact address becomes a GitHub secret: I create it myself.
 There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
 One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the commands, one per block.
