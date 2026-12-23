@@ -1,8 +1,9 @@
 import { REPOSITORY } from "./demo";
 
 /**
- * What was measured on the full app. The page says the number, what it means, how it was measured and where
- * that is written down, and draws it from the counts here: a new measurement changes both.
+ * What was counted and measured on the full app. The start page says each number, what it means, under which
+ * conditions it was measured and where that is written down, and its drawings are made of the counts here. A test
+ * adds them up. After a new measurement, change this file and its date.
  */
 
 /** The day of all of these measurements. */
@@ -11,8 +12,9 @@ export const MEASURED_ON = "2026-12-23";
 /** Counted in the database of the full app, with all 50 companies. */
 export const TOTALS = {
   companies: 50,
-  /** 398 annual and 1,195 quarterly ones. */
   reports: 1_593,
+  annual: 398,
+  quarterly: 1_195,
   sections: 3_915,
   metrics: 18,
   /** From XBRL, as the companies reported them. */
@@ -28,65 +30,91 @@ export const TOTALS = {
   revenueTags: 5,
 };
 
-type Fact = {
-  /** As it is said. */
-  number: string;
-  what: string;
-  how: string;
-  evidence: { text: string; href: string };
-};
+/** Companies by sector (config/universe.yaml), the largest sector first. */
+export const SECTORS: [name: string, companies: number][] = [
+  ["Information Technology", 10],
+  ["Financials", 7],
+  ["Health Care", 6],
+  ["Communication Services", 4],
+  ["Consumer Discretionary", 5],
+  ["Consumer Staples", 5],
+  ["Industrials", 5],
+  ["Energy", 3],
+  ["Materials", 2],
+  ["Utilities", 2],
+  ["Real Estate", 1],
+];
+
+/** Reports by the year in which they were filed. */
+export const REPORTS: { year: number; annual: number; quarterly: number }[] = [
+  { year: 2019, annual: 49, quarterly: 147 },
+  { year: 2020, annual: 49, quarterly: 147 },
+  { year: 2021, annual: 50, quarterly: 150 },
+  { year: 2022, annual: 50, quarterly: 151 },
+  { year: 2023, annual: 50, quarterly: 150 },
+  { year: 2024, annual: 50, quarterly: 150 },
+  { year: 2025, annual: 50, quarterly: 150 },
+  { year: 2026, annual: 50, quarterly: 150 },
+];
+
+/** Sections by form and Item, the most frequent first. */
+export const SECTIONS: { form: "10-K" | "10-Q"; item: string; count: number }[] = [
+  { form: "10-Q", item: "Item 2", count: 1_171 },
+  { form: "10-Q", item: "Item 1A", count: 1_041 },
+  { form: "10-K", item: "Item 1A", count: 398 },
+  { form: "10-K", item: "Item 7", count: 394 },
+  { form: "10-K", item: "Item 1", count: 367 },
+  { form: "10-K", item: "Item 8", count: 302 },
+  { form: "10-K", item: "Item 7A", count: 242 },
+];
+
+/** How many of the companies have a metric. The first six are the key metrics of a company's page. */
+export const COVERAGE: [metric: string, companies: number][] = [
+  ["revenue", 50],
+  ["net_income", 50],
+  ["operating_cash_flow", 50],
+  ["total_assets", 50],
+  ["shareholders_equity", 50],
+  ["cash", 50],
+  ["diluted_shares", 48],
+  ["eps_diluted", 48],
+  ["long_term_debt", 48],
+  ["shares_outstanding", 46],
+  ["capex", 45],
+  ["dividends_per_share", 44],
+  ["dividends_paid", 41],
+  ["operating_income", 37],
+  ["total_liabilities", 37],
+  ["cost_of_revenue", 36],
+  ["rnd_expense", 29],
+  ["gross_profit", 24],
+];
+
+/** Reports in which both main sections were found, or management's discussion. */
+export const FOUND = { annual: 394, quarterly: 1_171 };
+
+/** 95 of 100 pages answer in this time or less: docs/specs/launch.md 10.1. */
+export const SPEED = { milliseconds: 22, target: 200, requests: 50 };
+
+/** Pages of a fresh install that were opened: every company, its financials and its newest report. */
+export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
+
+/** docs/STATUS.md, step 9; the ones for the pages are in web/tests. */
+export const TESTS = { python: 2_703, unit: 210, browser: 27 };
 
 const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
-const DATABASE = { text: "The state of the data", href: `${STATUS}#where-the-plan-stands` };
-const COUNTED = {
-  text: "How it was counted",
-  href: `${REPOSITORY}/blob/main/docs/status-archive.md#w5a-report-moved-from-statusmd-on-2026-12-20`,
+
+/** Where each number is written down. */
+export const EVIDENCE = {
+  companies: `${REPOSITORY}/blob/main/config/universe.yaml`,
+  metrics: `${REPOSITORY}/blob/main/config/concept_map.yaml`,
+  state: `${STATUS}#where-the-plan-stands`,
+  release: `${STATUS}#now`,
+  counted: `${REPOSITORY}/blob/main/docs/status-archive.md#w5a-report-moved-from-statusmd-on-2026-12-20`,
+  load: `${REPOSITORY}/blob/main/docs/specs/launch.md#101-result`,
+  tests: `${REPOSITORY}/actions/workflows/ci.yml`,
+  refresh: `${REPOSITORY}/actions/workflows/showcase.yml`,
 };
 
-/** One cell for each report. */
-export const REPORTS = {
-  number: "1,593",
-  what: "annual and quarterly reports read, of 50 companies",
-  how: "Each cell is one report.",
-  evidence: DATABASE,
-  parts: [
-    { count: 398, name: "annual reports" },
-    { count: 1_195, name: "quarterly reports" },
-  ],
-} satisfies Fact & { parts: { count: number; name: string }[] };
-
-/** Fields of 100; what was missed stays open. */
-export const COVERAGE = [
-  {
-    number: "99.0%",
-    what: "of the annual reports have both their risk factors and management's discussion",
-    how: "394 of 398. The misses put that part in another document.",
-    evidence: COUNTED,
-    percent: 99,
-  },
-  {
-    number: "98.0%",
-    what: "of the quarterly reports have management's discussion",
-    how: "1,171 of 1,195. All misses are of one company, which gives that part no title.",
-    evidence: COUNTED,
-    percent: 98,
-  },
-] satisfies (Fact & { percent: number })[];
-
-export const FIGURES = {
-  number: "721,276",
-  what: "figures from the companies' own XBRL data, each with its filing",
-  how: "Each cell is 1,000 figures.",
-  evidence: DATABASE,
-  count: 721_276,
-  each: 1_000,
-} satisfies Fact & { count: number; each: number };
-
-export const SPEED = {
-  number: "22 ms",
-  what: "or less for 95 of 100 pages, at 50 requests a second",
-  how: "On a MacBook Air M4, with the visitors simulated on the same computer and no network in between.",
-  evidence: { text: "The load test", href: `${REPOSITORY}/blob/main/docs/specs/launch.md#101-result` },
-  milliseconds: 22,
-  target: 200,
-} satisfies Fact & { milliseconds: number; target: number };
+/** "99.0%", as docs/status-archive.md has it. */
+export const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(1)}%`;
