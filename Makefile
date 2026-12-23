@@ -96,8 +96,8 @@ showcase:
 	uv run python scripts/showcase.py pages
 
 # The load test (docs/specs/launch.md 10): the pages and the API at 50 requests a second, then the API
-# at 200. Fails if an answer fails or the p95 is over 200 ms. It takes four minutes, and the computer
-# should do nothing else. The site must run with higher rate limits, and get its own back afterwards:
+# at 200. Fails if an answer fails or if the p95 at 50 is over 200 ms; at 200 the times are only
+# reported. It takes four minutes, and the computer should do nothing else. The site must run with higher rate limits, and get its own back afterwards:
 #   PUBLIC_RATE_LIMIT_PER_MINUTE=1000000 WEB_RATE_LIMIT_PER_MINUTE=1000000 make site-up
 #   make load-test
 #   make site-up

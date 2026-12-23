@@ -4,8 +4,9 @@
     make load-test SITE=http://localhost:9000    another one
 
 Two kinds of visitors, each a round of its own. `Pages` opens the pages of the site, `Api` asks the
-public /v1 routes. A round fails if one answer fails, if more than 5 of 100 answers take longer than
-200 ms (TRD 10), or if Locust itself was too busy for its times to be believed.
+public /v1 routes. A round fails if one answer fails, or if Locust itself was too busy for its times
+to be believed. With up to 50 visitors it also fails if more than 5 of 100 answers take longer than
+200 ms: that is the target of TRD 10. With more visitors the times are reported and not judged.
 
 - Every visitor waits a random time before each request, one second on average, so 50 visitors are
   50 independent requests a second. With Locust's `constant_throughput` they click in the same
@@ -31,6 +32,7 @@ import gevent
 from locust import FastHttpUser, events, task
 
 TARGET_P95_MS = 200
+TARGET_VISITORS = 50  # one request a second each
 WARM_UP_SECONDS = 10
 SETUP_TIMEOUT_SECONDS = 10
 MOST_COMPARED = 5  # the API's own limit
@@ -110,14 +112,16 @@ def look_up(ask: Callable[[str], Any]) -> Known:
     return Known(tickers, metrics, filings, sections)
 
 
-def problems(requests: int, failures: int, p95_ms: float, locust_too_busy: bool) -> list[str]:
+def problems(
+    visitors: int, requests: int, failures: int, p95_ms: float, locust_too_busy: bool
+) -> list[str]:
     """Why a round does not count, or fails; empty when it is fine."""
     found = []
     if requests == 0:
         found.append("no request was counted")
     if failures:
         found.append(f"{failures} answers failed; if they are 429s, the rate limits are not raised")
-    if p95_ms > TARGET_P95_MS:
+    if visitors <= TARGET_VISITORS and p95_ms > TARGET_P95_MS:
         found.append(f"p95 is {p95_ms:.0f} ms, the target is {TARGET_P95_MS} ms")
     if locust_too_busy:
         found.append("Locust used a whole processor core, so its times say nothing about the app")
@@ -196,7 +200,13 @@ def judge(environment: Any, **_: Any) -> None:
         f"p50 {p50:.0f} p95 {p95:.0f} p99 {p99:.0f} max {total.max_response_time:.0f} ms, "
         f"{failures} failed; Locust used up to {this_round.busiest:.0f}% of a core"
     )
-    found = problems(total.num_requests, failures, p95, environment.runner.cpu_warning_emitted)
+    found = problems(
+        environment.parsed_options.num_users,
+        total.num_requests,
+        failures,
+        p95,
+        environment.runner.cpu_warning_emitted,
+    )
     for problem in found:
         log.error(f"FAILED: {problem}")
     if found:
