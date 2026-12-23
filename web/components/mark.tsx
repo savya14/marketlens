@@ -15,7 +15,13 @@ export const MARK = {
 export function Mark({ className, inverted = false }: { className?: string; inverted?: boolean }) {
   const lines = inverted ? "fill-film-lit" : "fill-on-film-deep";
   return (
-    <svg aria-hidden viewBox="0 0 16 16" className={cn("size-6 shrink-0", className)}>
+    <svg
+      aria-hidden
+      width="24"
+      height="24"
+      viewBox="0 0 16 16"
+      className={cn("size-6 shrink-0", className)}
+    >
       <path d={MARK.frame} className={inverted ? "fill-on-film-deep" : "fill-mark"} />
       <path d={MARK.bright} className={lines} />
       <path d={MARK.dim} className={cn(lines, "opacity-50")} />

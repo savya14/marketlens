@@ -10,6 +10,9 @@ function Icon({ className, ...props }: ComponentProps<"svg">) {
   return (
     <svg
       aria-hidden
+      // The size without the stylesheet: a page that is read without it must not be filled by an arrow.
+      width="16"
+      height="16"
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
