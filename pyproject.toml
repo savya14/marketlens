@@ -34,6 +34,9 @@ dev = [
     "testcontainers[postgres]>=4.15.0",
     "types-pyyaml>=6.0.12.20260906",
 ]
+load = [
+    "locust>=2.48.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.0,<0.12.0"]
@@ -75,6 +78,11 @@ ignore_missing_imports = true
 # scripts/edgartools_baseline.py imports a module mypy cannot find there.
 [[tool.mypy.overrides]]
 module = ["edgar", "edgar.*"]
+ignore_missing_imports = true
+
+# The same for Locust, which is only in the `load` group (load/locustfile.py).
+[[tool.mypy.overrides]]
+module = ["locust", "locust.*", "gevent", "gevent.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

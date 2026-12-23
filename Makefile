@@ -1,4 +1,4 @@
-.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline release-database restore-check showcase lint test
+.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline release-database restore-check showcase load-test lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -95,7 +95,23 @@ showcase:
 	uv run python scripts/showcase.py data $(ARGS)
 	uv run python scripts/showcase.py pages
 
-# mypy: src/ is strict (pyproject.toml); tests/ and scripts/ are checked too, with strict's typing
+# The load test (docs/specs/launch.md 10): the pages and the API at 50 requests a second, then the API
+# at 200. Fails if an answer fails or the p95 is over 200 ms. It takes four minutes, and the computer
+# should do nothing else. The site must run with higher rate limits, and get its own back afterwards:
+#   PUBLIC_RATE_LIMIT_PER_MINUTE=1000000 WEB_RATE_LIMIT_PER_MINUTE=1000000 make site-up
+#   make load-test
+#   make site-up
+# Another address goes in SITE. Locust runs in an environment of its own: with it in .venv, pytest
+# would load its plugin.
+load-test: SITE ?= http://localhost:8080
+load-test: LOCUST = uv run --isolated --only-group load locust -f load/locustfile.py --headless \
+	--only-summary --run-time 70s --host $(SITE)
+load-test:
+	$(LOCUST) --users 50 --spawn-rate 50 Pages
+	$(LOCUST) --users 50 --spawn-rate 50 Api
+	$(LOCUST) --users 200 --spawn-rate 200 Api
+
+# mypy: src/ is strict (pyproject.toml); tests/, scripts/ and load/ are checked too, with strict's typing
 # requirements turned off, so unannotated test code passes but wrong types still fail.
 MYPY_LOOSE = --allow-untyped-defs --allow-incomplete-defs --allow-untyped-calls \
 	--allow-untyped-decorators --allow-any-generics --allow-subclassing-any --no-warn-return-any \
@@ -105,7 +121,7 @@ lint:
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
-	uv run mypy $(MYPY_LOOSE) tests scripts
+	uv run mypy $(MYPY_LOOSE) tests scripts load
 	uv run lint-imports
 
 test:
