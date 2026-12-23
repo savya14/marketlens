@@ -16,6 +16,7 @@ PUBLIC = {
     "/v1/filings/{accession}",
     "/v1/filings/{accession}/sections/{item}",
     "/v1/financials/compare",
+    "/v1/status",
 }
 SCHEMA: dict[str, Any] = json.loads(render())
 OPERATIONS = [
@@ -47,7 +48,8 @@ def test_every_route_is_documented(path: str, operation: dict[str, Any]) -> None
     success = next(r for code, r in operation["responses"].items() if code.startswith("2"))
     assert success["content"]["application/json"]["schema"]
     if path in PUBLIC:
-        assert {"200", "422", "429"} <= set(operation["responses"])
+        assert {"200", "429"} <= set(operation["responses"])
+        assert "422" in operation["responses"] or not operation.get("parameters")
         assert "404" in operation["responses"] or "{" not in path
         for parameter in operation.get("parameters", []):
             in_path = parameter["in"] == "path"

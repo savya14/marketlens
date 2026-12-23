@@ -11,7 +11,7 @@ from sqlalchemy import text
 from marketlens.api import problems
 from marketlens.api.deps import SettingsDep, close_clients, engine_for, redis_for
 from marketlens.api.problems import ProblemError, problem_responses
-from marketlens.api.routers import admin, companies, filings, financials
+from marketlens.api.routers import admin, companies, filings, financials, status
 from marketlens.core.config import Settings, get_settings
 from marketlens.core.logging import configure_logging
 
@@ -20,6 +20,7 @@ OPENAPI_TAGS = [
     {"name": "companies", "description": "The companies of the universe"},
     {"name": "filings", "description": "10-K, 10-Q and 8-K filings, and the text of their Items"},
     {"name": "financials", "description": "Metrics resolved from XBRL facts, with their sources"},
+    {"name": "status", "description": "How old the data is"},
     {"name": "ops", "description": "Health checks"},
     {"name": "admin", "description": "Ingestion jobs; needs the admin token"},
 ]
@@ -98,7 +99,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     problems.install(app)
-    for module in (companies, filings, financials, admin):
+    for module in (companies, filings, financials, status, admin):
         app.include_router(module.router)
 
     @app.get(

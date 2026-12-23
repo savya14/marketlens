@@ -43,6 +43,7 @@ KNOWN_GOOD: dict[str, dict[str, Any]] = {
     "/v1/filings/{accession}": {},
     "/v1/filings/{accession}/sections/{item}": {"offset": 10, "length": 500},
     "/v1/financials/compare": {"tickers": "NVDA,AAPL,JPM", "metric": "shares_outstanding"},
+    "/v1/status": {},
 }
 
 schema = schemathesis.pytest.from_fixture("api_schema")
@@ -83,4 +84,5 @@ def test_a_200_with_real_data_matches_its_schema(api_schema: BaseSchema, path: s
 
     assert response.status_code == 200
     assert all(value not in ([], "") for value in response.json().values())
-    assert response.headers["cache-control"][0].startswith("public, max-age=")
+    cached = response.headers["cache-control"][0].startswith("public, max-age=")
+    assert cached is (path != "/v1/status")  # the state of an update must be of this moment
