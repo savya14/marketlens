@@ -634,3 +634,15 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **A refusal is logged with the title of the SEC's page.** Its two kinds of 403 looked the same in our logs, and only one of them is our mistake. Only the title: the page can name the computer's address.
 - **Tests hold the workflow's rules:** no pull request trigger, the secret in one step only, read-only rights, one machine at a time.
 - **Ruled out:** a proxy or a browser's User-Agent to get around a refusal, and the laptop as a GitHub runner (GitHub advises against it for public repositories).
+
+## W8b-1, step 7: the showcase site (2026-12-23)
+
+- Approved (Savya): the plan, the folder `web/showcase/`, the script `scripts/showcase.py`, GitHub's actions `upload-pages-artifact` and `deploy-pages`, and the companies AAPL, AMZN, GOOGL, MSFT and NVDA.
+- **The pages are made by a second Next app with the components of the first**, so a demo cannot look better than the app. The heads of two pages became components for it. Its build runs in CI on the test data, so a change that breaks it is seen in the PR.
+- **The list of companies stands in the script only.** It limits the throwaway database to them, and the pages show what the API has.
+- **Sections have their kind in the address, not their Item.** An address that ends in `II.1A` looks like a file to a plain web server.
+- **The addresses of the database and of Redis never come from `.env`.** The script changes data, and `.env` names the real database.
+- **The pages are checked as files before they are handed over**, and the old ones are replaced only then. A failed Next build leaves its old output in place, and a second build reuses old answers of the API, both without a word; so the build starts from nothing.
+- **The second start asks the site itself** whether the first one worked, not GitHub. That needs no further rights, and it also helps when the publishing failed.
+- **One job for data and pages, not two.** The step with the npm packages is not given the contact address, but it runs on the same machine. Two jobs would be stricter and would have to hand the database over as a file; for an address that opens nothing, that is not worth it. To be opened again if the workflow ever gets a secret that does.
+- **The numbers on the start page are written by hand, with their date.** The five companies of the showcase cannot measure the fifty of the app. They need a look at every release.

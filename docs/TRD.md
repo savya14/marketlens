@@ -131,6 +131,7 @@ marketlens/
 │   ├── workers/              # Celery app, tasks, beat schedule
 │   └── mcp_server/           # MCP tools over the API
 ├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests/, its Dockerfile
+│   └── showcase/             # a second Next.js app: the finished pages of the showcase site
 ├── ops/caddy/Caddyfile       # public routes: the site and /v1 on one origin
 ├── ops/install.sh            # installs or updates a release on a user's computer
 ├── evals/
@@ -148,7 +149,8 @@ marketlens/
 │   └── conftest.py
 ├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline), facts_coverage.py
 │                             # release_database.py (make release-database), restore_check.py
-│                             # sec_check.py (does the SEC answer this computer; showcase.yml)
+│                             # sec_check.py (does the SEC answer this computer)
+│                             # showcase.py (make showcase: data and pages of the showcase site)
 ├── load/locustfile.py
 ├── notebooks/                # exploration only
 └── docs/
@@ -878,11 +880,11 @@ One Docker image for the Python services and one for `web`, and one Compose file
 | `lint`           | Every PR                         | ruff check and format, mypy strict, import-linter                                                                                              | Yes          |
 | `test`           | Every PR                         | Unit and integration tests with Postgres and Redis services; coverage ≥ 75%                                                                    | Yes          |
 | `retrieval-eval` | Every PR                         | Restore the cached 5-company index; run the retrieval suite; compare to baseline                                                               | Yes          |
-| `web`            | Every PR                         | Typecheck, eslint, Vitest, build, a check that the generated API types are current, a Playwright smoke test against Compose                    | Yes          |
+| `web`            | Every PR                         | Typecheck, eslint, Vitest, build, a check that the generated API types are current, a Playwright smoke test against Compose, the showcase pages built on the test data | Yes          |
 | `install`        | Every PR                         | shellcheck; then `ops/install.sh`, twice, on a clean amd64 Linux machine, with this commit's images and files and the test database | Not yet      |
 | `security`       | Every PR and weekly              | pip-audit, npm audit, gitleaks (Dependabot covers Python and npm)                                                                              | Yes          |
 | `build`          | Tags `v*`                        | Both images on an amd64 and an arm64 machine, each started once; then one tag for both platforms on GHCR                                                                        | —            |
-| `showcase`       | Daily, and by hand (W8b-1, not built) | Restore the release's database file, update the demo companies, build the pages, publish them to GitHub Pages if every step passed | —            |
+| `showcase`       | Daily (twice; the second only if the first failed), and by hand | Restore the release's database file, update the five demo companies, build and check the pages, publish them to GitHub Pages if every step passed and the branch is `main` | —            |
 
 ### Configuration
 

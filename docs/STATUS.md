@@ -17,7 +17,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 | Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site | Being built | `launch.md` 7.2 |
+| Showcase site and its daily refresh | Built on a branch, not yet run on GitHub | `launch.md` 7.2 |
 | Load test, video, first release | Not started | `launch.md` 10, 11 |
 | Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
 | Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
@@ -36,9 +36,16 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **W8b-1, the launch, is in progress**. The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file), 4 (the install command), 5 (updates when the app opens, PR #16) and 6 (does the SEC answer GitHub's machines, PR #17) are done and on `main`. The trial release `v0.2.0-rc.2` is out and installs; it does not have step 5.
 
-**The answer of step 6: yes, 10 of 10 machines** (two runs by hand, 2026-12-23 06:24 and 06:27 UTC; nine on Azure, one on AWS, seven regions), and the logs show no address. So GitHub refreshes the demos, and a refused day tries one more machine (`launch.md` 7.1). Both runs were in the middle of the night in the US, about when the daily refresh will run (05:17 UTC). Savya makes one more run during the US working day; it does not hold up step 7.
+**The answer of step 6: yes, 10 of 10 machines** (two runs by hand, 2026-12-23 06:24 and 06:27 UTC; nine on Azure, one on AWS, seven regions), and the logs show no address. So GitHub refreshes the demos, and a refused day tries one more machine (`launch.md` 7.1). Both runs were in the middle of the night in the US, about when the daily refresh will run (05:17 UTC). Savya wants to make one more run during the US working day; nothing waits for it.
 
-**Next: step 7, the showcase site.** Its plan is in `launch.md` 7.2, **approved on 2026-12-23 and being built on the branch `week-8b1-showcase`.** What it rests on was tried first, on throwaway copies without a request to the SEC (`scratch/step7/`): the components of `web/` become 27 finished pages without a new package, and the data half runs in 22 s without a change to the ingestion.
+**Step 7, the showcase site, is built (2026-12-23)** on the branch `week-8b1-showcase`, on the plan approved that day (`launch.md` 7.2). `make showcase` restores the release's data into throwaway containers, asks the SEC for what is new of AAPL, AMZN, GOOGL, MSFT and NVDA, builds 25 pages with the components of `web/`, checks them and puts them into `dist/showcase/marketlens/`; with `ARGS=--no-update` it asks the SEC nothing. `showcase.yml` does the same every day and publishes from `main` only. **Checked on the laptop** with a stand-in for the SEC: one good run and five kinds of failure, each of which kept the old pages; every page in a browser, also at 375 pixels. 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. **Not checked, because it needs GitHub:** the workflow itself, the live SEC through this command, and how GitHub Pages serves the pages.
+
+**To finish step 7, in this order (Savya):**
+
+1. Push the branch, then one run on it: `gh workflow run showcase.yml --ref week-8b1-showcase`. It builds everything and publishes nothing.
+2. Open the PR. On GitHub: Settings, Pages, Source: "GitHub Actions".
+3. Merge, then `gh workflow run showcase.yml`. The site is at `https://savya14.github.io/marketlens/`.
+4. Three days in a row by itself (`launch.md` 12). Then step 8, the load test, which needs its own plan.
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
@@ -113,7 +120,8 @@ What the old plan built, and what became of it:
 ## Open before the first release
 
 - **No licence.** The repository is public without one, so nobody has clear permission to use the app. Savya chooses, before the showcase is shown to anyone: its page invites people to install.
-- **The SEC was asked from GitHub's machines at night in the US only** (10 of 10 answered). A run during the US working day is still to come.
+- **The numbers and the release on the showcase's start page are written by hand:** `MEASURED` in `web/showcase/app/page.tsx` and `RELEASE` in `scripts/showcase.py`. Step 9 changes both.
+- **The SEC was asked from GitHub's machines at night in the US only** (10 of 10 answered). A run during the US working day is still to come; since step 7 a run by hand asks from one machine, as part of a whole refresh.
 - **Make the database file again just before the first release** (step 9), after an update: `make release-database`, then `make restore-check`. It refuses a file with anything private in it.
 - **A job whose process is killed while its worker lives stays `running`, and no alert sees it.** For a facts job it also blocks the company, until the app is opened again: since step 5 a starting worker closes such rows. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
 - **No new 10-K or 10-Q has come through the update chain from the live SEC yet** (on 2026-12-23 there was none; the stand-in had one). The update before step 9 will most likely bring some: look at one of them on its page.
@@ -130,6 +138,7 @@ What the old plan built, and what became of it:
 - After a deliberate change to an endpoint: `make openapi`, then `make web-types`, and commit `tests/contract/openapi.json` and `web/lib/api/schema.d.ts`.
 - `X-Forwarded-For` is believed from Caddy's fixed address only, and Caddy never routes `/v1/admin/*` (the smoke test checks the second).
 - The `web` server asks the API only for URLs from a fixed set (`web/lib/api/server.ts`); what a visitor's input decides is fetched by the browser (`browser.ts`).
+- `scripts/showcase.py` changes data, so its addresses come only from the containers it starts, never from `.env`. In `showcase.yml` only the step "Make the data" gets the secret, and no npm package is installed before it (tests hold both).
 - Financial values stay strings in `web/`: `Intl.NumberFormat` formats them exactly. Table columns are matched by fiscal year and period, never by position.
 
 ## Known gaps in the data (full list with causes in the archive)
@@ -150,12 +159,14 @@ What the old plan built, and what became of it:
 ```
 Read CLAUDE.md and docs/STATUS.md first; its section "The project in short" is the whole project on one page.
 Then read docs/specs/launch.md: all of section 7, and sections 11 to 13. W8b-1, the launch, is in progress.
-Steps 1 to 6 and the trial release v0.2.0-rc.2 are done and on main. We are at step 7, the showcase site. Its plan is in
-section 7.2, approved on 2026-12-23. It is built commit by commit on the branch week-8b1-showcase: `git log main..` shows how far it
-is. The prototype it was tried with is in scratch/step7/.
-Read the runs of showcase.yml since 2026-12-23 06:27 UTC (`gh run list --workflow showcase.yml`; `scratch/step6/read_run.py RUN_ID`
-shows the answers), the daily ones too, and add them to launch.md 7.1. If none was made during the US working day (8 pm to 2 am
-India time), remind me to start one (`gh workflow run showcase.yml`) before step 7 is merged, because step 7 changes that workflow.
+Steps 1 to 6 and the trial release v0.2.0-rc.2 are done and on main. Step 7, the showcase site, is built on the branch
+week-8b1-showcase. STATUS says "To finish step 7, in this order": find out how far I am (`git log main..`, `gh pr list`,
+`gh run list --workflow showcase.yml`) and go on from there.
+Read every run of showcase.yml since 2026-12-23 06:27 UTC and add what they show to launch.md 7.1 (does the SEC answer, also during
+the US working day, 8 pm to 2 am India time) and 7.2 (how long a refresh takes). If one failed, find the cause first.
+Once the site is public: open https://savya14.github.io/marketlens/ and check it as in scratch/step7/look.mjs, and say on how many days in
+a row it has refreshed itself. When step 7 is merged, write the short plan of step 8, the load test (sections 10 and 11), show it to
+me and wait for my yes. Do not build it before.
 The secret SEC_CONTACT_EMAIL exists. I switch on GitHub Pages myself, before the merge.
 There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
