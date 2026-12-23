@@ -1,9 +1,12 @@
 """scripts/showcase.py (spec launch.md 7.2) without a container: the file of the release, the order
-of the steps, and what is left when one of them fails."""
+of the steps, the check of the pages, and what is left when something fails."""
 
 import hashlib
 import json
+import subprocess
+import sys
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -197,3 +200,166 @@ def test_one_bad_answer_of_the_sec_is_enough_to_stop(
         with pytest.raises(script.Stopped, match="does not answer"):
             script.ask_the_sec(None)
     assert capsys.readouterr().out.count("showcase: SEC: ") == 2
+
+
+# --------------------------------------------------------------------------------------
+# The check of the pages
+# --------------------------------------------------------------------------------------
+
+REPORT = f'<a href="{script.BASE_PATH}filings/1/">10-Q</a>'
+TABLE = "<table><tr><th>Metric</th><th>FY2026</th></tr><tr><td>Revenue<span>$ millions</span></td>"
+
+
+def page(body: str = "") -> str:
+    return f"<html><body>{body}<footer>{script.ADVICE}</footer></body></html>"
+
+
+def company(revenue: str = "215,938", report: str = REPORT) -> str:
+    return page(
+        f"{TABLE}<td><a href='https://www.sec.gov/x'>{revenue}</a></td></tr></table>{report}"
+    )
+
+
+@pytest.fixture
+def site(tmp_path: Path) -> Path:
+    """A small site with nothing wrong: one company and its report."""
+    pages = {
+        "index.html": page(f'<a href="{script.BASE_PATH}companies/NVDA/#top">NVDA</a>'),
+        "404.html": page(),
+        "compare/index.html": page(f'<script src="{script.BASE_PATH}_next/a.js?v=1"></script>'),
+        "companies/NVDA/index.html": company(),
+        "filings/1/index.html": page(),
+        "_next/a.js": "",
+    }
+    for name, content in pages.items():
+        write(tmp_path / "built" / name, content)
+    return tmp_path / "built"
+
+
+def write(file: Path, content: str) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(content)
+
+
+def test_good_pages_have_no_problems(site: Path) -> None:
+    assert script.problems_of(site, ["NVDA"]) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "problem"),
+    [
+        ("compare/index.html", None, "compare/index.html is missing"),
+        ("companies/NVDA/index.html", None, "companies/NVDA/index.html is missing"),
+        ("filings/1/index.html", "<p>text</p>", "filings/1/index.html does not say: Research"),
+        # Next repeats the page in a script; a visitor does not see it there.
+        ("404.html", f"<script>{script.ADVICE}</script>", "404.html does not say: Research"),
+        ("_next/a.js", None, "links to /marketlens/_next/a.js, which is not there"),
+        # The app's own address, without the folder that GitHub Pages puts in front.
+        ("404.html", page('<a href="/compare">x</a>'), "links to /compare, which is not there"),
+        ("companies/NVDA/index.html", company(revenue="—"), "NVDA has no revenue for its newest"),
+        ("companies/NVDA/index.html", page(REPORT), "NVDA has no revenue for its newest"),
+        ("companies/NVDA/index.html", company(report=""), "NVDA has no report"),
+    ],
+)
+def test_everything_that_is_wrong_is_named(
+    site: Path, name: str, content: str | None, problem: str
+) -> None:
+    if content is None:
+        (site / name).unlink()
+    else:
+        (site / name).write_text(content)
+
+    assert any(problem in line for line in script.problems_of(site, ["NVDA"]))
+
+
+# --------------------------------------------------------------------------------------
+# Building them
+# --------------------------------------------------------------------------------------
+
+
+def test_the_build_is_never_told_the_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It runs the code of several hundred npm packages."""
+    monkeypatch.setenv("SEC_USER_AGENT", "MarketLens somebody.private@example.test")
+    monkeypatch.setenv("SEC_CONTACT_EMAIL", "somebody.private@example.test")
+    monkeypatch.setenv("GITHUB_TOKEN", "a-token")
+    told: dict[str, str] = {}
+
+    def run(command: list[str], *, env: dict[str, str], **_: Any) -> Any:
+        told.update(env)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(script.subprocess, "run", run)
+
+    script.build("http://127.0.0.1:1", {"release": "v1", "refreshed": "2026-12-24"})
+
+    assert told["SHOWCASE_RELEASE"] == "v1"
+    assert told["SHOWCASE_REFRESHED"] == "2026-12-24"
+    assert "PATH" in told
+    assert "private" not in str(told) and "a-token" not in str(told)
+
+
+def test_an_api_that_ends_at_once_is_not_waited_for() -> None:
+    with subprocess.Popen([sys.executable, "-c", "raise SystemExit(3)"]) as process:
+        process.wait()
+        with pytest.raises(script.Stopped, match="the API ended with exit code 3"):
+            script.wait_for_api(process, "http://127.0.0.1:1")
+
+
+@pytest.fixture
+def second_half(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, site: Path) -> Path:
+    """Everything around `make_pages` replaced: `site` is what a build would make. Returns the
+    folder of the finished site, which still has a page of the day before."""
+    work = tmp_path / "work"
+    write(work / script.STATE, json.dumps({"release": "v1", "refreshed": "2026-12-24"}))
+    write(work / "marketlens" / "yesterday.html", "yesterday")
+    monkeypatch.setattr(script, "WORK", work)
+    monkeypatch.setattr(script, "SITE", work / "marketlens")
+    monkeypatch.setattr(script, "BUILT", site)
+    monkeypatch.setattr(script, "DEMO_COMPANIES", ("NVDA",))
+    monkeypatch.setattr(script, "address", lambda _: "127.0.0.1:1")
+    monkeypatch.setattr(script, "running_api", lambda *_: nullcontext("http://127.0.0.1:1"))
+    monkeypatch.setattr(script, "build", lambda *_: None)
+    monkeypatch.setattr(script, "remove_containers", lambda: write(work / "removed", ""))
+    return work / "marketlens"
+
+
+def test_good_pages_replace_those_of_the_day_before(second_half: Path) -> None:
+    script.make_pages()
+
+    assert (second_half / "companies" / "NVDA" / "index.html").is_file()
+    assert not (second_half / "yesterday.html").exists()
+    assert state(second_half)["refreshed"] == "2026-12-24"  # what the second start of a day reads
+    assert (second_half.parent / "removed").exists()
+
+
+@pytest.mark.parametrize("failing", ["build", "check"])
+def test_a_failure_keeps_the_pages_of_the_day_before(
+    second_half: Path,
+    site: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    failing: str,
+) -> None:
+    def fail(*_: Any) -> None:
+        raise script.Stopped("the pages could not be built")
+
+    if failing == "build":
+        monkeypatch.setattr(script, "build", fail)
+    else:
+        (site / "404.html").unlink()
+
+    assert script.main(["pages"]) == 1
+    assert "STOPPED" in capsys.readouterr().err
+    assert [file.name for file in second_half.iterdir()] == ["yesterday.html"]
+    assert (second_half.parent / "removed").exists()
+    # Its containers are gone, so the data cannot be used a second time.
+    assert not (second_half.parent / script.STATE).exists()
+
+
+def test_pages_without_data_are_refused(
+    second_half: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (second_half.parent / script.STATE).unlink()
+
+    assert script.main(["pages"]) == 1
+    assert "there is no data to build from" in capsys.readouterr().err
