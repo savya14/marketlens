@@ -77,9 +77,9 @@ The Postgres image is by far the largest part, and nothing uses TimescaleDB befo
 - A release is a Git tag. The CI `build` job (built) pushes both images to `ghcr.io/savya14/marketlens-{app,web}:<tag>` after `lint`, `test`,
   `web` and `install` have passed.
 - **Both kinds of computer** (built): each image is built and started once on a machine of its own kind, amd64 and GitHub's `ubuntu-24.04-arm`,
-  which is free for public repositories [GitHub docs], and then joined under one tag. GitHub has not completed this yet: it runs only at a tag, so
-  the first tags are trials, `v0.2.0-rc.1` (its uploads failed) and `v0.2.0-rc.2`.
-- The packages start private. After the first tag Savya sets both to public. Public packages are free [GitHub docs].
+  which is free for public repositories [GitHub docs], and then joined under one tag. Done for the trial release
+  `v0.2.0-rc.2` (2026-12-23); the uploads of the first trial, `v0.2.0-rc.1`, failed.
+- Both packages are public. Public packages are free [GitHub docs].
 - The database file (section 4) and its checksum are attached to the GitHub release. GitHub sets no bandwidth limit on release files [GitHub docs].
 
 ## 4. The ready-made database, and checking it
