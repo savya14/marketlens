@@ -200,15 +200,16 @@ jobs:
           exit 1
       # The token is the job's own and ends with it. Docker asks for each layer right after uploading it,
       # and GHCR sometimes answers that it is not there ("unknown blob"). Docker tries other errors again
-      # but not this one, so the whole push is. Layers that did arrive are skipped.
+      # but not this one, so the whole push is: v0.2.0-rc.2 needed up to four. Layers that did arrive are
+      # skipped.
       - name: Push
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          for attempt in 1 2 3 4 5; do
+          for attempt in $(seq 10); do
             if docker push "ghcr.io/$GITHUB_REPOSITORY-$NAME:$GITHUB_REF_NAME-$ARCH"; then exit 0; fi
-            echo "attempt $attempt of 5 failed"
+            echo "attempt $attempt of 10 failed"
             sleep $((attempt * 5))
           done
           exit 1
