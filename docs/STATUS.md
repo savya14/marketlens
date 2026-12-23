@@ -178,3 +178,18 @@ and the real database (volume marketlens_pgdata) is only ever read. Throwaway ch
 heredocs, no sed -i. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices, no crash recovery, no
 CIK mapping.
 ```
+
+## The redesign (branch `web-redesign`, 2026-12-23)
+
+Built and committed, not pushed: the app, the showcase, the share image and the video. It is merged only after step 9. The numbers on the start page moved from `web/showcase/app/page.tsx` to `web/showcase/lib/measured.ts`: what step 9 changes there must be carried over. Choices: `decision-log.md`, "The redesign".
+
+Still open:
+
+1. `make showcase ARGS=--no-update` from the worktree, and its Python tests. The last run was before the new start page.
+2. `npm run types:check`, and all end-to-end tests in one run after the last fix. On the production build 20 of 21 passed; the one that failed is fixed, and `pages.spec.ts` passed again.
+3. Contrast of the hero's text on the real pixels of the film, 200% zoom, reading the app without JavaScript, and the speed again with the video in the page.
+4. `web-design.md` section 15 (the showcase), `web-pages.md` (pages, who fetches what, charts), and the line on charts under "Known gaps".
+
+### Next prompt for the redesign
+
+Continue the redesign in `../marketlens-redesign` (branch `web-redesign`). Read "The redesign" in `docs/STATUS.md` and in `docs/decision-log.md`, then do the four open points in this order, fix what they find, and commit in small steps. Do not push.
