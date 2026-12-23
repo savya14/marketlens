@@ -150,6 +150,14 @@ def test_the_updates_profile_adds_the_two_workers_to_a_release(tmp_path: Path) -
     assert config["worker-io"]["environment"]["SEC_USER_AGENT"] == REQUIRED["SEC_USER_AGENT"]
 
 
+def test_only_a_release_updates_its_data_by_itself(tmp_path: Path) -> None:
+    released = release(tmp_path, COMPOSE_PROFILES="updates")["services"]["worker-io"]
+    developed = resolved(tmp_path, UPDATE_ON_OPEN="true")["services"]["worker-io"]
+
+    assert released["environment"]["UPDATE_ON_OPEN"] == "true"
+    assert "UPDATE_ON_OPEN" not in developed["environment"]
+
+
 def test_a_release_is_reachable_from_this_computer_only_and_through_caddy_only(
     tmp_path: Path,
 ) -> None:

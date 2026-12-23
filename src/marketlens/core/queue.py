@@ -20,6 +20,12 @@ TASK_DISCOVER_FILINGS = "marketlens.discover_filings"
 TASK_DOWNLOAD_FILINGS = "marketlens.download_filings"
 TASK_PARSE_SECTIONS = "marketlens.parse_sections"
 TASK_REFRESH_COMPANY_FACTS = "marketlens.refresh_company_facts"
+UPDATE_TASKS = (
+    TASK_DISCOVER_FILINGS,
+    TASK_DOWNLOAD_FILINGS,
+    TASK_PARSE_SECTIONS,
+    TASK_REFRESH_COMPANY_FACTS,
+)
 
 # A task's lock is the Redis key with this prefix and the lock's name (workers/tasks.py).
 LOCK_PREFIX = "marketlens:lock:"

@@ -59,11 +59,13 @@ from marketlens.ingestion.xbrl import (
     ingest_company_facts,
     refresh_company_facts,
 )
+from marketlens.workers.app_update import next_update
 from marketlens.workers.celery_app import (
     TASK_ALERT_JOBS,
     TASK_ALERT_STALE_FILERS,
     TASK_DAILY_FILINGS,
     TASK_SYNC_COMPANY_MASTER,
+    TASK_UPDATE_IF_DUE,
 )
 from marketlens.workers.operator_alerts import alert_jobs, alert_stale_filers
 
@@ -78,6 +80,7 @@ PARSE_TIME_LIMIT = 3600  # PARSE_LIMIT filings at up to a few seconds each, one 
 FACTS_TIME_LIMIT = 11 * 60  # one company: a fetch, a few hundred thousand rows, the resolver
 REFRESH_TIME_LIMIT = 10 * 60  # choosing companies and queueing their jobs
 ALERT_TIME_LIMIT = 3 * 60  # one query and one message
+CHECK_TIME_LIMIT = 3 * 60  # one query and publishing a chain
 SOFT_LIMIT_MARGIN = 60
 LOCK_MARGIN = 60
 
@@ -307,6 +310,13 @@ def parse_sections_task(
     )
 
 
+def filing_steps(app: Any) -> list[Any]:
+    """Discover, download and parse, as the first links of a chain: no result is passed on."""
+    # Built from the running task's own app, by task name, so they run on whichever app executes it.
+    names = (TASK_DISCOVER_FILINGS, TASK_DOWNLOAD_FILINGS, TASK_PARSE_SECTIONS)
+    return [app.signature(name, immutable=True) for name in names]
+
+
 @shared_task(bind=True, name=TASK_DAILY_FILINGS)
 def daily_filings_task(self: Any) -> dict[str, str | None]:
     """Discover new filings, download them, then parse them: the daily run.
@@ -318,11 +328,7 @@ def daily_filings_task(self: Any) -> dict[str, str | None]:
     recorder = Recorder(get_settings(), TASK_DAILY_FILINGS, {}, self)
     recorder.start()
     try:
-        # Built from this task's own app, by task name, so it runs on whichever app executes it.
-        discover = self.app.signature(TASK_DISCOVER_FILINGS, immutable=True)
-        download = self.app.signature(TASK_DOWNLOAD_FILINGS, immutable=True)
-        parse = self.app.signature(TASK_PARSE_SECTIONS, immutable=True)
-        last = chain(discover, download, parse).apply_async()
+        last = chain(*filing_steps(self.app)).apply_async()
     except BaseException as exc:
         recorder.failed(exc)
         raise
@@ -336,6 +342,25 @@ def daily_filings_task(self: Any) -> dict[str, str | None]:
     }
     recorder.finish("succeeded", ids)
     return ids
+
+
+@shared_task(bind=True, name=TASK_UPDATE_IF_DUE, **_limits(CHECK_TIME_LIMIT))
+def update_if_due_task(self: Any) -> dict[str, Any]:
+    """Start an update of the data if it is due (spec launch.md 5.3): the daily chain, then the
+    figures, as its last link.
+
+    It leaves no `job_runs` row, or every hour would add one that says nothing happened, and takes
+    no lock: of two chains, the second ends at the lock of discover. It is not retried, because the
+    next check comes within the hour.
+    """
+    decision = asyncio.run(next_update(get_settings()))
+    if decision.start:
+        figures = self.app.signature(
+            TASK_REFRESH_COMPANY_FACTS, kwargs={"full": decision.full}, immutable=True
+        )
+        chain(*filing_steps(self.app), figures).apply_async()
+    log.info("update_checked", **dataclasses.asdict(decision))
+    return dataclasses.asdict(decision)
 
 
 # --------------------------------------------------------------------------------------
