@@ -8,11 +8,11 @@ import { Hero } from "../components/hero";
 import { Measured } from "../components/measured";
 import { NotYet } from "../components/not-yet";
 import { Pipeline } from "../components/pipeline";
-import { ProductWindow } from "../components/product-window";
 import { ReadAndCompare } from "../components/read-and-compare";
 import { ScrollFollower } from "../components/scroll-follower";
 import { ShowcaseHeader } from "../components/showcase-header";
-import { allReports } from "../lib/demo";
+import { allReports, installCommand, setting } from "../lib/demo";
+import { entries } from "../lib/explorer";
 import { phasesOf } from "../lib/pipeline";
 import { examplesOf, story } from "../lib/story";
 
@@ -25,10 +25,11 @@ export default async function StartPage() {
     <>
       <ShowcaseHeader onFilm />
       <main id="content" tabIndex={-1} className={cn(serif.variable, "@container flex-1 outline-none")}>
-        <div className="isolate">
-          <Hero companies={companies} story={told} />
-          <ProductWindow story={told} reports={reports} />
-        </div>
+        <Hero
+          companies={companies}
+          entries={await entries(told.company.ticker)}
+          command={installCommand(setting("SHOWCASE_RELEASE"))}
+        />
         <Measured />
         <Gaps />
         <Pipeline phases={phases} />

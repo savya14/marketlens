@@ -66,7 +66,7 @@ export const CopyIcon = (props: Props) => (
 
 export const CheckIcon = (props: Props) => (
   <Icon {...props}>
-    <path d="m3 8.5 3.25 3.25L13 5" />
+    <path d="m3 8.5 3.25 3.25L13 5" pathLength="1" />
   </Icon>
 );
 
@@ -95,6 +95,33 @@ export const FilingsIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M3.25 1.75h9.5v12.5h-9.5z" />
     <path d="M5.75 5h4.5M5.75 8h4.5M5.75 11h2.5" />
+  </Icon>
+);
+
+/** The figures of a company: rows of a table with one value marked. */
+export const FiguresIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M1.75 2.75h12.5v10.5H1.75zM1.75 6.25h12.5M6.25 6.25v7" />
+    <path d="M8.5 9.75h3.5" />
+  </Icon>
+);
+
+export const ReplayIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M3.1 5.75A5.5 5.5 0 1 1 2.5 8.5" />
+    <path d="M2.75 2.25v3.75h3.75" />
+  </Icon>
+);
+
+export const SidebarIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M1.75 2.75h12.5v10.5H1.75zM6 2.75v10.5" />
+  </Icon>
+);
+
+export const CodeIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="m4.75 4.5-3.5 3.5 3.5 3.5M11.25 4.5l3.5 3.5-3.5 3.5M9.25 3 6.75 13" />
   </Icon>
 );
 

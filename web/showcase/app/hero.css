@@ -1,0 +1,508 @@
+/*
+ * The first screen: the film, what is said on it, and the window that rises out of it (components/hero.tsx,
+ * explorer.tsx). The film of the window is only CSS over its last state: an animation holds a part back until its
+ * moment, and then lets it go. `data-still` ends all of them at once.
+ */
+@layer components {
+  .hero {
+    position: relative;
+    /* The list of the search opens over the window; nothing of this lies on another section. */
+    isolation: isolate;
+    overflow: clip;
+    background: var(--film-deep);
+  }
+
+  /*
+   * It stands still until the hero ends. As high as the window can become on a phone, where the bar of the
+   * browser goes away: with less, the ground would show below it.
+   */
+  .hero-film {
+    position: sticky;
+    top: 0;
+    z-index: -1;
+    height: 100lvh;
+    margin-bottom: -100lvh;
+    background: url("../film/phone-light.avif") 50% 0 / cover;
+
+    @variant dark {
+      background-image: url("../film/phone-dark.avif");
+    }
+
+    @media (width >= 48rem), (orientation: landscape) {
+      background-image: url("../film/desktop-light.avif");
+
+      @variant dark {
+        background-image: url("../film/desktop-dark.avif");
+      }
+    }
+  }
+
+  .hero-words {
+    position: relative;
+    z-index: 3;
+    padding-top: clamp(7.5rem, 22svh, 14.375rem);
+    padding-bottom: 2.75rem;
+  }
+
+  /* One shadow for all of it: the letters are elements of their own, and would throw theirs on each other. */
+  .hero-headline {
+    filter: drop-shadow(0 1px 2px rgb(10 14 60 / 0.3)) drop-shadow(0 10px 28px rgb(10 14 60 / 0.4));
+  }
+
+  /* A soft shade behind small words: the lines of the film are as bright as they are. */
+  .hero-note {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -1.25rem -2rem;
+      z-index: -1;
+      background: radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--film-deep) 82%, transparent) 55%,
+        transparent
+      );
+    }
+  }
+
+  /* Where the film goes over into the page, and the window with it. */
+  .hero-fade {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 2;
+    height: clamp(170px, 28svh, 270px);
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--bg) 45%, transparent) 45%,
+      var(--bg) 85%
+    );
+    pointer-events: none;
+  }
+
+  /* Glass on the film. It blurs only where the computer is likely to have the power for it. */
+  .on-glass {
+    background: linear-gradient(
+      to bottom,
+      light-dark(rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.13)),
+      light-dark(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.07))
+    );
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      0 8px 24px -8px rgb(8 12 48 / 0.45);
+
+    @media (width >= 64rem) {
+      backdrop-filter: blur(14px);
+    }
+  }
+
+  .hero-pill {
+    box-shadow:
+      0 0 0 4px light-dark(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.17)),
+      0 20px 40px -16px rgb(8 12 48 / 0.6);
+  }
+
+  .hero-tab {
+    position: relative;
+    color: var(--on-film-deep);
+    transition: background-color 150ms;
+
+    /* A finger has more room than the eye needs. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.875rem 0 -0.375rem;
+    }
+    &:hover {
+      background: rgb(255 255 255 / 0.14);
+    }
+    &[aria-selected="true"] {
+      background: rgb(255 255 255 / 0.92);
+      color: var(--film-deep);
+    }
+  }
+
+  .hero-command {
+    scrollbar-width: none;
+    mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+    padding-right: 2.5rem;
+  }
+
+  /* The window. */
+  .explorer {
+    --rim: light-dark(rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.1));
+    position: relative;
+    z-index: 1;
+    width: calc(100% - 2 * min(var(--gutter), 2.5rem));
+    max-width: 73.75rem;
+    height: clamp(560px, 78svh, 780px);
+    margin-inline: auto;
+  }
+
+  .explorer-glass {
+    /* What is fixed in a table stays below the lens and the receipt. */
+    isolation: isolate;
+    display: grid;
+    height: 100%;
+    overflow: clip;
+    border-radius: var(--radius-window) var(--radius-window) 0 0;
+    background: light-dark(rgb(247 248 255 / 0.9), rgb(14 17 30 / 0.86));
+    box-shadow:
+      0 0 0 6px var(--rim),
+      0 40px 80px -24px rgb(6 9 40 / 0.7);
+
+    @media (width >= 64rem) {
+      grid-template-columns: 17rem minmax(0, 1fr);
+      background: light-dark(rgb(247 248 255 / 0.84), rgb(14 17 30 / 0.74));
+      backdrop-filter: blur(24px);
+    }
+  }
+
+  .explorer-tree {
+    border-right: 1px solid var(--line);
+    overflow: clip;
+
+    @media (width < 64rem) {
+      position: absolute;
+      z-index: 2;
+      inset: 3rem auto 0 0;
+      width: min(18rem, 100%);
+      background: var(--band);
+      box-shadow: var(--shadow-float);
+    }
+  }
+
+  .explorer-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+    padding-inline: 0.75rem;
+    font-size: var(--text-caption);
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--ink-2);
+    transition: color 150ms;
+
+    /* On the narrowest phones there is only room for the words. */
+    @media (width < 23rem) {
+      padding-inline: 0.5rem;
+
+      > svg {
+        display: none;
+      }
+    }
+
+    /* 48 px, the height of the bar. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.75rem 0 0;
+    }
+    &:hover {
+      color: var(--ink);
+    }
+    &[aria-selected="true"] {
+      border-color: var(--line);
+      background: var(--card);
+      color: var(--ink);
+      /* It lies over the line below the bar. */
+      margin-bottom: -1px;
+    }
+    &[aria-selected="false"] {
+      @media (scripting: none) {
+        display: none;
+      }
+    }
+  }
+
+  .explorer-charts {
+    display: grid;
+    gap: 1.5rem 2rem;
+    margin-top: 1.75rem;
+
+    @media (width >= 48rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* The last state: the lens lies on the value. Before the script has found that place it waits behind the edge. */
+  .explorer-lens {
+    --rest: translate(3.5rem, -28px);
+    --behind: inset(-0.75rem -0.75rem 18px -0.75rem);
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    display: grid;
+    width: 140px;
+    height: 46px;
+    place-items: center;
+    border-radius: var(--radius-panel);
+    background: var(--bg);
+    color: var(--film);
+    box-shadow:
+      0 0 0 1.5px var(--film),
+      0 0 0 5px rgb(255 255 255 / 0.55),
+      0 0 0 6px rgb(42 63 184 / 0.25),
+      0 14px 28px -8px rgb(6 9 40 / 0.45);
+    transform: var(--rest);
+    clip-path: var(--behind);
+    pointer-events: none;
+
+    > * {
+      opacity: 0;
+    }
+
+    [data-measured] > .contents > & {
+      transform: translate(var(--lens-x), var(--lens-y));
+      clip-path: none;
+
+      > * {
+        opacity: 1;
+      }
+    }
+  }
+
+  .explorer-receipt {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: min(23rem, calc(100% - 1.5rem));
+    border-radius: var(--radius-window);
+    background: var(--card);
+    padding: 0.875rem;
+    box-shadow: var(--shadow-window);
+    transform: translate(var(--receipt-x), var(--receipt-y));
+    visibility: hidden;
+
+    [data-measured] > .contents > & {
+      visibility: visible;
+    }
+  }
+
+  /* What is typed in the search while the film runs. */
+  .explorer-typing {
+    position: absolute;
+    inset: 1px 1px 1px 1.875rem;
+    display: flex;
+    align-items: center;
+    border-radius: var(--radius-control);
+    background: var(--card);
+    font-size: var(--text-caption);
+    color: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/*
+ * The film of the window, in moments after the page opened. Every part is in its last state without it, and
+ * nothing here changes the layout.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .typed {
+    animation: arrive 1ms calc(400ms + var(--at) * 65ms) backwards;
+  }
+
+  .explorer:not([data-still]) {
+    --typing: 2500ms;
+    --opening: 3200ms;
+    --filling: 3700ms;
+    --gliding: 5500ms;
+    --landing: 6300ms;
+    --opened: 6500ms;
+
+    /* Played again, it need not wait for the headline. */
+    &[data-again] {
+      --typing: 300ms;
+      --opening: 1000ms;
+      --filling: 1500ms;
+      --gliding: 3300ms;
+      --landing: 4100ms;
+      --opened: 4300ms;
+    }
+
+    .explorer-typing {
+      animation: is-there 1300ms var(--typing);
+
+      > * {
+        animation: arrive 1ms calc(var(--typing) + var(--at) * 90ms) backwards;
+      }
+    }
+
+    .explorer-other {
+      animation: steps-back 1300ms var(--typing) var(--ease-lens);
+    }
+
+    /* The branch of the company opens: its rows arrive, and what is below makes room. */
+    .explorer-branch > * {
+      animation: arrive-down 240ms calc(var(--opening) + var(--row) * 45ms) var(--ease-lens) backwards;
+    }
+
+    .explorer-later > * {
+      animation: makes-room 300ms var(--opening) var(--ease-lens) backwards;
+    }
+
+    /* The table fills row by row; until then each value is a grey bar. */
+    tbody td > * {
+      animation: arrive 200ms calc(var(--filling) + var(--row) * 230ms) backwards;
+    }
+
+    tbody td {
+      position: relative;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0.75rem 1.25rem 0.75rem 40%;
+        border-radius: 4px;
+        background: var(--well-deep);
+        opacity: 0;
+        animation: leave 200ms calc(var(--filling) + var(--row) * 230ms) backwards;
+      }
+    }
+
+    .explorer-charts {
+      animation: arrive-up 400ms calc(var(--filling) + 6 * 230ms) var(--ease-lens) backwards;
+    }
+
+    .explorer-lens {
+      animation:
+        lens-rise 900ms 600ms var(--ease-rise) both,
+        lens-glide 800ms var(--gliding) var(--ease-lens) forwards;
+
+      > * {
+        animation: arrive 160ms var(--landing) backwards;
+      }
+    }
+
+    &[data-again] .explorer-lens {
+      animation:
+        lens-rise 700ms 300ms var(--ease-rise) both,
+        lens-glide 800ms var(--gliding) var(--ease-lens) forwards;
+    }
+
+    .explorer-receipt {
+      /* Out of the middle of the lens. */
+      transform-origin: calc(var(--lens-x) + 70px) calc(var(--lens-y) + 23px);
+      animation: receipt-grows 200ms var(--opened) var(--ease-lens) backwards;
+    }
+  }
+}
+
+.explorer tbody tr,
+.explorer-branch > * {
+  --row: 0;
+
+  &:nth-child(2) {
+    --row: 1;
+  }
+  &:nth-child(3) {
+    --row: 2;
+  }
+  &:nth-child(4) {
+    --row: 3;
+  }
+  &:nth-child(5) {
+    --row: 4;
+  }
+  &:nth-child(6) {
+    --row: 5;
+  }
+  &:nth-child(7) {
+    --row: 6;
+  }
+  &:nth-child(n + 8) {
+    --row: 7;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes leave {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes is-there {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes arrive-down {
+  from {
+    opacity: 0;
+    translate: 0 -0.375rem;
+  }
+}
+
+@keyframes arrive-up {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@keyframes steps-back {
+  20%,
+  80% {
+    opacity: 0.35;
+  }
+}
+
+/* As high as the rows of the branch: 28 px each. */
+@keyframes makes-room {
+  from {
+    translate: 0 calc(var(--rows, 8) * -1.75rem);
+  }
+}
+
+@keyframes lens-rise {
+  from {
+    transform: translate(3.5rem, 0);
+    clip-path: inset(-0.75rem -0.75rem 46px -0.75rem);
+  }
+  to {
+    transform: var(--rest);
+    clip-path: var(--behind);
+  }
+}
+
+/* It comes out from behind the window, and then lies above it. */
+@keyframes lens-glide {
+  from {
+    transform: var(--rest);
+    clip-path: var(--behind);
+  }
+  22% {
+    transform: translate(4rem, -3.75rem);
+    clip-path: inset(-0.75rem);
+  }
+  to {
+    /* Before the script has found the value, back behind the edge. */
+    transform: translate(var(--lens-x, 3.5rem), var(--lens-y, -28px));
+    clip-path: var(--lens-clip, var(--behind));
+  }
+}
+
+@keyframes receipt-grows {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}

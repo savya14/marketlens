@@ -3,11 +3,10 @@ import { ALONE, SecLink, TextLink } from "@/components/text-link";
 import { REPOSITORY } from "../lib/demo";
 import { ALL_GAPS } from "../lib/gaps";
 
-/** A thin strip of the film, and what must be said on every page. */
+/** What must be said on every page. */
 export function ShowcaseFooter({ data }: { data: string }) {
   return (
-    <footer>
-      <div aria-hidden className="film-strip h-14 bg-film-deep bg-cover bg-center sm:h-20" />
+    <footer className="border-t border-line">
       <div className="mx-auto grid max-w-show gap-x-12 gap-y-6 px-4 py-8 text-caption sm:px-6 lg:grid-cols-[1fr_auto] lg:px-8">
         <div className="space-y-1 text-ink-2">
           {/* scripts/showcase.py looks for the first sentence on every page. */}

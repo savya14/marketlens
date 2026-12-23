@@ -249,6 +249,18 @@
   }
 }
 
+/* A tick that draws itself. Its path has the length 1. */
+@utility draws {
+  stroke-dasharray: 1;
+  animation: draw 300ms var(--ease-lens) backwards;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 /* The value whose receipt is open: the lens has landed on it. 2 px and a ring of 4 are the 6 px of a control. */
 @utility under-lens {
   border-radius: 2px;

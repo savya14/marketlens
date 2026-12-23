@@ -64,7 +64,7 @@ describe("the film", () => {
   const fixed = (name: string) =>
     new RegExp(`--${name}: (#\\w{6});`).exec(read("app/globals.css"))?.[1] ?? "";
 
-  // This is the film without its pages. The lines on them are brighter: see `film-shade`.
+  // This is the film without its pages. The lines on them are brighter: small words have a shade (hero.css).
   it.each(["light", "dark"] as const)("can carry its text in the %s theme", (theme) => {
     for (const text of ["on-film-deep", "on-film-quiet"]) {
       for (const ground of ["film-deep", "film-lit"]) {

@@ -3,30 +3,16 @@
 import { useEffect, useState } from "react";
 
 import { CheckIcon, CopyIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Button, iconButton } from "@/components/ui/button";
 import { unpackReceipt } from "@/lib/receipt";
 import { toTsv, type TsvRow } from "@/lib/tsv";
 import { cn } from "@/lib/utils";
 
 const THANKS_MS = 2_000;
 
-/** Copies a text, and says that it did. `read` is called on the click. */
-export function CopyButton({
-  text,
-  children,
-  variant,
-  narrow = false,
-  className,
-}: {
-  text: string | (() => string);
-  children: string;
-  variant?: "primary" | "outline";
-  /** Only the picture on the narrowest phones, where there is no room for the words. */
-  narrow?: boolean;
-  className?: string;
-}) {
+/** Writes to the clipboard, and remembers for a moment how that went. */
+function useCopy(text: string | (() => string)) {
   const [state, setState] = useState<"ready" | "copied" | "refused">("ready");
-  const answer = { ready: "", copied: "Copied", refused: "This browser does not allow it" }[state];
 
   useEffect(() => {
     if (state !== "copied") return;
@@ -43,10 +29,54 @@ export function CopyButton({
     }
   }
 
+  const answer = { ready: "", copied: "Copied", refused: "This browser does not allow it" }[state];
+  return { copy, answer, copied: state === "copied" };
+}
+
+/** The same with only the picture, for a narrow place. */
+export function CopyIconButton({
+  text,
+  label,
+  className,
+}: {
+  text: string;
+  label: string;
+  className?: string;
+}) {
+  const { copy, answer, copied } = useCopy(text);
+  return (
+    <>
+      <button type="button" onClick={copy} className={iconButton(cn("text-film", className))}>
+        {copied ? <CheckIcon className="draws" /> : <CopyIcon />}
+        <span className="sr-only">{label}</span>
+      </button>
+      <span role="status" className="sr-only">
+        {answer}
+      </span>
+    </>
+  );
+}
+
+/** Copies a text, and says that it did. `text` can be a function: it is called on the click. */
+export function CopyButton({
+  text,
+  children,
+  variant,
+  narrow = false,
+  className,
+}: {
+  text: string | (() => string);
+  children: string;
+  variant?: "primary" | "outline";
+  /** Only the picture on the narrowest phones, where there is no room for the words. */
+  narrow?: boolean;
+  className?: string;
+}) {
+  const { copy, answer, copied } = useCopy(text);
   return (
     <>
       <Button variant={variant} onClick={copy} className={cn("noscript:hidden", className)}>
-        {state === "copied" ? <CheckIcon /> : <CopyIcon />}
+        {copied ? <CheckIcon className="draws" /> : <CopyIcon />}
         <span className={cn(narrow && "max-[23rem]:sr-only")}>{answer || children}</span>
       </Button>
       {/* Not in the button: what is in there is only its name. */}
