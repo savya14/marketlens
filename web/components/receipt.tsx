@@ -69,24 +69,24 @@ export function ReceiptBody({
   return (
     <>
       <div id={factsId}>
-        <p className="text-caption text-ink-2">
+        <p className="px-0.5 text-caption text-ink-2">
           {receipt.title}
           {company && <span className="text-ink-3"> · {company}</span>}
         </p>
-        <p className="mt-0.5 text-heading font-semibold tabular-nums wrap-anywhere">
+        <p className="mt-0.5 px-0.5 text-heading font-semibold tabular-nums wrap-anywhere">
           {receipt.exact}
         </p>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line pt-3 text-caption">
-          <dt className="text-ink-3">{period.name}</dt>
-          <dd className="tabular-nums">{period.text}</dd>
-          <dt className="text-ink-3">Concept</dt>
-          <dd className="font-mono text-micro/5 wrap-anywhere">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-panel bg-well px-3 py-2.5 text-caption">
+          <dt className="text-ink-2">{period.name}</dt>
+          <dd className="text-right tabular-nums">{period.text}</dd>
+          <dt className="text-ink-2">Concept</dt>
+          <dd className="text-right font-mono text-micro/5 wrap-anywhere">
             <Concept name={receipt.concept} />
           </dd>
-          <dt className="text-ink-3">Filing</dt>
-          <dd className="font-mono text-micro/5">{receipt.accession}</dd>
+          <dt className="text-ink-2">Filing</dt>
+          <dd className="text-right font-mono text-micro/5">{receipt.accession}</dd>
         </dl>
-        <ul className="mt-3 space-y-1.5 border-t border-line pt-3 text-caption text-ink-2">
+        <ul className="mt-3 space-y-1.5 px-0.5 text-caption text-ink-2">
           {receipt.notes.map((note) => (
             <li key={note.kind}>
               <strong
@@ -99,7 +99,7 @@ export function ReceiptBody({
           ))}
         </ul>
       </div>
-      <div className={cn("mt-4 flex gap-2", sheet ? "flex-col" : "flex-wrap")}>
+      <div className={cn("mt-3.5 flex gap-2", sheet ? "flex-col" : "flex-wrap")}>
         <a
           href={receipt.url}
           target="_blank"

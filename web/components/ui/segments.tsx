@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-const FRAME = "inline-flex rounded-control border border-control bg-bg p-0.5 text-sm font-medium";
+const FRAME = "inline-flex rounded-panel border border-control bg-card p-0.5 text-sm font-medium";
 /**
  * What is hit is as high as the frame: 44 px on a touch screen.
  * The chosen one is `aria-current` in a row of links and `aria-pressed` in a row of buttons.
  */
 const SEGMENT =
-  "relative inline-flex h-7.5 items-center rounded-[4px] px-3 whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-film-soft aria-pressed:text-film aria-[current=page]:bg-film-soft aria-[current=page]:text-film after:absolute after:inset-x-0 after:-inset-y-[3px] pointer-coarse:h-9.5";
+  "relative inline-flex h-7.5 items-center rounded-[7px] px-3 whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-film-soft aria-pressed:text-film aria-[current=page]:bg-film-soft aria-[current=page]:text-film after:absolute after:inset-x-0 after:-inset-y-[3px] pointer-coarse:h-9.5";
 
 /** A few views of the same thing, each with its own address. */
 export function LinkSegments({

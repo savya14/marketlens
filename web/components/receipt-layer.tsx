@@ -10,7 +10,8 @@ import { placeReceipt, receiptOf } from "@/lib/receipt";
 import { type Anchor, FACTS_ID, followValues, type Shown } from "@/lib/receipt-events";
 import { cn } from "@/lib/utils";
 
-const LENS = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/** `ease-lens` of app/globals.css. */
+const LENS = "cubic-bezier(0.22, 1, 0.36, 1)";
 const GROW: Keyframe[] = [
   { transform: "scale(0.2)", opacity: 0 },
   { opacity: 1, offset: 0.5 },
@@ -102,10 +103,10 @@ function Layer() {
         aria-label="Where this number comes from"
         tabIndex={-1}
         className={cn(
-          "fixed z-50 border-line bg-bg shadow-float outline-none print:hidden",
+          "fixed z-50 bg-card shadow-window outline-none print:hidden",
           sheet
-            ? "inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-panel border-t p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-panel border p-4",
+            ? "inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-window p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-window p-3.5",
         )}
       >
         <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} factsId={FACTS_ID} />

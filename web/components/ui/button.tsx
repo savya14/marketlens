@@ -3,13 +3,13 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-panel text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50";
 
 /** One primary button per view: the thing most people come for. */
 const VARIANTS = {
   primary: "border border-film bg-film text-on-film hover:bg-film/88",
-  outline: "border border-control bg-bg text-ink hover:border-ink-2 hover:bg-band",
-  quiet: "text-ink-2 hover:bg-band hover:text-ink",
+  outline: "border border-control bg-card text-ink hover:border-ink-2 hover:bg-well",
+  quiet: "text-ink-2 hover:bg-well hover:text-ink",
 };
 /** On a touch screen the main targets are 44 px high, whatever the size here. */
 const SIZES = {
