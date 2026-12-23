@@ -1,0 +1,36 @@
+"use client"; // The switch needs the browser; the script is only text.
+
+import { MoonIcon, SunIcon } from "@/components/icons";
+import { iconButton } from "@/components/ui/button";
+import { choiceAfterSwitch, shownTheme, THEME_KEY, THEME_SCRIPT } from "@/lib/theme";
+
+/** The first thing in <head>: see THEME_SCRIPT. */
+export function ThemeScript() {
+  return <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
+}
+
+function switchTheme() {
+  const root = document.documentElement;
+  const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const choice = choiceAfterSwitch(shownTheme(root, systemIsDark), systemIsDark);
+  if (choice === null) delete root.dataset.theme;
+  else root.dataset.theme = choice;
+  try {
+    if (choice === null) localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, choice);
+  } catch {
+    // Storage is closed: the choice holds until the page is left.
+  }
+}
+
+/** The server does not know the theme, so both faces are in the page and CSS shows one of them. */
+export function ThemeSwitch({ className }: { className?: string }) {
+  return (
+    <button type="button" onClick={switchTheme} className={iconButton(className)}>
+      <MoonIcon className="dark:hidden" />
+      <span className="sr-only dark:hidden">Switch to the dark theme</span>
+      <SunIcon className="hidden dark:block" />
+      <span className="sr-only hidden dark:inline">Switch to the light theme</span>
+    </button>
+  );
+}

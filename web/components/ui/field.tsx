@@ -1,15 +1,22 @@
 import type { ComponentProps } from "react";
 
+import { ChevronIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
+/** 16 px of text on a touch screen: below that, iOS zooms into the field and the page moves. */
 const FIELD =
-  "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-9 w-full min-w-0 rounded-control border border-control bg-bg px-3 text-sm text-ink transition-colors hover:border-ink-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(FIELD, "placeholder:text-muted-foreground", className)} {...props} />;
+  return <input className={cn(FIELD, "placeholder:text-ink-3", className)} {...props} />;
 }
 
-/** The browser's own select: it needs no package and works on a phone. */
+/** The browser's own select, because it needs no package and is at its best on a phone. */
 export function NativeSelect({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(FIELD, className)} {...props} />;
+  return (
+    <span className={cn("relative block", className)}>
+      <select className={cn(FIELD, "appearance-none truncate pr-9")} {...props} />
+      <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-2" />
+    </span>
+  );
 }

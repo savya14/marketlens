@@ -1,0 +1,103 @@
+import type { ComponentProps } from "react";
+
+import { cn } from "@/lib/utils";
+
+/**
+ * The few icons the pages use, drawn for them: 16 by 16, lines of 1.5, square ends like the pages of a
+ * film. They are decoration: the control that shows one has its own name.
+ */
+function Icon({ className, ...props }: ComponentProps<"svg">) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      className={cn("size-4 shrink-0", className)}
+      {...props}
+    />
+  );
+}
+
+type Props = { className?: string };
+
+export const SearchIcon = (props: Props) => (
+  <Icon {...props}>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="m10.25 10.25 3.5 3.5" />
+  </Icon>
+);
+
+export const CloseIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="m4 4 8 8M12 4l-8 8" />
+  </Icon>
+);
+
+export const ChevronIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="m4.5 6.25 3.5 3.5 3.5-3.5" />
+  </Icon>
+);
+
+export const ArrowIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M2.5 8h10.25M8.75 4l4 4-4 4" />
+  </Icon>
+);
+
+/** To another site: the filing on sec.gov, the code on GitHub. */
+export const OutIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M5 11 11.25 4.75M6 4.25h5.75V10" />
+  </Icon>
+);
+
+export const CopyIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M5.75 5.75h7.5v7.5h-7.5z" />
+    <path d="M10.25 5.75v-3h-7.5v7.5h3" />
+  </Icon>
+);
+
+export const CheckIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="m3 8.5 3.25 3.25L13 5" />
+  </Icon>
+);
+
+export const SunIcon = (props: Props) => (
+  <Icon {...props}>
+    <circle cx="8" cy="8" r="2.75" />
+    <path d="M8 1v1.75M8 13.25V15M1 8h1.75M13.25 8H15M3.05 3.05l1.25 1.25M11.7 11.7l1.25 1.25M12.95 3.05 11.7 4.3M4.3 11.7l-1.25 1.25" />
+  </Icon>
+);
+
+export const MoonIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M13.25 9.6A5.75 5.75 0 1 1 6.4 2.75a4.6 4.6 0 0 0 6.85 6.85Z" />
+  </Icon>
+);
+
+/** The places of the bar at the bottom of a phone. */
+export const CompaniesIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M2 4h12M2 8h12M2 12h12" />
+    <path d="M2 8h12" strokeWidth="3" />
+  </Icon>
+);
+
+export const FilingsIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M3.25 1.75h9.5v12.5h-9.5z" />
+    <path d="M5.75 5h4.5M5.75 8h4.5M5.75 11h2.5" />
+  </Icon>
+);
+
+export const CompareIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M1.75 12.25 5.5 8.5l3 2 5.75-6.75" />
+    <path d="M1.75 7.5 6 5.25l3.5 1.5 4.75-1" opacity=".5" />
+  </Icon>
+);

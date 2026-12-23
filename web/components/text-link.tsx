@@ -3,7 +3,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-const STYLE = "underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current";
+const STYLE =
+  "text-film underline decoration-film/35 decoration-1 underline-offset-3 transition-colors hover:decoration-film";
 
 /**
  * A link to one of our pages. Never prefetched: a list of 50 companies would make the server render,

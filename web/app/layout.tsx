@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 
+import { CompaniesIcon, CompareIcon } from "@/components/icons";
+import type { Place } from "@/components/nav-links";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
+import { ThemeScript } from "@/components/theme";
+import { sans } from "@/lib/fonts/sans";
 
 import "./globals.css";
 
@@ -9,12 +13,27 @@ export const metadata: Metadata = {
   description: "SEC filings and financials of 50 US companies",
 };
 
+const PLACES: Place[] = [
+  { href: "/", label: "Companies", icon: <CompaniesIcon />, within: ["/companies"] },
+  { href: "/compare", label: "Compare", icon: <CompareIcon />, within: [] },
+];
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className="flex min-h-screen flex-col">
-        <SiteHeader />
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+    // The script sets `data-theme` before React sees the page.
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
+      <body className="flex min-h-dvh flex-col text-base">
+        <SiteHeader places={PLACES} />
+        <main
+          id="content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-app flex-1 px-4 py-8 outline-none sm:px-6 lg:px-8"
+        >
+          {children}
+        </main>
         <SiteFooter />
       </body>
     </html>

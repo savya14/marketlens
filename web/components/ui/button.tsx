@@ -2,16 +2,34 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** shadcn/ui's outline button, without its variants: those need a package we do not have. */
-export function Button({ className, ...props }: ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex h-9 items-center justify-center rounded-md border bg-background px-3 text-sm font-medium transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
+const BASE =
+  "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50";
+
+/** One primary button per view: the thing most people come for. */
+const VARIANTS = {
+  primary: "border border-film bg-film text-on-film hover:bg-film/88",
+  outline: "border border-control bg-bg text-ink hover:border-ink-2 hover:bg-band",
+  quiet: "text-ink-2 hover:bg-band hover:text-ink",
+};
+/** On a touch screen the main targets are 44 px high, whatever the size here. */
+const SIZES = {
+  default: "h-9 px-3 pointer-coarse:h-11 pointer-coarse:px-4",
+  large: "h-11 px-5",
+};
+
+type Look = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
+
+/** The look of a button, also for a link that is the main action of its place. */
+export function buttonStyle({ variant = "outline", size = "default" }: Look = {}, className?: string) {
+  return cn(BASE, VARIANTS[variant], SIZES[size], className);
+}
+
+/** A square button with only an icon; its name is in the page for a screen reader. */
+export function iconButton(className?: string) {
+  return cn(BASE, VARIANTS.quiet, "size-9 pointer-coarse:size-11", className);
+}
+
+/** shadcn/ui's button with our looks. Its own variants need a package we do not have. */
+export function Button({ className, variant, size, ...props }: ComponentProps<"button"> & Look) {
+  return <button type="button" className={buttonStyle({ variant, size }, className)} {...props} />;
 }
