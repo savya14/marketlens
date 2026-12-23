@@ -16,18 +16,20 @@ from celery.schedules import crontab
 from marketlens.core.config import Settings, get_settings
 from marketlens.core.errors import MarketLensError
 from marketlens.core.logging import configure_logging
-from marketlens.core.queue import CPU_QUEUE, IO_QUEUE
+from marketlens.core.queue import (
+    CPU_QUEUE,
+    IO_QUEUE,
+    TASK_PARSE_SECTIONS,
+    TASK_REFRESH_COMPANY_FACTS,
+)
+from marketlens.workers.app_update import clear_interrupted
 
 # TRD section 4: `io` is for network-bound work and `cpu` for parsing. Nothing consumes `default`
 # yet, so every task is routed explicitly; a task without a route would wait unseen in a queue
 # nobody reads.
 
 TASK_SYNC_COMPANY_MASTER = "marketlens.sync_company_master"
-TASK_DISCOVER_FILINGS = "marketlens.discover_filings"
-TASK_DOWNLOAD_FILINGS = "marketlens.download_filings"
-TASK_PARSE_SECTIONS = "marketlens.parse_sections"
 TASK_DAILY_FILINGS = "marketlens.daily_filings"
-TASK_REFRESH_COMPANY_FACTS = "marketlens.refresh_company_facts"
 TASK_ALERT_JOBS = "marketlens.alert_jobs"
 TASK_ALERT_STALE_FILERS = "marketlens.alert_stale_filers"
 
@@ -146,6 +148,19 @@ class CheckSettingsStep(bootsteps.Step):  # type: ignore[misc]
             check_worker_settings(settings)
 
 
+class ClearInterruptedStep(bootsteps.Step):  # type: ignore[misc]
+    """A worker bootstep that clears what the last run of this worker left behind.
+
+    It runs while the worker is built, so before the first message is taken. `requires` puts it
+    after the check: a worker that refuses to start changes nothing.
+    """
+
+    requires = (CheckSettingsStep,)
+
+    def create(self, parent: Any) -> None:
+        clear_interrupted(get_settings(), parent.app.amqp.queues.consume_from)
+
+
 def make_celery_app(settings: Settings | None = None, *, set_as_current: bool = True) -> Celery:
     """The app, configured from `settings`, or from Settings when it first configures if None.
 
@@ -164,7 +179,7 @@ def make_celery_app(settings: Settings | None = None, *, set_as_current: bool = 
         # `weak=False` keeps the function alive; nothing else holds a reference to it.
         app.on_after_configure.connect(use_settings_from_environment, weak=False)
     app.config_from_object(config)  # lazy: nothing is read until the app first configures
-    app.steps["worker"].add(CheckSettingsStep)
+    app.steps["worker"].update((CheckSettingsStep, ClearInterruptedStep))
     return app
 
 

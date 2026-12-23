@@ -4,6 +4,7 @@ Small async functions over a session; the caller owns the transaction. A job is 
 API creates it, `running` when a worker starts it, then `succeeded`, `failed` or `skipped`.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from marketlens.db.models import JobRun
 
 ACTIVE = ("queued", "running")
+INTERRUPTED = "Interrupted: the app was closed before this job ended"
 
 
 def error_text(exc: BaseException) -> str:
@@ -84,6 +86,9 @@ async def start_job(
     job.attempt = attempt
     job.error = None
     job.started_at = job.started_at or datetime.now(UTC)
+    job.finished_at = (
+        None  # set if the job was closed as interrupted and its message came after all
+    )
     await session.flush()
     return job
 
@@ -106,3 +111,20 @@ async def finish_job(
     if stats is not None:
         job.stats = stats
     await session.flush()
+
+
+async def close_interrupted(session: AsyncSession, belongs: Callable[[str], bool]) -> int:
+    """Close every queued or running job whose type `belongs` accepts as failed; return how many.
+
+    Only for a moment when none of them can be running. A `queued` job is closed as well: its
+    message may be gone (Redis loses its last changes in a power cut), and `find_active_job` would
+    return that job for ever, so its company would never get another one.
+    """
+    active = (await session.scalars(select(JobRun).where(JobRun.status.in_(ACTIVE)))).all()
+    closed = [job for job in active if belongs(job.job_type)]
+    for job in closed:
+        job.status = "failed"
+        job.error = INTERRUPTED
+        job.finished_at = datetime.now(UTC)
+    await session.flush()
+    return len(closed)

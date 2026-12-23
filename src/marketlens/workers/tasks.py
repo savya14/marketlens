@@ -36,7 +36,14 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketlens.core.config import Settings, get_settings
-from marketlens.core.queue import TASK_INGEST_COMPANY_FACTS
+from marketlens.core.queue import (
+    LOCK_PREFIX,
+    TASK_DISCOVER_FILINGS,
+    TASK_DOWNLOAD_FILINGS,
+    TASK_INGEST_COMPANY_FACTS,
+    TASK_PARSE_SECTIONS,
+    TASK_REFRESH_COMPANY_FACTS,
+)
 from marketlens.db.job_runs import error_text, finish_job, start_job
 from marketlens.db.models import JobRun
 from marketlens.db.session import create_engine, create_session_factory
@@ -56,10 +63,6 @@ from marketlens.workers.celery_app import (
     TASK_ALERT_JOBS,
     TASK_ALERT_STALE_FILERS,
     TASK_DAILY_FILINGS,
-    TASK_DISCOVER_FILINGS,
-    TASK_DOWNLOAD_FILINGS,
-    TASK_PARSE_SECTIONS,
-    TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
 )
 from marketlens.workers.operator_alerts import alert_jobs, alert_stale_filers
@@ -82,7 +85,6 @@ LOCK_MARGIN = 60
 # spreads them over a few nights instead of one long task; `make parse-sections` does it at once.
 PARSE_LIMIT = 500
 
-LOCK_PREFIX = "marketlens:lock:"
 ALREADY_RUNNING = "already running"
 
 # Only errors that a later attempt can fix are retried. EdgarBlocked is not one of them: retrying
