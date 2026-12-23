@@ -544,13 +544,74 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
 | 7 | Done 2026-12-23 (section 7.2) and public; the three days by itself are still to come. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
 | 8 | Done 2026-12-23 (section 10.1): p95 22 ms for pages, 16 ms for the API, target 200. Load test, one fix, load test again | `load/locustfile.py`, `locust` in a group of its own, the setting `API_PROCESSES` |
-| 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
+| 9 | **Planned 2026-12-23, waits for a yes (section 11.1).** Video; first release `v0.2.0`; TRD, STATUS and the decision log | `LICENSE`, `web/showcase/public/`, `.github/workflows/release-check.yml` |
 
 Savya does: the push and PR of each part, the first tag, both packages set to public, Pages switched on, the contact-address secret, the video
 and the README.
 
 The date stays 2027-01-25. That is about five weeks at 10 to 12 hours (an estimate). If it slips, step 5 is the first to move after the
 launch: the app then updates by a command.
+
+### 11.1 Step 9: the video and the first release
+
+**Status: planned 2026-12-23, waits for Savya's yes. Nothing is built.**
+
+**Found first** [Measured on the laptop, 2026-12-23, on a throwaway copy; `scratch/step9/`]
+
+| Question | Result |
+|---|---|
+| Can the video be made without anybody recording a screen? | **Yes.** A script walks through the real app in a browser and takes pictures, and macOS's own encoder makes a video of them: 33 s in full HD, sharp text, 1.5 MB, plays in Chrome. 148 pictures in 11 s. (`ffmpeg` on the laptop is broken: a library it needs was updated under it) |
+| Does the install command fit on the start page? | No: 1,094 pixels in a box of 990. The short command, which works from the first real release on, is exactly 990; on a phone it needs three lines, so the box has to wrap |
+| Does a package forbid a licence like MIT? | No. All 119 allow it. One library in the `web` image is LGPL (`libvips`); it is shipped unchanged as a file of its own, which that licence allows |
+| Is `v0.2.0` only the trial release under a new name? | **No.** Updates when the app opens (step 5) came after `v0.2.0-rc.2`. They have run on throwaway copies, never from a public release |
+| Has the update run against the real SEC? | Yes, on the development copy on 2026-12-23: all steps succeeded, newest filing of 2026-12-21 |
+
+**What the plan does about it**
+
+- **The release starts as a trial and is promoted only after it was tested.** `v0.2.0` is published as a pre-release, installed from GitHub with its public
+  command on both kinds of computer, and only then made the latest release. A fault then costs a `v0.2.1` and no visitor.
+- **The showcase moves to `v0.2.0` in a second, small PR.** It downloads the database file of the release it names, so naming one that does not exist
+  yet would break the daily refresh, and with it the three days in a row.
+
+**The video**, about 60 seconds, silent, with a line of text at the bottom that says what is seen: search a company, its key figures and their sources, all
+metrics by quarter, a comparison, the risk factors of a report, the same data from the API, and the install command. It does not start by itself, and the page
+says in words what it shows. The file, about 3 MB, is in the repository (`web/showcase/public/`), so the daily build needs nothing new; the check for large
+files gets an exception for it. The script that makes it stays in `scratch/`.
+
+**Commits, first PR** (branch `week-8b1-release`)
+
+| # | Change | Where |
+|---|---|---|
+| 1 | The licence. It covers the code; the text and the figures of the filings are the companies' and the SEC's | **new** `LICENSE`, `pyproject.toml`, `web/package.json` |
+| 2 | The start page: the video, an install command that wraps and is the short one for a real release, and the load test among the measured numbers | `web/showcase/app/page.tsx`, **new** `web/showcase/public/` with the video and its first picture, `scripts/showcase.py` (its check finds a missing video already, and learns to find a missing first picture), `.pre-commit-config.yaml` |
+| 3 | A release is tested on GitHub's machine: the public install command on Linux (amd64), the pages, how long it took. Runs when a release is published, and by hand | **new** `.github/workflows/release-check.yml` |
+| 4 | Version 0.2.0 | `pyproject.toml`, `uv.lock` |
+
+**Then, in this order**
+
+| # | What | Who |
+|---|---|---|
+| 1 | Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2` | Savya |
+| 2 | One real update of the development copy: `make run-task TASK=update_if_due`. It does nothing within 20 hours of the last one, which was on 2026-12-23 at 11:27 am India time | Savya |
+| 3 | `make release-database`, `make restore-check`; measure the numbers of the start page again | Claude |
+| 4 | The tag `v0.2.0`; CI tests everything and builds the images | Savya |
+| 5 | The release with its six files, as a pre-release. The text is prepared by Claude | Savya |
+| 6 | Install it from GitHub on the laptop, in a folder of its own: all pages, the browser tests, how long it took. `release-check.yml` does the same on Linux | Claude |
+| 7 | Make it the latest release | Savya |
+| 8 | **Second PR:** the showcase names `v0.2.0`, new numbers if they changed, the results in the documents | Claude, Savya |
+
+**To approve with it:** MIT as the licence, in the name "Savya Raj"; the video made by a script, silent, and in the repository; the new workflow `release-check.yml`.
+
+**Savya's own part:** the README. The rewrite in the working tree is older than the site: it calls the data site "next", has neither the showcase nor the install
+command, and its numbers are from before the last updates (1,541 reports, 699,117 facts, 2,100 tests; now 1,593, 721,276 and about 2,700). It is the first page a
+visitor of the repository sees, so it should be ready at row 7.
+
+**How it is checked:** the start page in a browser at three widths, with the video playing; `make showcase ARGS=--no-update`; all tests; rows 1, 3 and 6 above.
+
+**Still open after it, because only time can show it:** the showcase refreshing itself on three days in a row, and a new filing arriving in an installed app from the real
+SEC. For the second one Savya installs the release with their own address and opens it again some days later.
+
+**Not in it:** a voice or music, a video that is made again by itself, a check for new releases inside the app, Windows, signing the images, and everything of W8b-2.
 
 ## 12. Acceptance
 

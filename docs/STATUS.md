@@ -19,7 +19,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
 | Showcase site and its daily refresh | Built and public since 2026-12-23: <https://savya14.github.io/marketlens/> | `launch.md` 7.2 |
 | Load test | Done: p95 22 ms (pages) and 16 ms (API) at 50 requests a second | `launch.md` 10.1 |
-| Video, first release | Not started | `launch.md` 11 |
+| Video, first release | Planned, waits for a yes | `launch.md` 11.1 |
 | Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
 | Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
 
@@ -45,7 +45,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **Step 8, the load test, is done (2026-12-23):** `make load-test` (`load/locustfile.py`), on the plan approved that day. **At 50 requests a second the p95 is 22 ms for the pages and 16 ms for the API; the target is 200 ms** (MacBook Air M4, Locust on the same machine, no network in between). None of 102,427 answers failed. The one fix is the setting `API_PROCESSES`, 1 by default: a second process only helps far above the target, and how much was not stable, so "from 200 to 8 ms" must not be quoted. Table and conditions: `launch.md` 10.1. Checked on the laptop: 2,696 Python tests pass (1 strict xfail), coverage 99%, 74 web unit tests, lint. The browser tests were not run again, because nothing in `web/` changed; CI runs them.
 
-**Next: step 9, the last one of W8b-1:** the video and the first release `v0.2.0` (`launch.md` 11). It needs its own short plan and a yes. Before the release: a licence (Savya's choice, `launch.md` 13), and the install command on the showcase's start page, which is cut off at the right edge.
+**Next: step 9, the last one of W8b-1:** the video and the first release `v0.2.0`. Its plan is in `launch.md` 11.1 and **waits for Savya's yes; nothing is built.** It needs Savya's choice of a licence (MIT is suggested). In short: one PR with the licence, the video and a test of every release on GitHub's machine; then the tag, first as a pre-release that is installed and tested, then as the latest release; then a small second PR that moves the showcase to it. Step 8 is merged (PR #19).
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
@@ -159,15 +159,14 @@ What the old plan built, and what became of it:
 ```
 Read CLAUDE.md and docs/STATUS.md first; its section "The project in short" is the whole project on one page.
 Then read docs/specs/launch.md: all of section 7, and sections 11 to 13. W8b-1, the launch, is in progress.
-Steps 1 to 7 and the trial release v0.2.0-rc.2 are done and on main. The showcase site is public: https://savya14.github.io/marketlens/
+Steps 1 to 8 and the trial release v0.2.0-rc.2 are done and on main. The showcase site is public: https://savya14.github.io/marketlens/
 Read every run of showcase.yml since 2026-12-23 07:17 UTC (`gh run list --workflow showcase.yml`): on how many days in a row has the
 site refreshed itself by the clock (runs by hand do not count), did the second start of a day stop early, and did a new filing come
 through? If a run failed, find the cause first. Check the live site with `node scratch/step7/live.mjs scratch/step7/shots-live`. Add
 the results to launch.md 7.2, and to 7.1 if a run was made during the US working day (8 pm to 2 am India time).
-Step 8, the load test, is done; it may still wait on the branch week-8b1-load-test for its push or merge, together with the documents
-of step 7. We are at step 9, the video and the first release v0.2.0 (launch.md section 11). If its plan is not in launch.md yet, write
-it, show it to me and wait for my yes. Do not build it before. It includes the install command that is cut off on the start page of the
-showcase, and it needs my choice of a licence.
+We are at step 9, the video and the first release v0.2.0. Its plan is in launch.md section 11.1 and waits for my yes: show me the short
+version and ask. Do not build it before. It is on the branch week-8b1-release, not pushed. The trial of the video is in scratch/step9/
+(`film.mjs` takes the pictures, `encode.swift` makes the video; `scratch/step8/stack.sh up` starts the copy it films).
 There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
 One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the commands, one per block.
