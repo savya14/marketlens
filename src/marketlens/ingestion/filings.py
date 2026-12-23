@@ -40,7 +40,12 @@ from marketlens.core.errors import MarketLensError
 from marketlens.core.logging import configure_logging
 from marketlens.db.models import Company, Filing
 from marketlens.db.session import create_engine, create_session_factory
-from marketlens.ingestion.edgar_client import EdgarBlocked, EdgarClient, EdgarError
+from marketlens.ingestion.edgar_client import (
+    EdgarBlocked,
+    EdgarClient,
+    EdgarError,
+    EdgarUnavailable,
+)
 
 log = structlog.get_logger()
 
@@ -56,6 +61,9 @@ DISCOVER_FROM = date(2019, 1, 1)
 # only when it ends more than this long before the cutoff; every fetched row is still checked
 # against the cutoff on its own filingDate.
 PAGE_MARGIN = timedelta(days=7)
+
+# So many companies in a row without an answer mean that there is no connection, or no SEC.
+UNANSWERED_LIMIT = 3
 
 WANTED_FORMS = frozenset({"10-K", "10-Q", "8-K"})
 # Amendments are left out (see the decision log) but counted, so the loss is visible.
@@ -409,6 +417,10 @@ async def discover_filings(
     logged with its ticker, that company is skipped and listed in `failed`, and the run goes on.
     Running again picks up where it left off: filings already stored are not inserted twice.
 
+    The run also stops, with the EdgarUnavailable, when the SEC does not answer for
+    `UNANSWERED_LIMIT` companies in a row. Without internet it would otherwise go through all of
+    them for minutes and then end as a success that read nothing.
+
     Afterwards every universe company without a stored 10-K on or after `since` is logged as a
     warning and listed in `no_annual_report`.
 
@@ -440,6 +452,7 @@ async def discover_filings(
 
             outcomes: list[_CompanyOutcome] = []
             failed: list[str] = []
+            unanswered = 0  # companies in a row
             for company in companies:
                 try:
                     outcome = await _discover_company(client, session_factory, company, since)
@@ -453,7 +466,11 @@ async def discover_filings(
                         detail=str(exc),
                     )
                     failed.append(company.ticker)
+                    unanswered = unanswered + 1 if isinstance(exc, EdgarUnavailable) else 0
+                    if unanswered == min(UNANSWERED_LIMIT, len(companies)):
+                        raise
                     continue
+                unanswered = 0
                 outcomes.append(outcome)
                 log.info(
                     "filings_discovered",

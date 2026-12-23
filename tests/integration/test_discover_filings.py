@@ -21,7 +21,7 @@ from structlog.testing import capture_logs
 
 from marketlens.core.config import Settings
 from marketlens.db.session import create_engine, create_session_factory
-from marketlens.ingestion.edgar_client import EdgarBlocked
+from marketlens.ingestion.edgar_client import EdgarBlocked, EdgarUnavailable
 from marketlens.ingestion.filings import (
     DiscoverResult,
     NoCompaniesError,
@@ -587,6 +587,57 @@ async def test_a_block_stops_the_whole_run_and_keeps_the_companies_already_done(
 
     assert (resumed.inserted, resumed.already_known, resumed.failed) == (2, 1, [])
     assert len(await accessions(migrated_database_url)) == 3
+
+
+def silent(*numbers: int) -> dict[str, tuple[int, dict[str, str]]]:
+    """No answer for these companies; the long Retry-After makes the client give up at once."""
+    return {submissions_url(cik_of(number)): (429, {"Retry-After": "600"}) for number in numbers}
+
+
+async def six_companies(database_url: str) -> dict[str, bytes]:
+    for number in range(1, 7):
+        await add_company(database_url, cik_of(number), f"C{number}")
+    return {
+        submissions_url(cik_of(number)): submissions_body([filing_row(number, 1)])
+        for number in range(1, 7)
+    }
+
+
+async def test_the_run_stops_when_three_companies_in_a_row_get_no_answer(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    routes = await six_companies(migrated_database_url)
+    sec = FakeSec(routes, errors=silent(2, 3, 4))
+
+    with pytest.raises(EdgarUnavailable):
+        await discover_filings(make_settings(), transport=sec.transport)
+
+    assert sec.urls == [submissions_url(cik_of(number)) for number in (1, 2, 3, 4)]
+    assert await accessions(migrated_database_url) == ["0000000001-24-000001"]  # C1 is committed
+
+
+async def test_an_answer_in_between_starts_the_count_again(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    routes = await six_companies(migrated_database_url)
+    # C3 answers with a filing, C6 with an error of its own: both are answers.
+    sec = FakeSec(routes, errors=silent(1, 2, 4, 5) | {submissions_url(cik_of(6)): (404, {})})
+
+    result = await discover_filings(make_settings(), transport=sec.transport)
+
+    assert result.failed == ["C1", "C2", "C4", "C5", "C6"]
+    assert result.companies == 1
+
+
+async def test_a_universe_smaller_than_the_limit_without_any_answer_is_no_success(
+    make_settings: Any, migrated_database_url: str
+) -> None:
+    await add_company(migrated_database_url, cik_of(1), "AAA")
+    await add_company(migrated_database_url, cik_of(2), "BBB")
+    sec = FakeSec({}, errors=silent(1, 2))
+
+    with pytest.raises(EdgarUnavailable):
+        await discover_filings(make_settings(), transport=sec.transport)
 
 
 async def test_a_failed_company_is_picked_up_by_the_next_run(
