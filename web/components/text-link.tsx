@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
+import { ArrowIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const STYLE =
@@ -18,6 +19,24 @@ export const ALONE =
  */
 export function TextLink({ className, ...props }: ComponentProps<typeof Link>) {
   return <Link prefetch={false} className={cn(STYLE, className)} {...props} />;
+}
+
+/** From a part of something to all of it. */
+export function MoreLink({ className, children, ...props }: ComponentProps<typeof Link>) {
+  return (
+    <Link
+      prefetch={false}
+      className={cn(
+        "group inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink",
+        ALONE,
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <ArrowIcon className="transition-transform duration-200 ease-lens group-hover:translate-x-0.5" />
+    </Link>
+  );
 }
 
 /** A link to another site, mostly sec.gov, in a new tab. */

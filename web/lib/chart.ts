@@ -21,6 +21,12 @@ export function scaleOf(values: Value[]): Scale {
   return low === high ? { low: 0, high: 1 } : { low, high };
 }
 
+/** How long a bar is beside the longest of them, in percent. Less than nothing has no length. */
+export function lengthOf(value: string, all: string[]): number {
+  const longest = Math.max(0, ...all.map(Number));
+  return longest === 0 ? 0 : (Math.max(0, Number(value)) / longest) * 100;
+}
+
 /** The steps a reader can count in, for a range between 1 and 10. */
 const STEPS = [0.2, 0.25, 0.5, 1, 2, 2.5, 5];
 const FEWEST = 3;

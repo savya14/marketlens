@@ -9,6 +9,17 @@
 
 /* A window with little height: a phone held sideways, or a laptop at 200% zoom and more. */
 @custom-variant low (@media (height < 30rem));
+/*
+ * The app's sidebar shows only its icons (lib/sidebar.ts). A small screen has a bar and a drawer in its place, which
+ * always have their words.
+ */
+@custom-variant narrow {
+  @media (width >= 64rem) {
+    &:where([data-sidebar="narrow"] *) {
+      @slot;
+    }
+  }
+}
 @custom-variant dark {
   &:where([data-theme="dark"], [data-theme="dark"] *) {
     @slot;
@@ -113,6 +124,13 @@
   --border: var(--line);
   --input: var(--control);
   --ring: var(--film);
+}
+
+/* The app has no bar where there is room for its sidebar. */
+.has-sidebar {
+  @media (width >= 64rem) {
+    --bar: 0px;
+  }
 }
 
 [data-theme="light"] {
@@ -260,6 +278,19 @@
   }
 }
 
+/* A frame on the page. What lies in it and covers something else has its ground. */
+@utility panel {
+  --bg: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+
+/* A bar that lies down: the edges of a stack of sheets, as in the charts (period-chart.tsx). */
+@utility sheets {
+  background: repeating-linear-gradient(90deg, var(--mute) 0 3px, transparent 3px 4px);
+}
+
 /* A tick that draws itself. Its path has the length 1. */
 @utility draws {
   stroke-dasharray: 1;
@@ -319,7 +350,7 @@
     &:has(tbody > tr > :nth-child(7):hover) tr > :nth-child(7),
     &:has(tbody > tr > :nth-child(8):hover) tr > :nth-child(8),
     &:has(tbody > tr > :nth-child(9):hover) tr > :nth-child(9) {
-      background: var(--band);
+      background: var(--well);
     }
   }
 }

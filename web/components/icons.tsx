@@ -38,6 +38,12 @@ export const CloseIcon = (props: Props) => (
   </Icon>
 );
 
+export const MenuIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M2 5h12M2 11h12" />
+  </Icon>
+);
+
 export const ChevronIcon = (props: Props) => (
   <Icon {...props}>
     <path d="m4.5 6.25 3.5 3.5 3.5-3.5" />
@@ -83,7 +89,6 @@ export const MoonIcon = (props: Props) => (
   </Icon>
 );
 
-/** The places of the bar at the bottom of a phone. */
 export const CompaniesIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M2 4h12M2 8h12M2 12h12" />

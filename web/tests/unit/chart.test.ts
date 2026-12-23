@@ -4,6 +4,7 @@ import {
   barOf,
   depthOf,
   isFlow,
+  lengthOf,
   middleOf,
   roundScale,
   scaleOf,
@@ -17,6 +18,14 @@ import { metricValue } from "./values";
 
 const valued = (value: string) => metricValue({ value });
 const inYear = (fiscal_year: number) => metricValue({ fiscal_year });
+
+describe("a bar in a table", () => {
+  it("is as long as its value beside the largest one", () => {
+    const all = ["716900000000", "358450000000", "-5"];
+    expect(all.map((value) => lengthOf(value, all))).toEqual([100, 50, 0]);
+    expect(lengthOf("0", ["0"])).toBe(0);
+  });
+});
 
 describe("the scale of a chart", () => {
   it("always has zero, so that a bar is as long as its value", () => {

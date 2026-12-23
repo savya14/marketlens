@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /** 16 px of text on a touch screen: below that, iOS zooms into the field and the page moves. */
 const FIELD =
-  "h-9 w-full min-w-0 rounded-panel border border-control bg-card px-3 text-sm text-ink transition-colors hover:border-ink-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base";
+  "h-9 w-full min-w-0 rounded-panel border border-control bg-card px-3 text-sm text-ink transition-colors hover:border-ink-2 focus-visible:-outline-offset-1 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(FIELD, "placeholder:text-ink-3", className)} {...props} />;
