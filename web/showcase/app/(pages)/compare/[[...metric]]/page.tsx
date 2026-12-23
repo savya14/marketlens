@@ -44,7 +44,7 @@ export default async function ComparePage({ params }: Props) {
       {/* On a phone the choices are one row to swipe, which begins at the chosen one where the browser can. */}
       <nav
         aria-label="Metric"
-        className="relative -mx-(--gutter) mb-4 flex gap-2 scroll-px-(--gutter) overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] @4xl/main:mx-0 @4xl/main:flex-wrap @4xl/main:px-0"
+        className="relative -mx-(--gutter) mb-4 flex gap-2 scroll-px-(--gutter) overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] @xl/main:mx-0 @xl/main:flex-wrap @xl/main:px-0"
       >
         {metrics.map(({ metric, label }, index) => (
           <Link
