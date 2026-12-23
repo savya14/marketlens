@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 
-import { CompanyHeading, KEY_METRICS } from "@/components/company-heading";
-import { FilingsTable } from "@/components/filings-table";
-import { FinancialsTable } from "@/components/financials-table";
-import { TextLink } from "@/components/text-link";
+import { CompanyHeader, CompanyOpening } from "@/components/company-header";
+import { ReportCard } from "@/components/company-reports";
+import { KeyFinancials } from "@/components/key-financials";
 import { apiGet, getCompanies, getFinancials } from "@/lib/api/server";
 
-import { newestReport } from "../../../lib/demo";
+import { companyTabs, reportsOf, sectionHref } from "../../../lib/demo";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -22,30 +21,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CompanyPage({ params }: Props) {
   const { ticker } = await params;
-  const [company, financials, report] = await Promise.all([
+  const [company, { metrics }, newest] = await Promise.all([
     apiGet("/v1/companies/{ticker}", { path: { ticker } }),
     getFinancials(ticker, "annual"),
-    newestReport(ticker),
+    reportsOf(ticker),
   ]);
+  const reports = new Set(newest.map(({ accession_no }) => accession_no));
   return (
     <>
-      <CompanyHeading company={company} />
-      <section aria-labelledby="key-financials" className="mb-12">
-        <h2 id="key-financials" className="mb-3 text-lg font-semibold">
-          Key financials
+      <CompanyHeader name={company.name} ticker={ticker} tabs={companyTabs(ticker)} />
+      <CompanyOpening company={company} metrics={metrics} reports={reports} />
+      <KeyFinancials metrics={metrics} reports={reports} />
+      <section aria-labelledby="reports" className="mt-16">
+        <h2 id="reports" className="mb-5 text-heading font-semibold">
+          Newest reports
         </h2>
-        <FinancialsTable
-          metrics={financials.metrics.filter(({ metric }) => KEY_METRICS.includes(metric))}
-        />
-        <p className="mt-3 text-sm">
-          <TextLink href="/compare">Compare with others</TextLink>
-        </p>
-      </section>
-      <section aria-labelledby="newest-report">
-        <h2 id="newest-report" className="mb-3 text-lg font-semibold">
-          Newest report
-        </h2>
-        <FilingsTable filings={report ? [report] : []} />
+        <div className="grid gap-6 md:grid-cols-2">
+          {newest.map((report) => (
+            <ReportCard key={report.accession_no} report={report} hrefOf={sectionHref} />
+          ))}
+        </div>
       </section>
     </>
   );

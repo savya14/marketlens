@@ -695,3 +695,7 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **The words of a derived value count quarters, not months:** a quarter of Costco has 12 or 16 weeks. They also say that the filing has the longer period and not this figure, because that is what a reader finds there.
 - **Numbers are not blue.** They are in the colour of text, with a thin underline in the film colour; the accent is left for the one that is marked.
 - **"Read it here" depends on what the page has loaded.** The company page knows its filings; the comparison does not load any, so its receipts lead to sec.gov only.
+- **Charts place everything along the width in percent.** Rejected: a `viewBox`, which stretches the text with the chart, and measuring in the browser, which shows nothing without a script.
+- **The reports of a company are a small table, year by quarter.** All 50 companies have one report per fiscal period (checked: none twice, none without a period), so nine years fit in nine rows. The list before had 32.
+- **Amounts in words keep one decimal place:** "$19.0 billion", not "$19 billion" beside "$61.2 billion".
+- **The name of a unit is said once,** in the corner of a table ("In millions of dollars"). Only rows in another unit carry their own. This halved the height of the table.

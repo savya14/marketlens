@@ -1,6 +1,6 @@
-import { filingPeriod } from "@/components/filings-table";
 import { SecLink, TextLink } from "@/components/text-link";
 import type { Schemas } from "@/lib/api/client";
+import { filingPeriod } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
 
 /** The head of a filing's page: whose it is, what it is, and where the original is. */

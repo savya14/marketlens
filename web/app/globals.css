@@ -190,6 +190,17 @@
     0 0 0 4px var(--film);
 }
 
+/*
+ * A shade at the right edge of a frame while there is more to scroll to. The first layer has the colour of
+ * the page and moves with the content, so at the end it covers the second, which stays at the edge.
+ */
+@utility more-aside {
+  background:
+    linear-gradient(to left, var(--bg) 40%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent) right /
+      1rem 100% no-repeat scroll;
+}
+
 @layer base {
   * {
     border-color: var(--line);

@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { CompanyHeading, KEY_METRICS } from "@/components/company-heading";
-import { FilingsTable } from "@/components/filings-table";
-import { FinancialsTable } from "@/components/financials-table";
+import { CompanyHeader, CompanyOpening } from "@/components/company-header";
+import { ReportCard, ReportsTable } from "@/components/company-reports";
+import { KeyFinancials } from "@/components/key-financials";
 import { TextLink } from "@/components/text-link";
-import { apiGet, getFinancials, knownTicker, LARGEST_PAGE, orNotFound } from "@/lib/api/server";
+import {
+  apiGet,
+  getFiling,
+  getFinancials,
+  knownTicker,
+  LARGEST_PAGE,
+  orNotFound,
+} from "@/lib/api/server";
+import { companyTabs } from "@/lib/company";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -17,32 +25,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CompanyPage({ params }: Props) {
   await connection();
   const ticker = await knownTicker((await params).ticker);
-  const [company, { filings }, financials] = await Promise.all([
+  const [company, { filings }, { metrics }] = await Promise.all([
     orNotFound(apiGet("/v1/companies/{ticker}", { path: { ticker } })),
     apiGet("/v1/companies/{ticker}/filings", { path: { ticker }, query: { limit: LARGEST_PAGE } }),
     getFinancials(ticker, "annual"),
   ]);
+  const newest = filings[0] && (await getFiling(filings[0].accession_no));
+  const reports = new Set(filings.map(({ accession_no }) => accession_no));
   return (
     <>
-      <CompanyHeading company={company} />
-      <section aria-labelledby="key-financials" className="mb-12">
-        <h2 id="key-financials" className="mb-3 text-lg font-semibold">
-          Key financials
-        </h2>
-        <FinancialsTable
-          metrics={financials.metrics.filter(({ metric }) => KEY_METRICS.includes(metric))}
-          reports={new Set(filings.map(({ accession_no }) => accession_no))}
-        />
-        <p className="mt-3 flex gap-4 text-sm">
+      <CompanyHeader name={company.name} ticker={ticker} tabs={companyTabs(ticker, "overview")} />
+      <CompanyOpening company={company} metrics={metrics} reports={reports} />
+      <KeyFinancials metrics={metrics} reports={reports}>
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <TextLink href={`/companies/${ticker}/financials`}>All metrics and quarters</TextLink>
           <TextLink href={`/compare?tickers=${ticker}`}>Compare with others</TextLink>
         </p>
-      </section>
-      <section aria-labelledby="filings">
-        <h2 id="filings" className="mb-3 text-lg font-semibold">
-          Annual and quarterly reports
+      </KeyFinancials>
+      <section aria-labelledby="reports" className="mt-16">
+        <h2 id="reports" className="mb-5 text-heading font-semibold">
+          Reports
         </h2>
-        <FilingsTable filings={filings} />
+        <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          {newest && <ReportCard report={newest} />}
+          <ReportsTable filings={filings} />
+        </div>
       </section>
     </>
   );

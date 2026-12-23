@@ -1,7 +1,7 @@
 import { TextLink } from "@/components/text-link";
 import { getCompanies } from "@/lib/api/server";
 
-import { installCommand, isTrial, newestReports, REPOSITORY, setting } from "../lib/demo";
+import { allReports, installCommand, isTrial, REPOSITORY, setting } from "../lib/demo";
 
 /** Measured on the full app with 50 companies on 2026-12-23 (docs/STATUS.md; the last one: launch.md 10.1). */
 const MEASURED: [string, string][] = [
@@ -14,7 +14,7 @@ const MEASURED: [string, string][] = [
 
 export default async function ShowcasePage() {
   const release = setting("SHOWCASE_RELEASE");
-  const [companies, reports] = await Promise.all([getCompanies(), newestReports()]);
+  const [companies, reports] = await Promise.all([getCompanies(), allReports()]);
   return (
     <>
       <h1 className="text-2xl font-semibold">

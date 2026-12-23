@@ -131,12 +131,13 @@ const USUAL = {
  * The subject as the attribute `data-receipt` of the value's link. A quarterly table has well over 100
  * of them, so it is as short as it can be; the address is the link's own.
  */
-export function packReceipt({ value, ...about }: ReceiptSubject): string {
+export function packReceipt({ label, value, company, here }: ReceiptSubject): string {
   const unusual = Object.entries(value).filter(
     ([name, field]) =>
       name !== "source_url" && !(name in USUAL && USUAL[name as keyof typeof USUAL] === field),
   );
-  return JSON.stringify({ ...about, value: Object.fromEntries(unusual) });
+  // Always in this order: two places with the same value have the same text, and are found by it.
+  return JSON.stringify({ label, company, here, value: Object.fromEntries(unusual) });
 }
 
 export function unpackReceipt(packed: string, url: string): ReceiptSubject {

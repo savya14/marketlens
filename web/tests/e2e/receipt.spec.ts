@@ -71,3 +71,19 @@ test.describe("with a finger", () => {
     await expect(value(page, "130,497")).toBeFocused();
   });
 });
+
+test("the arrow keys go through the years of a chart", async ({ page }) => {
+  await page.goto("/companies/NVDA");
+  const chart = page.getByRole("group", { name: /^Revenue as a chart/ });
+  await chart.getByRole("link", { name: /^Revenue FY2025/ }).focus();
+  await expect(receipt(page)).toContainText("130,497,000,000 USD");
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(chart.getByRole("link", { name: /^Revenue FY2024/ })).toBeFocused();
+  await expect(receipt(page)).toContainText("60,922,000,000 USD");
+  // The same value in the table is lit as well.
+  await expect(value(page, "60,922")).toHaveAttribute("data-twin");
+
+  await page.keyboard.press("Home");
+  await expect(chart.getByRole("link").first()).toBeFocused();
+});

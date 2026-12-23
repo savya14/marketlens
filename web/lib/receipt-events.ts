@@ -19,6 +19,22 @@ function valueAt(target: EventTarget | null): Anchor | null {
   return target instanceof Element ? target.closest<Anchor>("[data-receipt]") : null;
 }
 
+/** The mark that an arrow key leads to from this one. The marks of a chart are in the order of time. */
+function neighbourOf(mark: Element, key: string): Anchor | undefined {
+  const marks = [...(mark.closest("svg")?.querySelectorAll<Anchor>("[data-mark]") ?? [])];
+  const at = marks.indexOf(mark as Anchor);
+  switch (key) {
+    case "ArrowLeft":
+      return marks[at - 1];
+    case "ArrowRight":
+      return marks[at + 1];
+    case "Home":
+      return marks[0];
+    case "End":
+      return marks.at(-1);
+  }
+}
+
 /** Where Tab goes from a value once its receipt has been read. */
 function nextAfter(anchor: Anchor, panel: HTMLElement): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(TABBABLE)].find(
@@ -38,7 +54,8 @@ function nextAfter(anchor: Anchor, panel: HTMLElement): HTMLElement | undefined 
  *
  * Mouse: opens after a moment, stays while the pointer is on the value or in the panel, and moves to the
  * next value at once. Keyboard: opens with the focus; Tab goes into the panel and then on to the next
- * value, Escape closes. Finger: the first tap opens the sheet; its button leads to the filing.
+ * value, Escape closes; in a chart the arrow keys go from mark to mark. Finger: the first tap opens the
+ * sheet; its button leads to the filing.
  */
 export function followValues(
   panel: () => HTMLElement | null,
@@ -50,6 +67,8 @@ export function followValues(
   let closing: ReturnType<typeof setTimeout> | undefined;
   /** The value the pointer is on, before its receipt opens. */
   let waiting: Anchor | null = null;
+  /** The other places of the value that is shown. */
+  let twins: Anchor[] = [];
   /** The value that gets the focus back: its receipt was just closed and must not open again. */
   let quiet: Anchor | null = null;
   let finger = false;
@@ -78,6 +97,8 @@ export function followValues(
     keep();
     shown?.anchor.removeAttribute("data-open");
     shown?.anchor.removeAttribute("aria-describedby");
+    for (const twin of twins) twin.removeAttribute("data-twin");
+    twins = [];
   }
 
   function show(anchor: Anchor, how: "pointer" | "focus" | "finger") {
@@ -85,6 +106,11 @@ export function followValues(
     const subject = unpackReceipt(anchor.dataset.receipt ?? "", anchor.getAttribute("href") ?? "");
     anchor.removeAttribute("title"); // else the browser's own tooltip comes on top
     anchor.setAttribute("data-open", "");
+    // The same value elsewhere on the page: its bar, its cell in the table, its place in a sentence.
+    twins = [...document.querySelectorAll<Anchor>("[data-receipt]")].filter(
+      (other) => other !== anchor && other.dataset.receipt === anchor.dataset.receipt,
+    );
+    for (const twin of twins) twin.setAttribute("data-twin", "");
     anchor.setAttribute("aria-describedby", FACTS_ID);
     byFocus = how === "focus";
     shown = { anchor, subject, sheet: how === "finger" };
@@ -146,6 +172,13 @@ export function followValues(
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    const mark = document.activeElement?.closest("[data-mark]");
+    const neighbour = mark && !shown?.sheet && neighbourOf(mark, event.key);
+    if (neighbour) {
+      event.preventDefault();
+      neighbour.focus();
+      return;
+    }
     const box = panel();
     if (shown === null || box === null) return;
     if (event.key === "Escape") hide(shown.sheet || isInside(document.activeElement));

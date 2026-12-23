@@ -1,6 +1,7 @@
 import { MarkLegend, ValueCell } from "@/components/financials-table";
 import { TextLink } from "@/components/text-link";
 import {
+  FIXED,
   Table,
   TableBody,
   TableCell,
@@ -33,7 +34,7 @@ export function ComparisonTable({ comparison }: { comparison: Schemas["Compariso
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Company</TableHead>
+            <TableHead className={FIXED}>Company</TableHead>
             {columns.map((column) => (
               <TableHead key={column.key} numeric>
                 {column.label}
@@ -44,7 +45,7 @@ export function ComparisonTable({ comparison }: { comparison: Schemas["Compariso
         <TableBody>
           {comparison.series.map((series) => (
             <TableRow key={series.ticker}>
-              <TableHead scope="row">
+              <TableHead scope="row" className={FIXED}>
                 <TextLink href={`/companies/${series.ticker}`}>{series.ticker}</TextLink>
                 <span className="block text-xs font-normal text-muted-foreground">
                   {series.name}

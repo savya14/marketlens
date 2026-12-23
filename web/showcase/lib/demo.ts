@@ -1,7 +1,8 @@
-import { KEY_METRICS } from "@/components/company-heading";
 import type { Schemas } from "@/lib/api/client";
 import { apiGet, getCompanies, getFiling, getFinancials } from "@/lib/api/server";
+import { KEY_METRICS, type Tab } from "@/lib/company";
 import { MAX_COMPARED } from "@/lib/compare";
+import type { SectionHref } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
 
 /**
@@ -15,19 +16,38 @@ export const REPOSITORY = "https://github.com/savya14/marketlens";
 const LARGEST_WINDOW = 100_000;
 
 type Window = Schemas["SectionWindow"];
+type Report = Schemas["FilingDetail"];
 
-export async function newestReport(ticker: string): Promise<Schemas["FilingDetail"] | undefined> {
-  const { filings } = await apiGet("/v1/companies/{ticker}/filings", {
-    path: { ticker },
-    query: { limit: 1 },
-  });
-  return filings[0] && getFiling(filings[0].accession_no);
+/** The reports of a company that have a page here: the newest one, and the newest annual one. */
+export async function reportsOf(ticker: string): Promise<Report[]> {
+  const newest = async (form?: "10-K") => {
+    const { filings } = await apiGet("/v1/companies/{ticker}/filings", {
+      path: { ticker },
+      query: { form, limit: 1 },
+    });
+    return filings.map(({ accession_no }) => accession_no);
+  };
+  const accessions = new Set([...(await newest()), ...(await newest("10-K"))]);
+  return Promise.all([...accessions].map(getFiling));
 }
 
-export async function newestReports(): Promise<Schemas["FilingDetail"][]> {
+export async function allReports(): Promise<Report[]> {
   const companies = await getCompanies();
-  const reports = await Promise.all(companies.map(({ ticker }) => newestReport(ticker)));
-  return reports.filter((report) => report !== undefined);
+  return (await Promise.all(companies.map(({ ticker }) => reportsOf(ticker)))).flat();
+}
+
+/**
+ * The first section is at /filings/{accession}, the address that every link to a report has; the others
+ * are below it, by their kind: an address that ends in "II.1A" would look like a file to a server.
+ */
+export const sectionHref: SectionHref = ({ accession_no, sections }, section) =>
+  `/filings/${accession_no}${section === sections[0] ? "" : `/${section.section_kind}`}`;
+
+export function companyTabs(ticker: string): Tab[] {
+  return [
+    { href: `/companies/${ticker}`, label: "Overview", current: true },
+    { href: "/compare", label: "Compare" },
+  ];
 }
 
 /** All of a section: a visitor's browser has no API to ask for more. */

@@ -134,3 +134,28 @@ value says that the filing has another figure.
   window (`placeReceipt`, tested). It is `fixed` and never moves the page.
 - **The opening:** the value gets a ring and the soft film colour, and the panel grows out of it in 160 ms. On the way to the next value it glides in 120 ms.
 - A value in a table is `ink` with a thin line in `film`, not blue: a table of thirty blue numbers is loud. Digits stand below each other; the marks hang beside them.
+- **The same value elsewhere on the page is lit too** (`data-twin`): the bar, the cell in the table and the number in the sentence are one value from one
+  filing, and the reader sees it.
+
+## 9. Charts
+
+Drawn by hand as SVG and rendered on the server (`web/components/period-chart.tsx`); the places are calculated in `web/lib/chart.ts`.
+
+- **Values become numbers only to place shapes.** Every label is made from the original string.
+- **Amounts of a period are bars, balances are points on a line.** The data decides: a balance has no `period_start`.
+- **Zero is always on the scale,** for lines too: without it, a small change would look large, and a small chart has no axis that says so. Negative values
+  go below the line of zero.
+- **A period is found by its fiscal year and quarter.** All charts of a page have the same places, and every period between the first and the last has one:
+  a missing value is an empty place, and a line has a gap there.
+- The newest period is `film`, the others `mute`. A bar is at most 24 px wide, a point 10 px, a line 2 px; the corners of bars are square.
+- Places along the chart are in percent and strokes in pixels. So a chart fits any width without a script, and its text is never stretched.
+- A mark is a link to the filing with a receipt, and the whole height of its period can be hit. One mark per chart, the newest, is on the way of the Tab
+  key; the arrow keys, Home and End reach the others.
+- The same values are in a table on the page.
+- **No growth and no margins.** That is arithmetic for the API, where it is exact.
+
+## 10. The page of a company
+
+One sentence first, from stored values and without a judgement (`openingSentence`), beside the facts of the SEC. Then the six metrics that every company
+has, each with its newest value in large type, and the same numbers as a table. Then the reports: the newest one with its sections, and all others in a
+table with a row for each fiscal year. The names of companies stay as the SEC writes them. The tabs stay below the bar while the page scrolls.

@@ -7,18 +7,15 @@ import { getFiling } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
 import { itemName, itemNumber } from "@/lib/items";
 
-import { newestReports, wholeSection } from "../../../../lib/demo";
+import { allReports, sectionHref, wholeSection } from "../../../../lib/demo";
 
-/**
- * The first section is at /filings/{accession}, the address the app's own tables link to; the others
- * are below it, by their kind: an address that ends in "II.1A" would look like a file to a server.
- */
+/** The addresses of `sectionHref`. */
 type Props = { params: Promise<{ accession: string; section?: string[] }> };
 
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  return (await newestReports()).flatMap(({ accession_no: accession, sections }) => [
+  return (await allReports()).flatMap(({ accession_no: accession, sections }) => [
     { accession, section: [] },
     ...sections.slice(1).map(({ section_kind }) => ({ accession, section: [section_kind] })),
   ]);
@@ -49,16 +46,14 @@ export default async function FilingPage({ params }: Props) {
       <div className="gap-10 md:grid md:grid-cols-[14rem_1fr]">
         <nav aria-label="Sections" className="mb-8 text-sm">
           <ul className="space-y-3">
-            {filing.sections.map(({ item_code, section_kind }, index) => (
+            {filing.sections.map((each) => ({ ...each, href: sectionHref(filing, each) })).map(({ item_code, href }) => (
               <li key={item_code}>
                 {item_code === chosen.item_code ? (
                   <span aria-current="page" className="font-semibold">
                     {itemNumber(item_code)}
                   </span>
                 ) : (
-                  <TextLink href={`/filings/${accession}${index === 0 ? "" : `/${section_kind}`}`}>
-                    {itemNumber(item_code)}
-                  </TextLink>
+                  <TextLink href={href}>{itemNumber(item_code)}</TextLink>
                 )}
                 <span className="block text-muted-foreground">{itemName(item_code)}</span>
               </li>

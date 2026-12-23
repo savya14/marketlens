@@ -13,6 +13,19 @@ const PER_SHARE = new Intl.NumberFormat(LOCALE, {
   signDisplay: "negative",
 });
 const EXACT = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 20 });
+/** "215.9 billion", and "200B" for the axis of a chart. */
+const IN_WORDS = new Intl.NumberFormat(LOCALE, {
+  notation: "compact",
+  compactDisplay: "long",
+  minimumFractionDigits: 1, // "$19.0 billion" beside "$61.2 billion"
+  maximumFractionDigits: 1,
+  signDisplay: "negative",
+});
+const SHORT = new Intl.NumberFormat(LOCALE, {
+  notation: "compact",
+  maximumFractionDigits: 2,
+  signDisplay: "negative",
+});
 
 const DAY = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" });
 const MONTH_DAY = new Intl.DateTimeFormat(LOCALE, {
@@ -36,6 +49,29 @@ export function formatValue(value: string, unit: string): string {
 /** Every digit of a value, with its unit in words. */
 export function formatExact(value: string, unit: string): string {
   return `${EXACT.format(value as Numeric)} ${unit.replace("/shares", " per share")}`;
+}
+
+/** The dollar sign goes between the minus and the digits: "-$3.3 billion". */
+function dollars(amount: string): string {
+  return amount.replace(/^-?/, (minus) => minus + "$");
+}
+
+/** A value to be read and not to be calculated with: "$215.9 billion", "$4.90", "24.5 billion shares". */
+export function formatRounded(value: string, unit: string): string {
+  if (unit === "shares") return `${IN_WORDS.format(value as Numeric)} shares`;
+  return dollars((isPerShare(unit) ? PER_SHARE : IN_WORDS).format(value as Numeric));
+}
+
+/** A round number at a line of a chart. It is the chart's own and no value from a filing. */
+export function formatTick(tick: number, unit: string): string {
+  const short = SHORT.format(tick);
+  return tick === 0 || unit === "shares" ? short : dollars(short);
+}
+
+/** What to add to a metric's name in a table whose values are in millions of dollars. */
+export function unitNote(unit: string): string {
+  if (isPerShare(unit)) return "($)";
+  return unit === "shares" ? "(millions)" : "";
 }
 
 export function unitLabel(unit: string): string {

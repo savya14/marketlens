@@ -1,0 +1,50 @@
+import type { Schemas } from "@/lib/api/client";
+import { formatDate, formatRounded } from "@/lib/format";
+import { newestOf } from "@/lib/periods";
+
+/** The metrics that every company has (docs/STATUS.md, coverage per metric). */
+export const KEY_METRICS = [
+  "revenue",
+  "net_income",
+  "operating_cash_flow",
+  "total_assets",
+  "shareholders_equity",
+  "cash",
+];
+
+/** A view of a company. The showcase has fewer of them, so they come from the page. */
+export type Tab = { href: string; label: string; current?: boolean };
+
+export function companyTabs(ticker: string, current: "overview" | "financials"): Tab[] {
+  const page = `/companies/${ticker}`;
+  return [
+    { href: page, label: "Overview", current: current === "overview" },
+    { href: `${page}/financials`, label: "Financials", current: current === "financials" },
+    { href: `/compare?tickers=${ticker}`, label: "Compare" },
+  ];
+}
+
+/** A piece of a sentence. One with a value shows where that value comes from. */
+export type Piece = { text: string; value?: Schemas["MetricValue"] };
+
+/**
+ * One plain sentence about a company's newest fiscal year, from stored values and without a judgement.
+ * Null when there is no revenue to speak of: then the page says nothing instead of something vague.
+ */
+export function openingSentence(
+  company: string,
+  metrics: Schemas["MetricSeries"][],
+): Piece[] | null {
+  const annual = metrics
+    .find(({ metric }) => metric === "revenue")
+    ?.values.filter(({ fiscal_period }) => fiscal_period === "FY");
+  const value = newestOf(annual ?? []);
+  if (value === undefined) return null;
+  return [
+    { text: `${company} reported revenue of ` },
+    { text: formatRounded(value.value, value.unit), value },
+    { text: ` for fiscal ${value.fiscal_year}, which ended ` },
+    { text: formatDate(value.period_end), value },
+    { text: "." },
+  ];
+}
