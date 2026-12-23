@@ -544,7 +544,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
 | 7 | Done 2026-12-23 (section 7.2) and public; the three days by itself are still to come. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
 | 8 | Done 2026-12-23 (section 10.1): p95 22 ms for pages, 16 ms for the API, target 200. Load test, one fix, load test again | `load/locustfile.py`, `locust` in a group of its own, the setting `API_PROCESSES` |
-| 9 | **Planned 2026-12-23, waits for a yes (section 11.1).** Video; first release `v0.2.0`; TRD, STATUS and the decision log | `LICENSE`, `web/showcase/public/`, `.github/workflows/release-check.yml` |
+| 9 | **In progress, plan approved 2026-12-23 (section 11.1).** Video; first release `v0.2.0`; TRD, STATUS and the decision log | `LICENSE`, `web/showcase/public/`, `.github/workflows/release-check.yml` |
 
 Savya does: the push and PR of each part, the first tag, both packages set to public, Pages switched on, the contact-address secret, the video
 and the README.
@@ -554,7 +554,7 @@ launch: the app then updates by a command.
 
 ### 11.1 Step 9: the video and the first release
 
-**Status: planned 2026-12-23, waits for Savya's yes. Nothing is built.**
+**Status: approved by Savya on 2026-12-23. The first PR is built on the branch `week-8b1-release` and waits for its push; the release has not begun.**
 
 **Found first** [Measured on the laptop, 2026-12-23, on a throwaway copy; `scratch/step9/`]
 
@@ -573,10 +573,19 @@ launch: the app then updates by a command.
 - **The showcase moves to `v0.2.0` in a second, small PR.** It downloads the database file of the release it names, so naming one that does not exist
   yet would break the daily refresh, and with it the three days in a row.
 
-**The video**, about 60 seconds, silent, with a line of text at the bottom that says what is seen: search a company, its key figures and their sources, all
+**The video**, 57 seconds, silent, with a line of text at the bottom that says what is seen: search a company, its key figures and their sources, all
 metrics by quarter, a comparison, the risk factors of a report, the same data from the API, and the install command. It does not start by itself, and the page
-says in words what it shows. The file, about 3 MB, is in the repository (`web/showcase/public/`), so the daily build needs nothing new; the check for large
+says in words what it shows. The file, 3.4 MB, is in the repository (`web/showcase/public/`), so the daily build needs nothing new; the check for large
 files gets an exception for it. The script that makes it stays in `scratch/`.
+
+**Checked on the first PR** [Measured on the laptop, 2026-12-23]
+
+| What | Result |
+|---|---|
+| The start page in Chrome at 1280, 768 and 375 pixels | The video plays and is loaded only after a click; the command fits; nothing is wider than the screen |
+| `make showcase ARGS=--no-update` | 25 pages, no dead link, no request to another site |
+| The steps of `release-check.yml` on the public `v0.2.0-rc.2` | Installed in 135 s, with the image of Postgres already there; 50 companies open; refused at the laptop's network address; `/v1/admin/jobs` is 404; the 8 browser tests of that release pass. A tag that does not exist fails the step, and so does a company without a report |
+| Not checked | The workflow on GitHub's machine (row 1 below), and the video on GitHub Pages |
 
 **Commits, first PR** (branch `week-8b1-release`)
 
@@ -591,7 +600,7 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 
 | # | What | Who |
 |---|---|---|
-| 1 | Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2` | Savya |
+| 1 | Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2`: `gh workflow run release-check.yml -f release=v0.2.0-rc.2` | Savya |
 | 2 | One real update of the development copy: `make run-task TASK=update_if_due`. It does nothing within 20 hours of the last one, which was on 2026-12-23 at 11:27 am India time | Savya |
 | 3 | `make release-database`, `make restore-check`; measure the numbers of the start page again | Claude |
 | 4 | The tag `v0.2.0`; CI tests everything and builds the images | Savya |
@@ -600,11 +609,14 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 | 7 | Make it the latest release | Savya |
 | 8 | **Second PR:** the showcase names `v0.2.0`, new numbers if they changed, the results in the documents | Claude, Savya |
 
-**To approve with it:** MIT as the licence, in the name "Savya Raj"; the video made by a script, silent, and in the repository; the new workflow `release-check.yml`.
+**Approved with it:** MIT as the licence, in the name "Savya Raj"; the video made by a script, silent, and in the repository; the new workflow `release-check.yml`.
 
 **Savya's own part:** the README. The rewrite in the working tree is older than the site: it calls the data site "next", has neither the showcase nor the install
 command, and its numbers are from before the last updates (1,541 reports, 699,117 facts, 2,100 tests; now 1,593, 721,276 and about 2,700). It is the first page a
 visitor of the repository sees, so it should be ready at row 7.
+
+**Between the merge and row 7** the video ends with the short install command, which works only when there is a latest release. The page itself names the
+trial release until row 8, and that command works. So the site is shown to people after row 8, as section 7.2 already says.
 
 **How it is checked:** the start page in a browser at three widths, with the video playing; `make showcase ARGS=--no-update`; all tests; rows 1, 3 and 6 above.
 
@@ -629,10 +641,10 @@ SEC. For the second one Savya installs the release with their own address and op
 
 | Decision | Recommendation | Needed before |
 |---|---|---|
-| **Licence.** The repository is public but has none, so nobody has clear permission to use the app | Savya's choice; MIT is the simplest that allows it | the first release |
+| Licence | **Settled 2026-12-23 (Savya):** MIT, in the name "Savya Raj" (`LICENSE`) | the first release |
 | Windows | not supported: its visitors have the showcase. WSL 2 later, if somebody asks | open |
 | How the showcase pages are made | **Settled 2026-12-23:** with the components of `web/`, so demos look like the app (section 7.2) | step 7 |
-| Where the video is | a file on the site if it stays small, otherwise a link | step 9 |
+| Where the video is | **Settled 2026-12-23:** a file on the site, 3.4 MB (section 11.1) | step 9 |
 | The large Postgres image | keep it for this launch: changing it touches the migrations, CI and ADR-002. An image with pgvector only is 170 MB | stage 3, with prices |
 | 135 days instead of 120; an alert for jobs running over a day | yes to both, small changes; not needed for the launch | any time |
 | **Crash recovery** (a job whose worker dies): designed in `scratch/`, not built, no version approved | a much smaller version than the current draft, on its own branch | not part of this launch |
