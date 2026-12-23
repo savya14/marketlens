@@ -65,7 +65,8 @@ export async function ProductWindow({
             ))}
           </div>
         </fieldset>
-        <div className="px-4 pb-6 group-has-[[value=compare]:checked]/window:hidden sm:px-8 sm:pb-8">
+        {/* On a phone the window is for a first look: three of the charts, and all six in the table. */}
+        <div className="px-4 pb-6 group-has-[[value=compare]:checked]/window:hidden sm:px-8 sm:pb-8 max-sm:[&_dl]:hidden max-sm:[&_figure:nth-child(n+4)]:hidden">
           <CompanyOpening company={company} metrics={metrics} reports={reports} />
           <KeyFinancials metrics={metrics} reports={reports} />
         </div>
@@ -80,7 +81,7 @@ export async function ProductWindow({
         )}
       </div>
       <p className="mt-4 px-2 text-center text-caption text-ink-2">
-        The page of one company, as it is in the app. Not a picture: every number in it opens its receipt.
+        From the page of one company. Not a picture: every number in it opens its receipt.
       </p>
     </section>
   );

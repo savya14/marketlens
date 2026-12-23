@@ -54,17 +54,17 @@ export function Measured() {
           <Fact key={fact.number} fact={fact} className="lg:col-span-4">
             <Cells
               id={`share-${fact.percent}`}
-              columns={10}
-              rows={10}
+              columns={20}
+              rows={5}
               label={`A field of 100 cells with ${100 - fact.percent} left open`}
-              className="h-30"
+              className="w-full"
             >
-              <path d={cellsPath(0, fact.percent, 10)} fill={`url(#share-${fact.percent})`} />
+              <path d={cellsPath(0, fact.percent, 20)} fill={`url(#share-${fact.percent})`} />
               {Array.from({ length: 100 - fact.percent }, (_, at) => (
                 <rect
                   key={at}
-                  x={((fact.percent + at) % 10) + 0.06}
-                  y={Math.floor((fact.percent + at) / 10) + 0.06}
+                  x={((fact.percent + at) % 20) + 0.06}
+                  y={Math.floor((fact.percent + at) / 20) + 0.06}
                   width={0.68}
                   height={0.68}
                   className="fill-none stroke-note"
@@ -100,14 +100,16 @@ function Fact({
   return (
     <div
       className={cn(
-        "grid content-start gap-y-7 border-t border-line pt-6 pb-12",
-        wide && "gap-x-12 md:col-span-2 lg:col-span-12 lg:grid-cols-subgrid",
+        "border-t border-line pt-6 pb-12",
+        wide
+          ? "grid grid-cols-1 gap-x-12 gap-y-7 md:col-span-2 lg:col-span-12 lg:grid-cols-subgrid"
+          : "flex flex-col gap-y-7",
         className,
       )}
     >
       <div className={cn(wide && "lg:col-span-4")}>
         <h3>
-          <span className="block text-title font-semibold">{number}</span>
+          <span className="block text-title font-semibold">{number}</span>{" "}
           <span className="mt-1 block text-base font-normal text-balance">{what}</span>
         </h3>
         <p className="mt-2 text-caption text-ink-2">
@@ -117,7 +119,8 @@ function Fact({
           </a>
         </p>
       </div>
-      <div className={cn("self-end", wide && "lg:col-span-8")}>{children}</div>
+      {/* Beside each other, the drawings stand on one line. */}
+      <div className={cn(wide ? "self-end lg:col-span-8" : "mt-auto")}>{children}</div>
     </div>
   );
 }
@@ -158,7 +161,7 @@ function Cells({
 
 /** So many that a cell stands for many; the last one is filled as far as there are some. */
 function Bulk({ count, each, number }: { count: number; each: number; number: string }) {
-  const columns = 38;
+  const columns = 54;
   const full = Math.floor(count / each);
   const [x, y] = [full % columns, Math.floor(full / columns)];
   return (
@@ -167,7 +170,7 @@ function Bulk({ count, each, number }: { count: number; each: number; number: st
       columns={columns}
       rows={rowsOf(count / each, columns)}
       label={`${number} figures, one cell for each ${formatCount(each)}`}
-      className="h-30 max-w-full"
+      className="w-full"
     >
       <path d={cellsPath(0, full, columns)} fill="url(#figures)" />
       <rect x={x} y={y} width={(0.8 * (count % each)) / each} height={0.8} fill="currentColor" />

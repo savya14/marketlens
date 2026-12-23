@@ -18,6 +18,10 @@ type Fact = {
 
 const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
 const DATABASE = { text: "The state of the data", href: `${STATUS}#where-the-plan-stands` };
+const COUNTED = {
+  text: "How it was counted",
+  href: `${REPOSITORY}/blob/main/docs/status-archive.md#w5a-report-moved-from-statusmd-on-2026-12-20`,
+};
 
 /** One cell for each report. */
 export const REPORTS = {
@@ -37,14 +41,14 @@ export const COVERAGE = [
     number: "99.0%",
     what: "of the annual reports have both their risk factors and management's discussion",
     how: "394 of 398. The misses put that part in another document.",
-    evidence: DATABASE,
+    evidence: COUNTED,
     percent: 99,
   },
   {
     number: "98.0%",
     what: "of the quarterly reports have management's discussion",
     how: "1,171 of 1,195. All misses are of one company, which gives that part no title.",
-    evidence: DATABASE,
+    evidence: COUNTED,
     percent: 98,
   },
 ] satisfies (Fact & { percent: number })[];

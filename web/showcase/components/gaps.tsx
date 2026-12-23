@@ -1,10 +1,11 @@
 import { SecLink } from "@/components/text-link";
 import { formatCount, formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import { ALL_GAPS, type Gap, GAPS, GAPS_ON } from "../lib/gaps";
 import { Section } from "./section";
 
-/** What is wrong, as openly as what works. */
+/** What is wrong, as openly as what works: each mistake is a sentence in large type, and is shown. */
 export function Gaps() {
   return (
     <Section
@@ -12,24 +13,26 @@ export function Gaps() {
       title="What it gets wrong"
       lead={`Mistakes that are in the data on ${formatDate(GAPS_ON)}. Each one stays on this list until it is corrected.`}
     >
-      <ul className="mt-14 grid gap-x-12 gap-y-12 lg:mt-20 lg:grid-cols-3">
-        {GAPS.map((gap) => (
-          <li key={gap.title} className="border-t-2 border-note pt-6">
-            <figure className="flex flex-col">
-              <div className="flex h-20 items-center lg:h-24">
-                <Exhibit exhibit={gap.exhibit} />
-              </div>
-              <figcaption className="text-caption text-ink-3 lg:min-h-10">{gap.exhibit.caption}</figcaption>
+      <ul className="mt-12 lg:mt-20">
+        {GAPS.map(({ title, text, source, exhibit }) => (
+          <li
+            key={title}
+            className="grid grid-cols-1 gap-x-12 gap-y-7 border-t border-line py-9 lg:grid-cols-2 lg:items-center lg:py-12"
+          >
+            <div>
+              <h3 className="text-figure font-semibold text-balance lg:text-title">{title}</h3>
+              <p className="mt-3 max-w-lg text-ink-2">
+                {text} {source && <SecLink href={source.href}>{source.text}</SecLink>}
+              </p>
+            </div>
+            <figure>
+              <Exhibit exhibit={exhibit} />
+              <figcaption className="mt-3 text-caption text-ink-3">{exhibit.caption}</figcaption>
             </figure>
-            <h3 className="mt-6 text-heading font-semibold text-balance">{gap.title}</h3>
-            <p className="mt-2 text-ink-2">
-              {gap.text}{" "}
-              {gap.source && <SecLink href={gap.source.href}>{gap.source.text}</SecLink>}
-            </p>
           </li>
         ))}
       </ul>
-      <p className="mt-12 text-ink-2">
+      <p className="border-t border-line pt-6 text-ink-2">
         These are three of them. <SecLink href={ALL_GAPS}>The full list</SecLink> is in the
         project&apos;s documents.
       </p>
@@ -38,40 +41,35 @@ export function Gaps() {
 }
 
 function Exhibit({ exhibit }: { exhibit: Gap["exhibit"] }) {
-  switch (exhibit.kind) {
-    case "figure":
-      return (
-        <p className="text-title font-semibold">
-          <span className="rounded-[2px] bg-note-soft px-2 py-0.5 text-note">{exhibit.figure}</span>
-        </p>
-      );
-    case "missing": {
-      const { have, missing } = exhibit;
-      return (
-        <div className="w-full text-caption tabular-nums">
-          <div className="flex h-7 gap-0.5">
-            <span className="rounded-l-[2px] bg-mute" style={{ flexGrow: have }} />
-            <span
-              className="rounded-r-[2px] border-2 border-dashed border-note bg-note-soft"
-              style={{ flexGrow: missing }}
-            />
-          </div>
-          <div className="mt-1.5 flex gap-0.5">
-            <span className="basis-0" style={{ flexGrow: have }}>
-              {formatCount(have)}
-            </span>
-            <span className="basis-0 text-note" style={{ flexGrow: missing }}>
-              {formatCount(missing)}
-            </span>
-          </div>
-        </div>
-      );
-    }
-    case "line":
-      return (
-        <p className="w-full overflow-hidden rounded-control bg-note-soft px-3 py-2.5 font-serif text-lead whitespace-nowrap text-ink">
-          {exhibit.line}
-        </p>
-      );
+  if (exhibit.kind === "line") {
+    return (
+      <p className="overflow-hidden rounded-control bg-note-soft px-4 py-3.5 font-serif text-lead whitespace-nowrap text-ink sm:px-5 sm:py-5 sm:text-figure lg:text-heading xl:text-figure">
+        {exhibit.line}
+      </p>
+    );
   }
+  const { shown, missing } = exhibit;
+  const open = Array.from({ length: missing.parts ?? 1 }, () => missing.share / (missing.parts ?? 1));
+  return (
+    // What we show, and beside it, open, what is missing. To scale.
+    <div
+      className="grid gap-1 text-heading font-semibold text-note tabular-nums sm:text-figure"
+      style={{
+        gridTemplateColumns: [shown.share, ...open].map((share) => `minmax(0, ${share}fr)`).join(" "),
+      }}
+    >
+      <Part className="bg-note-soft">{shown.figure ?? formatCount(shown.share)}</Part>
+      {open.map((share, at) => (
+        <Part key={at} className="border-2 border-dashed border-note/70">
+          {missing.parts ? "" : formatCount(share)}
+        </Part>
+      ))}
+    </div>
+  );
 }
+
+const Part = ({ className, children }: { className: string; children: string }) => (
+  <span className={cn("flex h-14 items-center rounded-[2px] px-2.5 sm:h-18 sm:px-4", className)}>
+    {children}
+  </span>
+);
