@@ -87,6 +87,12 @@ jobs:
           make migrate
           uv run python -m tests.seed_compose
       - run: npm run e2e
+      # The showcase site (docs/specs/launch.md 7) from the same data: a change of a component that breaks
+      # its build shows here, not in the daily refresh.
+      - run: npm run build:showcase
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+          SHOWCASE_RELEASE: v0.0.0-ci
       - name: Service logs
         if: failure()
         working-directory: .

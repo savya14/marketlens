@@ -1,5 +1,6 @@
 node_modules/
 .next/
+showcase/out/
 next-env.d.ts
 *.tsbuildinfo
 test-results/
