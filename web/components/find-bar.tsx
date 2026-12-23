@@ -85,7 +85,7 @@ export function FindBar({
         />
       </div>
       {searching && (
-        <div className="flex items-center gap-1 max-sm:w-full">
+        <div className="flex items-center gap-1 @max-xl/main:w-full">
           <Step label="Previous match" onClick={() => step(-1)} up />
           <Step label="Next match" onClick={() => step(1)} />
           <p role="status" className="ml-1 min-w-22 text-caption text-ink-2 tabular-nums">

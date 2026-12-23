@@ -84,8 +84,8 @@ export function SectionText({
 
   return (
     <>
-      <div className="sticky top-(--below-bar) z-20 -mx-4 mb-8 border-b border-line bg-bg px-4 py-2 sm:-mx-6 sm:px-6 md:mx-0 md:max-w-reading md:px-0">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="sticky top-(--below-bar) z-20 -mx-4 border-b border-line bg-bg px-4 py-2 sm:-mx-6 sm:px-6 @2xl/main:mx-0 @2xl/main:px-8">
+        <div className="mx-auto flex flex-wrap items-center gap-2 @2xl/main:max-w-reading">
           {sheet}
           <FindBar
             textRef={textRef}
@@ -99,47 +99,49 @@ export function SectionText({
         {/* Where the reader is, on a screen without room for the list of sections. */}
         <span
           aria-hidden
-          className="absolute inset-x-0 -bottom-px h-0.5 origin-left scale-x-(--read) bg-film md:hidden"
+          className="absolute inset-x-0 -bottom-px h-0.5 origin-left scale-x-(--read) bg-film @2xl/main:hidden"
         />
       </div>
-      {children}
-      <div ref={textRef} className="max-w-reading space-y-4 font-serif text-filing break-words">
-        {paragraphs.map((paragraph, index) => {
-          const line = lines[index] ?? "text";
-          return (
-            <p key={index} className={LOOK[line]}>
-              {line === "bullet" ? <Bullet text={paragraph} /> : paragraph}
-            </p>
-          );
-        })}
-      </div>
-      {state.loading && (
-        // The next lines, at the distance of the lines of the text.
-        <div className="mt-6 max-w-reading space-y-[0.85rem]">
-          {["w-full", "w-11/12", "w-full", "w-10/12", "w-full", "w-7/12"].map((width, line) => (
-            <Skeleton key={line} className={cn("h-4", width)} />
-          ))}
+      <div className="mx-auto max-w-reading pt-7 pb-10 @2xl/main:box-content @2xl/main:px-8">
+        {children}
+        <div ref={textRef} className="space-y-4 font-serif text-filing break-words">
+          {paragraphs.map((paragraph, index) => {
+            const line = lines[index] ?? "text";
+            return (
+              <p key={index} className={LOOK[line]}>
+                {line === "bullet" ? <Bullet text={paragraph} /> : paragraph}
+              </p>
+            );
+          })}
         </div>
-      )}
-      <div className="mt-10 max-w-reading border-t border-line pt-4">
-        <p role="status" className="text-caption text-ink-2">
-          {offset === null ? "End of the section: " : "Shown so far: "}
-          {formatCount(loaded)} of {formatCount(total)} characters.
-        </p>
-        {state.error !== undefined && (
-          <Failure error={state.error} retry={loadMore} className="mt-4" />
+        {state.loading && (
+          // The next lines, at the distance of the lines of the text.
+          <div className="mt-6 space-y-[0.85rem]">
+            {["w-full", "w-11/12", "w-full", "w-10/12", "w-full", "w-7/12"].map((width, line) => (
+              <Skeleton key={line} className={cn("h-4", width)} />
+            ))}
+          </div>
         )}
-        {offset !== null && state.error === undefined && (
-          <Button onClick={loadMore} disabled={state.loading} className="mt-3 noscript:hidden">
-            {state.loading ? "Loading the next part…" : "Load more"}
-          </Button>
-        )}
-        {offset === null && next && (
-          <Link href={next.href} prefetch={false} className={buttonStyle({}, "mt-4 max-w-full")}>
-            <span className="truncate">Next: {next.name}</span>
-            <ArrowIcon />
-          </Link>
-        )}
+        <div className="mt-10 border-t border-line pt-4">
+          <p role="status" className="text-caption text-ink-2">
+            {offset === null ? "End of the section: " : "Shown so far: "}
+            {formatCount(loaded)} of {formatCount(total)} characters.
+          </p>
+          {state.error !== undefined && (
+            <Failure error={state.error} retry={loadMore} className="mt-4" />
+          )}
+          {offset !== null && state.error === undefined && (
+            <Button onClick={loadMore} disabled={state.loading} className="mt-3 noscript:hidden">
+              {state.loading ? "Loading the next part…" : "Load more"}
+            </Button>
+          )}
+          {offset === null && next && (
+            <Link href={next.href} prefetch={false} className={buttonStyle({}, "mt-4 max-w-full")}>
+              <span className="truncate">Next: {next.name}</span>
+              <ArrowIcon />
+            </Link>
+          )}
+        </div>
       </div>
     </>
   );

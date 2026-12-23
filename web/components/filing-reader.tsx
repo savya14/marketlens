@@ -2,10 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { OutIcon } from "@/components/icons";
+import { PageHead } from "@/components/page-head";
 import { SectionText } from "@/components/section-text";
 import { SectionSheet } from "@/components/section-sheet";
-import { ALONE, SecLink, TextLink } from "@/components/text-link";
+import { SecLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
+import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { FORMS, type Form, filingPeriod, hasPage } from "@/lib/filings";
 import { serif } from "@/lib/fonts/serif";
@@ -20,9 +22,9 @@ type Window = Schemas["SectionWindow"];
 export type SectionLink = { code: string; href: string; hasText: boolean };
 
 /**
- * A report to read: its sections at the left, the text of one in the middle, and what the report is at
- * the right. On a smaller screen the details come first, and on a phone the sections are a sheet.
- * `windows` is the text of the chosen section; `instead` is what is said when there is none.
+ * A report to read: its sections at the left, the text of one in the middle, and what the report is at the right.
+ * On a smaller page the details come first, and on a phone the sections are a sheet. `windows` is the text of the
+ * chosen section; `instead` is what is said when there is none.
  */
 export function FilingReader({
   filing,
@@ -47,69 +49,81 @@ export function FilingReader({
       data-reader
       className={cn(
         serif.variable,
-        "grid grid-cols-1 gap-x-12 md:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_15rem]",
+        "grid grid-cols-1 gap-4 @2xl/main:gap-6 @min-[66rem]/main:grid-cols-[minmax(0,1fr)_17.5rem]",
       )}
     >
       <Details
         filing={filing}
-        className="pb-6 md:col-span-2 md:pb-8 xl:sticky xl:top-(--below-bar) xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:self-start xl:pt-5"
+        className="@min-[66rem]/main:sticky @min-[66rem]/main:top-[calc(var(--below-bar)+1rem)] @min-[66rem]/main:col-start-2 @min-[66rem]/main:row-start-1 @min-[66rem]/main:self-start low:static"
       />
-      {sections.length > 0 && (
-        <nav
-          aria-label="Sections"
-          className="max-md:hidden md:sticky md:top-(--below-bar) md:max-h-[calc(100dvh-var(--below-bar))] md:self-start md:overflow-y-auto md:pt-3 md:pb-8 xl:col-start-1 xl:row-start-1 noscript:block noscript:pb-8"
-        >
-          {list}
-        </nav>
-      )}
-      <article className="min-w-0 xl:col-start-2 xl:row-start-1">
-        {windows ? (
-          // The key starts the text afresh when the reader opens another section.
-          <SectionText
-            key={`${filing.accession_no} ${chosen}`}
-            initial={windows}
-            sheet={
-              chosen && <SectionSheet current={itemNumber(chosen)}>{list}</SectionSheet>
-            }
-            next={next && { href: next.href, name: `${itemNumber(next.code)}, ${itemName(next.code)}` }}
+      {/* A sheet of paper with its table of contents. On a phone the paper is the page itself. */}
+      <div className="min-w-0 @2xl/main:panel @2xl/main:grid @2xl/main:grid-cols-[13rem_minmax(0,1fr)] @2xl/main:overflow-clip">
+        {sections.length > 0 && (
+          <nav
+            aria-label="Sections"
+            className="border-line bg-band @max-2xl/main:hidden @2xl/main:border-r noscript:block"
           >
-            <h2 className="text-heading font-semibold">{title}</h2>
-            <p className="mt-1 mb-8 max-w-reading text-caption text-ink-2">
-              Plain text taken from the filing. Tables lose their columns; see the original for
-              their layout.
-            </p>
-          </SectionText>
-        ) : (
-          <div className="py-4 md:pt-3">
-            {chosen && (
-              <div className="mb-6 md:hidden">
-                <SectionSheet current={itemNumber(chosen)}>{list}</SectionSheet>
-              </div>
-            )}
-            {title && <h2 className="mb-3 text-heading font-semibold">{title}</h2>}
-            <p className="max-w-reading text-ink-2">{instead}</p>
-          </div>
+            <div className="sticky top-(--below-bar) max-h-[calc(100dvh-var(--below-bar))] overflow-y-auto py-2 low:static low:max-h-none">
+              {list}
+            </div>
+          </nav>
         )}
-      </article>
+        <article className="min-w-0">
+          {windows ? (
+            // The key starts the text afresh when the reader opens another section.
+            <SectionText
+              key={`${filing.accession_no} ${chosen}`}
+              initial={windows}
+              sheet={chosen && <SectionSheet current={itemNumber(chosen)}>{list}</SectionSheet>}
+              next={next && { href: next.href, name: `${itemNumber(next.code)}, ${itemName(next.code)}` }}
+            >
+              <h2 className="font-display text-title">{title}</h2>
+              <p className="mt-1 mb-8 text-caption text-ink-2">
+                Plain text taken from the filing. Tables lose their columns; see the original for their layout.
+              </p>
+            </SectionText>
+          ) : (
+            <div className="py-4 @2xl/main:px-8 @2xl/main:py-7">
+              {chosen && (
+                <div className="mb-6 @2xl/main:hidden">
+                  <SectionSheet current={itemNumber(chosen)}>{list}</SectionSheet>
+                </div>
+              )}
+              {title && <h2 className="mb-2 font-display text-title">{title}</h2>}
+              <p className="max-w-reading text-ink-2">{instead}</p>
+            </div>
+          )}
+        </article>
+      </div>
     </div>
   );
 }
 
 /** Whose report it is and which one, above everything else. */
 export function FilingHeading({ filing, companyHref }: { filing: Report; companyHref: string }) {
-  const period = filing.fiscal_year === null ? "" : `, ${filingPeriod(filing)}`;
+  const { ticker, company_name, form_type, fiscal_year } = filing;
   return (
-    <header className="mb-4 md:mb-6">
-      <p className="text-sm">
-        <TextLink href={companyHref} className={ALONE}>
-          {filing.company_name ?? filing.ticker}
-        </TextLink>
-      </p>
-      <h1 className="mt-1 text-title font-semibold">
-        {filing.form_type}
-        {period}
-      </h1>
-    </header>
+    <PageHead
+      above={
+        <Link
+          href={companyHref}
+          prefetch={false}
+          className="group mb-2 inline-flex min-h-8 items-center gap-2.5 text-sm font-medium text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11"
+        >
+          <Ticker className="h-7 bg-card">{ticker}</Ticker>
+          <span className="underline decoration-line underline-offset-3 transition-colors group-hover:decoration-current">
+            {company_name ?? ticker}
+          </span>
+        </Link>
+      }
+      title={
+        <>
+          {form_type}
+          {fiscal_year !== null && `, ${filingPeriod(filing)}`}
+        </>
+      }
+      className="mb-4"
+    />
   );
 }
 
@@ -121,24 +135,35 @@ function Details({ filing, className }: { filing: Report; className?: string }) 
     ["Filing", <span key="no" className="font-mono text-micro">{filing.accession_no}</span>],
   ];
   return (
-    <aside aria-label="Details of the filing" className={className}>
-      <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm xl:block xl:space-y-3">
+    <aside
+      aria-label="Details of the filing"
+      className={cn(
+        "panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 @min-[66rem]/main:block @min-[66rem]/main:p-0",
+        className,
+      )}
+    >
+      <dl className="flex flex-wrap gap-x-4 gap-y-3 text-sm @xl/main:gap-x-8 @min-[66rem]/main:block @min-[66rem]/main:divide-y @min-[66rem]/main:divide-line">
         {facts.map(([name, fact]) => (
-          <div key={name}>
+          <div
+            key={name}
+            className="@max-xl/main:min-w-[calc(50%-0.5rem)] @min-[66rem]/main:flex @min-[66rem]/main:items-baseline @min-[66rem]/main:justify-between @min-[66rem]/main:gap-3 @min-[66rem]/main:px-4 @min-[66rem]/main:py-2.5"
+          >
             <dt className="text-caption text-ink-3">{name}</dt>
-            <dd className="tabular-nums">{fact}</dd>
+            <dd className="whitespace-nowrap tabular-nums">{fact}</dd>
           </div>
         ))}
       </dl>
-      <a
-        href={filing.sec_url}
-        target="_blank"
-        rel="noreferrer"
-        className={buttonStyle({ variant: "primary" }, "mt-5 max-sm:w-full")}
-      >
-        Open the original on sec.gov
-        <OutIcon />
-      </a>
+      <div className="@max-xl/main:w-full @min-[66rem]/main:border-t @min-[66rem]/main:border-line @min-[66rem]/main:p-4">
+        <a
+          href={filing.sec_url}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonStyle({ variant: "primary" }, "w-full")}
+        >
+          Open the original on sec.gov
+          <OutIcon />
+        </a>
+      </div>
     </aside>
   );
 }
@@ -146,23 +171,23 @@ function Details({ filing, className }: { filing: Report; className?: string }) 
 /** The mark beside the current section shows how much of it is loaded, and how much has been read. */
 function SectionList({ sections, chosen }: { sections: SectionLink[]; chosen: string | undefined }) {
   return (
-    <ul className="border-l-2 border-line text-sm">
+    <ul className="text-sm">
       {sections.map(({ code, href, hasText }) => {
         const current = code === chosen;
         return (
           <li
             key={code}
-            className={cn("relative py-2 pl-4", !current && "hover:bg-band")}
+            className={cn("relative px-4 py-2 transition-colors", current ? "bg-film-soft" : "hover:bg-well")}
           >
             {current && (
               <>
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 -left-0.5 w-0.5 origin-top scale-y-(--loaded) bg-mute noscript:hidden"
+                  className="absolute inset-y-0 left-0 w-0.75 origin-top scale-y-(--loaded) bg-mute noscript:hidden"
                 />
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 -left-0.5 w-0.5 origin-top scale-y-(--read) bg-film noscript:scale-y-100"
+                  className="absolute inset-y-0 left-0 w-0.75 origin-top scale-y-(--read) bg-film noscript:scale-y-100"
                 />
               </>
             )}
@@ -174,7 +199,7 @@ function SectionList({ sections, chosen }: { sections: SectionLink[]; chosen: st
               <Link
                 href={href}
                 prefetch={false}
-                className="font-medium after:absolute after:inset-0"
+                className="font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-film"
               >
                 {itemNumber(code)}
               </Link>
@@ -184,7 +209,7 @@ function SectionList({ sections, chosen }: { sections: SectionLink[]; chosen: st
               {!hasText && <span className="block text-ink-3"> (no text here)</span>}
             </span>
             {current && hasText && (
-              <span data-read className="block text-caption text-ink-3 tabular-nums noscript:hidden">
+              <span data-read className="block text-caption text-ink-2 tabular-nums noscript:hidden">
                 0% read
               </span>
             )}
