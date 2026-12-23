@@ -10,6 +10,16 @@ export const THEME_KEY = "marketlens-theme";
  */
 export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
+/** What the visitor chose, if anything. */
+export function storedTheme(): Theme | null {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    return stored === "light" || stored === "dark" ? stored : null;
+  } catch {
+    return null; // storage is closed
+  }
+}
+
 /** The theme on the screen now. */
 export function shownTheme(root: HTMLElement, systemIsDark: boolean): Theme {
   const chosen = root.dataset.theme;

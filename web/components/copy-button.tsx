@@ -45,7 +45,7 @@ export function CopyButton({
 
   return (
     <>
-      <Button variant={variant} onClick={copy} className={className}>
+      <Button variant={variant} onClick={copy} className={cn("noscript:hidden", className)}>
         {state === "copied" ? <CheckIcon /> : <CopyIcon />}
         <span className={cn(narrow && "max-[23rem]:sr-only")}>{answer || children}</span>
       </Button>

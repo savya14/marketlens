@@ -94,6 +94,37 @@ test("the theme stays after a reload, and is there before the first paint", asyn
   expect(await ground()).toBe(dark);
 });
 
+test("the chosen theme holds where there is no such company", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /dark/i }).click();
+  await page.goto("/companies/XXXX");
+  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("numbers, their filings and the text of a report can be read", async ({ page }) => {
+    await page.goto("/companies/NVDA/financials");
+    await expect(page.getByRole("link", { name: "130,497", exact: true })).toHaveAttribute(
+      "href",
+      /^https:\/\/www\.sec\.gov\/.*0001045810-25-000023/,
+    );
+    await expect(page.getByRole("button")).toHaveCount(0);
+
+    await page.goto(`${NVDA_10K}?item=1A`);
+    await expect(page.getByText(/^The following risk factors should be considered/)).toBeVisible();
+
+    // What needs JavaScript says so, and where to go instead.
+    await page.goto("/compare?tickers=NVDA,AAPL");
+    await expect(page.getByText("Loading the figures…")).toBeHidden();
+    await page.getByRole("link", { name: "see all companies" }).click();
+    await expect(page.getByRole("region", { name: "Companies" }).getByRole("row")).not.toHaveCount(0);
+  });
+});
+
 test("a row of the financials decides what is drawn", async ({ page }) => {
   await page.goto("/companies/NVDA/financials");
   await expect(page.getByRole("heading", { name: "Revenue", exact: true })).toBeVisible();

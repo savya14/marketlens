@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { ComparisonView } from "@/components/comparison-view";
+import { TextLink } from "@/components/text-link";
 import { getCompanies, getFinancials, YEARS } from "@/lib/api/server";
 
 export const metadata: Metadata = { title: "Compare companies" };
@@ -15,15 +16,17 @@ export default async function ComparePage() {
   return (
     <>
       <h1 className="mb-6 text-title font-semibold">Compare companies</h1>
-      <ComparisonView
-        companies={companies.map(({ ticker, name, sector }) => ({ ticker, name, sector }))}
-        metrics={metrics.map(({ metric, label }) => ({ metric, label }))}
-        years={YEARS}
-      />
+      <div className="noscript:hidden">
+        <ComparisonView
+          companies={companies.map(({ ticker, name, sector }) => ({ ticker, name, sector }))}
+          metrics={metrics.map(({ metric, label }) => ({ metric, label }))}
+          years={YEARS}
+        />
+      </div>
       <noscript>
-        <p className="mt-8 text-sm text-ink-2">
-          A comparison is made in your browser, with JavaScript. Without it, the figures of each
-          company are on its own page.
+        <p className="max-w-text text-lead text-ink-2">
+          A comparison is made in your browser, with JavaScript, which is switched off here. The figures
+          of each company can be read without it: <TextLink href="/">see all companies</TextLink>.
         </p>
       </noscript>
     </>

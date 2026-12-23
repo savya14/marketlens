@@ -1,8 +1,16 @@
 "use client"; // The switch needs the browser; the script is only text.
 
+import { useLayoutEffect } from "react";
+
 import { MoonIcon, SunIcon } from "@/components/icons";
 import { iconButton } from "@/components/ui/button";
-import { choiceAfterSwitch, shownTheme, THEME_KEY, THEME_SCRIPT } from "@/lib/theme";
+import {
+  choiceAfterSwitch,
+  shownTheme,
+  storedTheme,
+  THEME_KEY,
+  THEME_SCRIPT,
+} from "@/lib/theme";
 
 /** The first thing in <head>: see THEME_SCRIPT. */
 export function ThemeScript() {
@@ -25,6 +33,11 @@ function switchTheme() {
 
 /** The server does not know the theme, so both faces are in the page and CSS shows one of them. */
 export function ThemeSwitch({ className }: { className?: string }) {
+  // Next.js builds the page for an unknown company in the browser, where the script never runs.
+  useLayoutEffect(() => {
+    const stored = storedTheme();
+    if (stored !== null) document.documentElement.dataset.theme = stored;
+  }, []);
   return (
     <button type="button" onClick={switchTheme} className={iconButton(className)}>
       <MoonIcon className="dark:hidden" />
