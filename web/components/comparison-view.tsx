@@ -37,10 +37,11 @@ export function ComparisonView({
   metrics: { metric: string; label: string }[];
   years: Record<Comparison["period"], number>;
 }) {
-  const choice = readComparison(new URLSearchParams(useSearchParams()), {
+  const known = {
     tickers: companies.map((company) => company.ticker),
     metrics: metrics.map((metric) => metric.metric),
-  });
+  };
+  const choice = readComparison(new URLSearchParams(useSearchParams()), known);
   const { metric, period } = choice;
   const tickers = choice.tickers.join(",");
   const [attempt, setAttempt] = useState(0);
@@ -62,10 +63,14 @@ export function ComparisonView({
     return () => stop.abort();
   }, [key, tickers, metric, period, years]);
 
-  /** Next keeps `useSearchParams` in step with this, without asking the server for the page. */
-  function choose(change: Partial<Comparison>) {
+  /**
+   * Next keeps `useSearchParams` in step with this, without asking the server for the page, but a moment
+   * later. So a change starts from the address: a quick second one must not undo the first.
+   */
+  function choose(change: (now: Comparison) => Partial<Comparison>) {
+    const now = readComparison(new URLSearchParams(window.location.search), known);
     setBefore(slots);
-    window.history.replaceState(null, "", comparisonUrl({ ...choice, ...change }));
+    window.history.replaceState(null, "", comparisonUrl({ ...now, ...change(now) }));
   }
 
   const current = answer?.key === key ? answer : undefined;
@@ -79,7 +84,7 @@ export function ComparisonView({
               <Button
                 aria-label={`Remove ${ticker}`}
                 onClick={() =>
-                  choose({ tickers: choice.tickers.filter((other) => other !== ticker) })
+                  choose((now) => ({ tickers: now.tickers.filter((other) => other !== ticker) }))
                 }
                 className="gap-2 pr-2 max-sm:gap-1.5 max-sm:px-2.5"
               >
@@ -95,7 +100,7 @@ export function ComparisonView({
           placeholder={full ? `${MAX_COMPARED} at most` : "Add a company"}
           companies={companies.filter(({ ticker }) => !choice.tickers.includes(ticker))}
           disabled={full}
-          onChoose={(ticker) => choose({ tickers: [...choice.tickers, ticker] })}
+          onChoose={(ticker) => choose((now) => ({ tickers: [...now.tickers, ticker] }))}
           className="min-w-44 flex-1 sm:max-w-64"
         />
       </div>
@@ -103,7 +108,7 @@ export function ComparisonView({
         <NativeSelect
           aria-label="Metric"
           value={metric}
-          onChange={(event) => choose({ metric: event.target.value })}
+          onChange={({ target }) => choose(() => ({ metric: target.value }))}
           className="w-full sm:w-80"
         >
           {metrics.map((option) => (
@@ -116,11 +121,13 @@ export function ComparisonView({
           label="Period"
           options={{ annual: "Annual", quarterly: "Quarterly" }}
           chosen={period}
-          onChoose={(next) => choose({ period: next })}
+          onChoose={(next) => choose(() => ({ period: next }))}
         />
       </div>
       <div aria-live="polite" aria-busy={tickers !== "" && current === undefined} className="mt-8">
-        {tickers === "" && <Beginning companies={companies} choose={choose} />}
+        {tickers === "" && (
+          <Beginning companies={companies} choose={(tickers) => choose(() => ({ tickers }))} />
+        )}
         {tickers !== "" && current === undefined && (
           <Waiting
             companies={choice.tickers.length}
@@ -144,7 +151,7 @@ function Beginning({
   choose,
 }: {
   companies: Company[];
-  choose: (change: Partial<Comparison>) => void;
+  choose: (tickers: string[]) => void;
 }) {
   const sectors = bySector(companies);
   return (
@@ -160,7 +167,7 @@ function Beginning({
               <li key={sector} className="border-b border-line">
                 <button
                   type="button"
-                  onClick={() => choose({ tickers })}
+                  onClick={() => choose(tickers)}
                   className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-6 px-3 py-2 text-left text-sm transition-colors hover:bg-band"
                 >
                   <span className="font-medium">{sector}</span>
