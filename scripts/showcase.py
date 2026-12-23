@@ -1,12 +1,18 @@
-"""The showcase site: today's data of a few companies (docs/specs/launch.md 7.2).
+"""The showcase site: finished pages with today's data of a few companies (spec launch.md 7.2).
 
-    make showcase-data                      asks the SEC, so SEC_USER_AGENT must be set
-    make showcase-data ARGS=--no-update     the data of the release as it is; asks the SEC nothing
+    make showcase                      asks the SEC, so SEC_USER_AGENT must be set
+    make showcase ARGS=--no-update     the data of the release as it is; asks the SEC nothing
 
-Restores the database file of a release into a throwaway Postgres, keeps the demo companies and
-brings them up to date with the functions the workers run. The containers stay, for the half that
-builds the pages. The development stack is neither used nor touched: every address comes from the
-containers started here, never from .env.
+It has two halves, each a command of its own:
+
+data    Restores the database file of a release into a throwaway Postgres, keeps the demo companies
+        and brings them up to date with the functions the workers run. The containers stay.
+pages   Starts the API on that data, builds the pages of web/showcase/, checks them, puts them into
+        dist/showcase/marketlens/ and removes the containers.
+
+They are apart because the second one runs the code of several hundred npm packages: it is never
+given the contact address that the first one needs. The development stack is neither used nor
+touched: every address comes from the containers started here, never from .env.
 
 One company that fails stops everything, because a site with half of an update would look complete.
 """
@@ -14,10 +20,16 @@ One company that fails stops everything, because a site with half of an update w
 import argparse
 import asyncio
 import json
+import os
+import shutil
+import socket
 import subprocess
 import sys
-from collections.abc import Sequence
+import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -57,10 +69,18 @@ DEMO_COMPANIES = ("AAPL", "AMZN", "GOOGL", "MSFT", "NVDA")
 
 WORK = ROOT / "dist" / "showcase"  # Git ignores dist/
 STATE = "data.json"  # written last, so it is there only when the data is complete
+BASE_PATH = (
+    "/marketlens/"  # https://savya14.github.io/marketlens/, as in web/showcase/next.config.ts
+)
+SITE = WORK / BASE_PATH.strip("/")
+BUILT = ROOT / "web" / "showcase" / "out"
+# On every page (web/showcase/app/layout.tsx).
+ADVICE = "Research only, not investment advice."
 PORTS = {"postgres": "5432", "redis": "6379"}
 # httpx tries the next address of a server after this; GitHub's download server has four, and not
 # every network reaches all of them.
 CONNECT_SECONDS = 5
+API_START_SECONDS = 60
 
 
 class Stopped(Exception):
@@ -219,6 +239,166 @@ def make_data(*, ask: bool) -> None:
 
 
 # --------------------------------------------------------------------------------------
+# The pages
+# --------------------------------------------------------------------------------------
+
+
+def make_pages() -> None:
+    """The second half: the pages of the data that the first half left in the containers."""
+    if not (WORK / STATE).is_file():
+        raise Stopped("there is no data to build from; run `make showcase`, which makes it first")
+    state = json.loads((WORK / STATE).read_text())
+    try:
+        with running_api(address("postgres"), address("redis")) as api:
+            build(api, state)
+        problems = problems_of(BUILT, DEMO_COMPANIES)
+        for problem in problems:
+            say(f"WRONG: {problem}")
+        if problems:
+            raise Stopped(f"the pages have {len(problems)} problems; none was handed over")
+        # Only now, so a failure leaves the pages of the last success and none that look new.
+        shutil.rmtree(SITE, ignore_errors=True)
+        shutil.copytree(BUILT, SITE)
+        # Published with the pages: the second start of the day reads it (showcase.yml).
+        shutil.copy(WORK / STATE, SITE / STATE)
+    finally:
+        remove_containers()
+        (WORK / STATE).unlink()
+
+
+def environment(**added: str) -> dict[str, str]:
+    """What a child process is told: what it needs to run, and nothing else that is set here."""
+    kept = ("PATH", "HOME", "TMPDIR", "LANG", "CI")
+    return {name: os.environ[name] for name in kept if name in os.environ} | added
+
+
+@contextmanager
+def running_api(postgres: str, redis: str) -> Iterator[str]:
+    """The API on a free port of this computer, for as long as the pages are built."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    settings = environment(
+        DATABASE_URL=f"postgresql+asyncpg://postgres@{postgres}/restored",
+        REDIS_URL=f"redis://{redis}/0",
+        LOG_LEVEL="WARNING",
+        PUBLIC_RATE_LIMIT_PER_MINUTE="10000",  # the only visitor is the build
+    )
+    command = [sys.executable, "-m", "uvicorn", "marketlens.api.main:app", "--port", str(port)]
+    with subprocess.Popen([*command, "--log-level", "warning"], cwd=ROOT, env=settings) as process:
+        try:
+            url = f"http://127.0.0.1:{port}"
+            wait_for_api(process, url)
+            yield url
+        finally:
+            process.terminate()
+
+
+def wait_for_api(process: subprocess.Popen[bytes], url: str) -> None:
+    deadline = time.monotonic() + API_START_SECONDS
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise Stopped(f"the API ended with exit code {process.returncode}")
+        try:
+            if httpx.get(f"{url}/health").is_success:
+                return
+        except httpx.TransportError:
+            pass
+        time.sleep(0.2)
+    raise Stopped(f"the API was not ready after {API_START_SECONDS} s")
+
+
+def build(api: str, state: dict[str, str | None]) -> None:
+    settings = environment(
+        API_BASE_URL=api,
+        SHOWCASE_RELEASE=state["release"] or "",
+        SHOWCASE_REFRESHED=state["refreshed"] or "",
+        NEXT_TELEMETRY_DISABLED="1",
+    )
+    command = ["npm", "--prefix", "web", "run", "build:showcase"]
+    if subprocess.run(command, cwd=ROOT, env=settings, check=False).returncode:
+        raise Stopped("the pages could not be built; the reason is above")
+
+
+class Page(HTMLParser):
+    """What the check needs of a page: the text a reader sees, the rows of its tables, and every
+    address inside the site that it links to or loads."""
+
+    def __init__(self, html: str) -> None:
+        super().__init__()
+        self.text = ""
+        self.rows: list[list[str]] = []
+        self.addresses: set[str] = set()
+        self._hidden = False  # inside a script, where Next repeats the whole page
+        self._cell = False  # inside a cell of a table
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._hidden = tag in ("script", "style")
+        if tag == "tr":
+            self.rows.append([])
+            self._cell = False
+        elif tag in ("td", "th") and self.rows:
+            self.rows[-1].append("")
+            self._cell = True
+        for name, value in attrs:
+            if name in ("href", "src") and value and value.startswith("/"):
+                self.addresses.add(value.split("#")[0].split("?")[0])
+
+    def handle_endtag(self, tag: str) -> None:
+        self._hidden = False
+        if tag in ("td", "th"):
+            self._cell = False
+
+    def handle_data(self, data: str) -> None:
+        if self._hidden:
+            return
+        self.text += data
+        if self._cell:
+            self.rows[-1][-1] += data
+
+
+def problems_of(site: Path, tickers: Sequence[str]) -> list[str]:
+    """Everything that is wrong with the finished pages, in words; nothing means publish."""
+    pages = {
+        file.relative_to(site).as_posix(): Page(file.read_text())
+        for file in sorted(site.rglob("*.html"))
+    }
+    companies = {f"companies/{ticker}/index.html": ticker for ticker in tickers}
+    expected = ["index.html", "404.html", "compare/index.html", *companies]
+    problems = [f"{name} is missing" for name in expected if name not in pages]
+    for name, page in pages.items():
+        if ADVICE not in page.text:
+            problems.append(f"{name} does not say: {ADVICE}")
+        dead = [address for address in sorted(page.addresses) if not leads_somewhere(site, address)]
+        problems += [f"{name} links to {address}, which is not there" for address in dead]
+    for name, ticker in companies.items():
+        if name not in pages:
+            continue
+        if not any(address.startswith(f"{BASE_PATH}filings/") for address in pages[name].addresses):
+            problems.append(f"{ticker} has no report")
+        if not has_newest_revenue(pages[name]):
+            problems.append(f"{ticker} has no revenue for its newest year")
+    return problems
+
+
+def leads_somewhere(site: Path, address: str) -> bool:
+    if not address.startswith(BASE_PATH):
+        return False
+    file = site / address.removeprefix(BASE_PATH)
+    return file.is_file() or (file / "index.html").is_file()
+
+
+def has_newest_revenue(company: Page) -> bool:
+    """The newest year is the first column, and a value that is missing is a dash."""
+    return any(
+        len(row) > 1 and row[0].startswith("Revenue") and any(c.isdigit() for c in row[1])
+        for row in company.rows
+    )
+
+
+# --------------------------------------------------------------------------------------
 # Command line
 # --------------------------------------------------------------------------------------
 
@@ -233,11 +413,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     halves = parser.add_subparsers(dest="half", required=True)
     data = halves.add_parser("data", help="restore the release's data and bring it up to date")
     data.add_argument("--no-update", action="store_true", help="ask the SEC nothing")
+    halves.add_parser("pages", help="build and check the pages of that data")
     args = parser.parse_args(argv)
     configure_logging("INFO")
     try:
-        make_data(ask=not args.no_update)
-        say(f"the data of {', '.join(DEMO_COMPANIES)} is ready")
+        if args.half == "data":
+            make_data(ask=not args.no_update)
+            say(f"the data of {', '.join(DEMO_COMPANIES)} is ready")
+        else:
+            make_pages()
+            say(f"the pages are in {SITE.relative_to(ROOT)}/")
     except (Stopped, CheckFailed, MarketLensError, httpx.HTTPError) as problem:
         sys.stderr.write(f"showcase: STOPPED: {type(problem).__name__}: {problem}\n")
         return 1

@@ -1,4 +1,4 @@
-.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline release-database restore-check showcase-data lint test
+.PHONY: up down site-up site-down scheduler-up scheduler-down run-task migrate sync-companies discover-filings download-filings parse-sections openapi web-types baseline release-database restore-check showcase lint test
 
 # data/raw is bind-mounted into the worker; create it here so Docker does not make it root-owned.
 # The scheduler (beat) is behind a profile, so this does not start it: see scheduler-up.
@@ -87,11 +87,13 @@ restore-check: FILE ?= dist/marketlens-db.dump
 restore-check:
 	uv run python scripts/restore_check.py $(FILE)
 
-# The data of the showcase site (docs/specs/launch.md 7.2), in two containers of its own; the local
-# database is not used. Asks the live SEC, so it needs a real contact address in SEC_USER_AGENT.
-# ARGS=--no-update asks the SEC nothing and takes the release's data as it is.
-showcase-data:
+# The showcase site (docs/specs/launch.md 7.2) in dist/showcase/, from the data of the release in
+# containers of its own; the local database is not used. Needs Node 22 and `npm ci` in web/. Asks the
+# live SEC, so it needs a real contact address in SEC_USER_AGENT; ARGS=--no-update asks it nothing.
+# To look at it: python3 -m http.server 8090 -d dist/showcase, then http://localhost:8090/marketlens/
+showcase:
 	uv run python scripts/showcase.py data $(ARGS)
+	uv run python scripts/showcase.py pages
 
 # mypy: src/ is strict (pyproject.toml); tests/ and scripts/ are checked too, with strict's typing
 # requirements turned off, so unannotated test code passes but wrong types still fail.
