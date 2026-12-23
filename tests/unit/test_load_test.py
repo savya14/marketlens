@@ -68,15 +68,17 @@ def test_a_site_that_does_not_answer_stops_the_run(load: Any) -> None:
 @pytest.mark.parametrize(
     ("numbers", "reason"),
     [
-        ((3000, 0, 200, False), None),
-        ((0, 0, 0, False), "no request was counted"),
-        ((3000, 1, 20, False), "1 answers failed"),
-        ((3000, 0, 210, False), "p95 is 210 ms"),
-        ((3000, 0, 20, True), "a whole processor core"),
+        ((50, 3000, 0, 200, False), None),
+        ((50, 0, 0, 0, False), "no request was counted"),
+        ((50, 3000, 1, 20, False), "1 answers failed"),
+        ((50, 3000, 0, 210, False), "p95 is 210 ms"),
+        ((50, 3000, 0, 20, True), "a whole processor core"),
+        ((200, 12000, 0, 210, False), None),  # the target is for 50 requests a second
+        ((200, 12000, 1, 20, False), "1 answers failed"),
     ],
 )
 def test_what_makes_a_round_fail(
-    load: Any, numbers: tuple[int, int, float, bool], reason: str | None
+    load: Any, numbers: tuple[int, int, int, float, bool], reason: str | None
 ) -> None:
     found = load.problems(*numbers)
 
@@ -99,6 +101,7 @@ def finished() -> Callable[..., Any]:
         return SimpleNamespace(
             stats=SimpleNamespace(total=total),
             runner=SimpleNamespace(cpu_warning_emitted=False),
+            parsed_options=SimpleNamespace(num_users=50),
             process_exit_code=None,
         )
 
