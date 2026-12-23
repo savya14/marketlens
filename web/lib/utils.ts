@@ -1,5 +1,30 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/** The names of app/globals.css. Without them `text-ink` and `text-caption` would replace each other. */
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: [
+        "micro",
+        "caption",
+        "sm",
+        "base",
+        "lead",
+        "filing",
+        "heading",
+        "figure",
+        "title",
+        "section",
+        "hero",
+      ],
+      radius: ["control", "panel", "window"],
+      shadow: ["float"],
+      container: ["app", "show", "text"],
+      ease: ["lens"],
+    },
+  },
+});
 
 /** Join class names; a later Tailwind class wins over an earlier one for the same property. */
 export function cn(...inputs: ClassValue[]): string {

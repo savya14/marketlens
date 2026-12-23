@@ -678,3 +678,14 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **A release is a pre-release first, and the latest one only after its test.** `release-check.yml` starts when a release is published, and does what a visitor does: it installs with the public command before anything of the repository is on the machine. It runs the browser tests of that release, not those of the newest commit.
 - **`shell: bash` in that workflow is needed.** Without it GitHub does not use `pipefail`, and a failed download in `curl ... | bash` would count as a success.
 - **Not chosen:** a voice or music, a video that is made again by itself, and the video as a file of the release (the page would then depend on another site).
+
+## The redesign (2026-12-23)
+
+- Approved (Savya): the whole prompt, as the plan: a new look for the app and the showcase, the page `/filings`, charts drawn by hand, new files and folders inside `web/`. On the branch `web-redesign`, merged only after step 9. No new package, and nothing under `src/` changes.
+- **The branch starts from `main`.** Its PR #20 has the content of `week-8b1-release` (compared: no difference), although git does not list that branch as merged.
+- **Each colour is written once, with `light-dark()`.** Rejected: a block for `.dark` and the same block again for the system's setting, which would drift apart. The build turns it into variables, so browsers without `light-dark()` get it too (read in the compiled file).
+- **Two states for the theme, not three.** Switching back to the system's own theme forgets the choice, which means following the system again.
+- **A control's edge is `#7F859C` (light) and `#646B86` (dark):** 3.7:1 on the page and 3.4:1 on a band. The hairline colour of the prompt has 1.3:1 and stays decoration.
+- **Tailwind's own colours, sizes, radii and shadows are switched off,** so a class outside the design does nothing instead of slowly bending it.
+- **Source Serif 4 without its axis for optical size:** 51 KB instead of 122 KB, and it is used at 16 to 26 px only.
+- **The mark is one drawing in one colour pair.** Of four drafts, the two with a label and a number in each row looked like a face at 64 px, and the outline like a list icon.

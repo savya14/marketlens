@@ -1,101 +1,234 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * The design system (docs/specs/web-design.md). Every colour, size and curve of both frontends is
+ * named here once; components use the names. `light-dark()` holds the light and the dark value side by
+ * side, and `color-scheme` decides which one counts: the system's, until the visitor chooses
+ * (`data-theme` on <html>, components/theme.tsx).
+ */
 
-@theme inline {
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+  color-scheme: light dark;
+
+  --bg: light-dark(#ffffff, #0c0e17);
+  --band: light-dark(#f5f6f9, #121523);
+  --ink: light-dark(#10131f, #eceef6);
+  --ink-2: light-dark(#4a5064, #a9afc4);
+  --ink-3: light-dark(#676d82, #858ba3);
+  --line: light-dark(#dfe2ea, #262b3d);
+  /* The edge of a control: at least 3:1 on `bg` and `band`. */
+  --control: light-dark(#7f859c, #646b86);
+  --film: light-dark(#2a3fb8, #93a3ff);
+  --film-soft: light-dark(#e9ecfb, #1b2350);
+  --on-film: light-dark(#ffffff, #0c0e17);
+  --note: light-dark(#8a5200, #f0b45a);
+  --note-soft: light-dark(#fff1d6, #33240b);
+  --negative: light-dark(#b3261e, #ff8a80);
+  /* The older periods of a chart. */
+  --mute: light-dark(#8a90a5, #5f6680);
+
+  /* The microfilm of the hero, the share image and the showcase's footer. */
+  --film-deep: light-dark(#1a2578, #080a14);
+  --film-lit: light-dark(#2a3fb8, #141b45);
+  --on-film-deep: #ffffff;
+  --on-film-quiet: #c3cbff;
+  /* The tile of the mark, the same in both themes, so its one bright line is always the white one. */
+  --mark: #2a3fb8;
+
+  --float: 0 1px 2px light-dark(rgb(16 19 31 / 0.08), rgb(0 0 0 / 0.5)),
+    0 16px 40px -12px light-dark(rgb(16 19 31 / 0.24), rgb(0 0 0 / 0.8));
+
+  /* What sticks to the top: the bar, and below it the tabs of a company. */
+  --bar: 3.5rem;
+  --tabs: 2.75rem;
+
+  /* shadcn/ui's names, for its components. */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--bg);
+  --card-foreground: var(--ink);
+  --popover: var(--bg);
+  --popover-foreground: var(--ink);
+  --primary: var(--film);
+  --primary-foreground: var(--on-film);
+  --secondary: var(--band);
+  --secondary-foreground: var(--ink);
+  --muted: var(--band);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--film-soft);
+  --accent-foreground: var(--ink);
+  --destructive: var(--negative);
+  --border: var(--line);
+  --input: var(--control);
+  --ring: var(--film);
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Only what the design system has: a class such as `text-red-500` does nothing here. */
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-band: var(--band);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-film: var(--film);
+  --color-film-soft: var(--film-soft);
+  --color-on-film: var(--on-film);
+  --color-note: var(--note);
+  --color-note-soft: var(--note-soft);
+  --color-negative: var(--negative);
+  --color-mute: var(--mute);
+  --color-film-deep: var(--film-deep);
+  --color-film-lit: var(--film-lit);
+  --color-on-film-deep: var(--on-film-deep);
+  --color-on-film-quiet: var(--on-film-quiet);
+  --color-mark: var(--mark);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-*: initial;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.45;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.5;
+  --text-filing: 1.125rem;
+  --text-filing--line-height: 1.65;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.3;
+  --text-heading--letter-spacing: -0.01em;
+  --text-figure: 1.75rem;
+  --text-figure--line-height: 1.15;
+  --text-figure--letter-spacing: -0.02em;
+  --text-title: 2rem;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
+  --text-section: clamp(2rem, 4vw, 3.25rem);
+  --text-section--line-height: 1.05;
+  --text-section--letter-spacing: -0.03em;
+  --text-hero: clamp(2.75rem, 7vw, 6rem);
+  --text-hero--line-height: 0.95;
+  --text-hero--letter-spacing: -0.035em;
+
+  --radius-*: initial;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-window: 16px;
+
+  --shadow-*: initial;
+  --shadow-float: var(--float);
+
+  --container-app: 75rem;
+  --container-show: 77.5rem;
+  --container-text: 42.5rem;
+
+  --ease-*: initial;
+  --ease-lens: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
+    border-color: var(--line);
+  }
+
   html {
-    @apply font-sans;
-    }
+    font-family: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    accent-color: var(--film);
+    /* A focused control is never hidden behind the bars (WCAG 2.4.11). */
+    scroll-padding-block: calc(var(--bar) + var(--tabs) + 1rem) 5rem;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--film-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--film);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
