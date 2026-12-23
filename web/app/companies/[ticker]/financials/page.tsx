@@ -18,10 +18,7 @@ type Props = {
 };
 
 const TABLE = "all-metrics";
-const VIEWS: Record<Period, string> = {
-  annual: `Annual, ${YEARS.annual} years`,
-  quarterly: `Quarterly, ${YEARS.quarterly} years`,
-};
+const VIEWS: Record<Period, string> = { annual: "Annual", quarterly: "Quarterly" };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
@@ -42,6 +39,23 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
   return (
     <>
       <CompanyHeader name={name} ticker={ticker} tabs={companyTabs(ticker, "financials")} />
+      {/* On a large screen they are in the row of the tabs: the table gets the room, and they stay in reach. */}
+      <div className="mt-4 flex items-center justify-between gap-3 lg:sticky lg:top-(--bar) lg:z-26 lg:-mt-[calc(var(--tabs)+1px)] lg:ml-auto lg:h-(--tabs) lg:w-fit">
+        <LinkSegments
+          label="Period"
+          options={(Object.keys(VIEWS) as Period[]).map((view) => ({
+            href: financialsUrl(ticker, view, metric?.metric),
+            text: (
+              <>
+                {VIEWS[view]}
+                <span className="max-sm:sr-only">, {YEARS[view]} years</span>
+              </>
+            ),
+            current: view === period,
+          }))}
+        />
+        <CopyTable table={TABLE} />
+      </div>
       {metric && (
         <KeepInView about={metric.metric}>
           <MetricChart
@@ -51,25 +65,16 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
           />
         </KeepInView>
       )}
-      <div className="mt-10 mb-3 flex flex-wrap items-center justify-between gap-3">
-        <LinkSegments
-          label="Period"
-          options={(Object.keys(VIEWS) as Period[]).map((view) => ({
-            href: financialsUrl(ticker, view, metric?.metric),
-            text: VIEWS[view],
-            current: view === period,
-          }))}
+      <div className="mt-8">
+        <GroupedTable
+          id={TABLE}
+          metrics={metrics}
+          reports={reports}
+          chosen={metric?.metric}
+          hrefOf={(each) => financialsUrl(ticker, period, each)}
+          wide={period === "quarterly"}
         />
-        <CopyTable table={TABLE} />
       </div>
-      <GroupedTable
-        id={TABLE}
-        metrics={metrics}
-        reports={reports}
-        chosen={metric?.metric}
-        hrefOf={(each) => financialsUrl(ticker, period, each)}
-        wide={period === "quarterly"}
-      />
     </>
   );
 }

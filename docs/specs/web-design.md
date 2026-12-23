@@ -165,6 +165,8 @@ table with a row for each fiscal year. The names of companies stay as the SEC wr
 **Financials.** The table is the page; the chart above it belongs to one of its rows.
 
 - A row's name is a link that draws the metric (`?metric=`), so the choice has an address and works without JavaScript. It starts with revenue.
+- The chart is 26% of the window's height, at most 256 px. On a large screen the choice of period and "Copy the table" are in the row of the tabs. So
+  a laptop with 790 px shows six rows at once, not three, and both stay in reach while the table scrolls.
 - Four groups: income, cash flow, balance sheet, per share. The first column stays, and the header stays below the tabs. Where the table does not fit
   the width, it scrolls in a frame of its own height, because a header can only stick to the frame that scrolls.
 - The pointer lights its row and its column lightly (`cross-hair`). "Copy the table" gives tab-separated values with every digit, and the addresses of

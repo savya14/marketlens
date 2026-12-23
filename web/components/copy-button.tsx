@@ -21,7 +21,7 @@ export function CopyButton({
   text: string | (() => string);
   children: string;
   variant?: "primary" | "outline";
-  /** Only the picture on a phone, where there is no room for the words. */
+  /** Only the picture on the narrowest phones, where there is no room for the words. */
   narrow?: boolean;
   className?: string;
 }) {
@@ -47,7 +47,7 @@ export function CopyButton({
     <>
       <Button variant={variant} onClick={copy} className={className}>
         {state === "copied" ? <CheckIcon /> : <CopyIcon />}
-        <span className={cn(narrow && "max-sm:sr-only")}>{answer || children}</span>
+        <span className={cn(narrow && "max-[23rem]:sr-only")}>{answer || children}</span>
       </Button>
       {/* Not in the button: what is in there is only its name. */}
       <span role="status" className="sr-only">

@@ -18,7 +18,7 @@ export function MetricChart({
   return (
     <section
       aria-labelledby="chosen-metric"
-      className="grid gap-x-12 gap-y-6 pt-8 lg:grid-cols-[17rem_minmax(0,1fr)]"
+      className="grid gap-x-12 gap-y-6 pt-7 lg:grid-cols-[17rem_minmax(0,1fr)]"
     >
       <div>
         <h2 id="chosen-metric" className="text-heading font-semibold">
@@ -57,7 +57,8 @@ export function MetricChart({
           values={values}
           columns={columns}
           reports={reports}
-          className="h-56 sm:h-64"
+          // A low window keeps room for the table: that is what the page is for.
+          className="h-56 sm:h-64 lg:h-[clamp(10rem,26dvh,16rem)]"
         />
       )}
     </section>
