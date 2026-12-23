@@ -794,7 +794,7 @@ Line coverage of at least 75% on `src/` is enforced in CI. For load tests, keep 
 
 | Area            | Requirement                                                                                                                                                                                          |
 |-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Performance     | Q&A p95 ≤ 8 s at 10 concurrent users; other endpoints p95 ≤ 200 ms at 50 requests per second; screen ≤ 1 s                                                                                           |
+| Performance     | Q&A p95 ≤ 8 s at 10 concurrent users; other endpoints p95 ≤ 200 ms at 50 requests per second; screen ≤ 1 s. Measured on a laptop, 2026-12-23: pages 22 ms, API 16 ms (`docs/specs/launch.md` 10.1)                                                                                           |
 | Availability    | None promised: the app runs on the user's computer. The showcase keeps its last good pages when a refresh fails                                                                                                                                                        |
 | Degradation     | LLM down: financial facts, search results and all non-Q&A pages still work. Yahoo down: last stored prices shown with their date. SEC down: polling backs off and the lag is shown on the Admin page |
 | Freshness       | Watchlisted filings indexed ≤ 30 minutes after appearing on EDGAR; prices for day T stored by 23:30 UTC on day T                                                                                     |

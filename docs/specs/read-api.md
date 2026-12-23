@@ -288,6 +288,7 @@ Real answers of the local stack on 2026-12-20, with each list cut to its last en
 - A hand-run script calls each endpoint 200 times on the full local database and reports p50 and p95. Anything over 50 ms at p95 gets an
   `EXPLAIN ANALYZE` and the index it needs. This is a smoke test; the load test is W8b-1. The target is TRD 10's: p95 at or under 200 ms.
   Measured on 2026-12-20: the slowest route has a p95 of 30.8 ms, so no index was added (table in the decision log).
+  The load test of 2026-12-23: p95 16 ms over all routes at 50 requests a second (`launch.md` 10.1).
 
 ## 7. Acceptance
 
