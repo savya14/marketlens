@@ -667,3 +667,14 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **Two processes share one rate limit:** 400 quick requests with a limit of 120 got exactly 120 answers, and both processes had worked.
 - **A stopped app keeps the answers of Next.js on disk** (252 of them), so "first visit" had to be measured with new containers too.
 - **The lock file was made with uv 0.11.29,** CI's version. The laptop's newer one writes another revision number into it.
+
+## W8b-1, step 9: the video and the first release (2026-12-23)
+
+- Approved (Savya): the plan (`launch.md` 11.1), MIT as the licence in the name "Savya Raj", a silent video made by a script, and the new workflow `release-check.yml`.
+- **The licence is for the code.** The text and the figures of the filings are the companies' and the SEC's. None of the 119 packages in the two images stands in its way.
+- **The video is filmed by a script,** not recorded by hand. It shows the real app and real answers: the API scene runs the command it shows, and only the port differs. A still moment is one picture, so a minute in full HD is 3.4 MB.
+- **It is a file on the site,** not on YouTube: the showcase loads nothing from other sites. The browser loads it only when somebody presses play. Git keeps every version of it, so it should be replaced rarely.
+- **The start page shows the short install command only for a real release.** A trial is never GitHub's "latest", so its command has to name it. The rule is in the code, so the second PR changes one line.
+- **A release is a pre-release first, and the latest one only after its test.** `release-check.yml` starts when a release is published, and does what a visitor does: it installs with the public command before anything of the repository is on the machine. It runs the browser tests of that release, not those of the newest commit.
+- **`shell: bash` in that workflow is needed.** Without it GitHub does not use `pipefail`, and a failed download in `curl ... | bash` would count as a success.
+- **Not chosen:** a voice or music, a video that is made again by itself, and the video as a file of the release (the page would then depend on another site).

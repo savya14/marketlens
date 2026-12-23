@@ -100,6 +100,7 @@ marketlens/
 ├── Dockerfile                # one image, different entrypoints
 ├── Makefile                  # make up, make test, make eval, make migrate
 ├── .env.example
+├── LICENSE                   # MIT
 ├── alembic/                  # migrations
 ├── config/
 │   ├── universe.yaml         # the covered tickers: 50, then about 500 (W20)
@@ -131,7 +132,7 @@ marketlens/
 │   ├── workers/              # Celery app, tasks, beat schedule
 │   └── mcp_server/           # MCP tools over the API
 ├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests/, its Dockerfile
-│   └── showcase/             # a second Next.js app: the finished pages of the showcase site
+│   └── showcase/             # a second Next.js app: the finished pages of the showcase site, and its video (public/)
 ├── ops/caddy/Caddyfile       # public routes: the site and /v1 on one origin
 ├── ops/install.sh            # installs or updates a release on a user's computer
 ├── evals/
@@ -885,6 +886,7 @@ One Docker image for the Python services and one for `web`, and one Compose file
 | `security`       | Every PR and weekly              | pip-audit, npm audit, gitleaks (Dependabot covers Python and npm)                                                                              | Yes          |
 | `build`          | Tags `v*`                        | Both images on an amd64 and an arm64 machine, each started once; then one tag for both platforms on GHCR                                                                        | —            |
 | `showcase`       | Daily (twice; the second only if the first failed), and by hand | Restore the release's database file, update the five demo companies, build and check the pages, publish them to GitHub Pages if every step passed and the branch is `main` | —            |
+| `release-check`  | When a release is published, and by hand | Install it from GitHub with its public command on a clean amd64 Linux machine; open three pages of every company; the browser tests of that release | —            |
 
 ### Configuration
 
