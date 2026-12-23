@@ -10,8 +10,8 @@ import { placeReceipt, receiptOf, roomBeside } from "@/lib/receipt";
 import { type Anchor, FACTS_ID, followValues, type Shown } from "@/lib/receipt-events";
 import { cn } from "@/lib/utils";
 
-/** `ease-lens` of app/globals.css. */
-const LENS = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** `--arrive`, `--slide` and `ease-lens` of app/globals.css. */
+const [ARRIVE, SLIDE, LENS] = [220, 280, "cubic-bezier(0.22, 1, 0.36, 1)"];
 const GROW: Keyframe[] = [
   { transform: "scale(0.2)", opacity: 0 },
   { opacity: 1, offset: 0.5 },
@@ -47,7 +47,7 @@ function Layer() {
     if (shown.sheet) {
       if (!still) {
         panel.animate([{ transform: "translateY(100%)" }, { transform: "none" }], {
-          duration: 200,
+          duration: SLIDE,
           easing: LENS,
         });
       }
@@ -61,11 +61,14 @@ function Layer() {
     if (!still && last === null) {
       // The lens lands: the panel grows out of the value.
       panel.style.transformOrigin = `${origin.x}px ${origin.y}px`;
-      panel.animate(GROW, { duration: 160, easing: LENS });
+      panel.animate(GROW, { duration: ARRIVE, easing: LENS });
     } else if (!still && last !== null) {
       // The lens moves on: it is at the next value at once, and glides there.
       const from = `translate(${last.left - left}px, ${last.top - top}px)`;
-      panel.animate([{ transform: from }, { transform: "none" }], { duration: 120, easing: LENS });
+      panel.animate([{ transform: from }, { transform: "none" }], {
+        duration: SLIDE,
+        easing: LENS,
+      });
     }
 
     let frame = 0;

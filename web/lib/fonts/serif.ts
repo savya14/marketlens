@@ -8,7 +8,7 @@ import localFont from "next/font/local";
 export const serif = localFont({
   src: "./source-serif-4-latin.woff2",
   weight: "200 900",
-  display: "swap",
+  display: "optional", // as in sans.ts
   variable: "--font-source-serif",
   adjustFontFallback: "Times New Roman",
 });

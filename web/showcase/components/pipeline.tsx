@@ -148,7 +148,7 @@ function StepCard({ step, number }: { step: Step; number: number }) {
             <StepIcon of={id} />
           </Tile>
           {name}
-          <span className="ml-auto grid h-7 min-w-7 place-items-center rounded-control bg-well px-1.5 font-mono text-micro font-normal text-ink-2">
+          <span className="ml-auto grid h-7 min-w-7 place-items-center rounded-control bg-well px-1.5 text-micro font-normal text-ink-2">
             {number}
           </span>
         </h4>
@@ -186,7 +186,7 @@ function CardRow({ row }: { row: Row }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-sm text-ink-2">{row.label}</dt>
-      <dd className="text-right font-mono text-caption wrap-anywhere">
+      <dd className="text-right text-caption wrap-anywhere">
         {"text" in row ? (
           row.text
         ) : (

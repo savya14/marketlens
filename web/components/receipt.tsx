@@ -80,11 +80,11 @@ export function ReceiptBody({
           <dt className="text-ink-2">{period.name}</dt>
           <dd className="text-right tabular-nums">{period.text}</dd>
           <dt className="text-ink-2">Concept</dt>
-          <dd className="text-right font-mono text-micro/5 wrap-anywhere">
+          <dd className="text-right wrap-anywhere">
             <Concept name={receipt.concept} />
           </dd>
           <dt className="text-ink-2">Filing</dt>
-          <dd className="text-right font-mono text-micro/5">{receipt.accession}</dd>
+          <dd className="text-right">{receipt.accession}</dd>
         </dl>
         <ul className="mt-3 space-y-1.5 px-0.5 text-caption text-ink-2">
           {receipt.notes.map((note) => (

@@ -126,8 +126,8 @@
         opacity: 0;
         transform: translateY(calc(var(--hovered) * var(--row)));
         transition:
-          transform 300ms var(--ease-lens),
-          opacity 200ms;
+          transform var(--slide) var(--ease-lens),
+          opacity var(--touch);
       }
       &:has(> :hover)::before {
         opacity: 1;
@@ -152,7 +152,7 @@
     border-radius: var(--radius-panel);
     text-align: left;
     color: var(--ink-2);
-    transition: color 150ms;
+    transition: color var(--touch);
 
     &:hover,
     &[aria-selected="true"] {
@@ -193,7 +193,7 @@
   .wrong-words {
     position: relative;
     padding-right: 1rem;
-    transition: transform 250ms var(--ease-lens);
+    transition: transform var(--slide) var(--ease-lens);
 
     [aria-selected="true"] > & {
       transform: translateX(8px);
@@ -252,7 +252,6 @@
       border-right: 1px solid var(--line);
       padding-right: 0.75rem;
       text-align: right;
-      font-family: var(--font-mono);
       font-size: var(--text-micro);
       line-height: 1.6;
       color: var(--ink-3);
@@ -593,19 +592,9 @@
   }
 
   .wrong-window[data-open] {
-    animation: window-opens 300ms var(--ease-lens);
+    animation: window-opens var(--arrive) var(--ease-lens);
   }
 
-  .site-name {
-    transition:
-      transform 900ms var(--ease-rise),
-      opacity 900ms var(--ease-rise);
-
-    &:not([data-seen]) {
-      opacity: 0;
-      transform: translateY(24%);
-    }
-  }
 
   .four-frames {
     animation: frames-travel 1.6s linear infinite;
@@ -633,6 +622,6 @@
 @keyframes window-opens {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
 }

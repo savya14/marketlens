@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -33,26 +32,25 @@ import { receiptOf } from "@/lib/receipt";
 import { matchCompanies } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-import { type Entry, type EntrySection, receiptBy } from "../lib/explorer";
+import type { Entry, EntrySection } from "../lib/explorer";
+import { markPlayed, placeLens } from "../lib/intro";
 import { panelOf, TabList } from "./tab-list";
 
 type View = "figures" | "text";
 
-/** The size of the lens, as in app/hero.css. */
-const LENS = { width: 140, height: 46 };
 /** What a visitor sees first in the second tab. */
 const FIRST_SECTION = "1A";
 
 /**
  * The window of the start page: the companies of this site with their newest annual report, their figures and the
- * text of the sections. It opens with a short film of itself, once: a name is typed, the table fills, the lens
- * lands on a value and its receipt opens. That is only CSS over the last state (app/hero.css), so the page is
- * complete at every moment; the pointer or a key ends it.
+ * text of the sections. The lens lies on the newest revenue, with its receipt beside it. On the first visit it
+ * glides there (lib/intro.ts); a button lets it do that again.
  */
 export function Explorer({ entries }: { entries: Entry[] }) {
   const [first] = entries;
+  /** How often the lens was sent on its way again, and whether it is on it. */
   const [run, setRun] = useState(0);
-  const [still, setStill] = useState(false);
+  const [again, setAgain] = useState(false);
   /** Whether the lens lies where the film left it. The first value that a visitor looks at takes it away. */
   const [landed, setLanded] = useState(true);
   const [ticker, setTicker] = useState(first?.ticker);
@@ -61,20 +59,26 @@ export function Explorer({ entries }: { entries: Entry[] }) {
   const [treeOpen, setTreeOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (still) return;
-    const end = () => setStill(true);
-    window.addEventListener("keydown", end, { once: true });
-    return () => window.removeEventListener("keydown", end);
-  }, [still]);
+  useEffect(markPlayed, []);
 
-  // The place of the value that the lens lands on: known only here, and new with every size.
+  useEffect(() => {
+    if (!again) return;
+    const stop = new AbortController();
+    const end = () => setAgain(false);
+    for (const sign of ["keydown", "pointerdown", "wheel"]) {
+      window.addEventListener(sign, end, { signal: stop.signal, passive: true });
+    }
+    return () => stop.abort();
+  }, [again]);
+
+  // The place of the value that the lens lies on is new with every size, and with the font.
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (root === null || !landed) return;
     const watcher = new ResizeObserver(() => placeLens(root));
     watcher.observe(root);
     placeLens(root);
+    void document.fonts.ready.then(() => placeLens(root));
     return () => watcher.disconnect();
   }, [landed, run]);
 
@@ -98,7 +102,7 @@ export function Explorer({ entries }: { entries: Entry[] }) {
     setView("figures");
     setLanded(true);
     setTreeOpen(false);
-    setStill(false);
+    setAgain(true);
     setRun(run + 1);
   }
 
@@ -117,10 +121,8 @@ export function Explorer({ entries }: { entries: Entry[] }) {
       ref={rootRef}
       role="group"
       aria-label="A look into the app"
-      data-still={still || undefined}
-      data-again={run > 0 || undefined}
-      onPointerEnter={(event) => event.pointerType === "mouse" && setStill(true)}
-      onPointerDown={() => setStill(true)}
+      data-again={again || undefined}
+      suppressHydrationWarning
       onPointerOver={onLook}
       onFocus={onLook}
       onKeyDown={onKeyDown}
@@ -128,7 +130,6 @@ export function Explorer({ entries }: { entries: Entry[] }) {
     >
       <div className="explorer-glass">
         <Tree
-          key={`tree ${run}`}
           entries={entries}
           chosen={entry}
           view={view}
@@ -185,7 +186,6 @@ export function Explorer({ entries }: { entries: Entry[] }) {
           <div
             {...panelOf("explorer", "figures")}
             hidden={view !== "figures"}
-            key={`figures ${run}`}
             className={cn(PANEL, "px-4 pt-1 lg:px-6")}
           >
             {/* The table takes as much room for its names as in the app. */}
@@ -207,7 +207,8 @@ export function Explorer({ entries }: { entries: Entry[] }) {
       {showsLens && (
         <div key={`lens ${run}`} className="contents">
           <div aria-hidden className="explorer-lens ground-paper">
-            <span className="font-serif text-[1.5rem]/none font-semibold tabular-nums">
+            {/* The figure of the table, magnified: the same type, weight and digits. */}
+            <span className="text-[1.5rem]/none tabular-nums">
               {formatValue(marked.value, marked.unit)}
             </span>
           </div>
@@ -227,25 +228,6 @@ export function Explorer({ entries }: { entries: Entry[] }) {
   );
 }
 
-/** Tells the stylesheet where the lens lands, and where there is room for the receipt. */
-function placeLens(root: HTMLElement) {
-  const link = root.querySelector("tbody [data-receipt]");
-  if (link === null) return;
-  const [value, frame, panel] = [link, root, link.closest("[role=tabpanel]") ?? root].map((each) =>
-    each.getBoundingClientRect(),
-  ) as [DOMRect, DOMRect, DOMRect];
-  if (value.width === 0) return; // The other tab is open.
-  const x = value.left + value.width / 2 - frame.left - LENS.width / 2;
-  const y = value.top + value.height / 2 - frame.top - LENS.height / 2;
-  const receipt = receiptBy({ x, y, ...LENS }, { width: frame.width, top: panel.top - frame.top });
-  const set = (name: string, at: number) => root.style.setProperty(name, `${Math.round(at)}px`);
-  set("--lens-x", x);
-  set("--lens-y", y);
-  set("--receipt-x", receipt.x);
-  set("--receipt-y", receipt.y);
-  root.style.setProperty("--lens-clip", "none");
-  root.dataset.measured = "";
-}
 
 /** The end of the window fades into the page. Only the keyboard moves a panel: what has the focus comes out of there. */
 const PANEL = "min-h-0 flex-1 scroll-pt-14 scroll-pb-44 overflow-hidden";
@@ -274,7 +256,6 @@ function Tree({
   const inputRef = useRef<HTMLInputElement>(null);
   useEarlyText(inputRef, setText);
   const found = matchCompanies(entries, text);
-  const at = found.indexOf(chosen);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Enter" && found[0]) onChoose(found[0], "figures");
@@ -300,23 +281,11 @@ function Tree({
           onKeyDown={onKeyDown}
           className="h-8 w-full rounded-control border border-control bg-card pr-2 pl-8 text-caption text-ink placeholder:text-ink-3 pointer-coarse:h-11 pointer-coarse:text-base"
         />
-        <span aria-hidden className="explorer-typing">
-          {[...(entries[0]?.name.split(" ")[0] ?? "")].map((letter, index) => (
-            <span key={index} style={{ "--at": index } as CSSProperties}>
-              {letter}
-            </span>
-          ))}
-        </span>
+
       </div>
-      <ul
-        style={{ "--rows": rowsOf(entries[0]) } as CSSProperties}
-        className="px-2.5 pb-3 noscript:hidden"
-      >
-        {found.map((entry, index) => (
-          <li
-            key={entry.ticker}
-            className={cn(entry !== chosen && "explorer-other", index > at && at >= 0 && "explorer-later")}
-          >
+      <ul className="px-2.5 pb-3 noscript:hidden">
+        {found.map((entry) => (
+          <li key={entry.ticker}>
             <button
               type="button"
               aria-expanded={entry === chosen}
@@ -328,7 +297,7 @@ function Tree({
               <span className="truncate">{entry.name}</span>
             </button>
             {entry === chosen && (
-              <ul className="explorer-branch">
+              <ul>
                 <li>
                   <button
                     type="button"
@@ -381,11 +350,6 @@ function Tree({
   );
 }
 
-/** How many rows the branch of a company has. */
-function rowsOf(entry: Entry | undefined): number {
-  const report = entry?.annual ? 1 + entry.annual.sections.length : 0;
-  return 2 + report + (entry?.newer ? 1 : 0);
-}
 
 const LEAF =
   "pl-6 text-ink-2 aria-current:bg-film-soft aria-current:font-medium aria-current:text-film";

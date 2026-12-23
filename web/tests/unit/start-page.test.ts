@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tabAfter } from "@/showcase/components/tab-list";
-import { beginningOf, receiptBy } from "@/showcase/lib/explorer";
+import { beginningOf } from "@/showcase/lib/explorer";
+import { INTRO_SCRIPT, LENS_SCRIPT, placeLens, playOnce } from "@/showcase/lib/intro";
 
 describe("beginningOf", () => {
   it("leaves out the title, which the window shows itself, and empty lines", () => {
@@ -31,20 +32,104 @@ describe("beginningOf", () => {
   });
 });
 
-describe("receiptBy", () => {
-  const lens = { x: 400, y: 100, width: 140, height: 46 };
+describe("the scripts of the first screen", () => {
+  it("need nothing from outside, because they run as text in the page", () => {
+    for (const script of [INTRO_SCRIPT, LENS_SCRIPT]) {
+      const run = new Function("document", "sessionStorage", `return ${script}`);
+      const page = { currentScript: { parentElement: { querySelector: () => null, dataset: {} } } };
+      expect(() => run(page, { getItem: () => "1", setItem: () => {} })).not.toThrow();
+    }
+  });
+});
 
-  it("lies beside the lens, over the whole header, where there is room", () => {
-    expect(receiptBy(lens, { width: 1180, top: 48 })).toEqual({ x: 558, y: 53 });
+describe("playOnce", () => {
+  const storage = new Map<string, string>();
+  const hero = () => ({ dataset: {} }) as unknown as HTMLElement;
+  const open = (still = false, hash = "") => {
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    vi.stubGlobal("location", { hash });
+    vi.stubGlobal("matchMedia", () => ({ matches: still }));
+    vi.stubGlobal("addEventListener", vi.fn());
+    vi.stubGlobal("removeEventListener", vi.fn());
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    storage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it("lies under the lens where there is none, and never closer to the edge than 12 px", () => {
-    expect(receiptBy(lens, { width: 930, top: 48 })).toEqual({ x: 400, y: 147 });
-    expect(receiptBy(lens, { width: 720, top: 48 })).toEqual({ x: 340, y: 147 });
+  it("plays on the first visit, and is over after its length", () => {
+    open();
+    const first = hero();
+    playOnce(first, "seen", 2600);
+    expect("intro" in first.dataset).toBe(true);
+    vi.advanceTimersByTime(2600);
+    expect("intro" in first.dataset).toBe(false);
   });
 
-  it("is as wide as the window of a phone lets it be", () => {
-    expect(receiptBy({ ...lens, x: 150 }, { width: 335, top: 48 })).toEqual({ x: 12, y: 147 });
+  it("does not play again in the same session", () => {
+    open();
+    playOnce(hero(), "seen", 2600);
+    const second = hero();
+    playOnce(second, "seen", 2600);
+    expect(second.dataset).toEqual({});
+  });
+
+  it("does not play for less motion, for a link into the page, or when storage is closed", () => {
+    const seen = (prepare: () => void) => {
+      storage.clear();
+      prepare();
+      const one = hero();
+      playOnce(one, "seen", 2600);
+      return one.dataset;
+    };
+    expect(seen(() => open(true))).toEqual({});
+    expect(seen(() => open(false, "#install"))).toEqual({});
+    expect(
+      seen(() => {
+        open();
+        vi.stubGlobal("sessionStorage", {
+          getItem: () => {
+            throw new Error("The operation is insecure.");
+          },
+        });
+      }),
+    ).toEqual({});
+  });
+});
+
+describe("placeLens", () => {
+  /** A window with one value in it, and what the stylesheet is told. */
+  function place(at: { left: number; top: number }, width: number) {
+    const told: Record<string, string> = {};
+    const box = (left: number, top: number, wide: number, high: number) => () => ({ left, top, width: wide, height: high });
+    const root = { getBoundingClientRect: box(100, 50, width, 700), dataset: {}, style: { setProperty: (name: string, value: string) => (told[name] = value) } };
+    const panel = { getBoundingClientRect: box(100, 98, width, 650) };
+    const link = { getBoundingClientRect: box(100 + at.left, 50 + at.top, 60, 20), closest: () => panel };
+    placeLens({ ...root, querySelector: () => link } as unknown as HTMLElement);
+    return told;
+  }
+
+  it("puts the lens on the middle of the value and the receipt beside it, over the whole header", () => {
+    expect(place({ left: 440, top: 113 }, 1180)).toEqual({
+      "--lens-x": "400px",
+      "--lens-y": "100px",
+      "--receipt-x": "558px",
+      "--receipt-y": "53px",
+    });
+  });
+
+  it("puts the receipt under the lens where there is no room, and never closer to the edge than 12 px", () => {
+    expect(place({ left: 440, top: 113 }, 930)).toMatchObject({ "--receipt-x": "400px", "--receipt-y": "147px" });
+    expect(place({ left: 440, top: 113 }, 720)).toMatchObject({ "--receipt-x": "340px" });
+    expect(place({ left: 190, top: 113 }, 335)).toMatchObject({ "--receipt-x": "12px" });
   });
 });
 

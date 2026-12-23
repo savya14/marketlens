@@ -23,13 +23,13 @@ export function Unfold({
       <div
         id={id}
         className={cn(
-          "grid transition-[grid-template-rows] duration-200 ease-lens noscript:grid-rows-[1fr]",
+          "grid transition-[grid-template-rows] duration-(--slide) ease-lens noscript:grid-rows-[1fr]",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
         <div
           className={cn(
-            "min-h-0 overflow-hidden transition-[visibility] duration-200 noscript:visible",
+            "min-h-0 overflow-hidden transition-[visibility] duration-(--slide) noscript:visible",
             !open && "invisible",
           )}
         >
@@ -48,7 +48,7 @@ export function Unfold({
       >
         <span className="sr-only">{of}: </span>
         {open ? "Close" : `See ${title.charAt(0).toLowerCase()}${title.slice(1)}`}
-        <ChevronIcon className={cn("size-3.5 transition-transform duration-200", open && "-scale-y-100")} />
+        <ChevronIcon className={cn("size-3.5 transition-transform duration-(--slide) ease-lens", open && "-scale-y-100")} />
       </button>
     </>
   );

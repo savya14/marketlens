@@ -34,7 +34,7 @@ export function MoreLink({ className, children, ...props }: ComponentProps<typeo
       {...props}
     >
       {children}
-      <ArrowIcon className="transition-transform duration-200 ease-lens group-hover:translate-x-0.5" />
+      <ArrowIcon className="transition-transform ease-lens group-hover:translate-x-0.5" />
     </Link>
   );
 }

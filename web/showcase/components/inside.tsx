@@ -198,7 +198,7 @@ function Concepts({ metrics, from }: { metrics: Schemas["MetricSeries"][]; from:
         {taken.map(({ metric, label, value }) => (
           <div key={metric} className="col-span-full grid grid-cols-subgrid items-baseline py-1">
             <dt>{label}</dt>
-            <dd className="truncate text-right font-mono text-micro text-ink-2">{value.source_concept}</dd>
+            <dd className="truncate text-right text-ink-2">{value.source_concept}</dd>
           </div>
         ))}
       </dl>

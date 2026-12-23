@@ -1,9 +1,9 @@
 import { type CSSProperties, Fragment } from "react";
 
 /**
- * A headline that types itself: each letter is there at once, one after the other (app/hero.css). It only delays
- * what is in the page, so it needs no script; a screen reader gets the sentence as one. On a phone the
- * lines break where they fit.
+ * A headline that can type itself: one letter after the other while the film of the first visit plays
+ * (app/hero.css). Without it all letters are there. A screen reader gets the sentence as one. On a phone the lines
+ * break where they fit.
  */
 export function Typed({ lines }: { lines: string[] }) {
   let at = 0;

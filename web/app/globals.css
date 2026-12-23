@@ -70,6 +70,15 @@
   --series-4: light-dark(#8e106b, #ab3186);
   --series-5: light-dark(#5c6201, #5f6b01);
 
+  /*
+   * Motion, and there is no other: what leaves, what arrives, what changes its size or slides, what answers a hand.
+   * The curves are `ease-leave` and `ease-lens`. Only the drawings and the pipeline of the showcase have their own.
+   */
+  --leave: 120ms;
+  --arrive: 220ms;
+  --slide: 280ms;
+  --touch: 120ms;
+
   /* The microfilm of the hero and the share image. */
   --film-deep: light-dark(#1a2578, #080a14);
   --film-lit: light-dark(#2a3fb8, #141b45);
@@ -211,15 +220,15 @@
   /* Lines of at most 68 characters in the serif at 18 px. */
   --container-reading: 33.5rem;
 
-  --animate-wait: wait 1.6s ease-in-out infinite;
+  /* What is there after 200 ms is never seen: a placeholder that flashes is worse than none. */
+  --animate-wait: late 1ms 200ms backwards, wait 1.6s 200ms ease-in-out infinite;
 
   --ease-*: initial;
-  /* What moves, what arrives with a small jump, and what rises from behind something. */
+  /* What moves or arrives, and what leaves. */
   --ease-lens: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-rise: cubic-bezier(0.34, 1.4, 0.64, 1);
-  /* A change of colour. */
-  --default-transition-duration: 150ms;
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+  /* A change of colour: `--touch`. */
+  --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -272,6 +281,12 @@
 }
 
 /* A skeleton. */
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes wait {
   50% {
     opacity: 0.45;
@@ -294,7 +309,7 @@
 /* A tick that draws itself. Its path has the length 1. */
 @utility draws {
   stroke-dasharray: 1;
-  animation: draw 300ms var(--ease-lens) backwards;
+  animation: draw var(--slide) var(--ease-lens) backwards;
 }
 
 @keyframes draw {
@@ -362,6 +377,8 @@
 
   html {
     font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+    /* Every number has digits of one width, wherever it stands. */
+    font-variant-numeric: tabular-nums;
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

@@ -1,13 +1,18 @@
 import localFont from "next/font/local";
 
+/*
+ * `optional`: the font is preloaded, and the first paint waits a moment for it. If it is still not there, the page
+ * keeps the fallback, which has the same measures, and never changes its type while someone reads.
+ */
+
 /**
- * Figtree: everything we say ourselves, except headlines. The file is the Latin subset of
+ * Figtree: everything we say ourselves, except headlines, and every number. The file is the Latin subset of
  * @fontsource-variable/figtree 5.3.1 (weights 300 to 900), under the OFL beside it.
  */
 const figtree = localFont({
   src: "./figtree-latin.woff2",
   weight: "300 900",
-  display: "swap",
+  display: "optional",
   variable: "--font-figtree",
   adjustFontFallback: "Arial",
 });
@@ -19,7 +24,7 @@ const figtree = localFont({
 const calSans = localFont({
   src: "./cal-sans-latin.woff2",
   weight: "400",
-  display: "swap",
+  display: "optional",
   variable: "--font-cal-sans",
   adjustFontFallback: "Arial",
 });

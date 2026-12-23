@@ -49,7 +49,7 @@ export function Wrong() {
                   </span>
                   <span className="wrong-words">
                     <span className="block text-base font-medium">{title}</span>
-                    <span className="block font-mono text-micro text-ink-3">{where}</span>
+                    <span className="block text-micro text-ink-3">{where}</span>
                   </span>
                 </>
               ),
@@ -91,7 +91,7 @@ function Evidence({ gap: { id, title, why, evidence }, open }: { gap: Gap; open:
   const { path, kind, lines } = evidence;
   return (
     <div {...panelOf("gap", id)} className="wrong-window" data-open={open || undefined}>
-      <p className="flex h-11 items-center border-b border-line px-5 font-mono text-micro text-ink-3">
+      <p className="flex h-11 items-center border-b border-line px-5 text-micro text-ink-3">
         {path[0]}
         <span className="text-ink">{path[1]}</span>
       </p>
@@ -99,7 +99,7 @@ function Evidence({ gap: { id, title, why, evidence }, open }: { gap: Gap; open:
         <h3 className="text-base font-medium">{title}</h3>
         <p className="mt-1 max-w-[34rem] text-caption text-pretty text-ink-2">{why}</p>
       </div>
-      <ol className={cn("py-3", kind === "filing" ? "font-serif text-base" : "font-mono text-caption")}>
+      <ol className={cn("py-3", kind === "filing" ? "text-sm" : "text-caption")}>
         {lines.map(({ mark, text, wrong }, at) => (
           <li
             key={at}

@@ -1,6 +1,7 @@
 import type { Listed } from "@/components/company-picker";
 
 import type { Entry } from "../lib/explorer";
+import { INTRO_SCRIPT, LENS_SCRIPT } from "../lib/intro";
 import { Explorer } from "./explorer";
 import { HeroPill } from "./hero-pill";
 import { Typed } from "./typed";
@@ -19,7 +20,9 @@ export function Hero({
   command: string;
 }) {
   return (
-    <section aria-labelledby="headline" className="hero">
+    // The two scripts write on this element and on the window before React knows them.
+    <section aria-labelledby="headline" className="hero" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       <div aria-hidden className="hero-film" />
       <div className="hero-words px-(--gutter) text-center text-on-film-deep">
         <h1 id="headline" className="hero-headline font-display text-hero">
@@ -38,6 +41,7 @@ export function Hero({
         </p>
       </div>
       <Explorer entries={entries} />
+      <script dangerouslySetInnerHTML={{ __html: LENS_SCRIPT }} />
       <div aria-hidden className="hero-fade" />
     </section>
   );

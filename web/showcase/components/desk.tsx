@@ -109,7 +109,7 @@ function Head({ paper: { icon, count, file }, children }: { paper: Paper; childr
       <span className="rounded-control bg-well px-1.5 text-micro leading-5 whitespace-nowrap text-ink-2 tabular-nums">
         {count}
       </span>
-      <span className="ml-auto min-w-0 truncate font-mono text-micro text-ink-3 max-sm:invisible">
+      <span className="ml-auto min-w-0 truncate text-micro text-ink-3 max-sm:invisible">
         {file}
       </span>
     </header>

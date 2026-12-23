@@ -1,8 +1,8 @@
 /*
  * The drawings of the start page (components/drawings): thin lines, white faces, one blue. Their parts arrive one
  * after the other when their card comes into view: components/scroll-follower.tsx marks it with `data-seen`, and
- * with `data-away` while it is out of view, where nothing endless goes on. Without the script, and with less
- * motion, everything is there from the beginning.
+ * with `data-away` while it is out of view, where nothing endless goes on. Only their places and lines move: every
+ * part, number and label can be seen from the beginning.
  */
 @layer components {
   .drawing {
@@ -44,8 +44,8 @@
     & text {
       fill: var(--ink-2);
       stroke: none;
-      font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
 
       &.strong {
         fill: var(--ink);
@@ -79,11 +79,11 @@
     }
 
     & .pop {
-      animation: part-pops 500ms calc(200ms + var(--part, 0) * 22ms) var(--ease-pop) backwards;
+      animation: part-pops 500ms calc(100ms + var(--part, 0) * 22ms) var(--ease-pop) backwards;
     }
 
     & .drop {
-      animation: part-drops 550ms calc(300ms + var(--part, 0) * 45ms) var(--ease-lens) backwards;
+      animation: part-drops 550ms calc(100ms + var(--part, 0) * 45ms) var(--ease-lens) backwards;
     }
 
     /* A line that draws itself: its path has the length 1. */
@@ -114,15 +114,13 @@
 
 @keyframes part-pops {
   from {
-    opacity: 0;
-    transform: scale(0.4);
+    transform: scale(0.6);
   }
 }
 
 @keyframes part-drops {
   from {
-    opacity: 0;
-    transform: translateY(-14px);
+    transform: translateY(-12px);
   }
 }
 

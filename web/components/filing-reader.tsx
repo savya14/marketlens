@@ -132,7 +132,7 @@ function Details({ filing, className }: { filing: Report; className?: string }) 
     ["Form", hasPage(filing) ? FORMS[filing.form_type as Form] : filing.form_type],
     ["Filed", formatDate(filing.filing_date)],
     ["Period ended", filing.period_of_report ? formatDate(filing.period_of_report) : "—"],
-    ["Filing", <span key="no" className="font-mono text-micro">{filing.accession_no}</span>],
+    ["Filing", filing.accession_no],
   ];
   return (
     <aside

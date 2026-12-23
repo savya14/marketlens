@@ -70,7 +70,7 @@ export function FullApp() {
             key={need}
             className="-mt-px -ml-px border-t border-l border-line px-4 py-5 sm:px-6 lg:py-6"
           >
-            <dt className="font-display text-heading sm:text-title">{need}</dt>
+            <dt className="text-heading font-semibold sm:text-title">{need}</dt>
             <dd className="mt-1 text-caption text-ink-2 sm:text-sm">{about}</dd>
           </div>
         ))}
