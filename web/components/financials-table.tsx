@@ -199,7 +199,7 @@ function Periods({
             <TableHead key={column.key} numeric data-period={column.label} className="bg-bg pl-3 text-ink">
               {column.label}
               {end && (
-                <span className="block font-normal text-ink-3">{formatDate(end)}</span>
+                <span className="block font-normal text-ink-2">{formatDate(end)}</span>
               )}
             </TableHead>
           );

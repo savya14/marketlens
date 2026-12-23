@@ -71,7 +71,7 @@ export function ReceiptBody({
       <div id={factsId}>
         <p className="px-0.5 text-caption text-ink-2">
           {receipt.title}
-          {company && <span className="text-ink-3"> · {company}</span>}
+          {company && <span> · {company}</span>}
         </p>
         <p className="mt-0.5 px-0.5 text-heading font-semibold tabular-nums wrap-anywhere">
           {receipt.exact}
