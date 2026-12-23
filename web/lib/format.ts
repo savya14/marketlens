@@ -52,6 +52,15 @@ export function formatDate(date: string): string {
   return DAY.format(new Date(`${date}T00:00:00Z`));
 }
 
+/** A moment as "Dec 23, 2026, 2:05 PM" on the clock of whoever reads it, unless a zone is given. */
+export function formatMoment(moment: string, timeZone?: string): string {
+  return new Date(moment).toLocaleString(LOCALE, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  });
+}
+
 /** "0926" as "September 26". 2000 is a leap year, so "0229" is a date too. */
 export function formatMonthDay(mmdd: string): string {
   return MONTH_DAY.format(new Date(`2000-${mmdd.slice(0, 2)}-${mmdd.slice(2)}T00:00:00Z`));

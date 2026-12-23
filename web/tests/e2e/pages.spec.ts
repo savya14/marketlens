@@ -97,3 +97,19 @@ test("what does not exist is a 404 with a way back", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
   }
 });
+
+test("every page says how old its data is, and follows an update to its end", async ({ page }) => {
+  await page.goto("/compare");
+  await expect(page.getByRole("contentinfo")).toContainText(/Filings up to \w{3} \d{1,2}, \d{4}\./);
+
+  const answer = { newest_filing: "2026-12-18", last_update: null, state: "updating" };
+  await page.route("**/v1/status", (route) => route.fulfill({ json: answer }));
+  await page.clock.install();
+  await page.reload();
+  await expect(page.getByRole("contentinfo")).toContainText("Updating now…");
+
+  Object.assign(answer, { last_update: "2026-12-23T08:35:00Z", state: "idle" });
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole("contentinfo")).toContainText("Last update: Dec 23, 2026,");
+  await expect(page.getByRole("contentinfo")).not.toContainText("Updating now…");
+});

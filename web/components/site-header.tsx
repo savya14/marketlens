@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DataStatus } from "@/components/data-status";
 import { TextLink } from "@/components/text-link";
 
 export function SiteHeader() {
@@ -21,9 +22,10 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="border-t">
-      <p className="mx-auto max-w-5xl px-4 py-6 text-sm text-muted-foreground">
-        Research only, not investment advice. Data from SEC EDGAR filings.
-      </p>
+      <div className="mx-auto max-w-5xl space-y-1 px-4 py-6 text-sm text-muted-foreground">
+        <p>Research only, not investment advice. Data from SEC EDGAR filings.</p>
+        <DataStatus />
+      </div>
     </footer>
   );
 }
