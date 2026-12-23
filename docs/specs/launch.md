@@ -291,7 +291,7 @@ built. So step 7 makes the refresh **one command that runs on either**, and is n
 refuses; the secret is missing; the secret is mistyped. The exit code and the reason are right each time, no request goes out without an address,
 and no part of the address can be read in the output. On GitHub it then ran the same way (the result above). **Not checked:** what the SEC's real refusal looks like.
 
-**Run it by hand** (after the merge): `gh workflow run showcase.yml`, then `gh run watch`.
+**Run it by hand** (after the merge): `gh workflow run showcase.yml`, then `gh run watch`. Since step 7 this is a whole refresh on one machine, not five.
 
 **The decision, fixed before the result is known.** Two runs by hand at different times of day: 10 machines.
 
@@ -310,7 +310,7 @@ public repositories. No database, no pages and no publishing yet (step 7).
 
 ### 7.2 Step 7: the site and its daily refresh
 
-**Status: approved by Savya, 2026-12-23. Being built on the branch `week-8b1-showcase`.**
+**Status: built 2026-12-23 on the plan Savya approved that day; on the branch `week-8b1-showcase`. Not yet run on GitHub, so nothing is public yet.**
 
 **The pages.** They have the addresses of the app, so the links inside its components work unchanged.
 
@@ -327,7 +327,7 @@ Every page says "Filings up to …, refreshed …" and "Research only, not inves
 
 | Question | Result |
 |---|---|
-| Can the components of `web/` become finished pages? | **Yes**, as a second Next.js app inside `web/`: the same packages, no new one. 27 pages, 4.9 MB, built in 3 s. Opened in a browser under `/marketlens/`: no dead link, no failed request, no script error |
+| Can the components of `web/` become finished pages? | **Yes**, as a second Next.js app inside `web/`: the same packages, no new one. 25 pages (first written here as 27, which counted the "not found" pages), 5 MB, built in 3 s. Opened in a browser under `/marketlens/`: no dead link, no failed request, no script error |
 | Do they look like the app? | Only after telling Tailwind to read `web/components/` as well; without that the tables lost their spacing and alignment |
 | Does the ingestion need a change for "a few companies only"? | **No.** Every step takes the companies marked `in_universe`, so one SQL line in the throwaway database is enough. The API then knows only these five too |
 | Does the data half work without Celery? | **Yes, in 22 s:** restore 5 s, figures of five companies 10 s. A report removed from the database came back through discover, download and parse |
@@ -343,15 +343,17 @@ Every page says "Filings up to …, refreshed …" and "Research only, not inves
 | 2. Pages | Starts the API, builds from nothing, checks the pages, puts them into `dist/showcase/marketlens/` and removes the containers | **no** |
 
 - **Why two halves:** the second runs code of several hundred npm packages. On GitHub each half is its own step, the packages are installed after the first,
-  and so none of them ever runs while the address is there.
+  and the second is never given the address. **This is not a wall:** both steps run on one machine, where a package made for it could search the memory of
+  GitHub's own program for the secret. Stricter would be a job of its own, with the database handed over as a file. Not done, because the secret is
+  a contact address and opens nothing.
 - **One company that fails stops everything**, and yesterday's pages stay.
 - **The check of the pages:** every expected page is there, every link inside the site leads somewhere, every company has its newest revenue, and the
   advice line is on every page. Only then are they copied, so a failed build cannot leave old pages that look new.
 - `make showcase ARGS=--no-update` skips the SEC and shows the release file as it is, and the pages say so. This is for work on the pages.
 - The development copy and its database are not used or touched.
 
-**On GitHub:** `showcase.yml` gets the jobs `refresh` and `publish`. Only `publish` may write, and only to Pages; it has no secret and no code of ours.
-**The second machine of 7.1** is a second start at 06:47 UTC: it stops at once if the site already has today's date. So it helps with every kind of failure,
+**On GitHub:** `showcase.yml` has the jobs `due`, `refresh` and `publish`. Only `publish` may write, and only to Pages; it has no secret and no code of ours.
+**The second machine of 7.1** is a second start at 06:47 UTC: `due` ends it if the site already has today's date, which it reads from `data.json` on the site. So it helps with every kind of failure,
 not only with a refusal. A run by hand on a branch builds everything and publishes nothing. The five machines by hand of step 6 go away.
 
 **Commits**, on the branch `week-8b1-showcase`
@@ -373,6 +375,22 @@ not only with a refusal. A run by hand on a branch builds everything and publish
 **How it will be checked:** tests for every function; both halves on the laptop with a stand-in for the SEC, also with one company refused, a damaged file
 and a build that fails; the pages in a browser, also at 375 pixels; `make lint`, `make test`, the `web` job. On GitHub: one run on the branch, one
 after the merge, and then three days in a row by itself (section 12). **Not testable before:** the workflow itself and how GitHub Pages serves the pages.
+
+**Checked** [Measured on the laptop, 2026-12-23, with a stand-in for the SEC; `scratch/step7/rehearse2.py`]
+
+| Situation | Result |
+|---|---|
+| Everything answers | Both halves in 27 s. A report that was removed from the database before came back and is on its page; the pages say "Refreshed on" that day |
+| The filing list of one company is refused | Stops after 9 s, the pages of before stay, no container is left |
+| The figures of one company are refused | Stops after 16 s, the same |
+| Everything is refused | Stops after 1 s, before anything is downloaded |
+| Only half of the release file is there | Downloaded again, and the data is right |
+| The pages cannot be built | Stops, the pages of before stay |
+| `make showcase ARGS=--no-update` | 13 s; the pages say "Not refreshed since release v0.2.0-rc.2" |
+| Every page in a browser, at 1,200 and 375 pixels | 25 pages; no dead link, no failed request, no other site asked, no script error, none wider than the phone |
+
+2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. To look at the pages: `make showcase ARGS=--no-update`,
+`python3 -m http.server 8090 -d dist/showcase`, then `http://localhost:8090/marketlens/`.
 
 **Good to know**
 
@@ -418,7 +436,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
-| 7 | **Approved 2026-12-23, being built (section 7.2).** The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
+| 7 | Built 2026-12-23 (section 7.2), not yet run on GitHub. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
