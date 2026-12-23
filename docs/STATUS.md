@@ -18,7 +18,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 | Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
 | Showcase site and its daily refresh | Built and public since 2026-12-23: <https://savya14.github.io/marketlens/> | `launch.md` 7.2 |
-| Load test, video, first release | Not started | `launch.md` 10, 11 |
+| Load test, video, first release | Load test planned, the rest not started | `launch.md` 10, 11 |
 | Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
 | Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
 
@@ -42,7 +42,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **Still to come for step 7:** three days in a row on which the site refreshes itself (`launch.md` 12). The first run by the clock is on 2026-12-24 at 05:17 UTC (10:47 am India time), and GitHub may start it late. Runs by hand do not count.
 
-**Next: step 8, the load test** (`launch.md` 10 and 11). It needs its own short plan and a yes; it does not have to wait for the three days.
+**Next: step 8, the load test.** Its plan is in `launch.md` 10 and **waits for Savya's yes; nothing is built.** Short trials on a throwaway copy say that the target is met (at 50 requests a second p95 13 ms for the API, 23 ms for pages, against 200), that the API's single process gives way first, and that a test whose visitors all click in the same instant would report 290 ms for the same app. It does not have to wait for the three days.
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
@@ -161,9 +161,9 @@ Read every run of showcase.yml since 2026-12-23 07:17 UTC (`gh run list --workfl
 site refreshed itself by the clock (runs by hand do not count), did the second start of a day stop early, and did a new filing come
 through? If a run failed, find the cause first. Check the live site with `node scratch/step7/live.mjs scratch/step7/shots-live`. Add
 the results to launch.md 7.2, and to 7.1 if a run was made during the US working day (8 pm to 2 am India time).
-We are at step 8, the load test (launch.md sections 10 and 11). If its plan is not in launch.md yet, write it, show it to me and
-wait for my yes. Do not build it before.
-The documents of 2026-12-23 may still be on the branch week-8b1-showcase-live, not pushed.
+We are at step 8, the load test. Its plan is in launch.md section 10 and waits for my yes: show me the short version and ask. Do not
+build it before. The scripts of the trials are in scratch/step8/ (`stack.sh up` starts the throwaway copy, `stack.sh down` removes it).
+The documents of 2026-12-23 are on the branch week-8b1-showcase-live and may not be pushed yet; they can go out with step 8.
 There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
 One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the commands, one per block.

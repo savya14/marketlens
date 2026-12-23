@@ -439,14 +439,65 @@ could: 6,860 filing pages, each cached five minutes, are up to 1,372 calls a min
   site its certificate. `Strict-Transport-Security` is ignored by browsers over plain HTTP.
 - GitHub Pages does not let us set headers, so the showcase loads nothing from other sites unless section 13 decides otherwise.
 
-## 10. Load test (the gate's number)
+## 10. Step 8: the load test (the gate's number)
 
-- `load/locustfile.py` (in the TRD layout; `locust` is approved as a development package). **Browsing:** landing, a company, its financials, a
-  comparison, a filing. **API:** the `/v1` routes. Both through Caddy, with real tickers and accession numbers.
-- Target from TRD 10: p95 at or under 200 ms at 50 requests a second.
-- **Run on the laptop, and labelled so everywhere it is quoted:** which machine, that Locust shares it with the app, and that there is no
-  network in between. The rate limits are raised for the run and set back after it.
-- Measure, fix one bottleneck, measure again. The table goes into the decision log.
+**Status: planned 2026-12-23, waits for Savya's yes. Nothing is built.**
+
+**The question:** does the full app answer 95 of 100 requests within 200 ms at 50 requests a second (TRD 10)? And what gives way first when more come?
+
+**Found first** [Measured on the laptop, 2026-12-23, on a throwaway copy of the release files with the release's data and high rate limits;
+`scratch/step8/`. Short trials of 5 to 12 seconds: they shape the plan, they are not the numbers to quote]
+
+| Question | Result |
+|---|---|
+| Is the target far away? | **No, it is met.** At 50 a second: `/v1` p95 13 ms, pages p95 23 ms, no failed answer |
+| What gives way first? | **The API: one process, and so one processor core.** It stops at about 235 requests a second for a company's figures and about 700 for small answers. Postgres then uses a fifth to a half of a core, and no query stands out |
+| And the pages? | 230 to 470 a second. Next.js keeps the answers of the API for five minutes, so the API has almost nothing to do |
+| Does a second API process help? | A company's figures 246 to 446 a second, a comparison 284 to 559, small answers no gain. It costs about 110 MB of memory |
+| Can the code be made cheaper instead? | Hardly. Two variants of the most expensive route saved nothing or 7% |
+| Can the test itself be wrong? | **Yes, in two ways.** (1) 50 Locust users who click in the same instant got a p95 of 290 ms, 50 who click independently 18 ms, with the same app and the same 50 a second. (2) A simple load script in Python was the bottleneck itself from 300 a second on and showed seconds of waiting that the app did not have |
+| Do the rate limits get in the way? | Yes: 120 a minute for a visitor. Both limits are settings, so the run needs no change in the code |
+
+**What this means:** the number for the gate is easy to reach. The worth of this step is a test that can be believed and repeated, and an honest answer to
+"what would you do with more users?".
+
+**How it is measured**
+
+| | |
+|---|---|
+| Visitors | Independent of each other: each one waits a random time, one second on average. 50 visitors are 50 requests a second |
+| Browsing | Landing page, a company, its figures, a comparison, a filing: tickers and filings taken from the running app |
+| API | All nine public `/v1` routes, in equal parts (the trials had eight, without `/v1/filings`) |
+| Rounds | Browsing at 50 a second, API at 50, API at 200. One minute each after ten seconds of warm-up, three times; the middle one counts, and all three are written down |
+| Also written down | Failed answers (one is enough to fail the round), the processor use of each container, and that Locust was not the busy one |
+| First visits | Pages just after a start, when nothing is kept yet: a line of its own, because on one person's computer that is the usual case |
+| Label on every number | Apple M4, 16 GB; Locust on the same machine; no network in between |
+
+**The one fix: the number of API processes becomes a setting,** `API_PROCESSES`, one line in `docker-compose.yml`. uvicorn already knows how to start several, and
+the rate limit is counted in Redis, so they share it.
+
+- **It stays at 1 by default** (recommended). One process carries more than four times the target, and an installed app has one user, who would pay 110 MB for nothing.
+- In the trial, at 200 a second, two processes brought the p95 from 51 to 8 ms. At 50 a second there was no difference (18 and 16 ms). The table will show both.
+
+**Commits**, on a branch `week-8b1-load-test`
+
+| # | Change | Where |
+|---|---|---|
+| 1 | The scenarios and `make load-test`, which fails if an answer fails or the p95 is over 200 ms | **new** `load/locustfile.py` (in the TRD layout), `Makefile`, `pyproject.toml`, `uv.lock` |
+| 2 | The setting `API_PROCESSES`, with a test | `docker-compose.yml`, `.env.example` |
+| 3 | The table before and after, and what it means | decision log, this file, TRD 10, STATUS |
+
+**To approve with it**
+
+- Locust in a dependency group of its own, `load`, like `baseline`. It is approved as a development package, but it brings 21 new packages, among them a web server.
+  In a group of its own neither CI nor `uv sync` installs them.
+- The fix, and that its default is 1.
+
+**How it will be run:** on a throwaway copy, never on the development copy or its database, and without a request to the SEC. For anybody else: start the site
+with the two limits raised, `make load-test`, start it again without them. The measuring takes about 25 minutes, most of it waiting.
+
+**Not in it:** a load test in CI (GitHub's machines differ from run to run), Ask and search (they do not exist; W8b-2), the showcase site (it is GitHub's server),
+load while an update runs, and any change for speed that no number asks for.
 
 ## 11. Order of work
 
@@ -462,7 +513,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
 | 7 | Done 2026-12-23 (section 7.2) and public; the three days by itself are still to come. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
-| 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
+| 8 | **Planned 2026-12-23, waits for a yes (section 10).** Load test, one fix, load test again | `load/locustfile.py`, `locust` in a group of its own, the setting `API_PROCESSES` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
 Savya does: the push and PR of each part, the first tag, both packages set to public, Pages switched on, the contact-address secret, the video
