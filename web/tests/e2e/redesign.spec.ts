@@ -1,0 +1,143 @@
+import { devices, expect, type Page, test } from "@playwright/test";
+
+/** What came with the redesign: the search of every page, the filter of the filings, the theme. */
+
+const NVDA_10K = "/filings/0001045810-25-000023";
+
+const finder = (page: Page) => page.getByRole("dialog", { name: "Find a company" });
+
+test("the search opens with a key, and leads to a view of a company", async ({ page }) => {
+  await page.goto("/filings");
+  const before = page.getByRole("link", { name: "8-K", exact: true });
+  await before.focus();
+  await page.keyboard.press("/");
+  const field = finder(page).getByRole("combobox", { name: "Ticker or name" });
+  await expect(field).toBeFocused();
+
+  // Escape closes it, and the focus is back where it was.
+  await page.keyboard.press("Escape");
+  await expect(finder(page)).toBeHidden();
+  await expect(before).toBeFocused();
+
+  // The arrow keys choose the company and the view, while the focus stays in the field.
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("nvid");
+  await expect(finder(page).getByRole("row")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await expect(field).toBeFocused();
+  const chosen = finder(page).locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
+  await expect(chosen.getByRole("link")).toHaveAccessibleName(/^NVDA, NVIDIA.*: Financials$/);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/companies/NVDA/financials");
+  await expect(finder(page)).toBeHidden();
+});
+
+test("the search says so when no company fits, and / stays a letter in a field", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("searchbox", { name: "Search companies" }).pressSequentially("a/b");
+  await expect(finder(page)).toBeHidden();
+
+  await page.getByRole("button", { name: /Find a company/ }).click();
+  await page.keyboard.type("zzz");
+  await expect(finder(page).getByRole("status")).toContainText("No company matches “zzz”");
+});
+
+test("the filings of one form have their own address", async ({ page }) => {
+  await page.goto("/filings");
+  const forms = page.getByRole("navigation", { name: "Form" });
+  await expect(forms.getByRole("link", { name: "10-K and 10-Q" })).toHaveAttribute("aria-current", "page");
+
+  await forms.getByRole("link", { name: "10-Q", exact: true }).click();
+  await expect(page).toHaveURL("/filings?form=10-Q");
+  await expect(page.getByRole("link", { name: / 10-Q filed / }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: / 10-K filed / })).toHaveCount(0);
+
+  await page.reload();
+  await expect(forms.getByRole("link", { name: "10-Q", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // We have no page for an 8-K, so its only link leads to the SEC.
+  await page.goto("/filings?form=8-K");
+  await expect(page.locator('main a[href^="/filings/"]')).toHaveCount(0);
+
+  // Anything else is no filter, and never reaches the API.
+  await page.goto("/filings?form=S-1");
+  await expect(forms.getByRole("link", { name: "10-K and 10-Q" })).toHaveAttribute("aria-current", "page");
+});
+
+test("older filings are loaded in the browser", async ({ page }) => {
+  await page.goto("/filings");
+  const more = page.getByRole("button", { name: "Load older filings" });
+  test.skip((await more.count()) === 0, "this database has only one page of filings");
+  const reports = page.getByRole("link", { name: / filed .*, on sec\.gov$/ });
+  const before = await reports.count();
+
+  await more.click();
+  await expect.poll(() => reports.count()).toBeGreaterThan(before);
+});
+
+test("the theme stays after a reload, and is there before the first paint", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /dark/i }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const dark = await ground();
+
+  // Read while the document is still being parsed.
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      Object.assign(window, { themeAtStart: document.documentElement.dataset.theme });
+    });
+  });
+  await page.reload();
+  expect(await page.evaluate(() => Reflect.get(window, "themeAtStart"))).toBe("dark");
+  expect(await ground()).toBe(dark);
+});
+
+test("a row of the financials decides what is drawn", async ({ page }) => {
+  await page.goto("/companies/NVDA/financials");
+  await expect(page.getByRole("heading", { name: "Revenue", exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Total assets" }).click();
+  await expect(page).toHaveURL("/companies/NVDA/financials?metric=total_assets");
+  await expect(page.getByRole("heading", { name: "Total assets" })).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Total assets as a chart/ })).toBeVisible();
+});
+
+test("words are found in the loaded part of a section, and then in all of it", async ({ page }) => {
+  await page.goto(`${NVDA_10K}?item=1A`);
+  const field = page.getByRole("searchbox", { name: "Find in this section" });
+  await field.fill("supply");
+  const count = page.getByRole("search").getByRole("status");
+  await expect(count).toHaveText(/^1 of \d+$/);
+  await expect(page.getByText("Searched: the first 20,000 of 110,756 characters.")).toBeVisible();
+  const part = Number((await count.textContent())?.split(" ").at(-1));
+
+  await page.keyboard.press("Enter");
+  await expect(count).toHaveText(`2 of ${part}`);
+  await page.keyboard.press("Shift+Enter");
+  await expect(count).toHaveText(`1 of ${part}`);
+
+  await page.getByRole("button", { name: "Load the rest" }).click();
+  await expect(page.getByText("End of the section: 110,756 of 110,756 characters.")).toBeVisible();
+  await expect(page.getByText(/^Searched:/)).toHaveCount(0);
+  await expect
+    .poll(async () => Number((await count.textContent())?.split(" ").at(-1)))
+    .toBeGreaterThan(part);
+});
+
+test.describe("on a phone", () => {
+  const { viewport, userAgent, hasTouch, isMobile } = devices["iPhone 15"];
+  test.use({ viewport, userAgent, hasTouch, isMobile });
+
+  test("the sections of a filing are a sheet", async ({ page }) => {
+    await page.goto(NVDA_10K);
+    await page.getByRole("button", { name: /^Sections, now Item 1/ }).tap();
+    const sheet = page.getByRole("dialog", { name: "Sections" });
+    await sheet.getByRole("link", { name: "Item 1A", exact: true }).tap();
+
+    await expect(page).toHaveURL(`${NVDA_10K}?item=1A`);
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Item 1A: Risk factors" })).toBeVisible();
+  });
+});
