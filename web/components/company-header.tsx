@@ -20,7 +20,7 @@ export function CompanyHeader({ company, metrics, tabs }: About & { tabs: Tab[] 
   const yearEnd = fiscalYearEnd(company.fiscal_year_end, metrics);
   const facts: [name: string, fact: string | null, said?: boolean][] = [
     ["Sector", sector],
-    ["SEC industry", industry && `${industry} (SIC ${sic ?? "—"})`],
+    ["SEC industry", industry && `${industry} (SIC\u00a0${sic ?? "—"})`],
     ["Exchange", exchange],
     ["Fiscal year ends", yearEnd && yearEnd.replace(/^Around/, "around"), true],
   ];
