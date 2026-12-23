@@ -64,7 +64,8 @@ function MetricFigure({
           </span>
         </span>
         <span className="mt-1 block font-medium">
-          <ValueCell label={label} value={newest} reports={reports} className="underline-offset-[0.22em]">
+          {/* The link itself has the size, so that its mark and its receipt go around the large digits. */}
+          <ValueCell label={label} value={newest} reports={reports} className="text-figure">
             {newest && <Amount text={formatRounded(newest.value, newest.unit)} />}
           </ValueCell>
         </span>
@@ -84,13 +85,13 @@ function MetricFigure({
   );
 }
 
-/** "$215.9 billion" with its first word large: it is what the eye looks for. */
+/** "$215.9 billion" with a small second word, for a value in the size of a figure: the eye looks for the first. */
 export function Amount({ text }: { text: string }) {
   const [amount, ...unit] = text.split(" ");
   return (
     <>
-      <span className="text-figure">{amount}</span>
-      {unit.length > 0 && ` ${unit.join(" ")}`}
+      {amount}
+      {unit.length > 0 && <span className="text-base"> {unit.join(" ")}</span>}
     </>
   );
 }

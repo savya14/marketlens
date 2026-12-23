@@ -142,7 +142,7 @@ export function PeriodChart({
 
 /** The part of the plot that belongs to one period: what the pointer hits, and what is lit. */
 export const COLUMN =
-  "fill-film/0 transition-colors group-hover/mark:fill-film/8 group-data-twin/mark:fill-film/8 group-data-open/mark:fill-film/14 group-focus-visible/mark:stroke-film";
+  "fill-film/0 transition-colors group-hover/mark:fill-film/8 group-data-twin/mark:fill-film/8 group-data-open/mark:fill-film/14 group-focus-visible/mark:stroke-film group-focus-visible/mark:stroke-2";
 
 /** A value in a chart. Only one mark of a chart is on the way of the Tab key; arrows reach the others. */
 export function ChartMark({

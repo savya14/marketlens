@@ -29,7 +29,7 @@ export function MetricChart({
         {newest ? (
           <>
             <p className="mt-1.5 font-medium">
-              <ValueCell label={label} value={newest} reports={reports} className="underline-offset-[0.22em]">
+              <ValueCell label={label} value={newest} reports={reports} className="text-figure">
                 <Amount text={formatRounded(newest.value, newest.unit)} />
               </ValueCell>
             </p>

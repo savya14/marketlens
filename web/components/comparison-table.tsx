@@ -62,7 +62,7 @@ export function ComparisonTable({
                   <TableCell key={column.key} numeric>
                     <ValueCell value={value} label={label} company={name ?? ticker} reports={reports} />
                     {value && (
-                      <span className="block text-caption text-ink-3">{formatDate(value.period_end)}</span>
+                      <span className="block text-caption text-ink-2">{formatDate(value.period_end)}</span>
                     )}
                   </TableCell>
                 );

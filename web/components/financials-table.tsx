@@ -39,7 +39,7 @@ type CellProps = Omit<ReceiptSubject, "value" | "here"> & {
 
 /** A value with its marks and its receipt; a dash when there is none. */
 export function ValueCell({ value, reports, children, ...about }: CellProps) {
-  if (value === undefined) return <span className="text-ink-3">—</span>;
+  if (value === undefined) return <span className="text-ink-2">—</span>;
   const marks = marksOf(value);
   const { source_accession } = value;
   const here = reports?.has(source_accession) ? `/filings/${source_accession}` : undefined;
