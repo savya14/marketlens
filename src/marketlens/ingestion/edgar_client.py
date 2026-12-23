@@ -6,6 +6,7 @@ Spec: docs/specs/edgar-client.md
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import math
 import os
@@ -65,6 +66,8 @@ POOL_TIMEOUT = 10.0
 
 # A User-Agent must contain something shaped like name@domain.tld (SEC fair-access rule).
 _EMAIL = re.compile(r"\S+@\S+\.\S+")
+_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+MAX_TITLE_CHARS = 100
 # The dashed accession number the database uses as its natural key, e.g. 0000320193-24-000123.
 _ACCESSION = re.compile(r"[0-9]{10}-[0-9]{2}-[0-9]{6}")
 
@@ -216,6 +219,14 @@ def _parse_json_object(body: bytes, url: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise EdgarError(f"expected a JSON object from {url}")
     return data
+
+
+def _page_title(page: str) -> str | None:
+    """The title of an error page on one line, or None. Only the title: the page itself can name the
+    address the request came from, and this goes into logs."""
+    found = _TITLE.search(page)
+    title = " ".join(html.unescape(found[1]).split()) if found else ""
+    return title[:MAX_TITLE_CHARS] or None
 
 
 def _parse_retry_after(value: str | None) -> float | None:
@@ -500,7 +511,7 @@ class EdgarClient:
             return response.content
         message = f"SEC returned {status} for {request.url}"
         if status == 403:
-            raise await self._block(request.url, status)
+            raise await self._block(request.url, status, _page_title(response.text))
         if status == 404:
             raise EdgarNotFound(message, status_code=status)
         if status == 429:
@@ -514,11 +525,15 @@ class EdgarClient:
         # Other 4xx, redirects (never followed) and any other status that is not a 200.
         raise EdgarError(message, status_code=status)
 
-    async def _block(self, url: str, status: int) -> EdgarBlocked:
+    async def _block(self, url: str, status: int, reason: str | None) -> EdgarBlocked:
         """A 403 usually means a missing User-Agent or a block, and retrying makes a block worse:
-        stop every worker, log the alert line, and hand back the error to raise."""
+        stop every worker, log the alert line, and hand back the error to raise.
+
+        `reason` tells the two apart: the SEC answers both with a 403, under different titles.
+        """
         await self._redis.set(BLOCK_KEY, "1", ex=BLOCK_TTL_SECONDS)
-        log.error("edgar_blocked", url=url, status=status)
+        log.error("edgar_blocked", url=url, status=status, reason=reason)
         return EdgarBlocked(
-            f"SEC returned {status} for {url}; SEC work is stopped", status_code=status
+            f"SEC returned {status} for {url} ({reason or 'no reason given'}); SEC work is stopped",
+            status_code=status,
         )

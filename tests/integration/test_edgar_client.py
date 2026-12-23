@@ -708,6 +708,34 @@ async def test_403_is_logged_as_an_error(
     assert any(sec_fixtures.cik10 in str(value) for value in event.values()), "URL is logged"
 
 
+@pytest.mark.parametrize(
+    ("page", "reason"),
+    [
+        (
+            "<title>SEC | Undeclared Automated Tool</title>",
+            "SEC | Undeclared Automated Tool",
+        ),
+        ("<TITLE>\n Rate &amp;\n threshold </TITLE> from 192.0.2.7", "Rate & threshold"),
+        (f"<title>{'x' * 500}</title>", "x" * 100),
+        ("<title> </title>", None),
+        ("from 192.0.2.7, without a title", None),
+        ("", None),
+    ],
+)
+async def test_a_403_gives_the_title_of_the_page_as_its_reason(
+    make_client: ClientFactory, sec_fixtures: SecFixtures, page: str, reason: str | None
+) -> None:
+    client = make_client(FakeSec(Reply(403, page.encode())))
+
+    with capture_logs() as logs, pytest.raises(EdgarBlocked) as raised:
+        await submissions(sec_fixtures).call(client)
+
+    (event,) = [entry for entry in logs if entry["event"] == "edgar_blocked"]
+    assert event["reason"] == reason
+    assert f"({reason or 'no reason given'})" in str(raised.value)
+    assert "192.0.2.7" not in f"{raised.value} {event}"
+
+
 async def test_a_block_stops_every_client_sharing_redis(
     make_client: ClientFactory, make_redis: Callable[[], Redis], sec_fixtures: SecFixtures
 ) -> None:
