@@ -455,7 +455,7 @@ could: 6,860 filing pages, each cached five minutes, are up to 1,372 calls a min
 | And the pages? | 230 to 470 a second. Next.js keeps the answers of the API for five minutes, so the API has almost nothing to do |
 | Does a second API process help? | A company's figures 246 to 446 a second, a comparison 284 to 559, small answers no gain. It costs about 110 MB of memory |
 | Can the code be made cheaper instead? | Hardly. Two variants of the most expensive route saved nothing or 7% |
-| Can the test itself be wrong? | **Yes, in two ways.** (1) 50 Locust users who click in the same instant got a p95 of 290 ms, 50 who click independently 18 ms, with the same app and the same 50 a second. (2) A simple load script in Python was the bottleneck itself from 300 a second on and showed seconds of waiting that the app did not have |
+| Can the test itself be wrong? | **Yes, in two ways.** (1) 50 Locust users who click in the same instant got a p95 of 290 ms, 50 who click independently 18 ms, with the same app and the same 50 a second. Caddy's log confirms it: 99% against 0% of the requests came in bunches of ten or more within 20 ms. A random start alone does not help: with Locust's `constant_throughput` 87 to 92% still came in bunches. (2) A simple load script in Python was the bottleneck itself from 300 a second on and showed seconds of waiting that the app did not have |
 | Do the rate limits get in the way? | Yes: 120 a minute for a visitor. Both limits are settings, so the run needs no change in the code |
 
 **What this means:** the number for the gate is easy to reach. The worth of this step is a test that can be believed and repeated, and an honest answer to
@@ -465,7 +465,7 @@ could: 6,860 filing pages, each cached five minutes, are up to 1,372 calls a min
 
 | | |
 |---|---|
-| Visitors | Independent of each other: each one waits a random time, one second on average. 50 visitors are 50 requests a second |
+| Visitors | Independent of each other: each one waits a random time before every request, one second on average, never Locust's `constant_throughput`. 50 visitors are 50 requests a second |
 | Browsing | Landing page, a company, its figures, a comparison, a filing: tickers and filings taken from the running app |
 | API | All nine public `/v1` routes, in equal parts (the trials had eight, without `/v1/filings`) |
 | Rounds | Browsing at 50 a second, API at 50, API at 200. One minute each after ten seconds of warm-up, three times; the middle one counts, and all three are written down |
