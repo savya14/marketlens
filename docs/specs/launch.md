@@ -182,7 +182,10 @@ new 10-Q (`scratch/step5/app_life.sh`, `app_offline.sh`). No request went to the
 | Internet is back, opened again | The update runs and the new filing is there. The figures of 34 of 50 companies were done when the script stopped looking after 150 s |
 | Browser tests | 9 of 9, with a new one that follows an update to its end |
 
-Not checked: the chain against the live SEC, and a laptop that sleeps for days with the app open (the hourly timer is tested with a short period).
+Against the live SEC, on the development copy (2026-12-23): about 90 s, every step succeeded, one new 8-K, and nothing in the SEC's lists that the
+database does not have.
+
+Not checked: a new 10-K or 10-Q on the way through the live chain (there was none that day), and a laptop that sleeps for days with the app open (the hourly timer is tested with a short period).
 
 The plan for these checks was:
 
@@ -247,6 +250,53 @@ Each demo shows the date of its data and of its last refresh, so an old one neve
   [GitHub docs].
 - GitHub Pages: at most 1 GB, about 100 GB of traffic a month, and no commercial service [GitHub docs]. Enough here; not for stage 7.
 
+### 7.1 Step 6: does the SEC answer GitHub's machines?
+
+**Status: plan approved by Savya, 2026-12-23.**
+
+**The question is small, the decision is not:** it settles who starts the daily refresh, GitHub or the laptop. It must not settle how the refresh is
+built. So step 7 makes the refresh **one command that runs on either**, and is not blocked by the answer.
+
+**Found first** [Measured, 2026-12-23, without a request to the SEC; `scratch/step6/`]
+
+| Question | Result |
+|---|---|
+| Is one try enough? | No. The jobs of five past runs ran in two clouds (Azure and AWS) and nine regions, so every machine may get another answer |
+| Can the contact address reach a public log? | **Yes.** GitHub hides only exact copies of a secret. If the value is mistyped, the settings error prints it shortened in the middle, and parts of the address stay readable. The same error can print the database password |
+| Does a refusal say why? | **No.** "You did not say who you are" (our mistake) and "too many requests" (an address shared with others) are both a 403, and our client logs the same words for both |
+| How much is asked | Three requests a machine, about 6 MB: the filing list and the figures from `data.sec.gov`, one report from `www.sec.gov`. These are the kinds the refresh needs |
+
+**Commits**
+
+| # | Change | Where |
+|---|---|---|
+| 1 | Settings errors name the setting but never show its value | `core/config.py` |
+| 2 | A refusal says why: the title of the SEC's page goes into the log line and the error | `ingestion/edgar_client.py` |
+| 3 | The check: the real client asks for the three things, one request a second, both hosts even if one refuses; one line each, exit code 1 if any fails | **new** `scripts/sec_check.py` |
+| 4 | The workflow: by hand on five machines, one after another; every day at 05:17 UTC on one | **new** `.github/workflows/showcase.yml` |
+| 5 | Documents, with the results | this file, STATUS, decision log |
+
+- **The secret is `SEC_CONTACT_EMAIL`, the address alone**, not the whole User-Agent: then it is hidden wherever it is printed. Only the step that asks the
+  SEC gets it. The workflow never runs for a pull request, so a fork cannot reach it.
+- **Polite:** the SEC allows 10 requests a second per user, over all machines [sec.gov]. This is one a second, on one machine at a time.
+- 05:17 UTC is after EDGAR closes for the day, and not at the start of an hour, when GitHub's schedules are late most often.
+- The same workflow file grows into the daily refresh in step 7. The check stays as its first step: it takes seconds, and the rest takes minutes.
+
+**The decision, fixed before the result is known.** Two runs by hand at different times of day: 10 machines.
+
+| Machines that got all three answers | Then |
+|---|---|
+| 9 or 10 | GitHub refreshes the demos; a refused day tries one more machine |
+| 5 to 8 | GitHub, with up to three machines a day |
+| 0 to 4 | The laptop refreshes them, with the same command. The site shows the date |
+| "Undeclared tool", on any | Our mistake: corrected and run again. It does not count |
+
+10 of 10 still allows a refusal on up to one machine in four (95% confidence). That is why there is a second try, and why the daily run goes on while
+step 7 is built.
+
+**Not done, on purpose:** no proxy, no browser disguise and no other way around a refusal. No runner of our own on the laptop: GitHub advises against it for
+public repositories. No database, no pages and no publishing yet (step 7).
+
 ## 8. The rate limit of `web` (built)
 
 A 404 answered to `web` is not counted in its bucket, so made-up accession numbers cannot empty it (`api/rate_limit.py`). Real ones still
@@ -281,7 +331,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
-| 6 | Try the SEC from GitHub's machines | a workflow |
+| 6 | **In progress, plan approved 2026-12-23 (section 7.1).** Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
 | 7 | The showcase website and its daily refresh | a folder and a workflow |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
