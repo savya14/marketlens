@@ -1,16 +1,18 @@
 name: Showcase
 
-# The showcase site (docs/specs/launch.md 7). So far it only asks whether the SEC answers GitHub's
-# machines (7.1); the daily refresh of the demos follows in this file.
+# The showcase site https://savya14.github.io/marketlens/ and its daily refresh (docs/specs/launch.md
+# 7.2). If a step fails, nothing is published and the pages of the last success stay.
 #
 # Never add a pull_request trigger: this workflow has a secret, and its logs are public.
 on:
-  # By hand: five machines, because each has another address and may get another answer.
+  # By hand, always a full refresh. On a branch it builds and checks the pages and publishes nothing.
   workflow_dispatch:
   schedule:
     # After EDGAR has closed for the day (03:00 UTC at the latest), and not at the start of an hour,
     # when GitHub's schedules are most often late.
     - cron: "17 5 * * *"
+    # A second try, on another machine with another address. The job `due` ends it if the first worked.
+    - cron: "47 6 * * *"
 
 # Two runs at once would ask the SEC twice as fast.
 concurrency:
@@ -23,21 +25,27 @@ env:
   UV_LOCKED: "1"
 
 jobs:
-  sec:
-    name: sec (machine ${{ matrix.machine }})
+  due:
+    name: due (does today still need a refresh?)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      # The SEC's limit is per user, over all machines: one at a time.
-      max-parallel: 1
-      fail-fast: false
-      matrix:
-        machine: ${{ fromJSON(github.event_name == 'schedule' && '[1]' || '[1, 2, 3, 4, 5]') }}
-    services:
-      # The client keeps its rate limit there. The image of docker-compose.yml.
-      redis:
-        image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
-        ports: ["6379:6379"]
+    timeout-minutes: 5
+    outputs:
+      done: ${{ steps.site.outputs.done }}
+    steps:
+      - name: Ask the site when it was refreshed
+        id: site
+        if: github.event.schedule == '47 6 * * *'
+        # A site that does not answer counts as not refreshed.
+        run: |
+          refreshed=$(curl -fsS --max-time 20 --retry 3 https://savya14.github.io/marketlens/data.json | jq -r .refreshed || true)
+          echo "The site was refreshed on: ${refreshed:-unknown}"
+          if [ "$refreshed" = "$(date -u +%F)" ]; then echo "done=yes" >> "$GITHUB_OUTPUT"; fi
+
+  refresh:
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.done != 'yes' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,11 +54,37 @@ jobs:
         with:
           version: "0.11.29"
       - run: uv sync --no-dev
-      - name: Ask the SEC
+      - name: Make the data
         env:
           # The secret is the address alone, so GitHub hides it wherever it is printed.
           SEC_USER_AGENT: MarketLens ${{ secrets.SEC_CONTACT_EMAIL }}
-          REDIS_URL: redis://localhost:6379/0
-          # Required by the settings; nothing connects to it.
-          DATABASE_URL: postgresql+asyncpg://unused@localhost/unused
-        run: uv run --no-sync python scripts/sec_check.py
+        run: uv run --no-sync python scripts/showcase.py data
+      # From here on the code of several hundred npm packages runs. Keep it after the step above, which
+      # is the only one that is given the secret.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - name: Make the pages
+        run: uv run --no-sync python scripts/showcase.py pages
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/showcase/marketlens
+
+  # The only job that may change something, and only the site. It has no secret and runs no code of ours.
+  publish:
+    needs: refresh
+    if: ${{ !cancelled() && needs.refresh.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write # GitHub Pages checks with it that the pages come from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
