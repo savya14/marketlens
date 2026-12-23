@@ -26,23 +26,41 @@ const STEPS = [0.2, 0.25, 0.5, 1, 2, 2.5, 5];
 const FEWEST = 3;
 const MOST = 5;
 
+/** The scale of a plot with an axis: its lines are at round numbers. */
+type RoundScale = Scale & { ticks: number[] };
+
 /**
  * The scale up to the next round numbers, and the lines to draw there: with three to five steps, and of
  * those the ones that leave the least of the plot empty.
  */
-export function roundScale(values: Value[]): Scale & { ticks: number[] } {
-  const { low, high } = scaleOf(values);
-  const power = 10 ** Math.floor(Math.log10(high - low));
-  const scales = STEPS.map((each) => {
-    const step = each * power;
-    return { step, from: Math.floor(low / step), to: Math.ceil(high / step) };
-  });
-  const best = scales
-    .filter(({ from, to }) => to - from >= FEWEST && to - from <= MOST)
-    .sort((a, b) => (a.to - a.from) * a.step - (b.to - b.from) * b.step || b.step - a.step)[0];
-  const { step, from, to } = best ?? { step: high - low, from: low < 0 ? -1 : 0, to: 1 };
-  const ticks = Array.from({ length: to - from + 1 }, (_, at) => (from + at) * step);
-  return { low: from * step, high: to * step, ticks };
+export function roundScale(values: Value[]): RoundScale {
+  const range = scaleOf(values);
+  const size = range.high - range.low;
+  const power = 10 ** Math.floor(Math.log10(size));
+  const best = STEPS.map((each) => inSteps(range, each * power))
+    .filter(({ ticks }) => ticks.length > FEWEST && ticks.length <= MOST + 1)
+    .sort((a, b) => a.high - a.low - (b.high - b.low) || a.ticks.length - b.ticks.length)[0];
+  return best ?? inSteps(range, size);
+}
+
+function inSteps({ low, high }: Scale, step: number): RoundScale {
+  const below = side(-low, step);
+  const above = side(high, step);
+  const ticks = Array.from(
+    { length: below.steps + above.steps + 1 },
+    (_, at) => (at - below.steps) * step,
+  );
+  return { low: -below.end, high: above.end, ticks };
+}
+
+/**
+ * How far the plot goes on one side of zero. If all of it is shorter than half a step, it ends a little
+ * after that and has no line: one small loss would otherwise leave a quarter of the plot empty.
+ */
+function side(length: number, step: number): { steps: number; end: number } {
+  if (length > 0 && length < step / 2) return { steps: 0, end: length + step / 10 };
+  const steps = Math.ceil(length / step);
+  return { steps, end: steps * step };
 }
 
 /** Two digits are finer than a pixel, and keep the page small. */

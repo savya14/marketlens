@@ -38,7 +38,7 @@ describe("the scale of a chart", () => {
   it.each([
     [["215938000000"], [0, 50e9, 100e9, 150e9, 200e9, 250e9]],
     [["4.9", "0.17"], [0, 1, 2, 3, 4, 5]],
-    [["-8805000000", "44982000000"], [-25e9, 0, 25e9, 50e9]],
+    [["-28805000000", "44982000000"], [-50e9, -25e9, 0, 25e9, 50e9]],
     [["29089000000"], [0, 10e9, 20e9, 30e9]],
     [["-3270000000", "-1200000000"], [-4e9, -3e9, -2e9, -1e9, 0]],
     [["1000"], [0, 250, 500, 750, 1000]],
@@ -52,15 +52,29 @@ describe("the scale of a chart", () => {
   it("finds three to five steps for every range, and leaves less than half of the plot empty", () => {
     for (let at = 0; at < 2_000; at++) {
       const high = 1.013 ** at / 1e4;
-      for (const low of [0, -high / 1_000, -high / 7, -high]) {
-        const scale = roundScale([valued(`${low}`), valued(`${high}`)]);
-        expect(scale.ticks.length).toBeGreaterThanOrEqual(4);
-        expect(scale.ticks.length).toBeLessThanOrEqual(6);
-        expect(scale.low).toBeLessThanOrEqual(low);
-        expect(scale.high).toBeGreaterThanOrEqual(high * 0.999_999);
-        expect((high - low) / (scale.high - scale.low)).toBeGreaterThan(0.5);
+      for (const share of [0, 1 / 1_000, 1 / 50, 1 / 7, 1 / 3, 1]) {
+        // And the same upside down: a small gain among large losses.
+        for (const [low, top] of [[-high * share, high], [-high, high * share]] as const) {
+          const scale = roundScale([valued(`${low}`), valued(`${top}`)]);
+          expect(scale.ticks.length).toBeGreaterThanOrEqual(4);
+          expect(scale.ticks.length).toBeLessThanOrEqual(6);
+          expect(scale.ticks.map((tick) => tick || 0)).toContain(0);
+          expect(scale.low).toBeLessThanOrEqual(low * 0.999_999);
+          expect(scale.high).toBeGreaterThanOrEqual(top * 0.999_999);
+          expect((top - low) / (scale.high - scale.low)).toBeGreaterThan(0.5);
+        }
       }
     }
+  });
+
+  it("gives a small loss among large profits only the room it needs, and no line of its own", () => {
+    // Net income of Amazon in fiscal 2022, next to the largest of the five companies.
+    const { low, high, ticks } = roundScale([valued("-2722000000"), valued("133749000000")]);
+
+    expect(ticks).toEqual([0, 50e9, 100e9, 150e9]);
+    expect(high).toBe(150e9);
+    expect(low).toBeLessThan(-2_722_000_000);
+    expect(low).toBeGreaterThan(-10e9);
   });
 
   it("puts a negative value below the line of zero", () => {
