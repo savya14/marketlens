@@ -145,6 +145,7 @@ What the old plan built, and what became of it:
 
 - Sum-to-year check fails for 13 company-years of 2,454 (mixed vintages after recasts at GE, MS, MCD, MPC, MRK, PM, BAC; rounded sources at CSCO). A later filing re-printing only some periods of a year is the main cause. The recast test (`RECAST_TOLERANCE` 5%) is a heuristic.
 - Dividends per share: Visa FY2021 (0.32) is wrong and unchecked; the floor rule wrongly drops NEE FY2019 (1.25) and FY2020 (1.40); LLY and COP 2019 pass only because they are no longer checked.
+- Sections: management's discussion ends too early in Deere's 10-Ks for FY2022 to FY2026 (the last one found on 2026-12-23), and it is missing in all 24 10-Qs of JPM, which have no such title. The item parser is frozen.
 - Rounded sources with no override possible: CSCO dividends paid, PG R&D, NVDA dividends paid (immaterial).
 - Coverage per metric is complete (50 of 50) for revenue, net income, operating cash flow, total assets, equity and cash; the thinnest are R&D (29) and gross profit (24). `uv run python scripts/facts_coverage.py` lists who is missing.
 - Not handled: co-registrant filings, predecessor CIKs, 10-K/A amendments (their facts are stored, the filings are not discovered); by-reference filers (RTX, VZ) have no MD&A until Exhibit 13 is fetched; 8-K use in v1 is an open PRD question (5,267 discovered, not downloaded).
@@ -179,37 +180,42 @@ heredocs, no sed -i. Do not build ahead of W8b-1: no Ask, no auth, no chunking, 
 CIK mapping.
 ```
 
-## The redesign (branch `web-redesign`, 2026-12-23)
+## The new design (branch `web-redesign`, rebuilt 2026-12-24)
 
-**Built and checked, not pushed.** On the plan in Savya's prompt of that day. It is merged only after step 9.
+**Built and checked, not pushed.** On the plans in Savya's two prompts: the redesign of 2026-12-23, and its rebuild with the structure and the motion of
+<https://tessera.atharv.site/>, in our own code and with our own pictures and words. It is merged only after step 9.
 
 | What | Where |
 |---|---|
-| The design: colours, fonts, two themes, the receipt of every number, charts drawn by hand | `web/app/globals.css`, `web/components/`; the rules are in `docs/specs/web-design.md` |
-| The app: every page is new, and there are the page `/filings` and a search on every page (⌘K) | `web/app/`; `docs/specs/web-pages.md` 6 |
-| The showcase: the film with the lens, nine sections, the image for shared links, a new video | `web/showcase/`; `web-design.md` 15 |
-| The script that makes the film | `web/scripts/film.mjs` |
+| The design: colours, fonts, two themes, the receipt of every number, charts drawn by hand | `web/app/globals.css`, `web/components/`; the rules are in `docs/specs/web-design.md` 1 to 9 |
+| The app: a sidebar with the sectors, every page in panels, the page `/filings`, a search on every page (⌘K) | `web/app/`; `web-design.md` 10, `docs/specs/web-pages.md` 6 |
+| The start page of the showcase: the film with the lens, a window that plays, the numbers and the mistakes, one filing from four sides, and the way of a number, which moves sideways with the scroll | `web/showcase/`; `web-design.md` 11 to 14 |
+| The script that makes the film and the image for shared links | `web/scripts/film.mjs` |
+| The video of the new app (65 s, 2.8 MB) | `web/showcase/public/`; made with `scratch/step9/film4.mjs` in the worktree, which is not in Git |
 
-Choices and measured values: `docs/decision-log.md`, "The redesign". **Not checked:** a real iPhone, a screen reader, and GitHub Pages itself. The pages
-were looked at in Chromium and in WebKit, the engine of Safari.
+**Checked:** 235 unit tests; all 32 browser tests through Caddy on the production build, and 30 on `next dev`, where the two that need Caddy fail;
+`make showcase ARGS=--no-update`, and its 44 pages in a browser. Choices, measured values and what was found: `docs/decision-log.md`, "The redesign" and
+"The rebuild". **Not checked:** a real iPhone, a screen reader, GitHub Pages itself, and how evenly Safari scrolls (its engine was used for pictures and
+behaviour, not for frame times).
 
 **To know before the merge**
 
 1. **A release with the new design must follow at once.** The start page shows the new app, and its command installs the published release. As long as that is
    `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
 2. **The numbers of the start page have moved** from `web/showcase/app/page.tsx` to `web/showcase/lib/measured.ts`. What row 8 of step 9 changes there must
-   be carried over by hand; git will show a conflict.
+   be carried over by hand; git will show a conflict. The number of automated tests is there too (`TESTS`).
 3. The list of mistakes on the start page is `web/showcase/lib/gaps.ts`. When one of them is fixed, it leaves that list too.
 
-### Next prompt for the redesign
+### Next prompt for the new design
 
 ```
-Read CLAUDE.md, then "The redesign" at the end of docs/STATUS.md and in docs/decision-log.md on the branch `web-redesign`. The branch is in the
-worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest release and whether the second PR of
-step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
+Read CLAUDE.md, then "The new design" at the end of docs/STATUS.md and "The rebuild" in docs/decision-log.md on the branch `web-redesign`. The branch is
+in the worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest release and whether the second PR
+of step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
 If both are done: bring the branch up to date with `main` in the worktree. The start page conflicts: keep the new page, and carry the new numbers and
-their day over to web/showcase/lib/measured.ts. Check that the video still shows the right command. Then run lint, typecheck, types:check and test in
-web/, the end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page at 1440 and 375 px in both themes.
+their day over to web/showcase/lib/measured.ts. The video ends with the command of the latest release: check that it is the one on the page. Then run
+lint, typecheck, types:check and test in web/, the end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page at 1440 and 375 px
+in both themes, by scrolling through all of it.
 Then plan the release that brings the new design to the people who install it (v0.2.1): what must happen on the same day, in which order, so that
 the start page never shows a design that its command does not install. Wait for my yes.
 Never push, open a PR or create a tag: give me the commands, one per block. No new npm package. README.md in the main folder is mine: leave it alone.
