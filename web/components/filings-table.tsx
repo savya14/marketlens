@@ -1,6 +1,9 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ROOMY, SecLink, TextLink } from "@/components/text-link";
+import { COMPANY_CELL, CompanyLink } from "@/components/company-link";
+import { CompaniesIcon, FilingsIcon } from "@/components/icons";
+import { ROOMY, SecLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -9,130 +12,123 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { FormTag } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { filingName, filingPeriod, groupByDay, hasPage } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Filing = Schemas["FilingItem"];
+/** On a narrow page the day stands above its filings, and the period under the name of the company. */
+const WIDE = "@max-2xl/main:hidden";
+const WIDER = "@max-4xl/main:hidden";
 
-const PHONE_HIDDEN = "max-sm:hidden";
-
-/**
- * Filings of several companies as the API orders them, newest first, those of a day together. `narrow` is
- * for a list beside something else: only who filed what.
- */
-export function FilingsTable({ filings, narrow = false }: { filings: Filing[]; narrow?: boolean }) {
+/** Filings of several companies as the API orders them, newest first, those of a day together. */
+export function FilingsTable({ filings }: { filings: Schemas["FilingItem"][] }) {
   if (filings.length === 0) {
-    return <p className="text-sm text-ink-2">No filings yet. They come with the next update.</p>;
+    return <p className="px-4 py-3 text-sm text-ink-2">No filings yet. They come with the next update.</p>;
   }
   // The API lists the forms we store, or the 8-Ks, which we do not. Those belong to no fiscal period.
   const stored = filings.some(hasPage);
   return (
     // A name that is too long gives way, so there is nothing to scroll.
-    <Table frameClassName="overflow-visible">
+    <Table className="table-fixed" frameClassName="overflow-visible">
       <TableHeader>
-        <TableRow className={cn(narrow && "*:border-0 *:p-0")}>
-          <Heading unseen={narrow} className={cn("pl-0", !narrow && PHONE_HIDDEN)}>
-            Filed
-          </Heading>
-          <Heading unseen={narrow} className="max-sm:pl-0">
-            Company
-          </Heading>
-          <Heading unseen={narrow}>Form</Heading>
-          {stored && <Heading unseen={narrow}>Fiscal period</Heading>}
-          {!narrow && (
-            <>
-              <Heading className={PHONE_HIDDEN}>{stored ? "Period ended" : "Event"}</Heading>
-              <Heading className={cn("pr-0 text-right", stored && PHONE_HIDDEN)}>Original</Heading>
-            </>
-          )}
+        <TableRow className="*:h-11">
+          <TableHead className={cn(WIDE, "w-36")}>Filed</TableHead>
+          <TableHead>
+            <Named icon={<CompaniesIcon />}>Company</Named>
+          </TableHead>
+          <TableHead className={cn("w-21 pl-3 @2xl/main:w-28", !stored && WIDE)}>
+            <Named icon={<FilingsIcon />}>Form</Named>
+          </TableHead>
+          {stored && <TableHead className={cn(WIDE, "w-32")}>Fiscal period</TableHead>}
+          <TableHead className={cn(stored ? WIDER : WIDE, "w-36")}>
+            {stored ? "Period ended" : "Event"}
+          </TableHead>
+          <TableHead className={cn("w-28 text-right", stored && WIDE)}>Original</TableHead>
         </TableRow>
       </TableHeader>
       {groupByDay(filings).map(({ day, filings: filed }) => (
-        <TableBody key={day}>
-          {!narrow && (
-            <TableRow className="sm:hidden">
-              <TableHead scope="rowgroup" colSpan={3} className="px-0 pt-5 pb-1.5 font-semibold">
-                {formatDate(day)}
-              </TableHead>
-            </TableRow>
-          )}
-          {filed.map((filing, at) => (
-            <TableRow key={filing.accession_no}>
-              {at === 0 && (
-                <TableHead
-                  scope="rowgroup"
-                  rowSpan={filed.length}
-                  className={cn("pl-0 align-top tabular-nums", !narrow && PHONE_HIDDEN)}
-                >
-                  {formatDate(day)}
-                </TableHead>
-              )}
-              <TableCell className={cn("max-sm:pl-0", !narrow && "w-full max-w-0 truncate sm:w-2/5")}>
-                <TextLink
-                  href={`/companies/${filing.ticker}`}
-                  className={cn("font-medium", ROOMY, !narrow && "sm:inline-block sm:w-14")}
-                >
-                  {filing.ticker}
-                </TextLink>
-                {!narrow && <span className="ml-3 text-ink-2">{filing.company_name}</span>}
-              </TableCell>
-              <TableCell>
-                {hasPage(filing) ? (
-                  <TextLink
-                    href={`/filings/${filing.accession_no}`}
-                    aria-label={filingName(filing)}
-                    className={ROOMY}
+        <TableBody key={day} className="last:[&>tr:last-child>*]:border-b-0">
+          <TableRow className="@2xl/main:hidden">
+            <TableHead scope="rowgroup" colSpan={2} className="bg-band py-1.5 text-ink-2">
+              {formatDate(day)}
+            </TableHead>
+          </TableRow>
+          {filed.map((filing, at) => {
+            const name = filingName(filing);
+            return (
+              <TableRow key={filing.accession_no}>
+                {at === 0 && (
+                  <TableHead
+                    scope="rowgroup"
+                    rowSpan={filed.length}
+                    className={cn(WIDE, "border-r pt-4.5 align-top text-sm text-ink tabular-nums")}
                   >
-                    {filing.form_type}
-                  </TextLink>
-                ) : (
-                  filing.form_type
+                    {/* It stays beside its filings while they go by. */}
+                    <span className="sticky top-[calc(var(--below-bar)+1rem)]">{formatDate(day)}</span>
+                  </TableHead>
                 )}
-              </TableCell>
-              {stored && (
-                <TableCell className={cn("tabular-nums", narrow ? "pr-0" : "max-sm:pr-0")}>
-                  {filingPeriod(filing)}
+                <TableCell className={COMPANY_CELL}>
+                  <CompanyLink
+                    ticker={filing.ticker}
+                    name={filing.company_name}
+                    secondLine={stored ? "@2xl/main:hidden" : "hidden"}
+                  >
+                    {filingPeriod(filing)}
+                  </CompanyLink>
                 </TableCell>
-              )}
-              {!narrow && (
-                <>
-                  <TableCell className={cn("tabular-nums", PHONE_HIDDEN)}>
-                    {filing.period_of_report ? formatDate(filing.period_of_report) : "—"}
-                  </TableCell>
-                  <TableCell className={cn("pr-0 text-right", stored && PHONE_HIDDEN)}>
-                    <SecLink
-                      href={filing.sec_url}
-                      aria-label={`${filingName(filing)}, on sec.gov`}
-                      className={ROOMY}
+                <TableCell className={cn("relative px-3 align-middle", !stored && WIDE)}>
+                  {hasPage(filing) ? (
+                    <Link
+                      href={`/filings/${filing.accession_no}`}
+                      prefetch={false}
+                      aria-label={name}
+                      className="group inline-flex after:absolute after:inset-0"
                     >
-                      sec.gov
-                    </SecLink>
-                  </TableCell>
-                </>
-              )}
-            </TableRow>
-          ))}
+                      <FormTag
+                        form={filing.form_type}
+                        className="underline decoration-current/35 underline-offset-3 group-hover:decoration-current"
+                      />
+                    </Link>
+                  ) : (
+                    <FormTag form={filing.form_type} />
+                  )}
+                </TableCell>
+                {stored && (
+                  <TableCell className={cn(WIDE, "align-middle tabular-nums")}>{filingPeriod(filing)}</TableCell>
+                )}
+                <TableCell className={cn(stored ? WIDER : WIDE, "align-middle text-ink-2 tabular-nums")}>
+                  {filing.period_of_report ? formatDate(filing.period_of_report) : "—"}
+                </TableCell>
+                <TableCell className={cn("text-right align-middle", stored && WIDE)}>
+                  <SecLink href={filing.sec_url} aria-label={`${name}, on sec.gov`} className={ROOMY}>
+                    sec.gov
+                  </SecLink>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       ))}
     </Table>
   );
 }
 
-/** `unseen`: beside something else the columns explain themselves, but not to somebody who hears them. */
-function Heading({
-  unseen = false,
+/** The name of a column with its picture. */
+export function Named({
+  icon,
   className,
   children,
 }: {
-  unseen?: boolean;
+  icon: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <TableHead className={className}>
-      {unseen ? <span className="sr-only">{children}</span> : children}
-    </TableHead>
+    <span className={cn("flex items-center gap-2", className)}>
+      <span className="text-ink-3 @max-xl/main:hidden">{icon}</span>
+      {children}
+    </span>
   );
 }

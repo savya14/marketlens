@@ -6,6 +6,7 @@ import { Failure } from "@/components/failure";
 import { FilingsTable } from "@/components/filings-table";
 import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/panel";
 import { browserGet } from "@/lib/api/browser";
 import type { Schemas } from "@/lib/api/client";
 import type { Form } from "@/lib/filings";
@@ -39,24 +40,30 @@ export function MoreFilings({
   }
 
   return (
-    <>
+    <Panel aria-label="All filings" className="overflow-clip">
       <FilingsTable filings={filings} />
       {state.loading &&
-        Array.from({ length: 8 }, (_, row) => <Skeleton key={row} className="mt-px h-9" />)}
+        // The next rows, as high as the ones above.
+        Array.from({ length: 6 }, (_, row) => (
+          <div key={row} className="flex h-15 items-center gap-3 border-t border-line px-4">
+            <Skeleton className="h-8.5 w-13" />
+            <Skeleton className="h-3.5 w-40" />
+          </div>
+        ))}
       {oldest && (
-        <p role="status" className="mt-4 text-caption text-ink-2">
-          {formatCount(filings.length)} filings, back to {formatDate(oldest.filing_date)}.
-          {cursor === null && " There are no older ones here."}
-        </p>
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line px-4 py-2.5">
+          <p role="status" className="text-caption text-ink-2">
+            {formatCount(filings.length)} filings, back to {formatDate(oldest.filing_date)}.
+            {cursor === null && " There are no older ones here."}
+          </p>
+          {state.error !== undefined && <Failure error={state.error} retry={loadMore} />}
+          {cursor !== null && state.error === undefined && (
+            <Button onClick={loadMore} disabled={state.loading} className="noscript:hidden">
+              {state.loading ? "Loading older filings…" : "Load older filings"}
+            </Button>
+          )}
+        </div>
       )}
-      {state.error !== undefined && (
-        <Failure error={state.error} retry={loadMore} className="mt-4" />
-      )}
-      {cursor !== null && state.error === undefined && (
-        <Button onClick={loadMore} disabled={state.loading} className="mt-4 noscript:hidden">
-          {state.loading ? "Loading older filings…" : "Load older filings"}
-        </Button>
-      )}
-    </>
+    </Panel>
   );
 }

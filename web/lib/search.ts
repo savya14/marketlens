@@ -43,17 +43,43 @@ export function inSectors<C extends { sector: string | null }>(
     .sort((a, b) => (a.sector ?? "\uffff").localeCompare(b.sector ?? "\uffff"));
 }
 
-export type Sort = { by: "ticker" | "name" | "sector"; down: boolean };
+/** "Information Technology" in an address. */
+export const sectorSlug = (sector: string) => sector.toLowerCase().replaceAll(" ", "-");
+export const sectorUrl = (sector: string) => `/?sector=${sectorSlug(sector)}`;
 
-/** The list in the order the visitor wants. What is missing comes last, whatever the direction. */
+/** The sector that an address asks for, if any of the companies is in it. */
+export function askedSector(
+  companies: { sector: string | null }[],
+  asked: string | string[] | null | undefined,
+): string | undefined {
+  return companies.find(({ sector }) => sector !== null && sectorSlug(sector) === asked)?.sector ?? undefined;
+}
+
+export type Sort = { by: "name" | "sector" | "revenue"; down: boolean };
+
+/**
+ * The list in the order the visitor wants. What is missing comes last, whatever the direction. A value becomes a
+ * number only to find its place, never to be shown.
+ */
 export function sortCompanies<C extends Company & { sector: string | null }>(
   companies: C[],
   { by, down }: Sort,
+  revenues: Record<string, { value: string }> = {},
 ): C[] {
+  const keyOf = (company: C) => {
+    if (by !== "revenue") return company[by] ?? undefined;
+    const value = revenues[company.ticker]?.value;
+    return value === undefined ? undefined : Number(value);
+  };
   return [...companies].sort((a, b) => {
-    const [one, other] = [a[by], b[by]];
-    if (one === null || other === null) return Number(one === null) - Number(other === null);
-    const order = one.localeCompare(other, "en", { sensitivity: "base" });
+    const [one, other] = [keyOf(a), keyOf(b)];
+    if (one === undefined || other === undefined) {
+      return Number(one === undefined) - Number(other === undefined) || a.ticker.localeCompare(b.ticker);
+    }
+    const order =
+      typeof one === "number" && typeof other === "number"
+        ? one - other
+        : String(one).localeCompare(String(other), "en", { sensitivity: "base" });
     return (down ? -order : order) || a.ticker.localeCompare(b.ticker);
   });
 }

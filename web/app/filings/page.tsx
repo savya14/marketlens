@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { MoreFilings } from "@/components/more-filings";
+import { PageHead } from "@/components/page-head";
 import { LinkSegments } from "@/components/ui/segments";
 import { apiGet, getCompanies } from "@/lib/api/server";
 import { filingsUrl, type Form, FORMS } from "@/lib/filings";
@@ -30,21 +31,23 @@ export default async function FilingsPage({ searchParams }: Props) {
   const what = form === undefined ? "annual and quarterly report" : FORMS[form].toLowerCase();
   return (
     <>
-      <h1 className="text-title font-semibold">Filings</h1>
-      <p className="mt-2 mb-6 text-ink-2">
+      <PageHead
+        title="Filings"
+        actions={
+          <LinkSegments
+            label="Form"
+            options={VIEWS.map(([view, text]) => ({
+              href: filingsUrl(view),
+              text,
+              current: view === form,
+            }))}
+          />
+        }
+      >
         Every {what} of the {companies.length} companies, newest first.
         {form === "8-K" &&
           " MarketLens lists 8-Ks but does not store their text, so these links open sec.gov."}
-      </p>
-      <LinkSegments
-        label="Form"
-        options={VIEWS.map(([view, text]) => ({
-          href: filingsUrl(view),
-          text,
-          current: view === form,
-        }))}
-        className="mb-4"
-      />
+      </PageHead>
       {/* The key begins a new list for another form. */}
       <MoreFilings key={form ?? "all"} form={form} first={first} pageSize={PAGE} />
     </>

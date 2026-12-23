@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { FilingsTable } from "@/components/filings-table";
+import { LatestFilings } from "@/components/latest-filings";
 
 const filing = {
   accession_no: "0001045810-25-000023",
@@ -15,34 +16,27 @@ const filing = {
   parse_status: "ok" as const,
   sec_url: "https://www.sec.gov/original",
 };
+const same = { ...filing, accession_no: "0000320193-25-000001", ticker: "AAPL" };
+const older = { ...filing, accession_no: "0000909832-25-000002", filing_date: "2025-02-25" };
 
 describe("FilingsTable", () => {
-  it("links to our viewer, and names the day and the period", () => {
-    const html = renderToStaticMarkup(<FilingsTable filings={[filing]} narrow />);
-
-    expect(html).toContain('href="/filings/0001045810-25-000023"');
-    expect(html).toContain("Feb 26, 2025");
-    expect(html).toContain("FY2025");
-    expect(html).not.toContain("NVIDIA CORP"); // there is room for the ticker only
-  });
-
-  it("names the company and links to the original where there is room", () => {
+  it("links to the company, to our viewer and to the original", () => {
     const html = renderToStaticMarkup(<FilingsTable filings={[filing]} />);
 
     expect(html).toContain('href="/companies/NVDA"');
+    expect(html).toContain('href="/filings/0001045810-25-000023"');
     expect(html).toContain('href="https://www.sec.gov/original"');
-    expect(html).toContain("NVIDIA CORP");
+    for (const text of ["NVIDIA CORP", "Feb 26, 2025", "FY2025", "Jan 26, 2025"]) {
+      expect(html).toContain(text);
+    }
   });
 
   it("has one heading for all filings of a day", () => {
-    const same = { ...filing, accession_no: "0000320193-25-000001", ticker: "AAPL" };
-    const older = { ...filing, accession_no: "0000909832-25-000002", filing_date: "2025-02-25" };
-
-    const html = renderToStaticMarkup(<FilingsTable filings={[filing, same, older]} narrow />);
+    const html = renderToStaticMarkup(<FilingsTable filings={[filing, same, older]} />);
 
     expect(
-      [...html.matchAll(/scope="rowgroup" rowSpan="(\d)"[^>]*>([^<]*)</g)].map(
-        ([, rows, day]) => [day, rows],
+      [...html.matchAll(/scope="rowgroup" rowSpan="(\d)"[^>]*>(.*?)<\/th>/g)].map(
+        ([, rows, day = ""]) => [day.replace(/<[^>]*>/g, ""), rows],
       ),
     ).toEqual([
       ["Feb 26, 2025", "2"],
@@ -65,10 +59,28 @@ describe("FilingsTable", () => {
 
     const html = renderToStaticMarkup(<FilingsTable filings={[unknown]} />);
 
-    expect(html.match(/—/g)).toHaveLength(2);
+    // Under the name on a phone, and in two columns of its own elsewhere.
+    expect(html.match(/—/g)).toHaveLength(3);
   });
 
   it("says so when there are none", () => {
     expect(renderToStaticMarkup(<FilingsTable filings={[]} />)).toContain("No filings yet");
+  });
+});
+
+describe("LatestFilings", () => {
+  it("has the reports under their day, each as one link with its full name", () => {
+    const html = renderToStaticMarkup(<LatestFilings filings={[filing, same, older]} />);
+
+    expect([...html.matchAll(/<h3[^>]*>([^<]*)</g)].map(([, day]) => day)).toEqual([
+      "Feb 26, 2025",
+      "Feb 25, 2025",
+    ]);
+    expect(html.match(/<li/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="AAPL 10-K filed Feb 26, 2025"');
+  });
+
+  it("says so when there are none", () => {
+    expect(renderToStaticMarkup(<LatestFilings filings={[]} />)).toContain("No filings yet");
   });
 });

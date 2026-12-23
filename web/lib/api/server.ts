@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
+import { DEFAULT_METRIC, MAX_COMPARED } from "@/lib/compare";
+import { newestOf } from "@/lib/periods";
+
 import { ApiError, type Body, type PublicPath, readAnswer, type Request, requestPath } from "./client";
 
 /**
@@ -63,6 +66,36 @@ export async function knownTicker(ticker: string): Promise<string> {
   const companies = await getCompanies();
   return companies.find((company) => company.ticker === wanted)?.ticker ?? notFound();
 }
+
+/**
+ * The newest annual revenue of every company, for the first page. The API compares five at a time, so these are ten
+ * addresses, always the same. When one of them fails there are no revenues at all: a dash would say that a company
+ * has none.
+ */
+export const getRevenues = cache(async () => {
+  const tickers = (await getCompanies()).map(({ ticker }) => ticker);
+  const groups = Array.from({ length: Math.ceil(tickers.length / MAX_COMPARED) }, (_, at) =>
+    tickers.slice(at * MAX_COMPARED, (at + 1) * MAX_COMPARED),
+  );
+  try {
+    const answers = await Promise.all(
+      groups.map((group) =>
+        apiGet("/v1/financials/compare", {
+          query: { tickers: group.join(","), metric: DEFAULT_METRIC, period: "annual", years: 1 },
+        }),
+      ),
+    );
+    const newest = answers
+      .flatMap(({ series }) => series)
+      .flatMap(({ ticker, values }) => {
+        const value = newestOf(values);
+        return value ? [[ticker, value] as const] : [];
+      });
+    return Object.fromEntries(newest);
+  } catch {
+    return undefined;
+  }
+});
 
 export const getFiling = cache((accession: string) => {
   if (!/^\d{10}-\d{2}-\d{6}$/.test(accession)) notFound();
