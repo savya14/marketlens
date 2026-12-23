@@ -22,7 +22,12 @@ export function Gaps() {
             <div>
               <h3 className="text-figure font-semibold text-balance lg:text-title">{title}</h3>
               <p className="mt-3 max-w-lg text-ink-2">
-                {text} {source && <SecLink href={source.href}>{source.text}</SecLink>}
+                {text}{" "}
+                {source && (
+                  <SecLink href={source.href} className="whitespace-nowrap">
+                    {source.text}
+                  </SecLink>
+                )}
               </p>
             </div>
             <figure>

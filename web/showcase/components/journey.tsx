@@ -65,7 +65,10 @@ export function Journey({ story, reports }: { story: Story; reports: ReadonlySet
         >
           {passage ? "This row is in" : "This is"} the annual report that {name} filed on{" "}
           {formatDate(annual.filing_date)}
-          {passage && ", in millions"}. <SecLink href={value.source_url}>Open the filing</SecLink>
+          {passage && ", in millions"}.{" "}
+          <SecLink href={value.source_url} className="whitespace-nowrap">
+            Open the filing
+          </SecLink>
         </Step>
         <Step
           title="The tag"

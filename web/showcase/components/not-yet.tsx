@@ -6,7 +6,7 @@ const MISSING = [
   ["No advice", "No score, no rating and no opinion on what to buy or sell."],
 ] as const;
 
-/** The next two stages of docs/PRD.md, section 10. Without dates: they are plans. */
+/** The next two stages of docs/PRD.md, section 8. Without dates: they are plans. */
 const NEXT = [
   [
     "Answers from the filings",

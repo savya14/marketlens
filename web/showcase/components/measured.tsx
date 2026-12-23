@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { SecLink } from "@/components/text-link";
 import { formatCount, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -114,9 +115,9 @@ function Fact({
         </h3>
         <p className="mt-2 text-caption text-ink-2">
           {how}{" "}
-          <a href={evidence.href} className="text-film underline decoration-film/35 underline-offset-3 hover:decoration-film">
+          <SecLink href={evidence.href} className="whitespace-nowrap">
             {evidence.text}
-          </a>
+          </SecLink>
         </p>
       </div>
       {/* Beside each other, the drawings stand on one line. */}

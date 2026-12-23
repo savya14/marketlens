@@ -20,7 +20,7 @@ export function TextLink({ className, ...props }: ComponentProps<typeof Link>) {
   return <Link prefetch={false} className={cn(STYLE, className)} {...props} />;
 }
 
-/** A link to sec.gov, in a new tab. */
+/** A link to another site, mostly sec.gov, in a new tab. */
 export function SecLink({ className, ...props }: ComponentProps<"a">) {
   return <a target="_blank" rel="noreferrer" className={cn(STYLE, className)} {...props} />;
 }
