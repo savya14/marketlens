@@ -1,7 +1,7 @@
 # Spec: W8a the data site's pages
 
-Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a". Changed by the redesign of 2026-12-23: a page for all
-filings, charts, and the search on every page. How it looks and behaves is in `docs/specs/web-design.md`; this file says what each page has and who asks for it.
+Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a". Changed by the redesign and its rebuild, 2026-12-23
+and 24: a page for all filings, charts, a sidebar with the sectors, and the search on every page. How it looks and behaves is in `docs/specs/web-design.md`; this file says what each page has and who asks for it.
 Source: PRD F4 and "Screens", TRD sections 7 ("UI"), 8 and 12, `docs/specs/read-api.md` sections 4 and 5, `docs/specs/web-setup.md`.
 
 ## 1. Scope
@@ -27,19 +27,23 @@ The server fetches from a fixed set of URLs. What is built from a visitor's inpu
 | Fetched by | What | Distinct URLs |
 |---|---|---|
 | Server | the company list, the latest filings, and the first page of `/filings` for each of its four filters | 6 |
+| Server | the newest revenue of every company, for the list on `/`: comparisons of five companies, always the same | 10 |
 | Server | a company's profile, its filings, its annual and quarterly financials | 4 x 50 |
 | Server | a filing, and the first window of each of its sections | 1,593 + 3,915 |
 | Browser | the later windows of a section; a comparison; further pages of `/filings` | unbounded |
-| Browser | the company list, when the search of the bar is first opened; how old the data is | 2 |
+| Browser | the company list, once, for the sidebar and the search; how old the data is | 2 |
 | Nobody | the search on `/` and in a comparison: it filters the 50 companies already on the page | 0 |
 
 - **The bucket of `web`.** A request whose **socket** address is in `WEB_SERVER_IPS` is counted under `WEB_RATE_LIMIT_PER_MINUTE` (1,200)
   and not `PUBLIC_RATE_LIMIT_PER_MINUTE` (120). Compose gives `web` the fixed address 172.30.50.11. No header takes part: a visitor behind
   Caddy who claims that address is still a visitor. 1,200 a minute is 40% of TRD 10's 50 requests a second; reading every URL above once
   takes about five minutes. The load test of W8b-1 ran with a raised limit, so it says nothing about it; one person who opens all 152 pages of
-  a freshly started app causes 252 of these requests (2026-12-23).
-- **The filter of `/filings`** is one of three words or nothing. Whatever else is in the address is ignored and never reaches the API.
-- **The bar never asks for the companies while a page is rendered:** the image is built without an API, and the "not found" page is built with the bar.
+  a freshly started app causes 252 of these requests (2026-12-23, before `/` had its ten comparisons).
+- **When one of the ten comparisons fails, the list on `/` has no revenues at all.** A dash would say that a company has none.
+- **The filter of `/filings`** is one of three words or nothing. Whatever else is in the address is ignored and never reaches the API. The filter by sector
+  on `/` asks the API nothing: the server applies it to the list it has, and ignores a sector that does not exist.
+- **The sidebar never asks for the companies while a page is rendered:** the image is built without an API, and the "not found" page is built with the
+  sidebar.
 - **Made-up accession numbers** cost nothing from that bucket: a 404 answered to `web` is not counted (since W8b-1, `launch.md` section 8,
   which also says why the limit stays although the table above leaves out the 5,267 8-Ks). Addresses that cannot be an accession number or a
   ticker are refused without a call. Pages already in the cache keep working.
@@ -80,12 +84,13 @@ parser is frozen, so the text stays and the positions are stored beside it.
 
 ## 6. Pages
 
-Every page has the same bar (Companies, Filings, Compare, the search with ⌘K or Ctrl K, the theme; on a phone the three links are at the bottom)
-and footer: "Research only, not investment advice.", and since W8b-1 a line that says how old the data is (`launch.md` 5.1).
+Every page has the same sidebar (the search with ⌘K or Ctrl K; Companies, Filings, Compare; every sector with its number of companies; the theme), which
+is a bar with a drawer below 1024 px, and the same footer: "Research only, not investment advice.", and since W8b-1 a line that says how old the data
+is (`launch.md` 5.1).
 
 | Path | Shows |
 |---|---|
-| `/` | Search by the start of a ticker or any part of a name; the companies, by sector or as a sortable list; the 20 latest 10-K and 10-Q filings by day |
+| `/?sector=` | Search by the start of a ticker or any part of a name; the companies with their newest revenue, by sector or as a sortable list, all or those of one sector; the 20 latest 10-K and 10-Q filings by day |
 | `/filings?form=` | Every filing, newest first and by day: 10-K and 10-Q, or one of `10-K`, `10-Q` and `8-K`. 50 at a time |
 | `/companies/[ticker]` | One sentence with the newest revenue; sector, SEC industry, exchange, fiscal year end; six metrics that every company has, for five years, as charts and as a table; the newest report with its sections; all its 10-Ks and 10-Qs |
 | `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, with its sources |
@@ -100,7 +105,8 @@ and footer: "Research only, not investment advice.", and since W8b-1 a line that
   shares are shown in millions, per-share values with 2 to 4 decimals.
 - **The viewer** gets the first 20,000 characters with the page; "Load more" asks for 50,000 at a time with the API's `next_offset`. An Item
   without text says why, from `item_statuses`.
-- **Errors.** An unknown ticker or accession number is the not-found page with a 404. In the browser a 429 says how long to wait, and the
+- **Errors.** An unknown ticker or accession number is the not-found page with a 404. Next.js builds that page in the browser, so without JavaScript it stays
+  empty; any other unknown address is complete without it. In the browser a 429 says how long to wait, and the
   request can be repeated.
 
 ## 7. Acceptance
@@ -113,3 +119,5 @@ and footer: "Research only, not investment advice.", and since W8b-1 a line that
   the pages without JavaScript.
 - Two of these tests need Caddy and fail against `next dev`: "every kind of answer carries the security headers" (`headers.spec.ts`) and "one origin serves
   the site and the API, and never the admin routes" (`smoke.spec.ts`).
+- Against `next dev`, the pages and all browsers of the tests are one visitor to the API. A second run within the same minute can reach the limit of 120
+  requests, and then a test finds "Too many requests" where it looks for text. Wait a minute between two runs.

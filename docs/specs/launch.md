@@ -316,7 +316,7 @@ public repositories. No database, no pages and no publishing yet (step 7).
 
 | Page | Shows |
 |---|---|
-| `/` | What MarketLens is, the three demos, the measured numbers with their dates, the install command, what it does not do. Since the redesign of 2026-12-23 in nine sections: `web-design.md` 15 |
+| `/` | What MarketLens is, the three demos, the measured numbers with their dates, the install command, what it does not do. Since the redesign of 2026-12-23 and its rebuild in eleven parts: `web-design.md` 12 |
 | `/companies/AAPL`, and AMZN, GOOGL, MSFT, NVDA | Six key figures over five years, each linked to its filing, and the newest report |
 | `/compare`, and one page for each other metric | The five companies side by side, for one of six metrics |
 | `/filings/{accession}`, and one page for each other section | The newest report of each company, whole sections, with a link to the original |

@@ -26,6 +26,7 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 | `band` | `#FAFAFA` | `#121523` | alternate sections, the sidebar, table headers |
 | `card` | `#FFFFFF` | `#151929` | what lies on the page or a band: a card, a window |
 | `well` | `#F4F5F7` | `#1E2338` | a box inside a card |
+| `well-deep` | `#E8EAEF` | `#2A3049` | a box inside a card that must not be overlooked; only `ink`, `ink-2` and `note` on it |
 | `ink` | `#10131F` | `#ECEEF6` | text and numbers |
 | `ink-2` | `#4A5064` | `#A9AFC4` | secondary text |
 | `ink-3` | `#676D82` | `#858BA3` | labels and captions; not on the soft fills |
@@ -37,6 +38,7 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 | `note`, `note-soft` | `#8A5200`, `#FFF1D6` | `#F0B45A`, `#33240B` | derived, restated, known gaps |
 | `negative` | `#B3261E` | `#FF8A80` | negative values and errors only |
 | `mute` | `#8A90A5` | `#5F6680` | the older periods of a chart: 3:1 or more on `bg` |
+| `film-fill`, `draw` | `#2A3FB8`, `#343A50` | `#4567E1`, `#A0A7C0` | the one filled part of a drawing, and its thin lines |
 | `film-deep`, `film-lit` | `#1A2578`, `#2A3FB8` | `#080A14`, `#141B45` | the microfilm; text on it is white and `#C3CBFF` |
 | `mark` | `#2A3FB8` | the same | the tile of the mark |
 
@@ -62,6 +64,8 @@ in a table, a receipt or on an axis is `tabular-nums` (both files have them).
 |---|---|---|
 | `text-hero` | `clamp(2rem, min(7.5cqw, 11svh), 6.25rem)`, 0.93 | the headline of the showcase |
 | `text-section` | `clamp(2rem, 4.4vw, 3.5rem)`, 1.02 | the headlines of its sections, usually in two short lines |
+| `text-sentence` | `clamp(1.75rem, 4.2vw, 3.75rem)`, 1.08 | the two sentences of the showcase |
+| `text-number` | `clamp(2.5rem, 3.6vw, 3.25rem)`, 1 | what was counted, on its cards (Figtree: the digits of Cal Sans that are equally wide have too much space) |
 | `text-title` | 28 px | the title of a page |
 | `text-figure` | 30 px | the newest value of a chart, a number in a strip |
 | `text-heading` | 20 px | a heading inside a page |
@@ -70,9 +74,10 @@ in a table, a receipt or on an axis is `tabular-nums` (both files have them).
 | `text-base` | 16 px at 1.5 | body |
 | `text-sm` | 14 px | interface and tables |
 | `text-caption` | 13 px | captions |
-| `text-micro` | 12 px | the smallest there is: marks and units |
+| `text-micro` | 12 px | the smallest that is read: marks and units |
+| `text-tag` | 11 px | the tags of the pipeline only |
 
-No small capitals above headlines and no numbered sections. Headlines have balanced lines.
+No small capitals above headlines and no numbered sections; only the phases of the pipeline have a tag with a number. Headlines have balanced lines.
 
 ## 4. Shape, space, depth
 
@@ -159,7 +164,8 @@ value says that the filing has another figure.
 - **One element per page.** `ReceiptLayer` is once in each layout and listens on the document. A value is any element with `data-receipt` (its
   subject as short JSON) and `href`: a link in a table or a sentence, or a mark in a chart. The behaviour is in `web/lib/receipt-events.ts`, without React.
 - **Its place** is above the value, in its middle, so the rows still to be read stay free; below when there is no room; never outside the
-  window (`placeReceipt`, tested). It is `fixed` and never moves the page.
+  window (`placeReceipt`, tested). It is `fixed` and never moves the page. In a low window, such as one at 200% zoom, neither has room: there it stands
+  beside the value and is only as wide as that side is free, so that the value with the focus can always be seen (WCAG 2.4.11).
 - **The opening:** the value gets a ring and the soft film colour, and the panel grows out of it in 160 ms. On the way to the next value it glides in 120 ms.
 - A value in a table is `ink` with a thin line in `film`, not blue: a table of thirty blue numbers is loud. Digits stand below each other; the marks hang beside them.
 - **The same value elsewhere on the page is lit too** (`data-twin`): the bar, the cell in the table and the number in the sentence are one value from one
@@ -177,106 +183,172 @@ Drawn by hand as SVG and rendered on the server (`web/components/period-chart.ts
   plot ends just after it and has no line there.
 - **A period is found by its fiscal year and quarter.** All charts of a page have the same places, and every period between the first and the last has one:
   a missing value is an empty place, and a line has a gap there.
-- The newest period is `film`, the others `mute`. A bar is at most 24 px wide, a point 10 px, a line 2 px; the corners of bars are square.
+- **The newest period is solid and `film`; the older bars are stacks of sheets in `mute`.** So the newest one is not known by its colour alone, and the
+  charts look like ours. A bar fills 46% of its place, at most 40 px, with square corners. A point is 11 px, a line 2 px.
 - Places along the chart are in percent and strokes in pixels. So a chart fits any width without a script, and its text is never stretched.
 - A mark is a link to the filing with a receipt, and the whole height of its period can be hit. One mark per chart, the newest, is on the way of the Tab
   key; the arrow keys, Home and End reach the others.
 - The same values are in a table on the page.
 - **No growth and no margins.** That is arithmetic for the API, where it is exact.
 
-## 10. The page of a company
+**Several companies** are lines by fiscal year, each with its ticker at the end, spread so that no two names touch. A line that ends early has a dotted
+lead to its name. `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes) and are never the only
+sign. A company keeps its colour when another one is removed. The chart says that fiscal years end on different days; the table and the receipts have the
+day. When the smallest company is under a tenth of the largest, "A scale for each" draws one small chart per company, and says that the scales differ.
 
-One sentence first, from stored values and without a judgement (`openingSentence`), beside the facts of the SEC. Then the six metrics that every company
-has, each with its newest value in large type, and the same numbers as a table. Then the reports: the newest one with its sections, and all others in a
-table with a row for each fiscal year. The names of companies stay as the SEC writes them. The tabs stay below the bar while the page scrolls.
+## 10. The app
 
-## 11. Financials and comparison
+A tool, not a show: dense, calm, without anything that moves by itself. The frame, the panels and the density are learned from Tessera's dashboard.
 
-**Financials.** The table is the page; the chart above it belongs to one of its rows.
+**The frame.** A sidebar of 256 px on `band` with a hairline: the mark, the theme, the button that makes it narrow; the search with its keys; "Research"
+with Companies, Filings and Compare; "Sectors" with every sector and its number of companies. Rows are 34 px high, the open one has a soft ground.
 
-- A row's name is a link that draws the metric (`?metric=`), so the choice has an address and works without JavaScript. It starts with revenue.
-- The chart is 26% of the window's height, at most 256 px. On a large screen the choice of period and "Copy the table" are in the row of the tabs. So
-  a laptop with 790 px shows six rows at once, not three, and both stay in reach while the table scrolls.
-- Four groups: income, cash flow, balance sheet, per share. The first column stays, and the header stays below the tabs. Where the table does not fit
-  the width, it scrolls in a frame of its own height, because a header can only stick to the frame that scrolls.
-- The pointer lights its row and its column lightly (`cross-hair`). "Copy the table" gives tab-separated values with every digit, and the addresses of
-  the filings after them.
+- **Narrow** it is 56 px wide and keeps the icons, also those of the sectors; the name of a row is then its `title`. The choice stays in this browser and
+  is set before the first paint, like the theme.
+- **Below 1024 px** it is a bar at the top with a drawer: 256 px would take a third of a tablet. Without JavaScript the links stand below the bar.
+- **The companies are asked for once, by the browser** (`web/lib/companies.ts`), for the sidebar and the palette together. The layout is rendered without
+  an API, so until then the sectors are grey lines.
 
-**Comparison.** Lines by fiscal year, each with its ticker at the end, spread so that no two names touch. A line that ends early has a dotted lead
-to its name.
+**Every page** begins with its title (28 px), one sentence, and at the right what can be done with all of it (`page-head.tsx`). Then panels: a 1 px edge, a
+radius of 10 px, a head with a name and a count (`ui/panel.tsx`). Shared parts look at the width of the content (`@container/main`) and not of the window,
+because beside the sidebar the two differ.
 
-- `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes) and are never the only sign: every
-  line has its name. A company keeps its colour when another one is removed.
-- The chart says that fiscal years end on different days; the table and the receipts have the day.
-- When the smallest company is under a tenth of the largest, "A scale for each" draws one small chart per company, and says that the scales differ.
+| Page | What it is about |
+|---|---|
+| Companies | The search and the list. Each company has its newest revenue as a number with a receipt and as a bar of sheets, drawn against the largest of all 50. The bars need room (68rem), so that no name is cut for them. A filter by sector has a readable address (`/?sector=energy`) and is applied by the server to the list it has; an unknown sector is ignored |
+| A company | One sentence first, from stored values and without a judgement (`openingSentence`). Six metrics in one frame divided by lines, each with its newest value in large type, and the same numbers as a table. The newest report with its sections, and all others in a table with a row for each fiscal year. The names stay as the SEC writes them |
+| Financials | The table. The chart above it belongs to one of its rows and is low (17% of the window, 112 to 176 px), so that a laptop shows nine rows at 1440 × 900 without scrolling, and seven at 1440 × 790. The name of a row is a link that draws the metric (`?metric=`), so the choice has an address and works without JavaScript. The first column and the header stay. The pointer lights its row and its column (`cross-hair`). "Copy the table" gives every digit, and the addresses of the filings after them |
+| Comparison | Companies as chips with the colour of their line, a search, a metric, a period; the lines; the table |
+| Filings | One row per filing, grouped by day. 8-Ks are listed with the words that we do not store their text, and have one link, to sec.gov |
+| The reader | One sheet of paper with its table of contents at the left; the details and the button to the original stay in view at the right. On a phone the sections are a sheet from the bottom |
 
-## 12. Lists and search
+**Tables.** A heading that several rows share (a day, a sector, a fiscal year) stands once at the left and spans them; on a phone it is a row of its own. There
+is one row per filing and per company, because people and tests count them. The company is the head of its row, with its ticker on a small tile, where
+other sites have a logo. Column heads have an icon where it helps to tell them apart.
 
-- **One heading, many rows.** The day (filings), the sector (companies) and the fiscal year (reports) stand once at the left and span their rows. On a
-  phone they are a row of their own. There is one row per filing and per company, because people and tests count them.
-- **8-Ks** are listed with the words that we do not store their text, and have one link, to sec.gov.
-- **The palette** (⌘K or Ctrl K, `/`, or the button) finds a company and offers its views: a combobox with a grid. Up and Down go through the companies,
-  Left and Right through the views, Enter opens, Escape closes, and the focus returns to where it was. The key `/` can be switched off in it
-  (WCAG 2.1.4). It loads the companies when it is first opened.
+**The palette** (⌘K or Ctrl K, `/`, or the button) finds a company and offers its views: a combobox with a grid. Up and Down go through the companies, Left
+and Right through the views, Enter opens, Escape closes, and the focus returns to where it was. The key `/` can be switched off in it (WCAG 2.1.4). A list
+that a search opens is never a stop for the Tab key.
 
-## 13. The reader
+**The text of a filing** is set in the serif, 18 px at 1.65, at most 68 characters. Its words are never changed. A line that looks like a heading is set
+semibold, a bullet hangs, a page number is quiet. We do not know the structure of the original, so none of this is announced as a heading or a list. The
+rail beside the sections shows how much of the section is loaded (lighter) and how much has been on the screen (darker), with the same as a number. "Find in
+this section" searches the loaded part, says which part that was, and offers to load the rest. It marks with the browser's own highlights (CSS Custom
+Highlight API), so the text itself does not change.
 
-- Three columns on a wide screen: the sections, the text, the details of the filing. On a phone the sections are a sheet from the bottom.
-- The text is set in the serif, 18 px at 1.65, at most 68 characters (measured: 66). Its words are never changed. A line that looks like a heading is set
-  semibold, a bullet hangs, a page number is quiet. We do not know the structure of the original, so none of this is announced as a heading or a list.
-- The rail beside the sections shows how much of the section is loaded (lighter) and how much has been on the screen (darker), with the same as a number.
-- "Find in this section" searches the loaded part, says which part that was, and offers to load the rest. It marks with the browser's own highlights
-  (CSS Custom Highlight API), so the text itself does not change.
+## 11. The film
 
-## 14. States
+`web/scripts/film.mjs` makes it, and it runs again only when the film should look different.
+
+1. The real text of the five companies' annual reports is laid out flat as sheets of microfiche: tiny pages in rows, each strip with its name.
+2. A small camera in the script takes the picture: from the side, sharp in one band only, with a lamp behind the film that lights its middle.
+3. Grain, a few brighter pages, and lower light where the words of the first screen stand. No bright page lies there.
+
+| File in `web/showcase/film/` | Size |
+|---|---|
+| `desktop-light.avif`, `desktop-dark.avif` | 143 KB, 277 KB (limit 300) |
+| `phone-light.avif`, `phone-dark.avif` | 46 KB, 86 KB (limit 120) |
+
+- **The dark film is a picture of its own:** almost black, and its pages glow as coarse points, like a screen seen from close by.
+- The share image (1200 × 630, 100 KB) comes from the same camera, with the headline and the lens.
+- **The words on it are measured,** on the real pixels, at five widths from 320 to 1440 px and in both themes: at least 4.5:1 for every text, counted at the
+  worst hundredth of the pixels around its letters. Small words have a soft shade behind them (`hero-note`), because the lines of the light film are
+  as bright as they are.
+
+## 12. The start page of the showcase
+
+One page that has to win someone who has never heard of us. Its order, its proportions and its pace follow Tessera's; what is in it is ours. Its parts are
+in `web/showcase/`. What both frontends share gets its links and its data as props, because the showcase has no API and fewer pages.
+
+| Section | Its one job | What moves |
+|---|---|---|
+| First screen | what this is, and a number with its receipt | the headline types itself (one letter every 65 ms); the film stands still while the content goes over it; the window plays |
+| Two sentences | why it exists | each lights up in its half of the scroll |
+| Four results | how much is in it, each with a link to the place | four strips open from the lens to the cards |
+| Measured, not promised | seven numbers with their day and conditions | the drawings (section 14) |
+| What it gets wrong | four mistakes, each with the lines that show it | the open entry changes every 5 seconds |
+| Inside one filing | one report as text, as a figure, as a check, as a page | a paper comes to the front |
+| How a number gets here | the ten steps from the SEC to the page | the track (section 13) |
+| The full app | the video, the command, what it needs | |
+| What it does not do yet | the limits, and two stages marked "Not built" | |
+| Two ways in | a company, and the comparison | |
+| Footer | links with their counts, the advice line, the age of the data, the name | the name rises once |
+
+A part whose data is missing is left out, and the page still builds: the test data of the CI has fewer companies and older reports.
+
+**The first screen**
+
+- The window plays for about seven seconds: a name is typed, its branch opens, the table fills row by row, the lens comes out from behind the window, lands on
+  the revenue, and the receipt opens. **This is CSS only, over the last state:** an animation holds a part back until its moment. So the page is complete
+  without a script, and a pointer or a key that comes in ends everything at once (`data-still`).
+- **The receipt in it is the real one.** Where the lens lies, the script measures once; before that, and without a script, the lens waits behind the edge.
+- An entry of the tree opens in the window; an arrow marks the ones that lead to a page of their own.
+- The glass is less white than in the original (17% to 10%), because the film is darker than a sky, and the words on it need 4.5:1.
+
+**The mistakes** are in one dated file, `lib/gaps.ts`; their lines are copied word for word from the stored text, because three of the four companies are not
+on this site. There is no timer: the bar of the open entry is an animation, and its end opens the next one. So pointing at the list, the focus or the pause
+button stops both. After a click it stays with that entry. With less motion it never starts.
+
+**One filing.** Four papers on a desk, opaque and not of glass: text through glass is hard to read. Below 1024 px they lie in a row to swipe. The keyboard
+can bring each to the front and enlarge it.
+
+**Heavy parts are drawn when they come near** (`drawn-late`, with a height for every width): "Measured, not promised", whose drawings have about 1,000 outlines, and
+the three sections after the pipeline. Not the others: Safari has no scroll anchoring, so there a wrong height moves the page under the reader.
+
+**The video** has no sound; its captions are in the picture, and a text below says what it shows. It loads when it is played, and its first picture is
+58 KB. It exists in the light theme only, because the check before a commit lets one file be larger than 500 KB.
+
+**The other pages** are the parts of the app without its sidebar, under a simple header: the five companies, their newest reports, and the comparison for six
+metrics.
+
+## 13. The pipeline
+
+`components/pipeline.tsx`, `lib/pipeline.ts` (the content and the measures), `lib/scroll.ts` (the formulas, tested), `lib/follow.ts` (the one listener).
+
+- **A stage that stands still, and a track that moves sideways,** one pixel for one pixel. The section is as high as the track is wider than the window, plus one
+  window. The page scrolls as always, so every wheel, key and finger works as usual.
+- **Two values are written:** `--shift`, how far the track has moved, and `--front`, how far the lines are drawn. `--front` starts a quarter of the window in and
+  is at its right edge at the end. It is written only on the elements that read it, because every element that inherits a changed variable is
+  looked at again.
+- **Everything in it is a multiple of one unit** (`--u`: the height of the window / 848, between 0.9 and 1.3 px). So it fills a small laptop and a large screen
+  alike. Cards are 292 units wide and 348 apart, a frame is 490 high, the lines are 3.3 thick.
+- **The same elements are a list from top to bottom** below 768 px, in a window lower than 560 px, with less motion and without JavaScript. The stylesheet
+  decides (`--moves`), and the script reads it. There the line fills downwards to 60% of the window.
+- The stage cuts off what is outside, and a browser cannot scroll it to the element that has the focus. The script moves the page to it.
+- **The content is checked against `xbrl-facts.md`, `item-parser.md` and the code.** An example is shown only as long as the stored value belongs to it. Each card asks
+  a question in plain words and has its rule to unfold; "Known miss here" and "Left out here" are real.
+
+## 14. The drawings
+
+Thin lines, white faces and one blue, in isometric projection (`lib/iso.ts`), on a faint ground of lines at 30 degrees. **Each is made of its number:** the
+tower has a sheet for every 10,000 figures, the block has a drawer for every report in a hundred, the field has a door for every page that was opened.
+
+| Movement | What it does |
+|---|---|
+| `pop` | a part grows from 0.4 to 1: 500 ms, 200 ms after the start and 22 ms for each part before it |
+| `drop` | it falls 14 px: 550 ms, 300 ms after the start and 45 ms for each part |
+| `sweep` | a line draws itself in 1.6 s |
+| `march` | dashes go along a line for ever, 1.6 s |
+| `pulse` | one point breathes, 2.4 s, and twice as fast while the pointer is on the card |
+| `lift` | raised parts go up 5 px under the pointer, 400 ms |
+
+They start when the card comes into view, once, and what repeats stops outside the window (`data-seen`, `data-away`).
+
+## 15. States
 
 | State | What it shows | The next step |
 |---|---|---|
 | Loading | grey lines in the shape of what is coming; only where the browser loads something | |
 | No match | the words that were typed | show all companies, or search EDGAR |
 | No data | a sentence with the reason, or a dash; never a zero | the filing itself |
-| 404 | "Not found" | the companies, the filings |
+| 404 | an empty lens, "Not found" | the companies, the filings |
 | 429 | "Too many requests from your address. Try again in 7 s." with a countdown | "Try again", which works at any time |
-| 500 | "This page could not be loaded" | "Try again", the companies, and the command that starts a stopped part |
+| 500 | an empty lens, "This page could not be loaded" | "Try again", the companies, and the command that starts a stopped part |
 | Updating, update failed | a small square before the line in the footer: `film` and pulsing, or `note` | it is tried again within the hour |
 
 The first content of a page has no skeleton: a server component that streams would answer 200 before it knows that a company does not exist, and would hide
 the content without JavaScript.
 
 **Without JavaScript** the values, the tables, the links, the charts and the first part of every section can be read. A control that would do nothing is
-not shown. The comparison needs the browser, so it says that and leads to the companies.
-
-## 15. The showcase
-
-One page that has to win someone who has never heard of us, and behind it the pages of five companies. Its own parts are in `web/showcase/`. What both
-frontends share gets its links and its data as props, because the showcase has no API and fewer pages.
-
-| Section | Its one job | Made from |
-|---|---|---|
-| Hero | what this is, the search, and one real line under the lens | the newest annual report of NVIDIA |
-| Product window | try it: the page of a company, and the comparison | the parts of the app, with the data of the build |
-| Follow one number | where a number comes from, in five steps; the last is an open receipt | the same revenue |
-| Measured, not promised | five measurements, each drawn from its own counts | `lib/measured.ts`, with the day and the conditions |
-| What it gets wrong | three mistakes in the data, each with what shows it | `lib/gaps.ts`, with the day they were checked |
-| Read and compare | a passage of risk factors, and five companies in one chart | the data of the build |
-| Get the full app | the video, the command, what it needs | `installCommand` |
-| What it does not do yet | the limits, and the next two stages, marked as not built | PRD section 8 |
-| Footer | the strip of film, the links, the advice line, the age of the data | |
-
-A part whose data is missing is left out, and the page still builds: the test data of the CI has fewer companies and older reports.
-
-- **The film** is made by `web/scripts/film.mjs`: the real text of the annual reports, laid out as a sheet of tiny pages, photographed, and written as AVIF
-  for a desktop (262 KB light, 225 KB dark), a phone (107 and 90 KB) and the strip of the footer (42 and 35 KB). The dark film is a picture of its
-  own: almost black, and the pages glow faintly. It runs again only when the film should look different.
-- **The film lies under the lens, not under the page.** The script also writes where the three lines are (`film/film.css`), so the lens is always over
-  the line that it shows, at any width. On a phone only the film moves; the lens would cover the search.
-- **What the lens shows is text of the build,** not part of the picture. A row of figures is shown only if its figure equals the stored value.
-- **Radio buttons move the lens and change the view of the window** (`:has(:checked)`), so both work without JavaScript and with the arrow keys.
-- **`ground-film` and `ground-paper`** give the tokens other values inside the hero. So the same parts stand on film and on the paper under the lens.
-- **`film-shade`** darkens the light film behind small text. Without it the brightest lines of the film leave that text a contrast of 3.0.
-  Measured on the real pixels from 320 to 1920 px, in both themes and at all three places of the lens: at least 4.5 for every text, also for the headline,
-  which needs 3. Counted is the worst hundredth of the pixels around the letters; the worst single one behind the headline has 3.8.
-- **The share image** is 1200 × 630 (113 KB), made by the same script: film, lens and headline. Every page has a title and a description of its own; that of
-  a company begins with its sentence.
-- **The video** has no sound; its captions are in the picture, and a text below says what it shows. It loads when it is played, and its first picture
-  is 57 KB. It has the light theme only, because the check before a commit lets one file be larger than 500 KB.
+not shown. The comparison of the app needs the browser, so it says that and leads to the companies. One page stays empty: that of an unknown company, such as
+`/companies/ZZZZ`, because Next.js builds the answer to `notFound()` in the browser. It still answers 404, and any other unknown address is complete.
