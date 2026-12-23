@@ -1,5 +1,6 @@
 import { CopyButton } from "@/components/copy-button";
-import { SecLink } from "@/components/text-link";
+import { ALONE, SecLink } from "@/components/text-link";
+import { cn } from "@/lib/utils";
 
 import { installCommand, isTrial, REPOSITORY, setting } from "../lib/demo";
 import { Section, SectionHead } from "./section";
@@ -31,7 +32,7 @@ export function FullApp() {
             <CopyButton text={command} variant="primary" className="h-11 px-5">
               Copy the command
             </CopyButton>
-            <SecLink href={`${REPOSITORY}/blob/main/ops/install.sh`} className="text-sm">
+            <SecLink href={`${REPOSITORY}/blob/main/ops/install.sh`} className={cn(ALONE, "text-sm")}>
               Read what it does
             </SecLink>
           </div>

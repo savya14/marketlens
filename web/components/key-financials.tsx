@@ -55,7 +55,7 @@ function MetricFigure({
   const newest = newestOf(values);
   return (
     // On the smallest phone the chart gives way, not the number.
-    <figure className="grid grid-cols-[minmax(10.5rem,1fr)_minmax(0,9rem)] items-end gap-x-4 bg-card px-4 pt-3.5 pb-3 @xl/main:block">
+    <figure className="grid grid-cols-[minmax(9.5rem,1fr)_minmax(0,9rem)] items-end gap-x-4 bg-card px-4 pt-3.5 pb-3 @xl/main:block">
       <figcaption>
         <span className="flex justify-between gap-3 text-sm text-ink-2">
           {label}

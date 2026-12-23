@@ -1,7 +1,7 @@
 import { CheckIcon, CodeIcon, FiguresIcon, FilingsIcon } from "@/components/icons";
 import { FinancialsTable } from "@/components/financials-table";
 import { ReceiptBody } from "@/components/receipt";
-import { TextLink } from "@/components/text-link";
+import { ALONE, TextLink } from "@/components/text-link";
 import type { Schemas } from "@/lib/api/client";
 import { formatCount } from "@/lib/format";
 import { inFormOrder, itemName, itemNumber, whyNoText } from "@/lib/items";
@@ -105,7 +105,9 @@ function Text({ excerpt: { lines, href, characters } }: { excerpt: Excerpt }) {
         </p>
       ))}
       <p className="font-sans text-sm">
-        <TextLink href={href}>Read all {formatCount(characters)} characters</TextLink>
+        <TextLink href={href} className={ALONE}>
+          Read all {formatCount(characters)} characters
+        </TextLink>
       </p>
     </div>
   );
