@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ComparisonTable } from "@/components/comparison-table";
 import { ComparisonChart } from "@/components/comparison-chart";
+import { ComparisonFigure } from "@/components/comparison-figure";
+import { ComparisonTable } from "@/components/comparison-table";
 import { assignSlots, bySector, comparisonUrl, differMuch, readComparison } from "@/lib/compare";
 
 import { metricValue } from "./values";
@@ -132,11 +133,14 @@ describe("ComparisonTable", () => {
     expect(html.match(/—/g)).toHaveLength(1);
   });
 
-  it("says so when no company reports the metric", () => {
+  it("is not there when no company reports the metric, and the page says so", () => {
     const series = [{ ticker: "JPM", name: null, values: [] }];
 
-    const html = renderToStaticMarkup(<ComparisonTable comparison={{ ...comparison, series }} />);
+    const html = renderToStaticMarkup(
+      <ComparisonFigure comparison={{ ...comparison, series }} slots={{ JPM: 0 }} />,
+    );
 
     expect(html).toContain("None of these companies reports gross profit");
+    expect(html).not.toContain("<table");
   });
 });

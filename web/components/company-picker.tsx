@@ -97,7 +97,7 @@ export function CompanyPicker({
       />
       <div
         hidden={!open}
-        className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-panel border border-line bg-bg p-1.5 text-ink shadow-float sm:right-auto sm:min-w-full sm:w-80"
+        className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-panel border border-line bg-bg p-1.5 text-ink shadow-float @xl/main:right-auto @xl/main:w-80 @xl/main:min-w-full"
       >
         <ul
           ref={listRef}

@@ -51,105 +51,107 @@ export function ComparisonChart({
   const end = x(places.length - 1);
 
   return (
-    <div className="@container/chart pr-10 pl-12 sm:pr-4 sm:pl-14">
-      <svg
-        role="group"
-        aria-label={`${label} of ${lines.map(({ ticker }) => ticker).join(", ")} as a chart, ${places[0]?.label} to ${places.at(-1)?.label}`}
-        className="block h-64 w-full overflow-visible sm:h-80"
-      >
-        <GridLines scale={scale} unit={unit} />
-        <line
-          x2="100%"
-          y1={`${depthOf(0, scale)}%`}
-          y2={`${depthOf(0, scale)}%`}
-          className="stroke-control"
-          shapeRendering="crispEdges"
-        />
-        {lines.map(({ ticker, shown, depths, last }, at) => {
-          const colours = coloursOf(slots, ticker);
-          const from = `${depths[last]}%`;
-          const to = `${labels[at]}%`;
-          return (
-            <g key={ticker} aria-hidden>
-              {stretches(shown).map(([start, stop]) => (
-                <line
-                  key={start}
-                  x1={x(start)}
-                  y1={`${depths[start]}%`}
-                  x2={x(stop)}
-                  y2={`${depths[stop]}%`}
-                  strokeWidth={2}
-                  className={colours.stroke}
-                />
-              ))}
-              {last < places.length - 1 && (
-                // This company's newest year is an older one: a thin way from there to its name.
-                <line
-                  x1={x(last)}
-                  y1={from}
-                  x2={end}
-                  y2={from}
-                  strokeDasharray="2 4"
-                  className={colours.stroke}
-                />
-              )}
-              {/* A nested picture, so that its sides are in pixels while its height is the plot's. */}
-              <svg x={end} width={1} height="100%" className="overflow-visible">
-                <line x1={7} y1={from} x2={14} y2={to} className={colours.stroke} />
-                {/* With an edge in the colour of the page: a line behind it does not strike it through. */}
-                <text
-                  x={18}
-                  y={to}
-                  dominantBaseline="central"
-                  strokeWidth={5}
-                  className="fill-ink stroke-bg text-micro font-medium [paint-order:stroke]"
-                >
-                  {ticker}
-                </text>
-              </svg>
-            </g>
-          );
-        })}
-        {lines.map(({ ticker, name, shown, depths }, line) => (
-          <g key={ticker} data-line={ticker}>
-            {shown.map((value, at) => {
-              if (value === undefined) return null;
-              const area = areas[at]?.[line];
-              const newest = line === 0 && !shown.slice(at + 1).some(Boolean);
-              return (
-                <ChartMark
-                  key={places[at]?.key}
-                  label={label}
-                  value={value}
-                  company={name ?? ticker}
-                  reports={reports}
-                  reachable={newest}
-                >
-                  <rect
-                    x={`${(100 / places.length) * at}%`}
-                    y={`${area?.top}%`}
-                    width={`${100 / places.length}%`}
-                    height={`${area?.height}%`}
-                    className="fill-film/0"
-                  />
-                  <circle
-                    data-spot=""
-                    cx={x(at)}
-                    cy={`${depths[at]}%`}
-                    r={5}
+    <div className="@container/plot">
+      <div className="@container/chart pr-10 pl-12 @xl/plot:pr-4 @xl/plot:pl-14">
+        <svg
+          role="group"
+          aria-label={`${label} of ${lines.map(({ ticker }) => ticker).join(", ")} as a chart, ${places[0]?.label} to ${places.at(-1)?.label}`}
+          className="block h-64 w-full overflow-visible @xl/plot:h-80"
+        >
+          <GridLines scale={scale} unit={unit} />
+          <line
+            x2="100%"
+            y1={`${depthOf(0, scale)}%`}
+            y2={`${depthOf(0, scale)}%`}
+            className="stroke-control"
+            shapeRendering="crispEdges"
+          />
+          {lines.map(({ ticker, shown, depths, last }, at) => {
+            const colours = coloursOf(slots, ticker);
+            const from = `${depths[last]}%`;
+            const to = `${labels[at]}%`;
+            return (
+              <g key={ticker} aria-hidden>
+                {stretches(shown).map(([start, stop]) => (
+                  <line
+                    key={start}
+                    x1={x(start)}
+                    y1={`${depths[start]}%`}
+                    x2={x(stop)}
+                    y2={`${depths[stop]}%`}
                     strokeWidth={2}
-                    className={cn(
-                      "origin-center stroke-bg transition-transform transform-fill group-hover/mark:scale-140 group-focus-visible/mark:stroke-ink group-data-open/mark:scale-140 group-data-twin/mark:scale-140",
-                      coloursOf(slots, ticker).fill,
-                    )}
+                    className={colours.stroke}
                   />
-                </ChartMark>
-              );
-            })}
-          </g>
-        ))}
-      </svg>
-      <Places places={places} />
+                ))}
+                {last < places.length - 1 && (
+                  // This company's newest year is an older one: a thin way from there to its name.
+                  <line
+                    x1={x(last)}
+                    y1={from}
+                    x2={end}
+                    y2={from}
+                    strokeDasharray="2 4"
+                    className={colours.stroke}
+                  />
+                )}
+                {/* A nested picture, so that its sides are in pixels while its height is the plot's. */}
+                <svg x={end} width={1} height="100%" className="overflow-visible">
+                  <line x1={7} y1={from} x2={14} y2={to} className={colours.stroke} />
+                  {/* With an edge in the colour of the page: a line behind it does not strike it through. */}
+                  <text
+                    x={18}
+                    y={to}
+                    dominantBaseline="central"
+                    strokeWidth={5}
+                    className="fill-ink stroke-bg text-micro font-medium [paint-order:stroke]"
+                  >
+                    {ticker}
+                  </text>
+                </svg>
+              </g>
+            );
+          })}
+          {lines.map(({ ticker, name, shown, depths }, line) => (
+            <g key={ticker} data-line={ticker}>
+              {shown.map((value, at) => {
+                if (value === undefined) return null;
+                const area = areas[at]?.[line];
+                const newest = line === 0 && !shown.slice(at + 1).some(Boolean);
+                return (
+                  <ChartMark
+                    key={places[at]?.key}
+                    label={label}
+                    value={value}
+                    company={name ?? ticker}
+                    reports={reports}
+                    reachable={newest}
+                  >
+                    <rect
+                      x={`${(100 / places.length) * at}%`}
+                      y={`${area?.top}%`}
+                      width={`${100 / places.length}%`}
+                      height={`${area?.height}%`}
+                      className="fill-film/0"
+                    />
+                    <circle
+                      data-spot=""
+                      cx={x(at)}
+                      cy={`${depths[at]}%`}
+                      r={5}
+                      strokeWidth={2}
+                      className={cn(
+                        "origin-center stroke-bg transition-transform transform-fill group-hover/mark:scale-140 group-focus-visible/mark:stroke-ink group-data-open/mark:scale-140 group-data-twin/mark:scale-140",
+                        coloursOf(slots, ticker).fill,
+                      )}
+                    />
+                  </ChartMark>
+                );
+              })}
+            </g>
+          ))}
+        </svg>
+        <Places places={places} />
+      </div>
     </div>
   );
 }

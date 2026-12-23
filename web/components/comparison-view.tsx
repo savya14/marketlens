@@ -8,9 +8,11 @@ import { ComparisonFigure } from "@/components/comparison-figure";
 import { CompanyPicker } from "@/components/company-picker";
 import { Failure } from "@/components/failure";
 import { CloseIcon } from "@/components/icons";
+import { SectorIcon } from "@/components/sector-icon";
 import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/field";
+import { Panel, PanelHead } from "@/components/ui/panel";
 import { ButtonSegments } from "@/components/ui/segments";
 import { browserGet } from "@/lib/api/browser";
 import type { Schemas } from "@/lib/api/client";
@@ -77,54 +79,56 @@ export function ComparisonView({
   const full = choice.tickers.length >= MAX_COMPARED;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 pb-2">
-        <ul aria-label="Companies compared" className="contents">
-          {choice.tickers.map((ticker) => (
-            <li key={ticker}>
-              <Button
-                aria-label={`Remove ${ticker}`}
-                onClick={() =>
-                  choose((now) => ({ tickers: now.tickers.filter((other) => other !== ticker) }))
-                }
-                className="gap-2 pr-2 max-sm:gap-1.5 max-sm:px-2.5"
-              >
-                <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
-                {ticker}
-                <CloseIcon className="size-3.5 text-ink-3" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <CompanyPicker
-          label="Company"
-          placeholder={full ? `${MAX_COMPARED} at most` : "Add a company"}
-          companies={companies.filter(({ ticker }) => !choice.tickers.includes(ticker))}
-          disabled={full}
-          onChoose={(ticker) => choose((now) => ({ tickers: [...now.tickers, ticker] }))}
-          className="min-w-44 flex-1 sm:max-w-64"
-        />
+      <div className="mb-4 flex flex-wrap items-start gap-2 @4xl/main:flex-nowrap">
+        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2 @4xl/main:basis-0">
+          <ul aria-label="Companies compared" className="contents">
+            {choice.tickers.map((ticker) => (
+              <li key={ticker}>
+                <Button
+                  aria-label={`Remove ${ticker}`}
+                  onClick={() =>
+                    choose((now) => ({ tickers: now.tickers.filter((other) => other !== ticker) }))
+                  }
+                  className="gap-2 rounded-full pr-2.5"
+                >
+                  <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
+                  {ticker}
+                  <CloseIcon className="size-3.5 text-ink-3" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <CompanyPicker
+            label="Company"
+            placeholder={full ? `${MAX_COMPARED} at most` : "Add a company"}
+            companies={companies.filter(({ ticker }) => !choice.tickers.includes(ticker))}
+            disabled={full}
+            onChoose={(ticker) => choose((now) => ({ tickers: [...now.tickers, ticker] }))}
+            className="min-w-44 flex-1 @xl/main:max-w-64"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 @max-xl/main:w-full">
+          <NativeSelect
+            aria-label="Metric"
+            value={metric}
+            onChange={({ target }) => choose(() => ({ metric: target.value }))}
+            className="w-full @xl/main:w-72"
+          >
+            {metrics.map((option) => (
+              <option key={option.metric} value={option.metric}>
+                {option.label}
+              </option>
+            ))}
+          </NativeSelect>
+          <ButtonSegments
+            label="Period"
+            options={{ annual: "Annual", quarterly: "Quarterly" }}
+            chosen={period}
+            onChoose={(next) => choose(() => ({ period: next }))}
+          />
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
-        <NativeSelect
-          aria-label="Metric"
-          value={metric}
-          onChange={({ target }) => choose(() => ({ metric: target.value }))}
-          className="w-full sm:w-80"
-        >
-          {metrics.map((option) => (
-            <option key={option.metric} value={option.metric}>
-              {option.label}
-            </option>
-          ))}
-        </NativeSelect>
-        <ButtonSegments
-          label="Period"
-          options={{ annual: "Annual", quarterly: "Quarterly" }}
-          chosen={period}
-          onChoose={(next) => choose(() => ({ period: next }))}
-        />
-      </div>
-      <div aria-live="polite" aria-busy={tickers !== "" && current === undefined} className="mt-8">
+      <div aria-live="polite" aria-busy={tickers !== "" && current === undefined}>
         {tickers === "" && (
           <Beginning companies={companies} choose={(tickers) => choose(() => ({ tickers }))} />
         )}
@@ -135,7 +139,9 @@ export function ComparisonView({
           />
         )}
         {tickers !== "" && current && "error" in current && (
-          <Failure error={current.error} retry={() => setAttempt(attempt + 1)} />
+          <Panel className="p-4">
+            <Failure error={current.error} retry={() => setAttempt(attempt + 1)} />
+          </Panel>
         )}
         {tickers !== "" && current && "data" in current && (
           <ComparisonFigure comparison={current.data} slots={slots} />
@@ -145,7 +151,7 @@ export function ComparisonView({
   );
 }
 
-/** Nothing is chosen yet: what to do, and a sector as a quick start. */
+/** Nothing is chosen yet: a sector as a quick start. */
 function Beginning({
   companies,
   choose,
@@ -154,47 +160,46 @@ function Beginning({
   choose: (tickers: string[]) => void;
 }) {
   const sectors = bySector(companies);
+  if (sectors.length === 0) return null;
   return (
-    <div className="max-w-2xl">
-      <p className="text-lead text-ink-2">
-        Add up to {MAX_COMPARED} companies to compare one metric over the years.
-      </p>
-      {sectors.length > 0 && (
-        <>
-          <h2 className="mt-8 mb-3 text-sm font-medium">Or begin with a sector</h2>
-          <ul className="border-t border-line">
-            {sectors.map(({ sector, tickers }) => (
-              <li key={sector} className="border-b border-line">
-                <button
-                  type="button"
-                  onClick={() => choose(tickers)}
-                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-6 px-3 py-2 text-left text-sm transition-colors hover:bg-band"
-                >
-                  <span className="font-medium">{sector}</span>
-                  <span className="text-ink-2">{tickers.join(", ")}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+    <Panel aria-labelledby="sectors" className="overflow-clip">
+      <PanelHead id="sectors" title="Or begin with a sector" />
+      <ul className="divide-y divide-line border-t border-line">
+        {sectors.map(({ sector, tickers }) => (
+          <li key={sector}>
+            <button
+              type="button"
+              onClick={() => choose(tickers)}
+              className="flex min-h-13 w-full flex-wrap items-center gap-x-3 px-4 py-2 text-left text-sm transition-colors hover:bg-band focus-visible:-outline-offset-2"
+            >
+              <SectorIcon sector={sector} className="text-ink-2" />
+              <span className="flex-1 font-medium whitespace-nowrap">{sector}</span>
+              <span className="text-ink-2 @max-xl/main:w-full @max-xl/main:pl-7">{tickers.join(", ")}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
 /** The shape of a comparison: its name, the plot, and a row for each company. */
 function Waiting({ companies, label }: { companies: number; label: string }) {
   return (
-    <div>
+    <div className="space-y-6">
       <span className="sr-only">Loading the figures…</span>
-      <p aria-hidden className="mb-6 flex min-h-9 items-center text-heading font-semibold">
-        {label}
-      </p>
-      <Skeleton className="mb-19 ml-12 h-64 sm:ml-14 sm:h-80" />
-      <Skeleton className="mb-px h-9" />
-      {Array.from({ length: companies }, (_, row) => (
-        <Skeleton key={row} className="mb-px h-15" />
-      ))}
+      <Panel aria-hidden>
+        <p className="flex h-13 items-center px-4 text-lead font-medium">{label}</p>
+        <Skeleton className="mr-14 mb-24 ml-16 h-64 @2xl/main:h-80" />
+      </Panel>
+      <Panel aria-hidden className="divide-y divide-line">
+        {Array.from({ length: companies + 1 }, (_, row) => (
+          <div key={row} className="flex h-15.5 items-center justify-between gap-6 px-4">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 w-1/2" />
+          </div>
+        ))}
+      </Panel>
     </div>
   );
 }

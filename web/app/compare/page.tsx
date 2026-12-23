@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { ComparisonView } from "@/components/comparison-view";
+import { PageHead } from "@/components/page-head";
 import { TextLink } from "@/components/text-link";
 import { getCompanies, getFinancials, YEARS } from "@/lib/api/server";
+import { MAX_COMPARED } from "@/lib/compare";
 
 export const metadata: Metadata = { title: "Compare companies" };
 
@@ -15,7 +17,9 @@ export default async function ComparePage() {
   const metrics = any ? (await getFinancials(any.ticker, "annual")).metrics : [];
   return (
     <>
-      <h1 className="mb-6 text-title font-semibold">Compare companies</h1>
+      <PageHead title="Compare companies">
+        One metric of up to {MAX_COMPARED} companies over the years. Every value links to its filing.
+      </PageHead>
       <div className="noscript:hidden">
         <ComparisonView
           companies={companies.map(({ ticker, name, sector }) => ({ ticker, name, sector }))}

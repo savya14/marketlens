@@ -31,33 +31,23 @@ export function ComparisonTable({
 }) {
   const values = series.map((company) => company.values);
   const columns = columnsOf(values);
-  if (columns.length === 0) {
-    return (
-      <p className="text-sm text-ink-2">
-        None of these companies reports {label.toLowerCase()} as a separate figure. Choose another
-        metric.
-      </p>
-    );
-  }
   return (
     <>
       <Table className="cross-hair">
         <TableHeader>
-          <TableRow>
-            <TableHead className={cn(FIXED, "text-caption font-normal text-ink-3")}>
-              {unitLabel(unit)}
-            </TableHead>
+          <TableRow className="*:h-11">
+            <TableHead className={cn(FIXED, "font-normal text-ink-3")}>{unitLabel(unit)}</TableHead>
             {columns.map((column) => (
-              <TableHead key={column.key} numeric>
+              <TableHead key={column.key} numeric className="text-ink">
                 {column.label}
               </TableHead>
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="[&>tr:last-child>*]:border-b-0">
           {series.map(({ ticker, name, values: own }) => (
             <TableRow key={ticker}>
-              <TableHead scope="row" className={FIXED}>
+              <TableHead scope="row" className={cn(FIXED, "align-baseline text-sm text-ink")}>
                 <span className="flex items-center gap-2">
                   {ticker in slots && (
                     <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
@@ -72,9 +62,7 @@ export function ComparisonTable({
                   <TableCell key={column.key} numeric>
                     <ValueCell value={value} label={label} company={name ?? ticker} reports={reports} />
                     {value && (
-                      <span className="block text-caption text-ink-3">
-                        {formatDate(value.period_end)}
-                      </span>
+                      <span className="block text-caption text-ink-3">{formatDate(value.period_end)}</span>
                     )}
                   </TableCell>
                 );
