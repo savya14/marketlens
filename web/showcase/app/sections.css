@@ -305,8 +305,12 @@
 
   .paper-content {
     --bg: var(--card);
+    flex: 1;
     min-height: 0;
     padding: 1.125rem 1rem 1rem;
+    /* Its end is cut and fades out. Only the keyboard moves it: what has the focus comes out of there. */
+    overflow: hidden;
+    scroll-padding-block: 1rem 42%;
   }
 
   .paper-title {
@@ -326,6 +330,7 @@
 
     .paper-content {
       padding: 1.5rem 1.5rem 2rem;
+      overflow: visible;
     }
   }
 

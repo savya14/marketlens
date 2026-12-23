@@ -145,6 +145,7 @@
     /* What is fixed in a table stays below the lens and the receipt. */
     isolation: isolate;
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     height: 100%;
     overflow: clip;
     border-radius: var(--radius-window) var(--radius-window) 0 0;
@@ -162,7 +163,14 @@
 
   .explorer-tree {
     border-right: 1px solid var(--line);
-    overflow: clip;
+    /* With the high rows for a finger it is longer than the window, and its end lies in the fade. */
+    overflow: hidden auto;
+    scroll-padding-block-end: 10rem;
+    scrollbar-width: none;
+
+    @media (pointer: coarse) {
+      padding-bottom: 10rem;
+    }
 
     @media (width < 64rem) {
       position: absolute;

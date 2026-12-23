@@ -136,13 +136,17 @@ export function Explorer({ entries }: { entries: Entry[] }) {
           open={treeOpen}
           onChoose={choose}
         />
-        <div className="flex min-w-0 flex-col bg-card [--bg:var(--card)]">
+        {/* A layer of its own: on a phone the list lies over it, also over the fixed column of its table. */}
+        <div className="isolate flex min-w-0 flex-col bg-card [--bg:var(--card)]">
           <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-band/70 px-2">
             <button
               type="button"
               aria-expanded={treeOpen}
               aria-controls="explorer-tree"
-              onClick={() => setTreeOpen(!treeOpen)}
+              onClick={() => {
+                setTreeOpen(!treeOpen);
+                setLanded(false); // The receipt would lie over the list.
+              }}
               className={iconButton("size-9 lg:hidden noscript:hidden")}
             >
               <SidebarIcon />
@@ -182,7 +186,7 @@ export function Explorer({ entries }: { entries: Entry[] }) {
             {...panelOf("explorer", "figures")}
             hidden={view !== "figures"}
             key={`figures ${run}`}
-            className="min-h-0 flex-1 overflow-clip px-4 pt-1 lg:px-6"
+            className={cn(PANEL, "px-4 pt-1 lg:px-6")}
           >
             {/* The table takes as much room for its names as in the app. */}
             <div className="@container/main">
@@ -193,7 +197,7 @@ export function Explorer({ entries }: { entries: Entry[] }) {
             <div
               {...panelOf("explorer", "text")}
               hidden={view !== "text"}
-              className="min-h-0 flex-1 overflow-clip px-5 pt-6 lg:px-10"
+              className={cn(PANEL, "px-5 pt-6 lg:px-10")}
             >
               <Beginning entry={entry} section={section} />
             </div>
@@ -242,6 +246,9 @@ function placeLens(root: HTMLElement) {
   root.style.setProperty("--lens-clip", "none");
   root.dataset.measured = "";
 }
+
+/** The end of the window fades into the page. Only the keyboard moves a panel: what has the focus comes out of there. */
+const PANEL = "min-h-0 flex-1 scroll-pt-14 scroll-pb-44 overflow-hidden";
 
 const ROW =
   "relative flex h-7 w-full items-center gap-2 rounded-control px-2 text-left text-caption transition-colors hover:bg-ink/5 pointer-coarse:h-11";
