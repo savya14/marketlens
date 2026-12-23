@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon } from "@/components/icons";
 import { ReceiptBody } from "@/components/receipt";
 import { iconButton } from "@/components/ui/button";
-import { placeReceipt, receiptOf } from "@/lib/receipt";
+import { placeReceipt, receiptOf, roomBeside } from "@/lib/receipt";
 import { type Anchor, FACTS_ID, followValues, type Shown } from "@/lib/receipt-events";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +106,7 @@ function Layer() {
           "fixed z-50 bg-card shadow-window outline-none print:hidden",
           sheet
             ? "inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-window p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] sm:low:max-w-[calc(50vw-3rem)] overflow-y-auto rounded-window p-3.5",
+            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] overflow-y-auto sm:low:max-w-[max(15rem,var(--beside))] rounded-window p-3.5",
         )}
       >
         <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} factsId={FACTS_ID} />
@@ -127,12 +127,11 @@ function Layer() {
 
 /** Puts the panel beside its value. In a chart that is a point or the end of a bar in the mark. */
 function place(panel: HTMLElement, anchor: Anchor) {
-  const spot = anchor.querySelector("[data-spot]") ?? anchor;
-  const at = placeReceipt(
-    spot.getBoundingClientRect(),
-    { width: panel.offsetWidth, height: panel.offsetHeight },
-    { width: document.documentElement.clientWidth, height: window.innerHeight },
-  );
+  const value = (anchor.querySelector("[data-spot]") ?? anchor).getBoundingClientRect();
+  const screen = { width: document.documentElement.clientWidth, height: window.innerHeight };
+  // In a low window it stands beside the value, so there it is only as wide as that side.
+  panel.style.setProperty("--beside", `${roomBeside(value, screen)}px`);
+  const at = placeReceipt(value, { width: panel.offsetWidth, height: panel.offsetHeight }, screen);
   panel.style.left = `${at.left}px`;
   panel.style.top = `${at.top}px`;
   return at;

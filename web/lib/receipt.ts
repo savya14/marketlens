@@ -153,6 +153,12 @@ const EDGE = 8;
 
 const clamp = (at: number, low: number, high: number) => Math.max(low, Math.min(at, high));
 
+/** How wide the panel can be beside a value: the room at the side that has more of it. */
+export function roomBeside(value: Box, screen: Size): number {
+  const after = screen.width - value.left - value.width;
+  return Math.floor(Math.max(value.left, after) - GAP / 2 - EDGE);
+}
+
 /**
  * Where the panel goes: above the value, so the rows still to be read stay free; below it when there
  * is no room above. In a low window, such as one that is zoomed, it stands beside the value, and it covers

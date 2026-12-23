@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { packReceipt, placeReceipt, receiptOf, unpackReceipt } from "@/lib/receipt";
+import { packReceipt, placeReceipt, receiptOf, roomBeside, unpackReceipt } from "@/lib/receipt";
 
 import { metricValue } from "./values";
 
@@ -139,6 +139,20 @@ describe("the place of a receipt", () => {
 
     expect(placeReceipt(valueAt(300, 200), panel, low)).toMatchObject({ left: 364, top: 80 });
     expect(placeReceipt(valueAt(500, 200), panel, low)).toMatchObject({ left: 156, top: 80 });
+  });
+
+  it("is as wide as the wider side of a value, so that it covers none in the middle of a low window", () => {
+    const low = { width: 720, height: 450 };
+    for (const value of [
+      { left: 251, top: 212, width: 145.6, height: 28 },
+      { left: 330.4, top: 212, width: 60, height: 28 },
+      { left: 8, top: 212, width: 60, height: 28 },
+    ]) {
+      const width = roomBeside(value, low);
+      const { left } = placeReceipt(value, { width, height: 260 }, low);
+      expect(left >= value.left + value.width || left + width <= value.left).toBe(true);
+      expect(width).toBeGreaterThan(300);
+    }
   });
 
   it("never leaves the screen, whatever its size", () => {
