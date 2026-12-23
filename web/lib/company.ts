@@ -1,4 +1,6 @@
 import type { Schemas } from "@/lib/api/client";
+import type { Period } from "@/lib/api/server";
+import { DEFAULT_METRIC } from "@/lib/compare";
 import { formatDate, formatRounded } from "@/lib/format";
 import { newestOf } from "@/lib/periods";
 
@@ -22,6 +24,14 @@ export function companyTabs(ticker: string, current: "overview" | "financials"):
     { href: `${page}/financials`, label: "Financials", current: current === "financials" },
     { href: `/compare?tickers=${ticker}`, label: "Compare" },
   ];
+}
+
+/** The page of all metrics; what is at its default is left out of the address. */
+export function financialsUrl(ticker: string, period: Period, metric = DEFAULT_METRIC): string {
+  const params: string[] = [];
+  if (metric !== DEFAULT_METRIC) params.push(`metric=${encodeURIComponent(metric)}`);
+  if (period !== "annual") params.push(`period=${period}`);
+  return [`/companies/${ticker}/financials`, params.join("&")].filter(Boolean).join("?");
 }
 
 /** A piece of a sentence. One with a value shows where that value comes from. */

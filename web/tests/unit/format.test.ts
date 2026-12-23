@@ -58,9 +58,9 @@ describe("formatValue", () => {
 
   it("names the unit it uses", () => {
     expect(["USD", "shares", "USD/shares"].map(unitLabel)).toEqual([
-      "$ millions",
-      "millions of shares",
-      "$ per share",
+      "In millions of dollars",
+      "In millions of shares",
+      "In dollars per share",
     ]);
   });
 });

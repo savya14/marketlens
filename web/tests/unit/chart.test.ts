@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { barOf, depthOf, isFlow, middleOf, roundScale, scaleOf, stretches } from "@/lib/chart";
+import {
+  barOf,
+  depthOf,
+  isFlow,
+  middleOf,
+  roundScale,
+  scaleOf,
+  shares,
+  spread,
+  stretches,
+} from "@/lib/chart";
 import { columnsOf, newestOf, timeline } from "@/lib/periods";
 
 import { metricValue } from "./values";
@@ -26,9 +36,10 @@ describe("the scale of a chart", () => {
   });
 
   it.each([
-    [["215938000000"], [0, 100e9, 200e9, 300e9]],
-    [["4.9", "0.17"], [0, 2, 4, 6]],
-    [["-8805000000", "44982000000"], [-20e9, 0, 20e9, 40e9, 60e9]],
+    [["215938000000"], [0, 50e9, 100e9, 150e9, 200e9, 250e9]],
+    [["4.9", "0.17"], [0, 1, 2, 3, 4, 5]],
+    [["-8805000000", "44982000000"], [-25e9, 0, 25e9, 50e9]],
+    [["29089000000"], [0, 10e9, 20e9, 30e9]],
     [["-3270000000", "-1200000000"], [-4e9, -3e9, -2e9, -1e9, 0]],
     [["1000"], [0, 250, 500, 750, 1000]],
   ])("draws lines at round numbers for %j", (values, lines) => {
@@ -36,6 +47,20 @@ describe("the scale of a chart", () => {
 
     expect(ticks.map((tick) => tick || 0)).toEqual(lines);
     expect([low || 0, high || 0]).toEqual([lines[0], lines.at(-1)]);
+  });
+
+  it("finds three to five steps for every range, and leaves less than half of the plot empty", () => {
+    for (let at = 0; at < 2_000; at++) {
+      const high = 1.013 ** at / 1e4;
+      for (const low of [0, -high / 1_000, -high / 7, -high]) {
+        const scale = roundScale([valued(`${low}`), valued(`${high}`)]);
+        expect(scale.ticks.length).toBeGreaterThanOrEqual(4);
+        expect(scale.ticks.length).toBeLessThanOrEqual(6);
+        expect(scale.low).toBeLessThanOrEqual(low);
+        expect(scale.high).toBeGreaterThanOrEqual(high * 0.999_999);
+        expect((high - low) / (scale.high - scale.low)).toBeGreaterThan(0.5);
+      }
+    }
   });
 
   it("puts a negative value below the line of zero", () => {
@@ -79,6 +104,29 @@ describe("the periods along a chart", () => {
       [3, 4],
     ]);
     expect(stretches([undefined, b, undefined])).toEqual([]);
+  });
+});
+
+describe("several lines in one chart", () => {
+  it("have labels that do not cover each other and stay on the plot", () => {
+    expect(spread([10, 50, 90], 6)).toEqual([10, 50, 90]);
+    expect(spread([50, 51, 52], 6)).toEqual([50, 56, 62]);
+    expect(spread([98, 99, 100], 6)).toEqual([88, 94, 100]);
+    expect(spread([99, 20, 98], 6)).toEqual([100, 20, 94]);
+    expect(spread([], 6)).toEqual([]);
+  });
+
+  it("share the column of a period: the pointer finds the nearest point", () => {
+    expect(shares([20, undefined, 80])).toEqual([
+      { top: 0, height: 50 },
+      { top: 0, height: 0 },
+      { top: 50, height: 50 },
+    ]);
+    expect(shares([90, 30])).toEqual([
+      { top: 60, height: 40 },
+      { top: 0, height: 60 },
+    ]);
+    expect(shares([40])).toEqual([{ top: 0, height: 100 }]);
   });
 });
 

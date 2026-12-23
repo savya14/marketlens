@@ -38,6 +38,13 @@
   /* The older periods of a chart. */
   --mute: light-dark(#8a90a5, #5f6680);
 
+  /* Several companies in one chart: any two stay apart for colour-blind readers (web-design.md 9). */
+  --series-1: light-dark(#2a3fb8, #4567e1);
+  --series-2: light-dark(#cd7c36, #d9862b);
+  --series-3: light-dark(#10a1a5, #21b1b7);
+  --series-4: light-dark(#8e106b, #ab3186);
+  --series-5: light-dark(#5c6201, #5f6b01);
+
   /* The microfilm of the hero, the share image and the showcase's footer. */
   --film-deep: light-dark(#1a2578, #080a14);
   --film-lit: light-dark(#2a3fb8, #141b45);
@@ -102,6 +109,11 @@
   --color-note-soft: var(--note-soft);
   --color-negative: var(--negative);
   --color-mute: var(--mute);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
   --color-film-deep: var(--film-deep);
   --color-film-lit: var(--film-lit);
   --color-on-film-deep: var(--on-film-deep);
@@ -173,10 +185,19 @@
   --container-show: 77.5rem;
   --container-text: 42.5rem;
 
+  --animate-wait: wait 1.6s ease-in-out infinite;
+
   --ease-*: initial;
   --ease-lens: cubic-bezier(0.2, 0.8, 0.2, 1);
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A skeleton. */
+@keyframes wait {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* The value whose receipt is open: the lens has landed on it. 2 px and a ring of 4 are the 6 px of a control. */
@@ -201,6 +222,26 @@
       1rem 100% no-repeat scroll;
 }
 
+/*
+ * The row and the column of the cell that the pointer is on. A column has no element of its own, so each
+ * has a rule: a table has nine at most, the names and the quarters of two years.
+ */
+@utility cross-hair {
+  @media (hover: hover) {
+    & tr:has(> [data-slot="table-cell"]:nth-child(n + 2)):hover > *,
+    &:has(tbody > tr > :nth-child(2):hover) tr > :nth-child(2),
+    &:has(tbody > tr > :nth-child(3):hover) tr > :nth-child(3),
+    &:has(tbody > tr > :nth-child(4):hover) tr > :nth-child(4),
+    &:has(tbody > tr > :nth-child(5):hover) tr > :nth-child(5),
+    &:has(tbody > tr > :nth-child(6):hover) tr > :nth-child(6),
+    &:has(tbody > tr > :nth-child(7):hover) tr > :nth-child(7),
+    &:has(tbody > tr > :nth-child(8):hover) tr > :nth-child(8),
+    &:has(tbody > tr > :nth-child(9):hover) tr > :nth-child(9) {
+      background: var(--band);
+    }
+  }
+}
+
 @layer base {
   * {
     border-color: var(--line);
@@ -214,6 +255,12 @@
     accent-color: var(--film);
     /* A focused control is never hidden behind the bars (WCAG 2.4.11). */
     scroll-padding-block: calc(var(--bar) + var(--tabs) + 1rem) 5rem;
+  }
+
+  /* The page behind a dialog does not scroll, and does not move when its scrollbar goes. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
   }
 
   body {

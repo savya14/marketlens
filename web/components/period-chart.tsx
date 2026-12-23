@@ -1,6 +1,17 @@
+import { Fragment } from "react";
+
 import type { Schemas } from "@/lib/api/client";
-import { barOf, depthOf, isFlow, middleOf, scaleOf, stretches } from "@/lib/chart";
-import { formatRounded } from "@/lib/format";
+import {
+  barOf,
+  depthOf,
+  isFlow,
+  middleOf,
+  roundScale,
+  type Scale,
+  scaleOf,
+  stretches,
+} from "@/lib/chart";
+import { formatRounded, formatTick } from "@/lib/format";
 import { type Column, newestOf, periodLabel, timeline, valueAt } from "@/lib/periods";
 import { packReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
@@ -17,23 +28,29 @@ type Value = Schemas["MetricValue"];
  */
 export function PeriodChart({
   label,
+  company,
   values,
   columns,
   reports,
+  axis = false,
   className,
 }: {
   label: string;
+  /** Whose chart it is, on a page with several companies. */
+  company?: { ticker: string; name: string | null };
   values: Value[];
   /** The periods of all metrics on the page, so that every chart has the same places. */
   columns: Column[];
   reports?: ReadonlySet<string>;
+  /** For a large chart: lines at round numbers with their labels, and the name of every period. */
+  axis?: boolean;
   /** The height of the plot. */
   className?: string;
 }) {
   const places = timeline(columns);
   const shown = places.map((place) => valueAt(values, place));
   const newest = newestOf(values);
-  const scale = scaleOf(values);
+  const scale = axis ? roundScale(values) : { ...scaleOf(values), ticks: [] };
   const bars = isFlow(values);
   const width = `${100 / places.length}%`;
   const zero = `${depthOf(0, scale)}%`;
@@ -43,12 +60,13 @@ export function PeriodChart({
   });
 
   return (
-    <div>
+    <div className={cn("@container/chart", axis && "pl-12 sm:pl-14")}>
       <svg
         role="group"
-        aria-label={`${label} as a chart, ${places[0]?.label} to ${places.at(-1)?.label}`}
+        aria-label={`${label}${company ? ` of ${company.ticker}` : ""} as a chart, ${places[0]?.label} to ${places.at(-1)?.label}`}
         className={cn("block w-full overflow-visible", className)}
       >
+        <GridLines scale={scale} unit={newest?.unit ?? ""} />
         <line x2="100%" y1={zero} y2={zero} className="stroke-control" shapeRendering="crispEdges" />
         {!bars &&
           stretches(shown).map(([from, to]) => {
@@ -78,6 +96,7 @@ export function PeriodChart({
               key={places[at]?.key}
               label={label}
               value={value}
+              company={company && (company.name ?? company.ticker)}
               reports={reports}
               reachable={value === newest}
             >
@@ -116,6 +135,7 @@ export function ChartMark({
 }: {
   label: string;
   value: Value;
+  /** Whose value it is, where a chart has several companies. */
   company?: string;
   reports?: ReadonlySet<string>;
   reachable: boolean;
@@ -131,7 +151,7 @@ export function ChartMark({
       rel="noreferrer"
       aria-label={`${company ?? label} ${period}: ${formatRounded(value.value, value.unit)}`}
       tabIndex={reachable ? 0 : -1}
-      data-mark=""
+      data-mark={`${fiscal_year} ${fiscal_period}`}
       data-receipt={packReceipt({ label, value, company, here })}
       className="group/mark outline-none"
     >
@@ -140,8 +160,34 @@ export function ChartMark({
   );
 }
 
-/** The names of the periods below the plot. A small chart on a phone has only the first and the last. */
-function Places({ places, newest }: { places: Column[]; newest: Value | undefined }) {
+/** The round numbers of the plot, with their labels in the room at its left. */
+export function GridLines({ scale, unit }: { scale: Scale & { ticks: number[] }; unit: string }) {
+  return (
+    <g aria-hidden>
+      {scale.ticks.map((tick) => {
+        const y = `${depthOf(tick, scale)}%`;
+        return (
+          <Fragment key={tick}>
+            <line x2="100%" y1={y} y2={y} className="stroke-line" shapeRendering="crispEdges" />
+            <text
+              x={-10}
+              y={y}
+              textAnchor="end"
+              dominantBaseline="central"
+              className="fill-ink-3 text-micro tabular-nums"
+            >
+              {formatTick(tick, unit)}
+            </text>
+          </Fragment>
+        );
+      })}
+    </g>
+  );
+}
+
+/** The names of the periods below the plot. Where they do not fit, only the first and the last. */
+export function Places({ places, newest }: { places: Column[]; newest?: Value }) {
+  const years = places[0]?.period === "FY";
   return (
     <div
       aria-hidden
@@ -151,7 +197,11 @@ function Places({ places, newest }: { places: Column[]; newest: Value | undefine
         <span
           key={key}
           className={cn(
-            "whitespace-nowrap max-sm:first:justify-self-start max-sm:last:justify-self-end max-sm:not-first:not-last:invisible",
+            "whitespace-nowrap",
+            years &&
+              (places.length > 5
+                ? "@max-[19rem]/chart:first:justify-self-start @max-[19rem]/chart:last:justify-self-end @max-[19rem]/chart:not-first:not-last:invisible"
+                : "@max-[15rem]/chart:first:justify-self-start @max-[15rem]/chart:last:justify-self-end @max-[15rem]/chart:not-first:not-last:invisible"),
             newest?.fiscal_year === year && newest.fiscal_period === period && "text-ink",
           )}
         >

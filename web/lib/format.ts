@@ -74,9 +74,10 @@ export function unitNote(unit: string): string {
   return unit === "shares" ? "(millions)" : "";
 }
 
+/** The unit of a whole table, said once in its corner. */
 export function unitLabel(unit: string): string {
-  if (isPerShare(unit)) return "$ per share";
-  return unit === "shares" ? "millions of shares" : "$ millions";
+  if (isPerShare(unit)) return "In dollars per share";
+  return unit === "shares" ? "In millions of shares" : "In millions of dollars";
 }
 
 export function formatCount(count: number): string {

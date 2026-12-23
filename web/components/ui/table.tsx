@@ -5,13 +5,17 @@ import { cn } from "@/lib/utils";
 /**
  * shadcn/ui's table with our hairlines. The frame scrolls sideways, never the page, and the first column
  * stays (`FIXED`). Borders are separate, because a collapsed one stays behind when a cell is fixed.
- * `frame` styles the frame.
+ * `frameClassName` is for the frame.
  */
-export function Table({ className, frame, ...props }: ComponentProps<"table"> & { frame?: string }) {
+export function Table({
+  className,
+  frameClassName,
+  ...props
+}: ComponentProps<"table"> & { frameClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className={cn("more-aside relative w-full overflow-x-auto", frame)}
+      className={cn("more-aside relative w-full overflow-x-auto", frameClassName)}
     >
       <table
         data-slot="table"
@@ -23,7 +27,8 @@ export function Table({ className, frame, ...props }: ComponentProps<"table"> & 
 }
 
 /** For the first cell of every row in a table that can be wider than its frame. Its text may wrap. */
-export const FIXED = "sticky left-0 z-10 min-w-36 bg-bg whitespace-normal max-md:border-r";
+export const FIXED =
+  "sticky left-0 z-10 min-w-32 bg-bg whitespace-normal max-md:border-r sm:min-w-36";
 
 export function TableHeader(props: ComponentProps<"thead">) {
   return <thead data-slot="table-header" {...props} />;
