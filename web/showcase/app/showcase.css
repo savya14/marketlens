@@ -1,5 +1,7 @@
 @import "../../app/globals.css";
 @import "./hero.css";
+@import "./sections.css";
+@import "./drawings.css";
 @import "./pipeline.css";
 /* Tailwind reads the files around this one only; the classes of these folders are used here too. */
 @source "../../components";

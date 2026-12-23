@@ -46,18 +46,40 @@ export function CompanyTabs({ tabs, className }: { tabs: Tab[]; className?: stri
   );
 }
 
-/** What a page about a company says first: one sentence about its newest year, and who it is. */
-export function CompanyOpening({
-  company,
-  metrics,
-  reports,
-}: {
+type About = {
   company: Schemas["CompanyProfile"];
   metrics: Schemas["MetricSeries"][];
   reports?: ReadonlySet<string>;
-}) {
+};
+
+/** The newest year of a company in one sentence; its amount and its date have receipts. */
+export function OpeningSentence({ company, metrics, reports }: About) {
   const sentence = openingSentence(company.name ?? company.ticker, metrics);
   const revenue = metrics.find(({ metric }) => metric === "revenue")?.label ?? "";
+  if (sentence === null) return null;
+  return (
+    <p className="text-heading text-ink-2 sm:text-figure sm:leading-tight">
+      {sentence.map(({ text, value }) =>
+        value === undefined ? (
+          text
+        ) : (
+          <ValueLink
+            key={text}
+            label={revenue}
+            value={value}
+            here={reports?.has(value.source_accession) ? `/filings/${value.source_accession}` : undefined}
+            className="font-medium underline-offset-[0.22em]"
+          >
+            {text}
+          </ValueLink>
+        ),
+      )}
+    </p>
+  );
+}
+
+/** What a page about a company says first: one sentence about its newest year, and who it is. */
+export function CompanyOpening({ company, metrics, reports }: About) {
   const facts: [string, string | null][] = [
     ["Sector", company.sector],
     ["SEC industry", company.industry && `${company.industry} (SIC ${company.sic ?? "—"})`],
@@ -67,23 +89,7 @@ export function CompanyOpening({
   return (
     <div className="grid gap-x-16 gap-y-8 pt-8 pb-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-10">
       <div className="max-w-3xl">
-        <p className="text-heading text-ink-2 sm:text-figure sm:leading-tight">
-          {sentence?.map(({ text, value }) =>
-            value === undefined ? (
-              text
-            ) : (
-              <ValueLink
-                key={text}
-                label={revenue}
-                value={value}
-                here={reports?.has(value.source_accession) ? `/filings/${value.source_accession}` : undefined}
-                className="font-medium underline-offset-[0.22em]"
-              >
-                {text}
-              </ValueLink>
-            ),
-          )}
-        </p>
+        <OpeningSentence company={company} metrics={metrics} reports={reports} />
         <p className="mt-4 text-caption text-ink-3">
           <span className="pointer-coarse:hidden">Point at</span>
           <span className="not-pointer-coarse:hidden">Tap</span> any number on this page to see the

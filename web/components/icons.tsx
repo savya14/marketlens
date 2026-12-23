@@ -113,6 +113,24 @@ export const ReplayIcon = (props: Props) => (
   </Icon>
 );
 
+export const PauseIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M5.5 3.25v9.5M10.5 3.25v9.5" strokeWidth="2" />
+  </Icon>
+);
+
+export const PlayIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4.75 2.9v10.2L13 8z" strokeLinejoin="round" />
+  </Icon>
+);
+
+export const LargerIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M9.5 2.75h3.75V6.5M13 3 9.25 6.75M6.5 13.25H2.75V9.5M3 13l3.75-3.75" />
+  </Icon>
+);
+
 export const SidebarIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M1.75 2.75h12.5v10.5H1.75zM6 2.75v10.5" />

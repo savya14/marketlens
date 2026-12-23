@@ -4,42 +4,28 @@ import { paragraphsOf } from "@/lib/paragraphs";
 import { newestOf } from "@/lib/periods";
 
 import { comparisonChoices, reportsOf, sectionHref, wholeSection } from "./demo";
-import { firstRisk, type Passage, riskGroup, rowWith } from "./passage";
+import { riskGroup } from "./passage";
 import type { Examples } from "./pipeline";
 
 type Value = Schemas["MetricValue"];
 type Report = Schemas["FilingDetail"];
-
-/** Where the lens can go. The names are those of the film's places (film/film.css). */
-export type Place = {
-  name: "revenue" | "cash" | "risks";
-  /** What the button says. */
-  label: string;
-  passage: Passage;
-  /** The stored value that the line shows. */
-  value?: Value;
-  /** The section it stands in, on our page. */
-  href: string;
-};
 
 export type Excerpt = { lines: string[]; href: string; characters: number };
 
 export type Story = {
   company: Schemas["CompanyProfile"];
   metrics: Schemas["MetricSeries"][];
-  /** The newest annual report, and all reports that have a page here. */
+  /** The newest annual report. */
   annual: Report | undefined;
-  reports: Report[];
   revenue: Value | undefined;
-  places: Place[];
   /** The beginning of a group of risks. */
   excerpt: Excerpt | undefined;
 };
 
 /** The page tells everything with one company, and with numbers of its newest annual report. */
 const COMPANY = "NVDA";
-/** Enough lines to fill the frame around the excerpt; it cuts them off. */
-const EXCERPT_LINES = 6;
+/** Enough lines to fill a window, and to read on when it is opened larger. */
+const EXCERPT_LINES = 24;
 
 /**
  * What the start page shows, all from the data of the build. Each part can be missing: the data of the CI
@@ -56,35 +42,16 @@ export async function story(): Promise<Story> {
     reportsOf(ticker),
   ]);
   const annual = reports.find(({ form_type }) => form_type === "10-K");
-  /** The value of the year that this report is about, if it is the source. */
-  const valueOf = (metric: string) => {
-    const newest = newestOf(metrics.find((each) => each.metric === metric)?.values ?? []);
-    return newest?.source_accession === annual?.accession_no ? newest : undefined;
-  };
-  const revenue = valueOf("revenue");
-  const [discussion, risks] = await Promise.all([
-    annual && sectionOf(annual, "mdna"),
-    annual && sectionOf(annual, "risk_factors"),
-  ]);
-
-  // A place is left out when its line is not found: the report of another year can be worded otherwise.
-  const places: Place[] = [];
-  const addRow = (name: Place["name"], label: string, words: string, value: Value | undefined) => {
-    const passage = value && discussion && rowWith(discussion.lines, words, value.value);
-    if (passage) places.push({ name, label, passage, value, href: discussion.href });
-  };
-  addRow("revenue", "Revenue", "Revenue", revenue);
-  addRow("cash", "Cash", "Cash and cash equivalents", valueOf("cash"));
-  const risk = risks && firstRisk(risks.lines);
-  if (risk) places.push({ name: "risks", label: "Risk factors", passage: risk, href: risks.href });
+  // The value of the year that this report is about, if it is the source.
+  const newest = newestOf(metrics.find(({ metric }) => metric === "revenue")?.values ?? []);
+  const revenue = newest?.source_accession === annual?.accession_no ? newest : undefined;
+  const risks = annual && (await sectionOf(annual, "risk_factors"));
 
   return {
     company,
     metrics,
     annual,
-    reports,
     revenue,
-    places,
     excerpt: risks && { ...risks, lines: riskGroup(risks.lines, EXCERPT_LINES) },
   };
 }

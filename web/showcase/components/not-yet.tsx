@@ -1,4 +1,4 @@
-import { Section } from "./section";
+import { Section, SectionHead } from "./section";
 
 const MISSING = [
   ["No share prices", "It has what companies file, and a filing has no price."],
@@ -18,30 +18,35 @@ const NEXT = [
   ],
 ] as const;
 
+/** What is missing, in large type; what is planned stands in dashed frames, because it is not there. */
 export function NotYet() {
   return (
-    <Section id="not-yet" title="What it does not do yet">
-      <div className="mt-14 grid gap-x-12 gap-y-14 lg:mt-20 lg:grid-cols-2">
-        <ul>
-          {MISSING.map(([what, why]) => (
-            <li key={what} className="border-t border-line py-5">
-              <h3 className="text-figure font-semibold">{what}</h3>
-              <p className="mt-1 text-ink-2">{why}</p>
-            </li>
-          ))}
-        </ul>
+    <Section id="not-yet" onBand>
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[5fr_8fr]">
+        <SectionHead id="not-yet" lines={["What it does", "not do yet"]} />
         <div>
-          <h3 className="border-t border-line pt-5 text-heading font-semibold">What comes next</h3>
-          <ul className="mt-3 space-y-7">
+          <ul className="border-b border-line">
+            {MISSING.map(([what, why]) => (
+              <li
+                key={what}
+                className="grid gap-x-6 gap-y-1.5 border-t border-line py-5 sm:grid-cols-2 sm:items-baseline lg:py-6"
+              >
+                <h3 className="font-display text-title">{what}</h3>
+                <p className="text-ink-2">{why}</p>
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-12 text-base font-medium">What comes next</h3>
+          <ul className="mt-4 grid gap-3.5 sm:grid-cols-2">
             {NEXT.map(([what, about]) => (
-              <li key={what}>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+              <li key={what} className="rounded-window border border-dashed border-control p-5">
+                <p className="flex flex-wrap items-center justify-between gap-2 text-base font-medium">
                   {what}
-                  <span className="rounded-control border border-dashed border-control px-2 text-micro leading-5 text-ink-2">
+                  <span className="rounded-control bg-well px-2 text-micro leading-5 font-normal text-ink-2">
                     Not built
                   </span>
                 </p>
-                <p className="mt-1 text-ink-2">{about}</p>
+                <p className="mt-2 text-sm text-ink-2">{about}</p>
               </li>
             ))}
           </ul>

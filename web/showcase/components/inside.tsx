@@ -1,0 +1,228 @@
+import { CheckIcon, CodeIcon, FiguresIcon, FilingsIcon } from "@/components/icons";
+import { FinancialsTable } from "@/components/financials-table";
+import { ReceiptBody } from "@/components/receipt";
+import { TextLink } from "@/components/text-link";
+import type { Schemas } from "@/lib/api/client";
+import { formatCount } from "@/lib/format";
+import { inFormOrder, itemName, itemNumber, whyNoText } from "@/lib/items";
+import { linesOf } from "@/lib/lines";
+import { receiptOf } from "@/lib/receipt";
+import { cn } from "@/lib/utils";
+
+import { jsonLines } from "../lib/json";
+import type { Excerpt, Story } from "../lib/story";
+import { Desk, type Paper } from "./desk";
+import { Section, SectionHead } from "./section";
+import { SquareLink } from "./square-link";
+
+type Report = Schemas["FilingDetail"];
+type Value = Schemas["MetricValue"];
+
+/** The rows and the years of the table in the last paper. */
+const ROWS = ["revenue", "net_income"];
+const YEARS = 3;
+
+/** One report four times: its words, one of its figures, what was checked, and the page it ends up on. */
+export function Inside({
+  story: { company, annual, metrics, revenue, excerpt },
+  reports,
+}: {
+  story: Story;
+  reports: ReadonlySet<string>;
+}) {
+  const states = annual?.item_statuses;
+  if (!annual || !states || !revenue || !excerpt) return null;
+  const name = company.name ?? company.ticker;
+  const here = metrics.flatMap(({ values }) =>
+    values.filter(({ source_accession }) => source_accession === annual.accession_no),
+  );
+  const items = inFormOrder(Object.keys(states));
+  const found = items.filter((item) => states[item]?.status === "found");
+  const papers: Paper[] = [
+    {
+      name: "text",
+      icon: <FilingsIcon />,
+      title: "The text",
+      count: `${annual.sections.length} sections`,
+      file: annual.sec_url.split("/").pop() ?? "",
+      about: "Risk factors, word for word. What a filing says is always set in this type.",
+      content: <Text excerpt={excerpt} />,
+    },
+    {
+      name: "figure",
+      icon: <CodeIcon />,
+      title: "The figure",
+      count: `${here.length} values`,
+      file: `/v1/companies/${company.ticker}/financials`,
+      about: "One value as our API returns it. The last lines say where it comes from.",
+      content: <Figure value={revenue} />,
+    },
+    {
+      name: "check",
+      icon: <CheckIcon />,
+      title: "The check",
+      count: `${found.length} of ${items.length}`,
+      file: `/v1/filings/${annual.accession_no}`,
+      about: "What was looked for in this report, how it was found, and how sure that is.",
+      content: <Check report={annual} items={items} />,
+    },
+    {
+      name: "page",
+      icon: <FiguresIcon />,
+      title: "The page",
+      count: `${metrics.length} metrics`,
+      file: `/companies/${company.ticker}`,
+      about: "The same value on the page of the company, with its receipt.",
+      content: <Page metrics={metrics} value={revenue} company={name} reports={reports} />,
+    },
+  ];
+  return (
+    <Section id="inside">
+      <SectionHead id="inside" lines={["Inside", "one filing"]}>
+        The {annual.form_type} of {name} for fiscal {annual.fiscal_year}, as MarketLens has it: its words,
+        one of its figures, what was checked, and the page where it ends up.
+      </SectionHead>
+      <SquareLink href={`/filings/${annual.accession_no}`} className="mt-7">
+        Read this report
+      </SquareLink>
+      <Desk papers={papers} />
+    </Section>
+  );
+}
+
+function Text({ excerpt: { lines, href, characters } }: { excerpt: Excerpt }) {
+  const kinds = linesOf(lines);
+  return (
+    <div className="space-y-3.5 font-serif text-lead/7">
+      {lines.map((line, at) => (
+        <p key={at} className={cn(kinds[at] === "title" && "font-semibold")}>
+          {line}
+        </p>
+      ))}
+      <p className="font-sans text-sm">
+        <TextLink href={href}>Read all {formatCount(characters)} characters</TextLink>
+      </p>
+    </div>
+  );
+}
+
+const COLOURS = {
+  key: "text-film",
+  text: "text-ink",
+  number: "text-note",
+  word: "text-note",
+  mark: "text-ink-3",
+};
+
+function Figure({ value }: { value: Value }) {
+  return (
+    <pre className="font-mono text-micro/5.5 whitespace-pre-wrap">
+      <code>
+        {jsonLines(value).map((line, at) => (
+          <span key={at} className="relative block pl-12 -indent-4 wrap-anywhere">
+            <span aria-hidden className="absolute left-0 w-5 text-right indent-0 text-ink-3">
+              {at + 1}
+            </span>
+            {line.map(({ kind, text }, index) => (
+              <span key={index} className={COLOURS[kind]}>
+                {text}
+              </span>
+            ))}
+          </span>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
+const METHODS = {
+  heading: "By its heading",
+  section_title: "By its title",
+  llm_assisted: "With a language model",
+};
+
+function Check({ report, items }: { report: Report; items: string[] }) {
+  return (
+    <ul>
+      {items.map((item) => {
+        const state = report.item_statuses?.[item];
+        const section = report.sections.find(({ item_code }) => item_code === item);
+        if (!state) return null;
+        return (
+          <li key={item} className="paper-check">
+            <span
+              className={cn(
+                "grid size-6 place-items-center rounded-full",
+                section ? "bg-film-soft text-film" : "bg-well text-ink-2",
+              )}
+            >
+              {section ? <CheckIcon className="size-3.5" /> : <span className="h-px w-2.5 bg-current" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {itemNumber(item)} <span className="font-normal text-ink-2">{itemName(item)}</span>
+              </p>
+              <p className="text-caption text-ink-2">
+                {section
+                  ? `${METHODS[section.parse_method]}, ${formatCount(section.char_count)} characters`
+                  : whyNoText(item, state)}
+              </p>
+            </div>
+            {section && <Sure share={section.parse_confidence} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** How sure the parser is, in tenths. */
+function Sure({ share }: { share: number }) {
+  return (
+    <p className="ml-auto flex items-center gap-2.5 text-caption tabular-nums">
+      <span className="sr-only">Confidence</span>
+      <span aria-hidden className="flex gap-0.5">
+        {Array.from({ length: 10 }, (_, at) => (
+          <span
+            key={at}
+            className={cn("h-3 w-1 rounded-[1px]", at < Math.round(share * 10) ? "bg-film" : "bg-line")}
+          />
+        ))}
+      </span>
+      {share.toFixed(1)}
+    </p>
+  );
+}
+
+function Page({
+  metrics,
+  value,
+  company,
+  reports,
+}: {
+  metrics: Schemas["MetricSeries"][];
+  value: Value;
+  company: string;
+  reports: ReadonlySet<string>;
+}) {
+  const rows = metrics
+    .filter(({ metric }) => ROWS.includes(metric))
+    .map((metric) => ({
+      ...metric,
+      values: metric.values.filter(({ fiscal_year }) => fiscal_year > value.fiscal_year - YEARS),
+    }));
+  const label = rows.find(({ values }) => values.includes(value))?.label ?? "";
+  const here = reports.has(value.source_accession) ? `/filings/${value.source_accession}` : undefined;
+  return (
+    <div className="paper-page">
+      <FinancialsTable metrics={rows} reports={reports} />
+      <div
+        role="group"
+        aria-label="The receipt of this value"
+        className="mt-5 max-w-92 rounded-window bg-card p-3.5 shadow-float"
+      >
+        <ReceiptBody receipt={receiptOf({ label, value, company, here })} />
+      </div>
+    </div>
+  );
+}
