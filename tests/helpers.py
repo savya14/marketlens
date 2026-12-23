@@ -5,11 +5,13 @@ import importlib.util
 import json
 import lzma
 import re
+import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import yaml
 
@@ -35,6 +37,28 @@ def load_script(name: str) -> ModuleType:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def load_locustfile() -> ModuleType:
+    """Import load/locustfile.py with stand-ins for Locust and gevent.
+
+    Neither is installed for the tests, and importing the real ones would replace Python's sockets
+    and threads in this process.
+    """
+    listener = SimpleNamespace(add_listener=lambda function: function)
+    locust, gevent = ModuleType("locust"), ModuleType("gevent")
+    vars(locust).update(
+        FastHttpUser=object,
+        events=SimpleNamespace(test_start=listener, usage_monitor=listener, quitting=listener),
+        task=lambda function: function,
+    )
+    vars(gevent).update(sleep=lambda seconds: None, spawn_later=lambda seconds, function: None)
+    spec = importlib.util.spec_from_file_location("locustfile", ROOT / "load" / "locustfile.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"locust": locust, "gevent": gevent}):
+        spec.loader.exec_module(module)
     return module
 
 
