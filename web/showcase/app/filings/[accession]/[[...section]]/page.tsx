@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 
-import { FilingHeading } from "@/components/filing-heading";
-import { SectionText } from "@/components/section-text";
-import { TextLink } from "@/components/text-link";
+import { FilingHeading, FilingReader, NoText } from "@/components/filing-reader";
 import { getFiling } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
-import { itemName, itemNumber } from "@/lib/items";
 
 import { allReports, sectionHref, wholeSection } from "../../../../lib/demo";
 
@@ -32,45 +29,22 @@ export default async function FilingPage({ params }: Props) {
   const chosen = section?.[0]
     ? filing.sections.find(({ section_kind }) => section_kind === section[0])
     : filing.sections[0];
-  if (chosen === undefined) {
-    return (
-      <>
-        <FilingHeading filing={filing} />
-        <p>The text of this filing has not been read yet. The original is on sec.gov.</p>
-      </>
-    );
-  }
   return (
     <>
-      <FilingHeading filing={filing} />
-      <div className="gap-10 md:grid md:grid-cols-[14rem_1fr]">
-        <nav aria-label="Sections" className="mb-8 text-sm">
-          <ul className="space-y-3">
-            {filing.sections.map((each) => ({ ...each, href: sectionHref(filing, each) })).map(({ item_code, href }) => (
-              <li key={item_code}>
-                {item_code === chosen.item_code ? (
-                  <span aria-current="page" className="font-semibold">
-                    {itemNumber(item_code)}
-                  </span>
-                ) : (
-                  <TextLink href={href}>{itemNumber(item_code)}</TextLink>
-                )}
-                <span className="block text-muted-foreground">{itemName(item_code)}</span>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <article className="min-w-0">
-          <h2 className="mb-1 text-lg font-semibold">
-            {itemNumber(chosen.item_code)}: {itemName(chosen.item_code)}
-          </h2>
-          <p className="mb-5 text-sm text-muted-foreground">
-            Plain text taken from the filing. Tables lose their columns; see the original for their
-            layout.
-          </p>
-          <SectionText initial={await wholeSection(accession, chosen.item_code)} />
-        </article>
-      </div>
+      <FilingHeading filing={filing} companyHref={`/companies/${filing.ticker}`} />
+      <FilingReader
+        filing={filing}
+        sections={filing.sections.map((each) => ({
+          code: each.item_code,
+          href: sectionHref(filing, each),
+          hasText: true,
+        }))}
+        chosen={chosen?.item_code}
+        windows={chosen && (await wholeSection(accession, chosen.item_code))}
+        instead={
+          <NoText filing={filing}>The text of this filing has not been read yet.</NoText>
+        }
+      />
     </>
   );
 }

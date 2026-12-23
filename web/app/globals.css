@@ -184,6 +184,8 @@
   --container-app: 75rem;
   --container-show: 77.5rem;
   --container-text: 42.5rem;
+  /* Lines of at most 68 characters in the serif at 18 px. */
+  --container-reading: 33.5rem;
 
   --animate-wait: wait 1.6s ease-in-out infinite;
 
@@ -215,6 +217,16 @@
  * A shade at the right edge of a frame while there is more to scroll to. The first layer has the colour of
  * the page and moves with the content, so at the end it covers the second, which stays at the edge.
  */
+/* The words that the reader looks for, and the place they are at (lib/find-marks.ts). */
+::highlight(found) {
+  background: var(--film-soft);
+  color: var(--ink);
+}
+::highlight(found-here) {
+  background: var(--film);
+  color: var(--on-film);
+}
+
 @utility more-aside {
   background:
     linear-gradient(to left, var(--bg) 40%, transparent) right / 3rem 100% no-repeat local,

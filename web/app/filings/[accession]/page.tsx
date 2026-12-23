@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
-import { FilingHeading } from "@/components/filing-heading";
-import { SectionText } from "@/components/section-text";
-import { SecLink, TextLink } from "@/components/text-link";
+import { FilingHeading, FilingReader, NoText } from "@/components/filing-reader";
 import { apiGet, FIRST_WINDOW, getFiling, ONE_DAY } from "@/lib/api/server";
+import { hasPage } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
-import { inFormOrder, itemName, itemNumber, whyNoText } from "@/lib/items";
+import { inFormOrder, whyNoText } from "@/lib/items";
 
 type Props = {
   params: Promise<{ accession: string }>;
@@ -29,67 +28,39 @@ export default async function FilingPage({ params, searchParams }: Props) {
   const chosen = item ?? filing.sections[0]?.item_code ?? codes[0];
   // Checked here against the filing, so an invented Item costs no request.
   if (item !== undefined && (typeof item !== "string" || !codes.includes(item))) notFound();
-  const state = typeof chosen === "string" ? statuses[chosen] : undefined;
-  const hasText = filing.sections.some((section) => section.item_code === chosen);
+  const code = typeof chosen === "string" ? chosen : undefined;
+  const state = code && statuses[code];
+  const withText = new Set(filing.sections.map(({ item_code }) => item_code));
   return (
     <>
-      <FilingHeading filing={filing} />
-      {typeof chosen !== "string" || state === undefined ? (
-        <p>The text of this filing has not been read yet. The original is on sec.gov.</p>
-      ) : (
-        <div className="gap-10 md:grid md:grid-cols-[14rem_1fr]">
-          <nav aria-label="Sections" className="mb-8 text-sm">
-            <ul className="space-y-3">
-              {codes.map((code) => (
-                <li key={code}>
-                  {code === chosen ? (
-                    <span aria-current="page" className="font-semibold">
-                      {itemNumber(code)}
-                    </span>
-                  ) : (
-                    <TextLink href={`/filings/${filing.accession_no}?item=${code}`}>
-                      {itemNumber(code)}
-                    </TextLink>
-                  )}
-                  <span className="block text-muted-foreground">
-                    {itemName(code)}
-                    {statuses[code]?.status !== "found" && " (no text here)"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <article className="min-w-0">
-            <h2 className="mb-1 text-lg font-semibold">
-              {itemNumber(chosen)}: {itemName(chosen)}
-            </h2>
-            {hasText ? (
-              <>
-                <p className="mb-5 text-sm text-muted-foreground">
-                  Plain text taken from the filing. Tables lose their columns; see the original for
-                  their layout.
-                </p>
-                <Section accession={filing.accession_no} item={chosen} />
-              </>
-            ) : (
-              <p className="mt-3">
-                {whyNoText(chosen, state)} <SecLink href={filing.sec_url}>Read the original</SecLink>
-                .
-              </p>
-            )}
-          </article>
-        </div>
-      )}
+      <FilingHeading filing={filing} companyHref={`/companies/${filing.ticker}`} />
+      <FilingReader
+        filing={filing}
+        sections={codes.map((each) => ({
+          code: each,
+          href: `/filings/${filing.accession_no}?item=${each}`,
+          hasText: withText.has(each),
+        }))}
+        chosen={state ? code : undefined}
+        windows={code && withText.has(code) ? [await firstWindow(filing.accession_no, code)] : undefined}
+        instead={
+          <NoText filing={filing}>
+            {code && state
+              ? whyNoText(code, state)
+              : hasPage(filing)
+                ? "The text of this filing has not been read yet."
+                : "MarketLens lists 8-Ks but does not store their text."}
+          </NoText>
+        }
+      />
     </>
   );
 }
 
-async function Section({ accession, item }: { accession: string; item: string }) {
-  const first = await apiGet(
+function firstWindow(accession: string, item: string) {
+  return apiGet(
     "/v1/filings/{accession}/sections/{item}",
     { path: { accession, item }, query: { length: FIRST_WINDOW } },
     ONE_DAY,
   );
-  // The key starts the text afresh when the reader opens another section.
-  return <SectionText key={`${accession} ${item}`} initial={[first]} />;
 }
