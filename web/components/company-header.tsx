@@ -112,7 +112,8 @@ export function CompanyOpening({ children, ...about }: About & { reports?: Reado
   return (
     <div className="max-w-4xl pt-6 pb-6">
       <OpeningSentence {...about} />
-      <p className="mt-2 text-sm text-ink-3">
+      {/* Without JavaScript a number is only a link. */}
+      <p className="mt-2 text-sm text-ink-3 noscript:hidden">
         <span className="pointer-coarse:hidden">Point at</span>
         <span className="not-pointer-coarse:hidden">Tap</span> any number on this page to see the filing it came
         from.
