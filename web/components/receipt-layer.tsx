@@ -137,11 +137,13 @@ function place(panel: HTMLElement, anchor: Anchor) {
   return at;
 }
 
-/** Whether the value can still be seen: it may have been scrolled away, or below a fixed header. */
+/** Whether some of the value can still be seen: it may have been scrolled away, or below a fixed header. */
 function isVisible(anchor: Anchor, panel: HTMLElement): boolean {
   const { left, top, width, height } = anchor.getBoundingClientRect();
-  const seen = document.elementFromPoint(left + width / 2, top + height / 2);
   // The points of two companies can lie on each other, so for a mark its whole chart counts.
   const own = anchor.closest("svg") ?? anchor;
-  return seen !== null && (own.contains(seen) || panel.contains(seen));
+  return [0.5, 0.1, 0.9].some((part) => {
+    const seen = document.elementFromPoint(left + width * part, top + height / 2);
+    return seen !== null && (own.contains(seen) || panel.contains(seen));
+  });
 }

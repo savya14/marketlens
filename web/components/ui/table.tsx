@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * shadcn/ui's table with our hairlines. The frame scrolls sideways, never the page, and the first column
- * stays (`FIXED`). Borders are separate, because a collapsed one stays behind when a cell is fixed.
+ * stays (`FIXED`). Borders are separate, because a collapsed one stays behind when a cell is fixed. The
+ * padding keeps a link that gets the focus out of that column and out of the shade at the right.
  * `frameClassName` is for the frame.
  */
 export function Table({
@@ -15,7 +16,10 @@ export function Table({
   return (
     <div
       data-slot="table-container"
-      className={cn("more-aside relative w-full overflow-x-auto", frameClassName)}
+      className={cn(
+        "more-aside relative w-full scroll-pr-4 scroll-pl-35 overflow-x-auto sm:scroll-pl-39",
+        frameClassName,
+      )}
     >
       <table
         data-slot="table"

@@ -122,7 +122,7 @@ export function GroupedTable({
     <>
       <Table
         id={id}
-        className="cross-hair"
+        className="cross-hair [&_a]:scroll-mt-16" // the height of the periods, which stay above the rows
         frameClassName={cn(
           "max-h-[calc(100dvh-var(--below-tabs)-6rem)] border-b low:max-h-none",
           wide

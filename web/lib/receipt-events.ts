@@ -184,8 +184,11 @@ export function followValues(
     }
     const anchor = valueAt(event.target);
     if (anchor !== null && anchor === quiet) return;
-    if (anchor?.matches(":focus-visible")) show(anchor, "focus");
-    else if (shown !== null && byFocus && !isInside(event.target)) hide();
+    if (anchor?.matches(":focus-visible")) {
+      // The browser is content with a part of it, or puts it behind the fixed column of a table.
+      anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
+      show(anchor, "focus");
+    } else if (shown !== null && byFocus && !isInside(event.target)) hide();
   }
 
   function onKeyDown(event: KeyboardEvent) {

@@ -119,6 +119,22 @@ test("a receipt fits into a window at 400% zoom", async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(256);
 });
 
+test("a value with the focus is not behind the first column", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/companies/NVDA");
+  // Backwards from the oldest year, for which the table is scrolled to its end.
+  for (const name of ["26,914", "26,974", "60,922", "130,497", "215,938"]) {
+    await value(page, name).focus();
+    const onTop = await value(page, name).evaluate((link) => {
+      const { left, top, width, height } = link.getBoundingClientRect();
+      return [0.1, 0.5, 0.9].map((part) =>
+        link.contains(document.elementFromPoint(left + width * part, top + height / 2)),
+      );
+    });
+    expect(onTop, name).toEqual([true, true, true]);
+  }
+});
+
 test("the arrow keys go through the years of a chart", async ({ page }) => {
   await page.goto("/companies/NVDA");
   const chart = page.getByRole("group", { name: /^Revenue as a chart/ });
