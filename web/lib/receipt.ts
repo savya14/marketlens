@@ -155,16 +155,26 @@ const clamp = (at: number, low: number, high: number) => Math.max(low, Math.min(
 
 /**
  * Where the panel goes: above the value, so the rows still to be read stay free; below it when there
- * is no room above. On a very low screen it may cover the value, but it never leaves the screen.
+ * is no room above. In a low window, such as one that is zoomed, it stands beside the value, and it covers
+ * the value only where nothing else is left. It never leaves the screen.
  * `origin` is the middle of the value, seen from the panel: it grows out of there.
  */
 export function placeReceipt(value: Box, panel: Size, screen: Size) {
+  const lowest = Math.max(EDGE, screen.height - EDGE - panel.height);
+  const farthest = Math.max(EDGE, screen.width - EDGE - panel.width);
+  const middle = { x: value.left + value.width / 2, y: value.top + value.height / 2 };
   const above = value.top - GAP - panel.height;
   const below = value.top + value.height + GAP;
-  const room = screen.height - EDGE - panel.height;
-  const wanted = above >= EDGE || (below > room && value.top > screen.height / 2) ? above : below;
-  const top = clamp(wanted, EDGE, Math.max(EDGE, room));
-  const middle = value.left + value.width / 2;
-  const left = clamp(middle - panel.width / 2, EDGE, Math.max(EDGE, screen.width - EDGE - panel.width));
-  return { left, top, origin: { x: middle - left, y: value.top + value.height / 2 - top } };
+  const after = value.left + value.width + GAP / 2;
+  const before = value.left - GAP / 2 - panel.width;
+
+  let [x, y] = [middle.x - panel.width / 2, above];
+  if (above < EDGE) {
+    const beside = after <= farthest ? after : before;
+    if (below <= lowest) y = below;
+    else if (beside >= EDGE) [x, y] = [beside, middle.y - panel.height / 2];
+    else if (value.top <= screen.height / 2) y = below;
+  }
+  const [left, top] = [clamp(x, EDGE, farthest), clamp(y, EDGE, lowest)];
+  return { left, top, origin: { x: middle.x - left, y: middle.y - top } };
 }

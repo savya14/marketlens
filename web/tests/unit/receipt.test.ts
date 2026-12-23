@@ -134,6 +134,13 @@ describe("the place of a receipt", () => {
     expect(placeReceipt(valueAt(700, 200), panel, screen).top).toBe(228);
   });
 
+  it("stands beside the value in a low window, at the side that has room", () => {
+    const low = { width: 800, height: 400 };
+
+    expect(placeReceipt(valueAt(300, 200), panel, low)).toMatchObject({ left: 364, top: 80 });
+    expect(placeReceipt(valueAt(500, 200), panel, low)).toMatchObject({ left: 156, top: 80 });
+  });
+
   it("never leaves the screen, whatever its size", () => {
     for (const size of [screen, { width: 360, height: 640 }, { width: 360, height: 300 }, { width: 800, height: 240 }]) {
       for (const left of [0, size.width / 2, size.width - 60]) {
