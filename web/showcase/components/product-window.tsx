@@ -2,8 +2,9 @@ import { ComparisonFigure } from "@/components/comparison-figure";
 import { CompanyOpening } from "@/components/company-header";
 import { KeyFinancials } from "@/components/key-financials";
 import { ArrowIcon } from "@/components/icons";
-import { TextLink } from "@/components/text-link";
+import { ALONE, TextLink } from "@/components/text-link";
 import { assignSlots } from "@/lib/compare";
+import { cn } from "@/lib/utils";
 
 import { comparisonOf, type Story } from "../lib/story";
 
@@ -39,7 +40,7 @@ export async function ProductWindow({
           </h2>
           <TextLink
             href={`/companies/${company.ticker}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium no-underline"
+            className={cn(ALONE, "inline-flex items-center gap-1.5 text-sm font-medium no-underline")}
           >
             Open this page
             <ArrowIcon />

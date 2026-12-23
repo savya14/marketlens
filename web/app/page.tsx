@@ -2,9 +2,10 @@ import { connection } from "next/server";
 
 import { CompanySearch } from "@/components/company-search";
 import { FilingsTable } from "@/components/filings-table";
-import { TextLink } from "@/components/text-link";
+import { ALONE, TextLink } from "@/components/text-link";
 import { apiGet, getCompanies } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const LATEST_FILINGS = 20;
 
@@ -34,7 +35,7 @@ export default async function CompaniesPage() {
           <h2 id="latest-filings" className="text-heading font-semibold">
             Latest filings
           </h2>
-          <TextLink href="/filings" className="text-sm">
+          <TextLink href="/filings" className={cn("text-sm", ALONE)}>
             All filings
           </TextLink>
         </div>

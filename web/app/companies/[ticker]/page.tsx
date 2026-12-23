@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { CompanyHeader, CompanyOpening } from "@/components/company-header";
 import { ReportCard, ReportsTable } from "@/components/company-reports";
 import { KeyFinancials } from "@/components/key-financials";
-import { TextLink } from "@/components/text-link";
+import { ALONE, TextLink } from "@/components/text-link";
 import {
   apiGet,
   getFiling,
@@ -37,9 +37,13 @@ export default async function CompanyPage({ params }: Props) {
       <CompanyHeader name={company.name} ticker={ticker} tabs={companyTabs(ticker, "overview")} />
       <CompanyOpening company={company} metrics={metrics} reports={reports} />
       <KeyFinancials metrics={metrics} reports={reports}>
-        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <TextLink href={`/companies/${ticker}/financials`}>All metrics and quarters</TextLink>
-          <TextLink href={`/compare?tickers=${ticker}`}>Compare with others</TextLink>
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm pointer-coarse:gap-y-6">
+          <TextLink href={`/companies/${ticker}/financials`} className={ALONE}>
+            All metrics and quarters
+          </TextLink>
+          <TextLink href={`/compare?tickers=${ticker}`} className={ALONE}>
+            Compare with others
+          </TextLink>
         </p>
       </KeyFinancials>
       <section aria-labelledby="reports" className="mt-16">

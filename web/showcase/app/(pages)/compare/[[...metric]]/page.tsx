@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ComparisonFigure } from "@/components/comparison-figure";
-import { TextLink } from "@/components/text-link";
+import { ALONE, TextLink } from "@/components/text-link";
 import { apiGet, YEARS } from "@/lib/api/server";
 import { assignSlots } from "@/lib/compare";
 
@@ -39,7 +39,7 @@ export default async function ComparePage({ params }: Props) {
       <h1 className="text-title font-semibold">Compare companies</h1>
       <nav
         aria-label="Metric"
-        className="mt-6 mb-10 flex flex-wrap gap-x-5 gap-y-2 border-y border-line py-3 text-sm"
+        className="mt-6 mb-10 flex flex-wrap gap-x-5 gap-y-2 border-y border-line py-3 text-sm pointer-coarse:gap-y-6"
       >
         {metrics.map(({ metric, label }, index) =>
           metric === chosen ? (
@@ -47,7 +47,11 @@ export default async function ComparePage({ params }: Props) {
               {label}
             </span>
           ) : (
-            <TextLink key={metric} href={index === 0 ? "/compare" : `/compare/${metric}`}>
+            <TextLink
+              key={metric}
+              href={index === 0 ? "/compare" : `/compare/${metric}`}
+              className={ALONE}
+            >
               {label}
             </TextLink>
           ),

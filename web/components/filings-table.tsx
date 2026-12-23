@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { SecLink, TextLink } from "@/components/text-link";
+import { ROOMY, SecLink, TextLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -16,8 +16,6 @@ import { cn } from "@/lib/utils";
 
 type Filing = Schemas["FilingItem"];
 
-/** A small link that can be hit in the whole height of its row. */
-const ROOMY = "relative after:absolute after:-inset-x-2 after:-inset-y-2.5";
 const PHONE_HIDDEN = "max-sm:hidden";
 
 /**

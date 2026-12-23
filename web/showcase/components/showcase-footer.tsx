@@ -1,4 +1,4 @@
-import { SecLink, TextLink } from "@/components/text-link";
+import { ALONE, SecLink, TextLink } from "@/components/text-link";
 
 import { REPOSITORY } from "../lib/demo";
 import { ALL_GAPS } from "../lib/gaps";
@@ -14,18 +14,26 @@ export function ShowcaseFooter({ data }: { data: string }) {
           <p>Research only, not investment advice. Data from SEC EDGAR filings.</p>
           <p>{data}</p>
         </div>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        <ul className="flex flex-wrap gap-x-6 gap-y-2 pointer-coarse:gap-y-7">
           <li>
-            <TextLink href="/compare">Compare</TextLink>
+            <TextLink href="/compare" className={ALONE}>
+              Compare
+            </TextLink>
           </li>
           <li>
-            <TextLink href="/#install">Install the full app</TextLink>
+            <TextLink href="/#install" className={ALONE}>
+              Install the full app
+            </TextLink>
           </li>
           <li>
-            <SecLink href={ALL_GAPS}>Known mistakes</SecLink>
+            <SecLink href={ALL_GAPS} className={ALONE}>
+              Known mistakes
+            </SecLink>
           </li>
           <li>
-            <SecLink href={REPOSITORY}>The code on GitHub</SecLink>
+            <SecLink href={REPOSITORY} className={ALONE}>
+              The code on GitHub
+            </SecLink>
           </li>
         </ul>
       </div>

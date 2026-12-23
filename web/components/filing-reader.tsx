@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { OutIcon } from "@/components/icons";
 import { SectionText } from "@/components/section-text";
 import { SectionSheet } from "@/components/section-sheet";
-import { SecLink, TextLink } from "@/components/text-link";
+import { ALONE, SecLink, TextLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
 import type { Schemas } from "@/lib/api/client";
 import { FORMS, type Form, filingPeriod, hasPage } from "@/lib/filings";
@@ -101,7 +101,9 @@ export function FilingHeading({ filing, companyHref }: { filing: Report; company
   return (
     <header className="mb-4 md:mb-6">
       <p className="text-sm">
-        <TextLink href={companyHref}>{filing.company_name ?? filing.ticker}</TextLink>
+        <TextLink href={companyHref} className={ALONE}>
+          {filing.company_name ?? filing.ticker}
+        </TextLink>
       </p>
       <h1 className="mt-1 text-title font-semibold">
         {filing.form_type}

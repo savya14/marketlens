@@ -1,5 +1,5 @@
 import { OutIcon } from "@/components/icons";
-import { TextLink } from "@/components/text-link";
+import { ROOMY, TextLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
 import {
   FIXED,
@@ -35,8 +35,10 @@ export function ReportCard({
       </p>
       <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
         {report.sections.map((section) => (
-          <li key={section.item_code} className="py-2.5">
-            <TextLink href={hrefOf(report, section)}>{itemName(section.item_code)}</TextLink>
+          <li key={section.item_code} className="relative py-2.5">
+            <TextLink href={hrefOf(report, section)} className="after:absolute after:inset-0">
+              {itemName(section.item_code)}
+            </TextLink>
             <span className="block text-caption text-ink-3">{itemNumber(section.item_code)}</span>
           </li>
         ))}
@@ -107,7 +109,11 @@ function Reports({ filings }: { filings: Schemas["FilingItem"][] }) {
   if (filings.length === 0) return <span className="text-ink-3">—</span>;
   return filings.map((filing) => (
     <span key={filing.accession_no} className="block">
-      <TextLink href={`/filings/${filing.accession_no}`} aria-label={filingName(filing)}>
+      <TextLink
+        href={`/filings/${filing.accession_no}`}
+        aria-label={filingName(filing)}
+        className={ROOMY}
+      >
         {filing.form_type}
       </TextLink>{" "}
       <span className="text-caption text-ink-3">{formatDate(filing.filing_date)}</span>

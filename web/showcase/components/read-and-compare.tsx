@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ComparisonChart } from "@/components/comparison-chart";
-import { TextLink } from "@/components/text-link";
+import { ALONE, TextLink } from "@/components/text-link";
 import { assignSlots } from "@/lib/compare";
 import { formatCount } from "@/lib/format";
 import { linesOf } from "@/lib/lines";
@@ -30,7 +30,11 @@ export async function ReadAndCompare({
         {annual && excerpt && (
           <Plate
             caption={`From the risk factors of ${company.name ?? company.ticker}, ${annual.form_type} for fiscal ${annual.fiscal_year}. All ${formatCount(excerpt.characters)} characters are here to read.`}
-            action={<TextLink href={excerpt.href}>Read the whole section</TextLink>}
+            action={
+              <TextLink href={excerpt.href} className={ALONE}>
+                Read the whole section
+              </TextLink>
+            }
             className="h-110"
           >
             {/* The frame cuts the text off, and a shade says that it goes on. */}
@@ -46,7 +50,11 @@ export async function ReadAndCompare({
         {compared && (
           <Plate
             caption={`${compared.comparison.label} of ${compared.tickers.length} companies. Fiscal years end on different days, so the same year is not the same twelve months.`}
-            action={<TextLink href={compared.href}>Compare them</TextLink>}
+            action={
+              <TextLink href={compared.href} className={ALONE}>
+                Compare them
+              </TextLink>
+            }
             className="lg:h-110"
           >
             <div className="flex h-full flex-col justify-center py-6 pr-2 pl-2 sm:pr-6 sm:pl-4">
