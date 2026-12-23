@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { FilingHeading, FilingReader, NoText } from "@/components/filing-reader";
 import { getFiling } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
+import { itemName } from "@/lib/items";
 
-import { allReports, sectionHref, wholeSection } from "../../../../lib/demo";
+import { allReports, sectionHref, wholeSection } from "../../../../../lib/demo";
 
 /** The addresses of `sectionHref`. */
 type Props = { params: Promise<{ accession: string; section?: string[] }> };
@@ -19,8 +20,14 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const filing = await getFiling((await params).accession);
-  return { title: `${filing.ticker} ${filing.form_type}, filed ${formatDate(filing.filing_date)}` };
+  const { accession, section } = await params;
+  const filing = await getFiling(accession);
+  const chosen = filing.sections.find(({ section_kind }) => section_kind === section?.[0]);
+  const name = `${filing.ticker} ${filing.form_type}, filed ${formatDate(filing.filing_date)}`;
+  return {
+    title: chosen ? `${itemName(chosen.item_code)}: ${name}` : name,
+    description: `The report of ${filing.company_name} to read, word for word as it was filed with the SEC.`,
+  };
 }
 
 export default async function FilingPage({ params }: Props) {

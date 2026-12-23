@@ -19,6 +19,7 @@ export function CompanyPicker({
   label,
   placeholder,
   disabled,
+  none,
   onChoose,
   className,
   inputClassName,
@@ -27,6 +28,8 @@ export function CompanyPicker({
   label: string;
   placeholder: string;
   disabled?: boolean;
+  /** What to do when nothing is found, if that is not to type something else. */
+  none?: string;
   onChoose: (ticker: string) => void;
   className?: string;
   inputClassName?: string;
@@ -121,7 +124,7 @@ export function CompanyPicker({
           ))}
         </ul>
         <p role="status" className={cn("px-2.5 py-2 text-sm text-ink-2", found.length > 0 && "sr-only")}>
-          {open && (found.length > 0 ? `${found.length} found` : `No company matches “${text.trim()}”.`)}
+          {open && (found.length > 0 ? `${found.length} found` : `No company matches “${text.trim()}”. ${none ?? ""}`)}
         </p>
       </div>
     </div>

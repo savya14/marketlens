@@ -55,6 +55,18 @@ describe("the colours", () => {
   });
 });
 
+describe("the paper under the lens", () => {
+  it("has the light colours in both themes", () => {
+    const [, paper = ""] =
+      /@utility ground-paper \{([^}]+)\}/.exec(read("showcase/app/showcase.css")) ?? [];
+    const set = [...paper.matchAll(/--([\w-]+): (#\w{6});/g)];
+    expect(set.length).toBeGreaterThan(8);
+    for (const [, name = "", value] of set) {
+      expect(value, name).toBe(colours.get(name === "focus" ? "film" : name)?.light);
+    }
+  });
+});
+
 describe("the theme", () => {
   const root = (theme?: string) => ({ dataset: { theme } }) as unknown as HTMLElement;
 

@@ -5,12 +5,21 @@ import { TextLink } from "@/components/text-link";
 import { apiGet, YEARS } from "@/lib/api/server";
 import { assignSlots } from "@/lib/compare";
 
-import { allReports, comparisonChoices } from "../../../lib/demo";
+import { allReports, comparisonChoices } from "../../../../lib/demo";
 
 /** The first metric is at /compare itself, which the header links to; the others are below it. */
 type Props = { params: Promise<{ metric?: string[] }> };
 
-export const metadata: Metadata = { title: "Compare companies" };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { tickers, metrics } = await comparisonChoices();
+  const chosen = (await params).metric?.[0];
+  const { label } = metrics.find(({ metric }) => metric === chosen) ?? metrics[0] ?? { label: "" };
+  return {
+    title: `${label} of ${tickers.join(", ")}`,
+    description: `The same figure of ${tickers.length} companies side by side, each with the filing it came from.`,
+  };
+}
+
 export const dynamicParams = false;
 
 export async function generateStaticParams() {

@@ -4,8 +4,9 @@ import { CompanyHeader, CompanyOpening } from "@/components/company-header";
 import { ReportCard } from "@/components/company-reports";
 import { KeyFinancials } from "@/components/key-financials";
 import { apiGet, getCompanies, getFinancials } from "@/lib/api/server";
+import { openingSentence } from "@/lib/company";
 
-import { companyTabs, reportsOf, sectionHref } from "../../../lib/demo";
+import { companyTabs, reportsOf, sectionHref } from "../../../../lib/demo";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -16,7 +17,16 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: (await params).ticker };
+  const { ticker } = await params;
+  const [{ name }, { metrics }] = await Promise.all([
+    apiGet("/v1/companies/{ticker}", { path: { ticker } }),
+    getFinancials(ticker, "annual"),
+  ]);
+  const sentence = openingSentence(name ?? ticker, metrics)?.map(({ text }) => text).join("");
+  return {
+    title: name ? `${name} (${ticker})` : ticker,
+    description: `${sentence ?? ""} Key figures of five years, each with the filing it came from.`.trim(),
+  };
 }
 
 export default async function CompanyPage({ params }: Props) {

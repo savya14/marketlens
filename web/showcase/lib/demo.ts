@@ -11,6 +11,8 @@ import { formatDate } from "@/lib/format";
  */
 
 export const REPOSITORY = "https://github.com/savya14/marketlens";
+/** Where the site is. A link that is shared needs its full address. */
+export const SITE = "https://savya14.github.io/marketlens/";
 
 /** The API's largest window of text. */
 const LARGEST_WINDOW = 100_000;

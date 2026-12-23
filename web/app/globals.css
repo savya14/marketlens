@@ -31,6 +31,7 @@
   --control: light-dark(#7f859c, #646b86);
   --film: light-dark(#2a3fb8, #93a3ff);
   --film-soft: light-dark(#e9ecfb, #1b2350);
+  --focus: var(--film);
   --on-film: light-dark(#ffffff, #0c0e17);
   --note: light-dark(#8a5200, #f0b45a);
   --note-soft: light-dark(#fff1d6, #33240b);
@@ -213,10 +214,6 @@
     0 0 0 4px var(--film);
 }
 
-/*
- * A shade at the right edge of a frame while there is more to scroll to. The first layer has the colour of
- * the page and moves with the content, so at the end it covers the second, which stays at the edge.
- */
 /* The words that the reader looks for, and the place they are at (lib/find-marks.ts). */
 ::highlight(found) {
   background: var(--film-soft);
@@ -227,6 +224,10 @@
   color: var(--on-film);
 }
 
+/*
+ * A shade at the right edge of a frame while there is more to scroll to. The first layer has the colour of
+ * the page and moves with the content, so at the end it covers the second, which stays at the edge.
+ */
 @utility more-aside {
   background:
     linear-gradient(to left, var(--bg) 40%, transparent) right / 3rem 100% no-repeat local,
@@ -296,7 +297,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--film);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
