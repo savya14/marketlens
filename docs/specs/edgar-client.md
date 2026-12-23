@@ -115,7 +115,8 @@ Use `tenacity` or a hand-written loop; the observable behaviour is what the test
 
 ### 403: stop all SEC work
 
-A 403 usually means a missing User-Agent or a block. Retrying makes a block worse, so:
+A 403 usually means a missing User-Agent or a block. The title of the SEC's page tells which; it goes into the log line and the error, the rest of the
+page does not, because it can name the address the request came from. Retrying makes a block worse, so:
 
 1. Do not retry and do not sleep.
 2. Set Redis key `edgar:blocked` with a 1 hour TTL, so the system recovers without a human but does not hammer the
