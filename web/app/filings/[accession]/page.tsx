@@ -103,5 +103,5 @@ async function Section({ accession, item }: { accession: string; item: string })
     ONE_DAY,
   );
   // The key starts the text afresh when the reader opens another section.
-  return <SectionText key={`${accession} ${item}`} first={first} />;
+  return <SectionText key={`${accession} ${item}`} initial={[first]} />;
 }
