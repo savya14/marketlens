@@ -115,6 +115,7 @@ marketlens/
 │   │   ├── xbrl.py           # company facts -> financial_facts
 │   │   ├── fiscal.py         # cover-page tags and facts -> filings.fiscal_year, fiscal_period
 │   │   ├── metrics.py        # financial_facts -> metrics_resolved (pure: periods, dedupe, derived quarters)
+│   │   ├── updates.py        # job_runs -> when the last complete update was, and whether one is running
 │   │   └── parsers/          # items.py, models.py, text.py, risk_factors.py, tables.py
 │   ├── retrieval/            # chunking, embeddings, hybrid search, rerank
 │   ├── qa/                   # query parsing, router, tools, prompts, generation, verification
@@ -267,6 +268,8 @@ All tasks use `acks_late=True` so a crashed worker's task is redelivered, and ev
 US markets close at 20:00 or 21:00 UTC depending on daylight saving, so 23:00 is safe all year.
 
 **Implemented so far (W2, W3b, W5a).** `sync_company_master` (Sundays 02:00), `refresh_company_facts`, and `daily-filings` (every day 03:00): the sweep above, followed by download on `io` and `parse_sections` on `cpu`. `daily-filings` publishes a chain, so each step starts only after the one before has succeeded and committed, and not at all if that one raised or was skipped. Each task takes a Redis lock, so a task never overlaps itself; a run that finds its lock held is skipped. Run any task now with `make run-task TASK=...`.
+
+**A release updates when it is opened (W8b-1, `launch.md` 5).** The scheduler is off there, because a laptop is closed at 03:00. With `UPDATE_ON_OPEN`, `worker-io` sends `update_if_due` when it is ready and every hour after that. If the last complete update is more than 20 hours old, it starts the chain of `daily-filings` with `refresh_company_facts` as its last link, for every company once a week. A worker that starts first closes the unfinished `job_runs` rows of its own queue and removes their locks, because a closed app leaves both behind. That is right only with one worker per queue.
 
 ### Filing pipeline
 
@@ -637,6 +640,7 @@ Rows marked with a **stage** are designs for that stage (section 12) and are not
 | GET               | `/v1/filings/{accession}/sections/{item}?offset=0&length=20000`    | Public                           | A window of the section text (ADR-014), at most 100,000 characters; a 404 says why an Item has no text. Chunk anchors for highlighting come with the chunks (W5) |
 | GET               | `/v1/companies/{ticker}/financials?metrics=&period=annual&years=5` | Public                           | Resolved metric series with sources                          |
 | GET               | `/v1/financials/compare?tickers=&metric=&years=&period=annual`     | Public                           | One metric across up to 5 companies                          |
+| GET               | `/v1/status`                                                       | Public                           | How old the data is, and whether it is being updated. Never cached |
 | POST              | `/v1/qa`                                                           | User or anonymous (rate limited) | Ask a question; full JSON answer                             |
 | POST              | `/v1/qa/stream`                                                    | User or anonymous (rate limited) | Same, as server-sent events                                  |
 | POST              | `/v1/qa/{id}/feedback`                                             | User or anonymous                | Thumbs up or down with an optional comment                   |
@@ -889,6 +893,7 @@ All settings come from environment variables through one pydantic-settings class
 | `REDIS_URL`                         | `redis://:***@redis:6379/0`                            | Broker, cache, rate limits                                       |
 | `SEC_USER_AGENT`                    | `MarketLens you@example.com`                           | Required by SEC fair access; `worker-io` refuses to start without it, the site does not need it |
 | `SEC_MAX_RPS`                       | `8`                                                    | Shared token-bucket rate                                         |
+| `UPDATE_ON_OPEN`                    | `false`                                                | `worker-io` updates the data when it starts and then checks every hour. `true` in a release only |
 | `FINNHUB_API_KEY`                   | —                                                      | News provider                                                    |
 | `PRICE_PROVIDER`                    | `yfinance`                                             | Price provider selection                                         |
 | `LLM_PROVIDER`, `LLM_MODEL`         | `groq`, `llama-3.3-70b-versatile`                      | Generator and parser model                                       |

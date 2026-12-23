@@ -29,7 +29,7 @@ scheduler-down:
 	docker compose --profile scheduler rm -f beat
 
 # Run a task now, through the worker. TASK is sync_company_master, discover_filings,
-# download_filings, parse_sections or daily_filings; KWARGS is optional JSON for the task, e.g.
+# download_filings, parse_sections, daily_filings or update_if_due; KWARGS is optional JSON for the task, e.g.
 #   make run-task TASK=download_filings KWARGS='{"limit": 10, "forms": ["10-K"]}'
 # The task id is printed; the result is in `docker compose logs worker-io` and, for a day, in
 # `docker compose exec worker-io celery -A marketlens.workers.celery_app result <id>`.

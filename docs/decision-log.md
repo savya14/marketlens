@@ -611,3 +611,15 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **The installer gives a connection 10 seconds.** `release-assets.githubusercontent.com` has four addresses, and from the laptop's network one of them (three tries of three) does not answer. curl then waited 30 seconds before it tried the next, for each file and with nothing on the screen. With the limit it moves on after 5. Six downloads of one small file: 30 s each before, 5 s each after. A limit of 4 seconds was faster still, but may be too short for a slow connection.
 - The installer now says that it downloads. The very first download, of the script itself, is the user's own `curl` and has no such limit.
 - No third trial: the changed installer was run on the files of `v0.2.0-rc.2`, and goes out with `v0.2.0`.
+
+## W8b-1, step 5: updates when the app opens (2026-12-23)
+
+- Approved (Savya): the plan, the new files `workers/app_update.py`, `api/routers/status.py` and `web/components/data-status.tsx`, and that a starting worker clears unfinished jobs.
+- **Due after 20 hours, not 24.** Changed while building: with 24, a person who opens the app at the same time every morning gets an update every second day.
+- **Only running steps hold an update back, not the jobs for one company's figures.** Those can be left over from a closed app, and the update would wait an hour for them.
+- **A fourth new file, `ingestion/updates.py`, which the plan did not name.** The API and the workers both read the state of the updates and may not import each other. In `db/` it broke the import contract, because it needs the task names of `core/`.
+- **No row for an update as a whole.** It is read from the rows of its steps, so there is no new table and no migration. The price is a rule in code, and a check that starts nothing leaves only a log line.
+- **Discover gives up after three companies in a row without an answer.** Before, a computer without internet recorded a successful update. One company that fails alone is still only listed.
+- **Clearing at the start is not crash recovery.** It is right because a release has one worker per queue and everything stops together. A task that dies while its worker lives is still not handled.
+- **The page asks for the state from the browser and `/v1/status` is never cached.** The pages are cached for five minutes, so "updating now" would be wrong most of the time.
+- **The development copy never updates by itself**, so `make up` sends nothing to the SEC. `make run-task TASK=update_if_due` does the same by hand.
