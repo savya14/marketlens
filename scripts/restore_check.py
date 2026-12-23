@@ -14,12 +14,15 @@ import json
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 READY_TIMEOUT_SECONDS = 60
+# Over TCP: while the image sets itself up, Postgres listens on its socket only.
+POSTGRES_READY = ("pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres")
 COUNT_ROWS = """
 select json_object_agg(relname, (xpath('/row/n/text()',
     query_to_xml(format('select count(*) as n from public.%I', relname), false, true, '')
@@ -54,12 +57,12 @@ def docker(*args: str, stdin: Path | None = None) -> str:
     return done.stdout.decode().strip()
 
 
-def wait_until_ready(container: str) -> None:
-    """Over TCP: while the image sets itself up, Postgres listens on its socket only."""
+def wait_until_ready(container: str, question: Sequence[str] = POSTGRES_READY) -> None:
+    """Ask inside the container until the command succeeds."""
     deadline = time.monotonic() + READY_TIMEOUT_SECONDS
     while True:
         try:
-            docker("exec", container, "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres")
+            docker("exec", container, *question)
             return
         except CheckFailed:
             if time.monotonic() > deadline:
@@ -84,15 +87,20 @@ def restore(container: str, dump: Path) -> tuple[dict[str, int], str]:
     return json.loads(sql(COUNT_ROWS)), sql("select version_num from alembic_version")
 
 
+def is_file_of(checksum_file: Path, dump: Path) -> bool:
+    """Whether the dump is the file that the checksum was made for, and whole."""
+    with dump.open("rb") as opened:
+        digest = hashlib.file_digest(opened, "sha256").hexdigest()
+    return checksum_file.read_text().split() == [digest, dump.name]
+
+
 def check(dump: Path) -> str:
     """Restore and compare; return the summary or raise `CheckFailed`."""
     facts_file, checksum_file = dump.with_suffix(".json"), dump.with_name(f"{dump.name}.sha256")
     for file in (dump, facts_file, checksum_file):
         if not file.is_file():
             raise CheckFailed(f"{file} does not exist")
-    with dump.open("rb") as opened:
-        digest = hashlib.file_digest(opened, "sha256").hexdigest()
-    if checksum_file.read_text().split() != [digest, dump.name]:
+    if not is_file_of(checksum_file, dump):
         raise CheckFailed(f"{dump.name} is not the file that {checksum_file.name} was made for")
     expected = json.loads(facts_file.read_text())
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
