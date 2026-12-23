@@ -217,7 +217,7 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
       {/* The target: a line across, between two posts. */}
       <path d={area([0, at(target)], [wide, at(target)], [wide, at(target - 5)], [0, at(target - 5)])} className="fill-draw" />
       {each(target / 50 + 1).map((step) => (
-        <text key={step} transform={onPlane("uphill", [wide + 6, at(step * 50) + (step ? 12 : 4)])} y="10">
+        <text key={step} transform={onPlane("uphill", [wide + 13, at(step * 50) + (step ? 12 : 4)])} y="10">
           {step * 50}
         </text>
       ))}
