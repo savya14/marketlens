@@ -1,0 +1,56 @@
+name: Showcase
+
+# The showcase site (docs/specs/launch.md 7). So far it only asks whether the SEC answers GitHub's
+# machines (7.1); the daily refresh of the demos follows in this file.
+#
+# Never add a pull_request trigger: this workflow has a secret, and its logs are public.
+on:
+  # By hand: five machines, because each has another address and may get another answer.
+  workflow_dispatch:
+  schedule:
+    # After EDGAR has closed for the day (03:00 UTC at the latest), and not at the start of an hour,
+    # when GitHub's schedules are most often late.
+    - cron: "17 5 * * *"
+
+# Two runs at once would ask the SEC twice as fast.
+concurrency:
+  group: showcase
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  sec:
+    name: sec (machine ${{ matrix.machine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      # The SEC's limit is per user, over all machines: one at a time.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(github.event_name == 'schedule' && '[1]' || '[1, 2, 3, 4, 5]') }}
+    services:
+      # The client keeps its rate limit there. The image of docker-compose.yml.
+      redis:
+        image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.11.29"
+      - run: uv sync --no-dev
+      - name: Ask the SEC
+        env:
+          # The secret is the address alone, so GitHub hides it wherever it is printed.
+          SEC_USER_AGENT: MarketLens ${{ secrets.SEC_CONTACT_EMAIL }}
+          REDIS_URL: redis://localhost:6379/0
+          # Required by the settings; nothing connects to it.
+          DATABASE_URL: postgresql+asyncpg://unused@localhost/unused
+        run: uv run --no-sync python scripts/sec_check.py
