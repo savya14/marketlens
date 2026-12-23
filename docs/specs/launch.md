@@ -310,7 +310,7 @@ public repositories. No database, no pages and no publishing yet (step 7).
 
 ### 7.2 Step 7: the site and its daily refresh
 
-**Status: built 2026-12-23 on the plan Savya approved that day; on the branch `week-8b1-showcase`. It ran on GitHub the same day (below). Nothing is public before the merge.**
+**Status: built 2026-12-23 on the plan Savya approved that day; merged and public the same day (PR #18): <https://savya14.github.io/marketlens/>.** Open: three days in a row by itself (section 12).
 
 **The pages.** They have the addresses of the app, so the links inside its components work unchanged.
 
@@ -400,7 +400,19 @@ after the merge, and then three days in a row by itself (section 12). **Not test
 | `publish` | Skipped, as it must be on a branch |
 | The log | The contact address shows as `***`, and no other mail address is in it |
 
-**Still open:** a new filing on its way through this command from the live SEC, the second start of a day, the publishing, and the pages on GitHub Pages itself.
+**The first public refresh** [Measured, 2026-12-23, 07:14 UTC, run 51273912503, by hand on `main`]: green in under 2 minutes, 6 s of it for publishing. The SEC answered again.
+
+| The live site, opened page by page in a browser (`scratch/step7/live.mjs`) | Result |
+|---|---|
+| 25 pages, at 1,200 and 375 pixels | No dead link inside the site, no failed request, no other site asked, no script error, none wider than the phone |
+| On every page | The advice line, and "Filings up to Dec 9, 2026. Refreshed on Dec 23, 2026." |
+| Every company | Has the revenue of its newest year |
+| Addresses | `http` leads to `https`; without the last slash GitHub adds it; one that does not exist gives our "Not found" page with a 404 |
+
+GitHub lets browsers keep a page for 10 minutes, so a refresh can show up that much later.
+
+**Still open:** a refresh started by the clock, the second start of a day, and a new filing on its way through this command from the live SEC (there was none that day).
+The 30 links to sec.gov were not opened.
 
 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. To look at the pages: `make showcase ARGS=--no-update`,
 `python3 -m http.server 8090 -d dist/showcase`, then `http://localhost:8090/marketlens/`.
@@ -449,7 +461,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
-| 7 | Built 2026-12-23 (section 7.2), ran on GitHub on the branch, not yet public. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
+| 7 | Done 2026-12-23 (section 7.2) and public; the three days by itself are still to come. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
