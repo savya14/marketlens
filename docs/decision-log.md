@@ -699,3 +699,14 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **The reports of a company are a small table, year by quarter.** All 50 companies have one report per fiscal period (checked: none twice, none without a period), so nine years fit in nine rows. The list before had 32.
 - **Amounts in words keep one decimal place:** "$19.0 billion", not "$19 billion" beside "$61.2 billion".
 - **The name of a unit is said once,** in the corner of a table ("In millions of dollars"). Only rows in another unit carry their own. This halved the height of the table.
+- **No `loading.tsx` around the first content.** It would send 200 before `notFound()`, and hide the content without JavaScript. Skeletons are only where the browser loads something.
+- **The metric of the financials page is chosen by links,** not by a click on the row. It works without JavaScript, has an address, and leaves the values their own links.
+- **"A scale for each" is offered only when it helps:** when the smallest company is under a tenth of the largest. It is a way to look and not a choice of data, so it is not in the address.
+- **The points of the comparison are named by the company's name,** not the ticker. Otherwise a screen reader's list of links has six times "NVDA", and so has a test that looks for the one link to the company.
+- **A 429 shows a countdown, but its button works at once.** A blocked button would be right for us and wrong for a visitor whose limit was lifted earlier.
+- **Lists have their day, sector or year at the left,** spanning the rows. The first try, a grey band per day, was more band than list: most days have one or two filings.
+- **The palette is a native `<dialog>`** (the browser keeps the focus inside and closes it on Escape) with a combobox and a grid. Rejected: a list of 150 entries, three for each company.
+- **The reader recognises headings by their look only** and says so to nobody: a short line without a digit or a full stop, with a sentence after it. It is set semibold and not announced as a heading, because it is a guess.
+- **Search in a filing marks with the CSS Custom Highlight API.** Rejected: wrapping each match in `<mark>`, which changes the text that React manages and is slow for 1,000 matches. A browser without it still jumps from match to match.
+- **"Around January 31".** The SEC has one day for the end of the fiscal year, but NVIDIA's year ends on the last Sunday of January. Next to "ended Jan 25, 2026" the plain date looked like a mistake of ours, so it says "around" when the years we have ended on other days.
+- **The five weakest points of the app's pages, found in the pictures and fixed:** the date above; the search of the reader was wider than its text; the details of a filing began lower than the sections; "(no text here)" broke in the middle; and the chips of the comparison took three rows on a phone.

@@ -159,3 +159,54 @@ Drawn by hand as SVG and rendered on the server (`web/components/period-chart.ts
 One sentence first, from stored values and without a judgement (`openingSentence`), beside the facts of the SEC. Then the six metrics that every company
 has, each with its newest value in large type, and the same numbers as a table. Then the reports: the newest one with its sections, and all others in a
 table with a row for each fiscal year. The names of companies stay as the SEC writes them. The tabs stay below the bar while the page scrolls.
+
+## 11. Financials and comparison
+
+**Financials.** The table is the page; the chart above it belongs to one of its rows.
+
+- A row's name is a link that draws the metric (`?metric=`), so the choice has an address and works without JavaScript. It starts with revenue.
+- Four groups: income, cash flow, balance sheet, per share. The first column stays, and the header stays below the tabs. Where the table does not fit
+  the width, it scrolls in a frame of its own height, because a header can only stick to the frame that scrolls.
+- The pointer lights its row and its column lightly (`cross-hair`). "Copy the table" gives tab-separated values with every digit, and the addresses of
+  the filings after them.
+
+**Comparison.** Lines by fiscal year, each with its ticker at the end, spread so that no two names touch. A line that ends early has a dotted lead
+to its name.
+
+- `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes) and are never the only sign: every
+  line has its name. A company keeps its colour when another one is removed.
+- The chart says that fiscal years end on different days; the table and the receipts have the day.
+- When the smallest company is under a tenth of the largest, "A scale for each" draws one small chart per company, and says that the scales differ.
+
+## 12. Lists and search
+
+- **One heading, many rows.** The day (filings), the sector (companies) and the fiscal year (reports) stand once at the left and span their rows. On a
+  phone they are a row of their own. There is one row per filing and per company, because people and tests count them.
+- **8-Ks** are listed with the words that we do not store their text, and have one link, to sec.gov.
+- **The palette** (⌘K or Ctrl K, `/`, or the button) finds a company and offers its views: a combobox with a grid. Up and Down go through the companies,
+  Left and Right through the views, Enter opens, Escape closes, and the focus returns to where it was. The key `/` can be switched off in it
+  (WCAG 2.1.4). It loads the companies when it is first opened.
+
+## 13. The reader
+
+- Three columns on a wide screen: the sections, the text, the details of the filing. On a phone the sections are a sheet from the bottom.
+- The text is set in the serif, 18 px at 1.65, at most 68 characters (measured: 66). Its words are never changed. A line that looks like a heading is set
+  semibold, a bullet hangs, a page number is quiet. We do not know the structure of the original, so none of this is announced as a heading or a list.
+- The rail beside the sections shows how much of the section is loaded (lighter) and how much has been on the screen (darker), with the same as a number.
+- "Find in this section" searches the loaded part, says which part that was, and offers to load the rest. It marks with the browser's own highlights
+  (CSS Custom Highlight API), so the text itself does not change.
+
+## 14. States
+
+| State | What it shows | The next step |
+|---|---|---|
+| Loading | grey lines in the shape of what is coming; only where the browser loads something | |
+| No match | the words that were typed | show all companies, or search EDGAR |
+| No data | a sentence with the reason, or a dash; never a zero | the filing itself |
+| 404 | "Not found" | the companies, the filings |
+| 429 | "Too many requests from your address. Try again in 7 s." with a countdown | "Try again", which works at any time |
+| 500 | "This page could not be loaded" | "Try again", the companies, and the command that starts a stopped part |
+| Updating, update failed | a small square before the line in the footer: `film` and pulsing, or `note` | it is tried again within the hour |
+
+The first content of a page has no skeleton: a server component that streams would answer 200 before it knows that a company does not exist, and would hide
+the content without JavaScript.
