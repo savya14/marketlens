@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { ComparisonFigure } from "@/components/comparison-figure";
-import { ALONE, TextLink } from "@/components/text-link";
+import { PageHead } from "@/components/page-head";
+import { buttonStyle } from "@/components/ui/button";
 import { apiGet, YEARS } from "@/lib/api/server";
 import { assignSlots } from "@/lib/compare";
 
@@ -36,26 +38,28 @@ export default async function ComparePage({ params }: Props) {
   const reports = new Set((await allReports()).map(({ accession_no }) => accession_no));
   return (
     <>
-      <h1 className="text-title font-semibold">Compare companies</h1>
+      <PageHead title="Compare companies">
+        One figure of {tickers.length} companies over the years. Every value links to its filing.
+      </PageHead>
+      {/* On a phone the choices are one row to swipe, which begins at the chosen one where the browser can. */}
       <nav
         aria-label="Metric"
-        className="mt-6 mb-10 flex flex-wrap gap-x-5 gap-y-2 border-y border-line py-3 text-sm pointer-coarse:gap-y-6"
+        className="relative -mx-(--gutter) mb-4 flex gap-2 scroll-px-(--gutter) overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] @4xl/main:mx-0 @4xl/main:flex-wrap @4xl/main:px-0"
       >
-        {metrics.map(({ metric, label }, index) =>
-          metric === chosen ? (
-            <span key={metric} aria-current="page" className="font-medium">
-              {label}
-            </span>
-          ) : (
-            <TextLink
-              key={metric}
-              href={index === 0 ? "/compare" : `/compare/${metric}`}
-              className={ALONE}
-            >
-              {label}
-            </TextLink>
-          ),
-        )}
+        {metrics.map(({ metric, label }, index) => (
+          <Link
+            key={metric}
+            href={index === 0 ? "/compare" : `/compare/${metric}`}
+            prefetch={false}
+            aria-current={metric === chosen ? "page" : undefined}
+            className={buttonStyle(
+              { variant: "soft" },
+              "shrink-0 rounded-full aria-[current]:border-film aria-[current]:bg-film-soft aria-[current]:text-film aria-[current]:[scroll-initial-target:nearest]",
+            )}
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
       <ComparisonFigure
         comparison={comparison}

@@ -18,7 +18,7 @@ export default async function NotFound() {
       <main
         id="content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-show flex-1 px-4 pt-8 pb-20 outline-none sm:px-6 lg:px-8"
+        className="mx-auto w-full max-w-show flex-1 px-(--gutter) pt-7 pb-20 outline-none"
       >
         <Notice
           title="Not found"

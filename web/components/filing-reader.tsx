@@ -142,11 +142,11 @@ function Details({ filing, className }: { filing: Report; className?: string }) 
         className,
       )}
     >
-      <dl className="flex flex-wrap gap-x-4 gap-y-3 text-sm @xl/main:gap-x-8 @min-[66rem]/main:block @min-[66rem]/main:divide-y @min-[66rem]/main:divide-line">
+      <dl className="flex flex-wrap gap-x-2 gap-y-3 text-sm @xl/main:gap-x-8 @min-[66rem]/main:block @min-[66rem]/main:divide-y @min-[66rem]/main:divide-line">
         {facts.map(([name, fact]) => (
           <div
             key={name}
-            className="@max-xl/main:min-w-[calc(50%-0.5rem)] @min-[66rem]/main:flex @min-[66rem]/main:items-baseline @min-[66rem]/main:justify-between @min-[66rem]/main:gap-3 @min-[66rem]/main:px-4 @min-[66rem]/main:py-2.5"
+            className="@max-xl/main:min-w-[calc(50%-0.25rem)] @min-[66rem]/main:flex @min-[66rem]/main:items-baseline @min-[66rem]/main:justify-between @min-[66rem]/main:gap-3 @min-[66rem]/main:px-4 @min-[66rem]/main:py-2.5"
           >
             <dt className="text-caption text-ink-3">{name}</dt>
             <dd className="whitespace-nowrap tabular-nums">{fact}</dd>
