@@ -886,6 +886,38 @@
         }
       }
     },
+    "/v1/status": {
+      "get": {
+        "tags": [
+          "status"
+        ],
+        "summary": "How old the data is",
+        "description": "The newest filing, the last update of the data, and whether one is running.",
+        "operationId": "get_status_v1_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the rate limit; see `Retry-After`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/ingest": {
       "post": {
         "tags": [
@@ -1599,6 +1631,53 @@
           "series"
         ],
         "title": "Comparison"
+      },
+      "DataStatus": {
+        "properties": {
+          "newest_filing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Filing",
+            "description": "Filing date of the newest 10-K or 10-Q; null if there is none"
+          },
+          "last_update": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Update",
+            "description": "When the last complete update was made; null if there was none here"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "updating",
+              "failed"
+            ],
+            "title": "State",
+            "description": "`failed`: a step failed after the last complete update"
+          }
+        },
+        "type": "object",
+        "required": [
+          "newest_filing",
+          "last_update",
+          "state"
+        ],
+        "title": "DataStatus"
       },
       "FilingDetail": {
         "properties": {
@@ -2674,6 +2753,10 @@
     {
       "name": "financials",
       "description": "Metrics resolved from XBRL facts, with their sources"
+    },
+    {
+      "name": "status",
+      "description": "How old the data is"
     },
     {
       "name": "ops",

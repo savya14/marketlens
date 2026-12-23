@@ -172,6 +172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How old the data is
+         * @description The newest filing, the last update of the data, and whether one is running.
+         */
+        get: operations["get_status_v1_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ingest": {
         parameters: {
             query?: never;
@@ -430,6 +450,25 @@ export interface components {
              * @description In the order the tickers were given
              */
             series: components["schemas"]["CompanySeries"][];
+        };
+        /** DataStatus */
+        DataStatus: {
+            /**
+             * Newest Filing
+             * @description Filing date of the newest 10-K or 10-Q; null if there is none
+             */
+            newest_filing: string | null;
+            /**
+             * Last Update
+             * @description When the last complete update was made; null if there was none here
+             */
+            last_update: string | null;
+            /**
+             * State
+             * @description `failed`: a step failed after the last complete update
+             * @enum {string}
+             */
+            state: "idle" | "updating" | "failed";
         };
         /** FilingDetail */
         FilingDetail: {
@@ -1386,6 +1425,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Over the rate limit; see `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_status_v1_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataStatus"];
                 };
             };
             /** @description Over the rate limit; see `Retry-After` */
