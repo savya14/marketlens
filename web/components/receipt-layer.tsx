@@ -105,7 +105,7 @@ function Layer() {
           "fixed z-50 border-line bg-bg shadow-float outline-none print:hidden",
           sheet
             ? "inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-panel border-t p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-            : "top-0 left-0 w-92 max-w-[calc(100vw-1rem)] rounded-panel border p-4",
+            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-panel border p-4",
         )}
       >
         <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} factsId={FACTS_ID} />

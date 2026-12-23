@@ -24,7 +24,7 @@ export function ShowcaseHeader({ companies, onFilm = false }: { companies?: List
       <header
         className={cn(
           "z-30",
-          onFilm ? "ground-film absolute inset-x-0 top-0" : "sticky top-0 border-b border-line bg-bg",
+          onFilm ? "ground-film absolute inset-x-0 top-0" : "sticky top-0 border-b border-line bg-bg low:static",
         )}
       >
         <div

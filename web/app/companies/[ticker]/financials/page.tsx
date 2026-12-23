@@ -40,7 +40,7 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
     <>
       <CompanyHeader name={name} ticker={ticker} tabs={companyTabs(ticker, "financials")} />
       {/* On a large screen they are in the row of the tabs: the table gets the room, and they stay in reach. */}
-      <div className="mt-4 flex items-center justify-between gap-3 lg:sticky lg:top-(--bar) lg:z-26 lg:-mt-[calc(var(--tabs)+1px)] lg:ml-auto lg:h-(--tabs) lg:w-fit">
+      <div className="mt-4 flex items-center justify-between gap-3 lg:sticky lg:top-(--below-bar) lg:z-26 low:static lg:-mt-[calc(var(--tabs)+1px)] lg:ml-auto lg:h-(--tabs) lg:w-fit">
         <LinkSegments
           label="Period"
           options={(Object.keys(VIEWS) as Period[]).map((view) => ({

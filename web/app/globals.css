@@ -7,6 +7,8 @@
  * (`data-theme` on <html>, components/theme.tsx).
  */
 
+/* A window with little height: a phone held sideways, or a laptop at 200% zoom and more. */
+@custom-variant low (@media (height < 30rem));
 @custom-variant dark {
   &:where([data-theme="dark"], [data-theme="dark"] *) {
     @slot;
@@ -60,9 +62,18 @@
   /* Behind a sheet or the palette. */
   --scrim: light-dark(rgb(16 19 31 / 0.4), rgb(0 0 0 / 0.6));
 
-  /* What sticks to the top: the bar, and below it the tabs of a company. */
+  /*
+   * What sticks to the top: the bar, and below it the tabs of a company. In a low window both scroll away,
+   * so that at 400% zoom more than half of it is for the content.
+   */
   --bar: 3.5rem;
   --tabs: 2.75rem;
+  --below-bar: var(--bar);
+  --below-tabs: calc(var(--bar) + var(--tabs));
+  @media (height < 30rem) {
+    --below-bar: 0px;
+    --below-tabs: 0px;
+  }
 
   /* shadcn/ui's names, for its components. */
   --background: var(--bg);
@@ -267,7 +278,7 @@
     -moz-osx-font-smoothing: grayscale;
     accent-color: var(--film);
     /* A focused control is never hidden behind the bars (WCAG 2.4.11). */
-    scroll-padding-block: calc(var(--bar) + var(--tabs) + 1rem) 5rem;
+    scroll-padding-block: calc(var(--below-bar) + var(--tabs) + 1rem) 5rem;
   }
 
   /* The page behind a dialog does not scroll, and does not move when its scrollbar goes. */

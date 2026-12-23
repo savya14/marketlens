@@ -105,6 +105,20 @@ test("a receipt stays when the mark of another company lies on its own", async (
   await expect(receipt(page)).toContainText("130,497,000,000 USD");
 });
 
+test("a receipt fits into a window at 400% zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto("/companies/NVDA");
+  await value(page, "130,497").focus();
+  await page.keyboard.press("Tab");
+
+  const link = receipt(page).getByRole("link", { name: "Open the filing on sec.gov" });
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport({ ratio: 1 });
+  const box = await receipt(page).boundingBox();
+  expect(box?.y).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(256);
+});
+
 test("the arrow keys go through the years of a chart", async ({ page }) => {
   await page.goto("/companies/NVDA");
   const chart = page.getByRole("group", { name: /^Revenue as a chart/ });

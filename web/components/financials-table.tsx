@@ -124,7 +124,7 @@ export function GroupedTable({
         id={id}
         className="cross-hair"
         frameClassName={cn(
-          "max-h-[calc(100dvh-var(--bar)-var(--tabs)-6rem)] border-b",
+          "max-h-[calc(100dvh-var(--below-tabs)-6rem)] border-b low:max-h-none",
           wide
             ? "xl:max-h-none xl:overflow-visible xl:border-b-0"
             : "md:max-h-none md:overflow-visible md:border-b-0",
@@ -135,7 +135,7 @@ export function GroupedTable({
           series={series}
           className={cn(
             "sticky top-0 z-20",
-            wide ? "xl:top-[calc(var(--bar)+var(--tabs))]" : "md:top-[calc(var(--bar)+var(--tabs))]",
+            wide ? "xl:top-(--below-tabs)" : "md:top-(--below-tabs)",
           )}
         />
         {groupMetrics(metrics).map(({ name, metrics: members }) => (

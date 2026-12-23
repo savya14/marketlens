@@ -40,7 +40,7 @@ export function SiteHeader({ places, children }: { places: Place[]; children?: R
   return (
     <>
       <SkipLink />
-      <header className="sticky top-0 z-30 border-b border-line bg-bg">
+      <header className="sticky top-0 z-30 border-b border-line bg-bg low:static">
         <div className="mx-auto flex h-(--bar) max-w-app items-center gap-2 px-4 sm:px-6 lg:px-8">
           <Brand />
           <NavLinks places={places} className="hidden h-full md:block" />

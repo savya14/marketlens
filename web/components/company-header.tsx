@@ -20,7 +20,7 @@ export function CompanyHeader({
       <h1 className="text-title font-semibold">
         {name ?? ticker} <span className="font-normal text-ink-3">{ticker}</span>
       </h1>
-      <CompanyTabs tabs={tabs} className="sticky top-(--bar) z-25 mt-3" />
+      <CompanyTabs tabs={tabs} className="sticky top-(--below-bar) z-25 mt-3 low:static" />
     </>
   );
 }

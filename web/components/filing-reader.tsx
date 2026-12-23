@@ -52,12 +52,12 @@ export function FilingReader({
     >
       <Details
         filing={filing}
-        className="pb-6 md:col-span-2 md:pb-8 xl:sticky xl:top-(--bar) xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:self-start xl:pt-5"
+        className="pb-6 md:col-span-2 md:pb-8 xl:sticky xl:top-(--below-bar) xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:self-start xl:pt-5"
       />
       {sections.length > 0 && (
         <nav
           aria-label="Sections"
-          className="max-md:hidden md:sticky md:top-(--bar) md:max-h-[calc(100dvh-var(--bar))] md:self-start md:overflow-y-auto md:pt-3 md:pb-8 xl:col-start-1 xl:row-start-1 noscript:block noscript:pb-8"
+          className="max-md:hidden md:sticky md:top-(--below-bar) md:max-h-[calc(100dvh-var(--below-bar))] md:self-start md:overflow-y-auto md:pt-3 md:pb-8 xl:col-start-1 xl:row-start-1 noscript:block noscript:pb-8"
         >
           {list}
         </nav>

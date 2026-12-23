@@ -242,7 +242,7 @@ function Finder({
                         <>
                           {/* One above the other on a phone, where the views take their room. */}
                           <span className="grid min-w-0 sm:flex sm:items-baseline sm:gap-3">
-                            <span className="w-14 shrink-0 font-semibold">{ticker}</span>
+                            <span className="shrink-0 font-semibold sm:w-14">{ticker}</span>
                             <span className="truncate text-ink-2 max-sm:text-caption">{name}</span>
                           </span>
                           {views.length > 1 && (
@@ -250,7 +250,7 @@ function Finder({
                               aria-hidden
                               className={cn(
                                 CHIP,
-                                "ml-auto opacity-0 group-aria-selected:opacity-100 pointer-coarse:hidden",
+                                "ml-auto opacity-0 group-aria-selected:opacity-100 max-[23rem]:hidden pointer-coarse:hidden",
                                 chosen && active.view === 0 && "bg-film text-on-film",
                               )}
                             >

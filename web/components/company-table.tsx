@@ -108,7 +108,7 @@ export function CompaniesBySector({ companies }: { companies: Company[] }) {
                     className="pl-0 align-top whitespace-normal max-sm:pr-1 max-sm:text-caption/5"
                   >
                     {/* It stays beside its companies while they scroll by. */}
-                    <span className="sticky top-[calc(var(--bar)+0.5rem)] block">
+                    <span className="sticky top-[calc(var(--below-bar)+0.5rem)] block">
                       {sector ?? "No sector known"}
                     </span>
                   </TableHead>
