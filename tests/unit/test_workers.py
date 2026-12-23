@@ -37,6 +37,7 @@ from marketlens.workers.celery_app import (
     TASK_PARSE_SECTIONS,
     TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,
+    TASK_UPDATE_IF_DUE,
     WorkerConfigError,
     app,
     check_worker_settings,
@@ -55,6 +56,7 @@ IO_TASKS = (
     TASK_DAILY_FILINGS,
     TASK_ALERT_JOBS,
     TASK_ALERT_STALE_FILERS,
+    TASK_UPDATE_IF_DUE,
 )
 
 
@@ -314,6 +316,7 @@ def test_the_app_carries_the_schedule() -> None:
         (tasks.parse_sections_task, tasks.PARSE_TIME_LIMIT),
         (tasks.alert_jobs_task, tasks.ALERT_TIME_LIMIT),
         (tasks.alert_stale_filers_task, tasks.ALERT_TIME_LIMIT),
+        (tasks.update_if_due_task, tasks.CHECK_TIME_LIMIT),
     ],
 )
 def test_each_task_has_a_hard_limit_and_an_earlier_soft_limit(task: Any, hard: int) -> None:

@@ -22,7 +22,7 @@ from marketlens.core.queue import (
     TASK_PARSE_SECTIONS,
     TASK_REFRESH_COMPANY_FACTS,
 )
-from marketlens.workers.app_update import clear_interrupted
+from marketlens.workers.app_update import CHECK_EVERY_SECONDS, clear_interrupted
 
 # TRD section 4: `io` is for network-bound work and `cpu` for parsing. Nothing consumes `default`
 # yet, so every task is routed explicitly; a task without a route would wait unseen in a queue
@@ -30,6 +30,7 @@ from marketlens.workers.app_update import clear_interrupted
 
 TASK_SYNC_COMPANY_MASTER = "marketlens.sync_company_master"
 TASK_DAILY_FILINGS = "marketlens.daily_filings"
+TASK_UPDATE_IF_DUE = "marketlens.update_if_due"
 TASK_ALERT_JOBS = "marketlens.alert_jobs"
 TASK_ALERT_STALE_FILERS = "marketlens.alert_stale_filers"
 
@@ -161,6 +162,38 @@ class ClearInterruptedStep(bootsteps.Step):  # type: ignore[misc]
         clear_interrupted(get_settings(), parent.app.amqp.queues.consume_from)
 
 
+class UpdateOnOpenStep(bootsteps.StartStopStep):  # type: ignore[misc]
+    """Sends `update_if_due` when the worker is ready, and every hour after that.
+
+    A step of the consumer, so it starts after the connection to the broker, and starts again after
+    a lost one; `stop` keeps that from adding a second timer. The worker does it itself, because
+    the scheduler is one more process for one message an hour, and does nothing at its start.
+    """
+
+    requires = ("celery.worker.consumer.tasks:Tasks",)
+
+    def __init__(self, parent: Any, **kwargs: Any) -> None:
+        super().__init__(parent, **kwargs)
+        self.timer: Any = None
+
+    def include_if(self, parent: Any) -> bool:
+        return get_settings().update_on_open and IO_QUEUE in parent.app.amqp.queues.consume_from
+
+    def start(self, parent: Any) -> None:
+        self._send(parent.app)
+        self.timer = parent.timer.call_repeatedly(CHECK_EVERY_SECONDS, self._send, (parent.app,))
+
+    def stop(self, parent: Any) -> None:
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+
+    @staticmethod
+    def _send(app: Celery) -> None:
+        # `expires`: one check waiting behind long tasks is enough.
+        app.send_task(TASK_UPDATE_IF_DUE, expires=CHECK_EVERY_SECONDS)
+
+
 def make_celery_app(settings: Settings | None = None, *, set_as_current: bool = True) -> Celery:
     """The app, configured from `settings`, or from Settings when it first configures if None.
 
@@ -180,6 +213,7 @@ def make_celery_app(settings: Settings | None = None, *, set_as_current: bool = 
         app.on_after_configure.connect(use_settings_from_environment, weak=False)
     app.config_from_object(config)  # lazy: nothing is read until the app first configures
     app.steps["worker"].update((CheckSettingsStep, ClearInterruptedStep))
+    app.steps["consumer"].add(UpdateOnOpenStep)
     return app
 
 

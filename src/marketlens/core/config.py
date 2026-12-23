@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # every visitor, so its requests are counted in a bucket of their own (spec web-pages.md 2).
     web_server_ips: Annotated[tuple[IPv4Address | IPv6Address, ...], NoDecode] = ()
     web_rate_limit_per_minute: int = Field(default=1200, ge=1)
+    # Whether the `io` worker fetches new data by itself when it starts and while it runs (spec
+    # launch.md 5). On in a release only: the development copy never calls the SEC unasked.
+    update_on_open: bool = False
     # Where alerts to the operator go (spec launch.md 6): a Discord webhook. Whoever has the URL can
     # post to the channel, so it is a secret. Unset: alerts are only logged.
     alert_webhook_url: SecretStr | None = None

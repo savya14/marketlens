@@ -113,6 +113,16 @@ def test_reads_sec_values_from_environment(
     assert settings.raw_data_dir == Path("/data/raw")
 
 
+def test_the_data_is_not_updated_unasked_unless_the_setting_says_so(
+    required_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("UPDATE_ON_OPEN", raising=False)
+    assert Settings(_env_file=None).update_on_open is False
+
+    monkeypatch.setenv("UPDATE_ON_OPEN", "true")
+    assert Settings(_env_file=None).update_on_open is True
+
+
 def test_sec_user_agent_is_stripped(required_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SEC_USER_AGENT", "  MarketLens a@b.co  ")
 

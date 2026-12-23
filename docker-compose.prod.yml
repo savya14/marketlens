@@ -79,6 +79,9 @@ services:
   worker-io:
     <<: *worker
     build: !reset null
+    environment:
+      # New filings are fetched when the app is opened, if the data is due (launch.md 5).
+      UPDATE_ON_OPEN: "true"
     volumes: !override
       - rawdata:/data/raw
 
