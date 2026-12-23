@@ -52,6 +52,20 @@ test("the keyboard reaches a receipt and the links in it", async ({ page }) => {
   await expect(value(page, "60,922")).toBeFocused();
 });
 
+test("Tab goes from a receipt to the next link that can be seen", async ({ page }) => {
+  await page.goto("/companies/NVDA");
+  // Such links are in the lens of the showcase: the passages that are not chosen.
+  await value(page, "130,497").evaluate((link: HTMLElement) => {
+    const hidden = link.cloneNode(true) as HTMLElement;
+    hidden.style.visibility = "hidden";
+    link.after(hidden);
+  });
+  await value(page, "130,497").focus();
+  for (let step = 0; step < 3; step++) await page.keyboard.press("Tab");
+
+  await expect(value(page, "60,922")).toBeFocused();
+});
+
 test.describe("with a finger", () => {
   const { viewport, userAgent, hasTouch, isMobile } = devices["iPhone 15"];
   test.use({ viewport, userAgent, hasTouch, isMobile });

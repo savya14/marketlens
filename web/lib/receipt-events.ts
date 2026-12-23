@@ -50,15 +50,17 @@ function neighbourOf(mark: Element, key: string): Anchor | undefined {
   }
 }
 
-/** Where Tab goes from a value once its receipt has been read. */
+/** Where Tab goes from a value once its receipt has been read. What cannot be seen takes no focus. */
 function nextAfter(anchor: Anchor, panel: HTMLElement): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(TABBABLE)].find(
     (element) =>
+      anchor.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING &&
       element.tabIndex >= 0 &&
       element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility === "visible" &&
+      !element.matches("[type=radio]:not(:checked)") && // Tab stops at the chosen one of a group
       !panel.contains(element) &&
-      !anchor.contains(element) &&
-      anchor.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+      !anchor.contains(element),
   );
 }
 
