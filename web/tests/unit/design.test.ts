@@ -49,6 +49,9 @@ describe("the colours", () => {
     expect(between("control", "bg", theme)).toBeGreaterThanOrEqual(3);
     expect(between("control", "band", theme)).toBeGreaterThanOrEqual(3);
     expect(between("mute", "bg", theme)).toBeGreaterThanOrEqual(3);
+    for (const line of [1, 2, 3, 4, 5]) {
+      expect(between(`series-${line}`, "bg", theme), `series-${line}`).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 

@@ -37,7 +37,10 @@ test("a comparison is made in the browser and kept in the address", async ({ pag
   await page.goto("/compare?tickers=NVDA");
   await expect(page.getByRole("link", { name: "NVDA" })).toBeVisible();
 
-  await page.getByRole("combobox", { name: "Company" }).selectOption("AAPL");
+  // A search with a list since the redesign: Enter takes the first company that fits.
+  await page.getByRole("combobox", { name: "Company" }).fill("apple");
+  await expect(page.getByRole("option", { name: "AAPL" })).toBeVisible();
+  await page.keyboard.press("Enter");
   await page.getByRole("combobox", { name: "Metric" }).selectOption("net_income");
 
   await expect(page).toHaveURL("/compare?tickers=NVDA,AAPL&metric=net_income");

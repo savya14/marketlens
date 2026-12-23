@@ -19,11 +19,26 @@ function valueAt(target: EventTarget | null): Anchor | null {
   return target instanceof Element ? target.closest<Anchor>("[data-receipt]") : null;
 }
 
-/** The mark that an arrow key leads to from this one. The marks of a chart are in the order of time. */
+/**
+ * The mark that an arrow key leads to from this one: left and right in time, up and down to another
+ * company of the same period. The marks of one line are in the order of time.
+ */
 function neighbourOf(mark: Element, key: string): Anchor | undefined {
-  const marks = [...(mark.closest("svg")?.querySelectorAll<Anchor>("[data-mark]") ?? [])];
+  const find = (from: Element | null, marks: string) => [
+    ...(from?.querySelectorAll<Anchor>(marks) ?? []),
+  ];
+  const depth = (each: Anchor) => (each.querySelector("[data-spot]") ?? each).getBoundingClientRect().top;
+  const marks = find(mark.closest("[data-line]") ?? mark.closest("svg"), "[data-mark]");
   const at = marks.indexOf(mark as Anchor);
+  const same = find(mark.closest("svg"), `[data-mark="${(mark as Anchor).dataset.mark}"]`).sort(
+    (a, b) => depth(a) - depth(b),
+  );
+  const here = same.indexOf(mark as Anchor);
   switch (key) {
+    case "ArrowUp":
+      return same[here - 1];
+    case "ArrowDown":
+      return same[here + 1];
     case "ArrowLeft":
       return marks[at - 1];
     case "ArrowRight":

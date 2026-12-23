@@ -14,16 +14,18 @@ export default async function ComparePage() {
   const metrics = any ? (await getFinancials(any.ticker, "annual")).metrics : [];
   return (
     <>
-      <h1 className="text-2xl font-semibold">Compare companies</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">
-        One metric, up to five companies. Fiscal years end on different days, so each value shows
-        when its period ended.
-      </p>
+      <h1 className="mb-6 text-title font-semibold">Compare companies</h1>
       <ComparisonView
-        companies={companies.map(({ ticker, name }) => ({ ticker, name }))}
+        companies={companies.map(({ ticker, name, sector }) => ({ ticker, name, sector }))}
         metrics={metrics.map(({ metric, label }) => ({ metric, label }))}
         years={YEARS}
       />
+      <noscript>
+        <p className="mt-8 text-sm text-ink-2">
+          A comparison is made in your browser, with JavaScript. Without it, the figures of each
+          company are on its own page.
+        </p>
+      </noscript>
     </>
   );
 }

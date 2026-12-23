@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 
-import { ComparisonTable } from "@/components/comparison-table";
+import { ComparisonFigure } from "@/components/comparison-figure";
 import { TextLink } from "@/components/text-link";
 import { apiGet, YEARS } from "@/lib/api/server";
+import { assignSlots } from "@/lib/compare";
 
-import { comparisonChoices } from "../../../lib/demo";
+import { allReports, comparisonChoices } from "../../../lib/demo";
 
 /** The first metric is at /compare itself, which the header links to; the others are below it. */
 type Props = { params: Promise<{ metric?: string[] }> };
@@ -23,17 +24,17 @@ export default async function ComparePage({ params }: Props) {
   const comparison = await apiGet("/v1/financials/compare", {
     query: { tickers: tickers.join(","), metric: chosen, period: "annual", years: YEARS.annual },
   });
+  const reports = new Set((await allReports()).map(({ accession_no }) => accession_no));
   return (
     <>
-      <h1 className="text-2xl font-semibold">Compare companies</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">
-        One metric, {tickers.length} companies. Fiscal years end on different days, so each value
-        shows when its period ended.
-      </p>
-      <nav aria-label="Metric" className="mb-8 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+      <h1 className="text-title font-semibold">Compare companies</h1>
+      <nav
+        aria-label="Metric"
+        className="mt-6 mb-10 flex flex-wrap gap-x-5 gap-y-2 border-y border-line py-3 text-sm"
+      >
         {metrics.map(({ metric, label }, index) =>
           metric === chosen ? (
-            <span key={metric} aria-current="page" className="font-semibold">
+            <span key={metric} aria-current="page" className="font-medium">
               {label}
             </span>
           ) : (
@@ -43,7 +44,11 @@ export default async function ComparePage({ params }: Props) {
           ),
         )}
       </nav>
-      <ComparisonTable comparison={comparison} />
+      <ComparisonFigure
+        comparison={comparison}
+        slots={assignSlots({}, tickers)}
+        reports={reports}
+      />
     </>
   );
 }

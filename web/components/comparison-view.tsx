@@ -3,21 +3,37 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { ComparisonTable } from "@/components/comparison-table";
+import { coloursOf } from "@/components/comparison-chart";
+import { ComparisonFigure } from "@/components/comparison-figure";
+import { CompanyPicker } from "@/components/company-picker";
+import { Failure } from "@/components/failure";
+import { CloseIcon } from "@/components/icons";
+import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/field";
-import { browserGet, explain } from "@/lib/api/browser";
+import { ButtonSegments } from "@/components/ui/segments";
+import { browserGet } from "@/lib/api/browser";
 import type { Schemas } from "@/lib/api/client";
-import { type Comparison, comparisonUrl, MAX_COMPARED, readComparison } from "@/lib/compare";
+import {
+  assignSlots,
+  bySector,
+  type Comparison,
+  comparisonUrl,
+  MAX_COMPARED,
+  readComparison,
+  type Slots,
+} from "@/lib/compare";
+import { cn } from "@/lib/utils";
 
-type Answer = { key: string } & ({ data: Schemas["Comparison"] } | { error: string });
+type Answer = { key: string } & ({ data: Schemas["Comparison"] } | { error: unknown });
+type Company = Pick<Schemas["CompanyItem"], "ticker" | "name" | "sector">;
 
 export function ComparisonView({
   companies,
   metrics,
   years,
 }: {
-  companies: { ticker: string; name: string | null }[];
+  companies: Company[];
   metrics: { metric: string; label: string }[];
   years: Record<Comparison["period"], number>;
 }) {
@@ -29,6 +45,8 @@ export function ComparisonView({
   const tickers = choice.tickers.join(",");
   const [attempt, setAttempt] = useState(0);
   const [answer, setAnswer] = useState<Answer>();
+  const [before, setBefore] = useState<Slots>({});
+  const slots = assignSlots(before, choice.tickers);
   // The answer says which question it is for, so an older one is never shown for a newer choice.
   const key = [tickers, metric, period, attempt].join("|");
 
@@ -39,97 +57,137 @@ export function ComparisonView({
     browserGet("/v1/financials/compare", { query }, stop.signal)
       .then((data) => setAnswer({ key, data }))
       .catch((error: unknown) => {
-        if (!stop.signal.aborted) setAnswer({ key, error: explain(error) });
+        if (!stop.signal.aborted) setAnswer({ key, error });
       });
     return () => stop.abort();
   }, [key, tickers, metric, period, years]);
 
   /** Next keeps `useSearchParams` in step with this, without asking the server for the page. */
   function choose(change: Partial<Comparison>) {
+    setBefore(slots);
     window.history.replaceState(null, "", comparisonUrl({ ...choice, ...change }));
   }
 
   const current = answer?.key === key ? answer : undefined;
+  const full = choice.tickers.length >= MAX_COMPARED;
   return (
     <>
-      <div className="mb-4 grid gap-4 sm:grid-cols-3">
-        <label className="text-sm">
-          Company
-          <NativeSelect
-            value=""
-            disabled={choice.tickers.length >= MAX_COMPARED}
-            onChange={(event) => choose({ tickers: [...choice.tickers, event.target.value] })}
-            className="mt-1"
-          >
-            <option value="">
-              {choice.tickers.length >= MAX_COMPARED ? `${MAX_COMPARED} at most` : "Add a company"}
-            </option>
-            {companies
-              .filter((company) => !choice.tickers.includes(company.ticker))
-              .map((company) => (
-                <option key={company.ticker} value={company.ticker}>
-                  {company.ticker} {company.name}
-                </option>
-              ))}
-          </NativeSelect>
-        </label>
-        <label className="text-sm">
-          Metric
-          <NativeSelect
-            value={metric}
-            onChange={(event) => choose({ metric: event.target.value })}
-            className="mt-1"
-          >
-            {metrics.map((option) => (
-              <option key={option.metric} value={option.metric}>
-                {option.label}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        <label className="text-sm">
-          Period
-          <NativeSelect
-            value={period}
-            onChange={(event) =>
-              choose({ period: event.target.value === "quarterly" ? "quarterly" : "annual" })
-            }
-            className="mt-1"
-          >
-            <option value="annual">Annual, {years.annual} years</option>
-            <option value="quarterly">Quarterly, {years.quarterly} years</option>
-          </NativeSelect>
-        </label>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 pb-2">
+        <ul aria-label="Companies compared" className="contents">
+          {choice.tickers.map((ticker) => (
+            <li key={ticker}>
+              <Button
+                aria-label={`Remove ${ticker}`}
+                onClick={() =>
+                  choose({ tickers: choice.tickers.filter((other) => other !== ticker) })
+                }
+                className="gap-2 pr-2"
+              >
+                <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
+                {ticker}
+                <CloseIcon className="size-3.5 text-ink-3" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <CompanyPicker
+          label="Company"
+          placeholder={full ? `${MAX_COMPARED} at most` : "Add a company"}
+          companies={companies.filter(({ ticker }) => !choice.tickers.includes(ticker))}
+          disabled={full}
+          onChoose={(ticker) => choose({ tickers: [...choice.tickers, ticker] })}
+          className="min-w-44 flex-1 sm:max-w-64"
+        />
       </div>
-      <ul aria-label="Companies compared" className="mb-8 flex flex-wrap gap-2">
-        {choice.tickers.map((ticker) => (
-          <li key={ticker}>
-            <Button
-              aria-label={`Remove ${ticker}`}
-              onClick={() => choose({ tickers: choice.tickers.filter((other) => other !== ticker) })}
-            >
-              {ticker} <span aria-hidden className="ml-2 text-muted-foreground">×</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <div aria-live="polite" aria-busy={tickers !== "" && current === undefined}>
-        {tickers === "" && (
-          <p className="text-muted-foreground">Add up to {MAX_COMPARED} companies to compare.</p>
-        )}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
+        <NativeSelect
+          aria-label="Metric"
+          value={metric}
+          onChange={(event) => choose({ metric: event.target.value })}
+          className="w-full sm:w-80"
+        >
+          {metrics.map((option) => (
+            <option key={option.metric} value={option.metric}>
+              {option.label}
+            </option>
+          ))}
+        </NativeSelect>
+        <ButtonSegments
+          label="Period"
+          options={{ annual: "Annual", quarterly: "Quarterly" }}
+          chosen={period}
+          onChoose={(next) => choose({ period: next })}
+        />
+      </div>
+      <div aria-live="polite" aria-busy={tickers !== "" && current === undefined} className="mt-8">
+        {tickers === "" && <Beginning companies={companies} choose={choose} />}
         {tickers !== "" && current === undefined && (
-          <p className="text-muted-foreground">Loading the figures of {tickers}…</p>
+          <Waiting
+            companies={choice.tickers.length}
+            label={metrics.find((option) => option.metric === metric)?.label ?? ""}
+          />
         )}
         {tickers !== "" && current && "error" in current && (
-          <>
-            <p className="mb-3">{current.error}</p>
-            <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
-          </>
+          <Failure error={current.error} retry={() => setAttempt(attempt + 1)} />
         )}
         {tickers !== "" && current && "data" in current && (
-          <ComparisonTable comparison={current.data} />
+          <ComparisonFigure comparison={current.data} slots={slots} />
         )}
       </div>
     </>
+  );
+}
+
+/** Nothing is chosen yet: what to do, and a sector as a quick start. */
+function Beginning({
+  companies,
+  choose,
+}: {
+  companies: Company[];
+  choose: (change: Partial<Comparison>) => void;
+}) {
+  const sectors = bySector(companies);
+  return (
+    <div className="max-w-2xl">
+      <p className="text-lead text-ink-2">
+        Add up to {MAX_COMPARED} companies to compare one metric over the years.
+      </p>
+      {sectors.length > 0 && (
+        <>
+          <h2 className="mt-8 mb-3 text-sm font-medium">Or begin with a sector</h2>
+          <ul className="border-t border-line">
+            {sectors.map(({ sector, tickers }) => (
+              <li key={sector} className="border-b border-line">
+                <button
+                  type="button"
+                  onClick={() => choose({ tickers })}
+                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-6 px-3 py-2 text-left text-sm transition-colors hover:bg-band"
+                >
+                  <span className="font-medium">{sector}</span>
+                  <span className="text-ink-2">{tickers.join(", ")}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The shape of a comparison: its name, the plot, and a row for each company. */
+function Waiting({ companies, label }: { companies: number; label: string }) {
+  return (
+    <div>
+      <span className="sr-only">Loading the figures…</span>
+      <p aria-hidden className="mb-6 flex min-h-9 items-center text-heading font-semibold">
+        {label}
+      </p>
+      <Skeleton className="mb-19 ml-12 h-64 sm:ml-14 sm:h-80" />
+      <Skeleton className="mb-px h-9" />
+      {Array.from({ length: companies }, (_, row) => (
+        <Skeleton key={row} className="mb-px h-15" />
+      ))}
+    </div>
   );
 }
