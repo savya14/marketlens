@@ -30,7 +30,7 @@ export function SiteHeader({ places, children }: { places: Place[]; children?: R
             MarketLens
           </Link>
           <NavLinks places={places} className="hidden h-full md:block" />
-          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
             {children}
             <ThemeSwitch className="noscript:hidden" />
           </div>
