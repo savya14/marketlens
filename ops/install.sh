@@ -67,7 +67,14 @@ password() {
   printf '%s' "$made"
 }
 
-fetch() { curl --fail --silent --show-error --location --retry 3 --output "$2" "$files/$1"; }
+# GitHub's download server has several addresses, and a network may not reach all of them. curl gives
+# the first one half of this limit, then tries the next; without a limit it waited 30 seconds.
+CONNECT_SECONDS=10
+
+fetch() {
+  curl --fail --silent --show-error --location --connect-timeout "$CONNECT_SECONDS" --retry 3 \
+    --output "$2" "$files/$1"
+}
 
 checksum_is_right() {
   if command -v sha256sum > /dev/null; then sha256sum -c "$1"; else shasum -a 256 -c "$1"; fi > /dev/null 2>&1
@@ -109,8 +116,8 @@ choose_release() {
   release="${MARKETLENS_RELEASE:-}"
   if [ -z "$release" ]; then
     # GitHub answers with the address of the latest release, which ends with its tag.
-    release="$(curl --fail --silent --show-error --location --head --output /dev/null \
-      --write-out '%{url_effective}' "$REPOSITORY/releases/latest")"
+    release="$(curl --fail --silent --show-error --location --head --connect-timeout "$CONNECT_SECONDS" \
+      --output /dev/null --write-out '%{url_effective}' "$REPOSITORY/releases/latest")"
     release="${release##*/}"
   fi
   [[ "$release" =~ ^v[0-9][0-9A-Za-z.-]*$ ]] || stop "there is no release to install at $REPOSITORY/releases yet."
@@ -199,6 +206,7 @@ choose_address() {
 # All of them, or none: a failed download leaves an installed release as it is.
 fetch_compose_files() {
   step="downloading the files of $release"
+  say "Downloading the files of $release"
   rm -rf .incoming
   mkdir -p .incoming ops/caddy
   fetch docker-compose.yml .incoming/docker-compose.yml

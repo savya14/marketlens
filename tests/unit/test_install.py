@@ -37,6 +37,7 @@ case "$*" in
 esac
 """
 CURL = r"""#!/bin/bash
+echo "$*" >> "$STUB/downloads"
 case "$*" in
   *releases/latest*) echo "https://github.test/releases${LATEST:+/tag/$LATEST}" ;;
   *127.0.0.1*) ;;
@@ -143,6 +144,17 @@ def test_a_first_install_restores_the_database_then_starts_the_app(computer: Com
     assert places == sorted(places)
     left = sorted(path.name for path in computer.folder.iterdir())
     assert left == [".env", "docker-compose.prod.yml", "docker-compose.yml", "ops"]
+
+
+def test_no_download_waits_long_for_an_address_that_does_not_answer(computer: Computer) -> None:
+    done = computer.install(MARKETLENS_RELEASE="", LATEST="v3.2.1")
+
+    assert done.returncode == 0, done.stderr
+    assert "Downloading the files of v3.2.1" in done.stdout
+    calls = (computer.root / "downloads").read_text().splitlines()
+    downloads = [call for call in calls if "127.0.0.1" not in call]
+    assert len(downloads) == 6  # the latest release, three files, the database and its checksum
+    assert all("--connect-timeout 10 " in call for call in downloads)
 
 
 def test_the_passwords_are_random_private_and_never_shown(computer: Computer) -> None:
