@@ -75,7 +75,8 @@ parser is frozen, so the text stays and the positions are stored beside it.
 
 ## 6. Pages
 
-Every page has the same header (name, Companies, Compare) and footer: "Research only, not investment advice."
+Every page has the same header (name, Companies, Compare) and footer: "Research only, not investment advice.", and
+since W8b-1 a line that says how old the data is (`launch.md` 5.1).
 
 | Path | Shows |
 |---|---|

@@ -195,6 +195,9 @@ Two rules from STATUS:
 `unit`, `period`, `series[]` with `ticker`, `name` and the same `values[]`, in the order asked for. Years count back from each
 company's own latest year, so `years=1` gives each its newest value. A company without data has an empty series. An unknown ticker is a 404.
 
+**`GET /v1/status`** (W8b-1, `launch.md` 5): how old the data is. `newest_filing` (filing date of the newest 10-K or 10-Q, or null), `last_update` (when
+the last complete update ended, or null) and `state`: `idle`, `updating` or `failed`. It never says why an update failed.
+
 ### 5.5 Errors, caching and examples
 
 | Endpoint | Errors besides 422 and 429 | `max-age` |
@@ -206,6 +209,7 @@ company's own latest year, so `years=1` gives each its newest value. A company w
 | `/v1/companies/{ticker}/filings` | 400 cursor, 404 ticker | 300 |
 | `/v1/filings/{accession}` | 404 accession | 300 |
 | `/v1/filings/{accession}/sections/{item}` | 404 accession, Item or no text; 304 | 86,400 |
+| `/v1/status` | none, and no 422 | none (`no-store`) |
 
 Real answers of the local stack on 2026-12-20, with each list cut to its last entry:
 

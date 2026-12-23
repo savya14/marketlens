@@ -103,7 +103,7 @@ newest filing.
 
 ## 5. Updates when the app opens
 
-**Status: plan approved by Savya, 2026-12-23.** The goal (section 1): the app updates when it is opened,
+**Status: built 2026-12-23**, on the plan Savya approved that day; 5.3 says where it differs. The goal (section 1): the app updates when it is opened,
 opening never waits for it, and the page says how old the data is.
 
 ### 5.1 What the user sees
@@ -112,10 +112,12 @@ One line in the footer of every page, read by the browser, because the pages the
 
 | Situation | The line |
 |---|---|
-| Just installed, or no email given | Filings up to 18 Dec 2026. Not updated since it was installed. |
-| Updated | Filings up to 23 Dec 2026. Last update: 23 Dec 2026, 14:05. |
-| An update is running | the same, and "Updating now" |
+| Just installed, or no email given | Filings up to Dec 18, 2026. Not updated since it was installed. |
+| Updated | Filings up to Dec 22, 2026. Last update: Dec 23, 2026, 2:05 PM. |
+| An update is running | the same, and "Updating now…" |
 | The last one failed | the same, and "The last update did not finish. It is tried again within the hour." |
+
+The time is on the visitor's own clock. The line asks again every 10 seconds during an update, otherwise every minute; if it gets no answer it keeps what it said.
 
 ### 5.2 What was tested first [Measured, 2026-12-23]
 
@@ -137,10 +139,12 @@ An update keeps the SEC's answers on disk: 278 MB on the laptop (209 MB of compa
 - **When it is checked:** `worker-io` sends the task `marketlens.update_if_due` when it is ready, and every hour after that, because a laptop can
   sleep for days with the app open. Only with the new setting `UPDATE_ON_OPEN`, which is on in a release and **off in the development copy**: so
   `make up` never contacts the SEC by itself.
-- **When it is due:** no complete update in the last 24 hours. "Complete" is read from `job_runs`: the older of the newest successful
+- **When it is due:** no complete update in the last **20 hours** (the plan said 24: somebody who opens the app at nine every morning would then be
+  skipped every second day, because the last update ended a few minutes after nine). "Complete" is read from `job_runs`: the older of the newest successful
   `parse_sections` and the newest successful `refresh_company_facts`. No new table and no migration. A new install has no job history, so it is due.
 - **What runs:** one chain, discover, download, parse, then the figures. A link that fails stops the rest, so a success at the end proves the
-  links before it.
+  links before it. Nothing starts while one of these four steps is running. Jobs for one company's figures do not count: those left over from a
+  closed app would hold the update up for an hour. A row that is unfinished after 5 hours is not believed to be running.
 - **Which figures:** all companies if the last *full* refresh is more than 7 days old (or there was none), otherwise only companies with a filing
   in the last 7 days. The two periods are the same, so no filing falls between them, and restated values arrive weekly, as in the Sunday run.
 - **Offline:** discover stops with `EdgarUnavailable` when three companies in a row get no answer. The task then fails after its normal retries, and
@@ -153,16 +157,34 @@ An update keeps the SEC's answers on disk: 278 MB on the laptop (209 MB of compa
 
 | # | Change | Where |
 |---|---|---|
-| 1 | A starting worker clears what a closed app left | `workers/celery_app.py`, `db/job_runs.py` |
+| 1 | A starting worker clears what a closed app left | **new** `workers/app_update.py`, `workers/celery_app.py`, `db/job_runs.py` |
 | 2 | Discover stops when the SEC does not answer three companies in a row | `ingestion/filings.py` |
-| 3 | The setting, the rule, the task, the chain with the figures, the hourly check | `core/config.py`, `workers/tasks.py`, **new** `workers/app_update.py`, `docker-compose.prod.yml` |
+| 3 | The setting, the rule, the task, the chain with the figures, the hourly check | `core/config.py`, `workers/tasks.py`, `workers/app_update.py`, **new** `ingestion/updates.py`, `docker-compose.prod.yml` |
 | 4 | `GET /v1/status`: newest filing date, last update, `idle`, `updating` or `failed`. Never cached, no error text | **new** `api/routers/status.py`, the OpenAPI snapshot and the web types |
-| 5 | The line in the footer | **new** `web/components/data-status.tsx`, `web/app/layout.tsx` or the footer |
+| 5 | The line in the footer | **new** `web/components/data-status.tsx`, the footer in `web/components/site-header.tsx` |
 | 6 | Documents | TRD section 4 and 6, this file, STATUS, decision log |
 
-Each comes with its tests. No new package, no new service.
+Each comes with its tests. No new package, no new service. `ingestion/updates.py` was not in the plan: it reads the state of the updates from
+`job_runs` for the workers and for the API, which may not import each other, and `db/` may not know the names of the tasks.
 
-### 5.5 How it is checked
+### 5.5 How it was checked [Measured, 2026-12-23]
+
+The release on the trial database file, as two throwaway projects at the same time, with a stand-in for the SEC: its saved answers and one made-up
+new 10-Q (`scratch/step5/app_life.sh`, `app_offline.sh`). No request went to the SEC.
+
+| What was done | Result |
+|---|---|
+| First open | The site is up after 20 s, before the update ends. After 150 s all steps and the figures of 50 companies are done, and the new filing is on its page with its sections |
+| Closed and opened again | "The data is recent": 0 new requests |
+| Two days later, closed during the update, opened | The interrupted job is closed as failed, and the update runs to its end by itself, 42 s after the site is up |
+| The same with the containers killed, as in a power cut | The same, after 109 s |
+| Opened offline | The site works. It says "Updating now…" for 256 s, then that the update did not finish |
+| Internet is back, opened again | The update runs and the new filing is there. The figures of 34 of 50 companies were done when the script stopped looking after 150 s |
+| Browser tests | 9 of 9, with a new one that follows an update to its end |
+
+Not checked: the chain against the live SEC, and a laptop that sleeps for days with the app open (the hourly timer is tested with a short period).
+
+The plan for these checks was:
 
 - All tests, lint and the browser tests.
 - The release as a throwaway project with a stand-in for the SEC that has one made-up new filing: open it and the filing appears; open it again and
@@ -258,7 +280,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 2 | Done 2026-12-22. Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
 | 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
-| 5 | **In progress, plan approved 2026-12-23 (section 5).** Update when the app opens; the age of the data on the page | `workers/app_update.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
+| 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Try the SEC from GitHub's machines | a workflow |
 | 7 | The showcase website and its daily refresh | a folder and a workflow |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
