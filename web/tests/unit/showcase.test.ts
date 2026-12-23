@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dataLine, wholeSection } from "@/showcase/lib/demo";
+import { dataLine, installCommand, wholeSection } from "@/showcase/lib/demo";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -29,6 +29,22 @@ describe("wholeSection", () => {
     fetchMock.mockResolvedValueOnce(Response.json({ detail: "gone" }, { status: 500 }));
 
     await expect(wholeSection("0001652044-26-000012", "8")).rejects.toThrow("gone");
+  });
+});
+
+describe("installCommand", () => {
+  const releases = "https://github.com/savya14/marketlens/releases";
+
+  it("names a trial release, which is never the latest one", () => {
+    expect(installCommand("v0.2.0-rc.2")).toBe(
+      `curl -fsSL ${releases}/download/v0.2.0-rc.2/install.sh | MARKETLENS_RELEASE=v0.2.0-rc.2 bash`,
+    );
+  });
+
+  it("is the short one for a real release", () => {
+    expect(installCommand("v0.2.0")).toBe(
+      `curl -fsSL ${releases}/latest/download/install.sh | bash`,
+    );
   });
 });
 

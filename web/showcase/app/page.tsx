@@ -1,16 +1,15 @@
 import { TextLink } from "@/components/text-link";
 import { getCompanies } from "@/lib/api/server";
 
-import { newestReports, setting } from "../lib/demo";
+import { installCommand, isTrial, newestReports, REPOSITORY, setting } from "../lib/demo";
 
-const REPOSITORY = "https://github.com/savya14/marketlens";
-
-/** Measured on the full database of 50 companies on 2026-12-23 (docs/STATUS.md). */
+/** Measured on the full app with 50 companies on 2026-12-23 (docs/STATUS.md; the last one: launch.md 10.1). */
 const MEASURED: [string, string][] = [
   ["1,593", "annual and quarterly reports read, of 50 companies"],
   ["99.0%", "of the annual reports: risk factors and management's discussion both found"],
   ["98.0%", "of the quarterly reports: management's discussion found"],
   ["721,276", "figures from the companies' own XBRL data, each with its filing"],
+  ["22 ms", "or less for 95 of 100 pages, at 50 requests a second on a MacBook Air M4"],
 ];
 
 export default async function ShowcasePage() {
@@ -30,6 +29,29 @@ export default async function ShowcasePage() {
         This site is a small part of it: real data of {companies.length} companies, made by the real
         app and refreshed every day. The app itself runs on your own computer.
       </p>
+
+      <section aria-labelledby="tour" className="mb-12">
+        <h2 id="tour" className="mb-3 text-lg font-semibold">
+          The full app in one minute
+        </h2>
+        {/* Next adds the folder of the site to links, but not to these two addresses. */}
+        <video
+          controls
+          playsInline
+          preload="none"
+          width={1920}
+          height={1080}
+          poster="/marketlens/tour.jpg"
+          src="/marketlens/tour.mp4"
+          aria-describedby="tour-text"
+          className="h-auto w-full rounded-md border"
+        />
+        <p id="tour-text" className="mt-3 max-w-2xl text-sm text-muted-foreground">
+          Without sound. It shows the search for a company, its key figures and their sources, all
+          metrics by quarter, a comparison of three companies, the risk factors of an annual report,
+          the same data from the API, and the command that installs it all.
+        </p>
+      </section>
 
       <section aria-labelledby="demos" className="mb-12">
         <h2 id="demos" className="mb-3 text-lg font-semibold">
@@ -88,11 +110,11 @@ export default async function ShowcasePage() {
           For macOS and Linux. It needs Docker, 2 GB of memory and 7 GB of disk, and comes with the
           data of 50 companies. It can be reached from your own computer only.
         </p>
-        <pre className="overflow-x-auto rounded-md border bg-muted p-3 text-sm">
+        <pre className="rounded-md border bg-muted p-3 text-sm wrap-anywhere whitespace-pre-wrap">
           <code>{installCommand(release)}</code>
         </pre>
         <p className="mt-3 text-sm text-muted-foreground">
-          {release.includes("-") && `${release} is a trial release. `}
+          {isTrial(release) && `${release} is a trial release. `}
           The code is on <ExternalLink href={REPOSITORY}>GitHub</ExternalLink>.
         </p>
       </section>
@@ -108,12 +130,6 @@ export default async function ShowcasePage() {
       </section>
     </>
   );
-}
-
-/** This release and no other: its data is what the pages started from. */
-function installCommand(release: string): string {
-  const script = `${REPOSITORY}/releases/download/${release}/install.sh`;
-  return `curl -fsSL ${script} | MARKETLENS_RELEASE=${release} bash`;
 }
 
 type DemoProps = { title: string; about: string; children: React.ReactNode };

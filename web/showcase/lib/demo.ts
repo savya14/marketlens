@@ -9,6 +9,8 @@ import { formatDate } from "@/lib/format";
  * universe (scripts/showcase.py), so no list of them is needed here.
  */
 
+export const REPOSITORY = "https://github.com/savya14/marketlens";
+
 /** The API's largest window of text. */
 const LARGEST_WINDOW = 100_000;
 
@@ -56,6 +58,23 @@ export function setting(name: "SHOWCASE_RELEASE"): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set; build the showcase with \`make showcase\``);
   return value;
+}
+
+/**
+ * What a visitor types to install the app. A trial release is never GitHub's latest one, so its command
+ * names it; for a real release the short command is enough, and it stays right after the next one.
+ */
+export function installCommand(release: string): string {
+  if (!isTrial(release)) {
+    return `curl -fsSL ${REPOSITORY}/releases/latest/download/install.sh | bash`;
+  }
+  const script = `${REPOSITORY}/releases/download/${release}/install.sh`;
+  return `curl -fsSL ${script} | MARKETLENS_RELEASE=${release} bash`;
+}
+
+/** v0.2.0-rc.2 is a trial, v0.2.0 is not. */
+export function isTrial(release: string): boolean {
+  return release.includes("-");
 }
 
 /** How old the data is. `refreshed` is the day the SEC was asked, if it was. */
