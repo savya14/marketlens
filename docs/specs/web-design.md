@@ -72,7 +72,11 @@ No small capitals above headlines and no numbered sections. Headlines have balan
 - Depth is hairlines. The one shadow, `shadow-float`, is for what really floats: the receipt, the palette, the product window.
 - Tables and text sit on the page, not in cards.
 - Widths: the app 1200 px (`max-w-app`), the showcase 1240 px (`max-w-show`), long text 680 px (`max-w-text`).
-- Targets are at least 24 px, and the main ones 44 px on a touch screen (`pointer-coarse:`).
+- Targets are at least 24 px, and the main ones 44 px on a touch screen (`pointer-coarse:`). What is drawn stays small: around a link that stands alone
+  (`ALONE`) or in a table (`ROOMY`, both in `web/components/text-link.tsx`) the space counts too. The one exception are points of a comparison that
+  lie close together: their place is the information, and the table has the same links.
+- In a window lower than 480 px (`low:`) the bar and the tabs scroll away. That is a phone held sideways, and a laptop at 200% zoom or more: at 400%
+  (320 × 256) at least 57% of the window is for the content, and a receipt that is higher than the window scrolls.
 
 ## 5. Motion
 
@@ -85,6 +89,7 @@ everything is there at once. Content is visible without JavaScript and before an
 The page follows the system until the visitor chooses. A choice is `data-theme` on `<html>` and stays in this browser's storage; a small script in
 `<head>` sets it before the first paint. Switching back to the system's own theme deletes the choice, so the page follows the system again and no
 third button is needed. Each colour is written once, as `light-dark(light, dark)`.
+Next.js builds some pages in the browser, such as the one for an unknown company. No script in `<head>` runs there, so the switch sets the theme too.
 
 ## 7. The mark
 
@@ -125,7 +130,7 @@ value says that the filing has another figure.
 |---|---|
 | Without JavaScript | a link to sec.gov with every digit in its title |
 | Mouse | opens after 120 ms and stays while the pointer is on the value or in the panel; the next value has it at once; 250 ms after leaving, or on Escape, it closes. A click on the value opens sec.gov. It follows moves of the pointer, so a table that scrolls under a resting pointer opens nothing |
-| Keyboard | opens with the focus. Tab goes into it and then to the next value, Shift+Tab back to the value, Escape closes it and the value keeps the focus |
+| Keyboard | opens with the focus. Tab goes into it and then to the next value, Shift+Tab back to the value, Escape closes it and the value keeps the focus. A value that gets the focus is scrolled into view in full, never half behind the fixed first column |
 | Finger or pen | the first tap opens it as a sheet at the bottom, with buttons of 44 px. The focus stays in the sheet and returns to the value |
 
 - **One element per page.** `ReceiptLayer` is once in each layout and listens on the document. A value is any element with `data-receipt` (its
@@ -145,6 +150,8 @@ Drawn by hand as SVG and rendered on the server (`web/components/period-chart.ts
 - **Amounts of a period are bars, balances are points on a line.** The data decides: a balance has no `period_start`.
 - **Zero is always on the scale,** for lines too: without it, a small change would look large, and a small chart has no axis that says so. Negative values
   go below the line of zero.
+- **The lines of an axis are at round numbers,** with three to five steps between them. If everything on one side of zero is shorter than half a step, the
+  plot ends just after it and has no line there.
 - **A period is found by its fiscal year and quarter.** All charts of a page have the same places, and every period between the first and the last has one:
   a missing value is an empty place, and a line has a gap there.
 - The newest period is `film`, the others `mute`. A bar is at most 24 px wide, a point 10 px, a line 2 px; the corners of bars are square.
@@ -212,3 +219,41 @@ to its name.
 
 The first content of a page has no skeleton: a server component that streams would answer 200 before it knows that a company does not exist, and would hide
 the content without JavaScript.
+
+**Without JavaScript** the values, the tables, the links, the charts and the first part of every section can be read. A control that would do nothing is
+not shown. The comparison needs the browser, so it says that and leads to the companies.
+
+## 15. The showcase
+
+One page that has to win someone who has never heard of us, and behind it the pages of five companies. Its own parts are in `web/showcase/`. What both
+frontends share gets its links and its data as props, because the showcase has no API and fewer pages.
+
+| Section | Its one job | Made from |
+|---|---|---|
+| Hero | what this is, the search, and one real line under the lens | the newest annual report of NVIDIA |
+| Product window | try it: the page of a company, and the comparison | the parts of the app, with the data of the build |
+| Follow one number | where a number comes from, in five steps; the last is an open receipt | the same revenue |
+| Measured, not promised | five measurements, each drawn from its own counts | `lib/measured.ts`, with the day and the conditions |
+| What it gets wrong | three mistakes in the data, each with what shows it | `lib/gaps.ts`, with the day they were checked |
+| Read and compare | a passage of risk factors, and five companies in one chart | the data of the build |
+| Get the full app | the video, the command, what it needs | `installCommand` |
+| What it does not do yet | the limits, and the next two stages, marked as not built | PRD section 8 |
+| Footer | the strip of film, the links, the advice line, the age of the data | |
+
+A part whose data is missing is left out, and the page still builds: the test data of the CI has fewer companies and older reports.
+
+- **The film** is made by `web/scripts/film.mjs`: the real text of the annual reports, laid out as a sheet of tiny pages, photographed, and written as AVIF
+  for a desktop (262 KB light, 225 KB dark), a phone (107 and 90 KB) and the strip of the footer (42 and 35 KB). The dark film is a picture of its
+  own: almost black, and the pages glow faintly. It runs again only when the film should look different.
+- **The film lies under the lens, not under the page.** The script also writes where the three lines are (`film/film.css`), so the lens is always over
+  the line that it shows, at any width. On a phone only the film moves; the lens would cover the search.
+- **What the lens shows is text of the build,** not part of the picture. A row of figures is shown only if its figure equals the stored value.
+- **Radio buttons move the lens and change the view of the window** (`:has(:checked)`), so both work without JavaScript and with the arrow keys.
+- **`ground-film` and `ground-paper`** give the tokens other values inside the hero. So the same parts stand on film and on the paper under the lens.
+- **`film-shade`** darkens the light film behind small text. Without it the brightest lines of the film leave that text a contrast of 3.0.
+  Measured on the real pixels from 320 to 1920 px, in both themes and at all three places of the lens: at least 4.5 for every text, also for the headline,
+  which needs 3. Counted is the worst hundredth of the pixels around the letters; the worst single one behind the headline has 3.8.
+- **The share image** is 1200 × 630 (113 KB), made by the same script: film, lens and headline. Every page has a title and a description of its own; that of
+  a company begins with its sentence.
+- **The video** has no sound; its captions are in the picture, and a text below says what it shows. It loads when it is played, and its first picture
+  is 57 KB. It has the light theme only, because the check before a commit lets one file be larger than 500 KB.

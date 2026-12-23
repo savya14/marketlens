@@ -131,7 +131,7 @@ marketlens/
 │   ├── api/                  # FastAPI app, routers, dependencies, auth
 │   ├── workers/              # Celery app, tasks, beat schedule
 │   └── mcp_server/           # MCP tools over the API
-├── web/                      # Next.js app: app/, components/, lib/ (generated API types), tests/, its Dockerfile
+├── web/                      # Next.js app: app/, components/, lib/ (generated API types, fonts), scripts/ (makes the film), tests/, its Dockerfile
 │   └── showcase/             # a second Next.js app: the finished pages of the showcase site, and its video (public/)
 ├── ops/caddy/Caddyfile       # public routes: the site and /v1 on one origin
 ├── ops/install.sh            # installs or updates a release on a user's computer
@@ -608,7 +608,7 @@ Decided in ADR-014. Code lives in `web/`.
 - The access token (15-minute JWT) lives in memory only. The refresh token is an `HttpOnly` cookie; a page load calls `/v1/auth/refresh`, and the client refreshes single-flight across tabs.
 - The Ask page reads `POST /v1/qa/stream` with `fetch` and `ReadableStream` (`EventSource` is GET-only), shows stage updates, then the answer as Markdown with raw HTML disabled, then the sources.
 - The filing viewer asks the section endpoint for a window of text (a range or an anchor), not the whole section.
-- Charts show XBRL financial series and, from stage 3, prices. The chart library and the Markdown renderer are not chosen yet; each needs Savya's approval as a dependency.
+- Charts show XBRL financial series and, from stage 3, prices. Those of the financial series are SVG written by hand, without a library (`docs/specs/web-design.md` 9). A library for the prices and the Markdown renderer are not chosen yet; each needs Savya's approval as a dependency.
 
 ## 8. API specification
 

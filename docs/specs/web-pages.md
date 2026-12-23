@@ -1,11 +1,12 @@
 # Spec: W8a the data site's pages
 
-Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a".
+Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a". Changed by the redesign of 2026-12-23: a page for all
+filings, charts, and the search on every page. How it looks and behaves is in `docs/specs/web-design.md`; this file says what each page has and who asks for it.
 Source: PRD F4 and "Screens", TRD sections 7 ("UI"), 8 and 12, `docs/specs/read-api.md` sections 4 and 5, `docs/specs/web-setup.md`.
 
 ## 1. Scope
 
-Five public pages over `/v1`, and the four backend changes they need.
+Six public pages over `/v1`, and the four backend changes they need.
 
 | Piece | Where |
 |---|---|
@@ -15,9 +16,9 @@ Five public pages over `/v1`, and the four backend changes they need.
 | `/v1` in the browser during development | `web/next.config.ts` |
 | The pages | `web/app/`, `web/components/`, `web/lib/` |
 
-Not in scope: Ask, accounts, risk changes, charts (PRD lists one on Financials; the library needs Savya's approval), margins, growth and free
-cash flow (FR-4.2: a later step in the API, where the arithmetic is exact), 8-K filings, SEO and the legal page (W19), HTTPS, security
-headers and deployment (W8b-1). No new package.
+Not in scope: Ask, accounts, risk changes, margins, growth and free cash flow (FR-4.2: a later step in the API, where the arithmetic is exact), the text
+of 8-K filings (they are listed, and link to sec.gov), SEO and the legal page (W19), HTTPS, security headers and deployment (W8b-1). No new package:
+the charts are SVG written by hand.
 
 ## 2. Who fetches what
 
@@ -25,17 +26,20 @@ The server fetches from a fixed set of URLs. What is built from a visitor's inpu
 
 | Fetched by | What | Distinct URLs |
 |---|---|---|
-| Server | the company list and the latest filings | 2 |
+| Server | the company list, the latest filings, and the first page of `/filings` for each of its four filters | 6 |
 | Server | a company's profile, its filings, its annual and quarterly financials | 4 x 50 |
 | Server | a filing, and the first window of each of its sections | 1,593 + 3,915 |
-| Browser | the later windows of a section; a comparison | unbounded |
-| Nobody | company search: it filters the 50 companies already on the page | 0 |
+| Browser | the later windows of a section; a comparison; further pages of `/filings` | unbounded |
+| Browser | the company list, when the search of the bar is first opened; how old the data is | 2 |
+| Nobody | the search on `/` and in a comparison: it filters the 50 companies already on the page | 0 |
 
 - **The bucket of `web`.** A request whose **socket** address is in `WEB_SERVER_IPS` is counted under `WEB_RATE_LIMIT_PER_MINUTE` (1,200)
   and not `PUBLIC_RATE_LIMIT_PER_MINUTE` (120). Compose gives `web` the fixed address 172.30.50.11. No header takes part: a visitor behind
   Caddy who claims that address is still a visitor. 1,200 a minute is 40% of TRD 10's 50 requests a second; reading every URL above once
   takes about five minutes. The load test of W8b-1 ran with a raised limit, so it says nothing about it; one person who opens all 152 pages of
   a freshly started app causes 252 of these requests (2026-12-23).
+- **The filter of `/filings`** is one of three words or nothing. Whatever else is in the address is ignored and never reaches the API.
+- **The bar never asks for the companies while a page is rendered:** the image is built without an API, and the "not found" page is built with the bar.
 - **Made-up accession numbers** cost nothing from that bucket: a 404 answered to `web` is not counted (since W8b-1, `launch.md` section 8,
   which also says why the limit stays although the table above leaves out the 5,267 8-Ks). Addresses that cannot be an accession number or a
   ticker are refused without a call. Pages already in the cache keep working.
@@ -76,20 +80,21 @@ parser is frozen, so the text stays and the positions are stored beside it.
 
 ## 6. Pages
 
-Every page has the same header (name, Companies, Compare) and footer: "Research only, not investment advice.", and
-since W8b-1 a line that says how old the data is (`launch.md` 5.1).
+Every page has the same bar (Companies, Filings, Compare, the search with ⌘K or Ctrl K, the theme; on a phone the three links are at the bottom)
+and footer: "Research only, not investment advice.", and since W8b-1 a line that says how old the data is (`launch.md` 5.1).
 
 | Path | Shows |
 |---|---|
-| `/` | Search by the start of a ticker or any part of a name; the companies; the 20 latest 10-K and 10-Q filings |
-| `/companies/[ticker]` | Name, sector, SEC industry, exchange, fiscal year end; six metrics that every company has, for five years; all its 10-Ks and 10-Qs |
-| `/companies/[ticker]/financials?period=` | The 18 metrics for five years, or `quarterly` for two |
-| `/compare?tickers=&metric=&period=` | One metric for up to five companies. The choice is in the URL |
-| `/filings/[accession]?item=` | The filing, its sections, the text of one. Without `item`: the first section |
+| `/` | Search by the start of a ticker or any part of a name; the companies, by sector or as a sortable list; the 20 latest 10-K and 10-Q filings by day |
+| `/filings?form=` | Every filing, newest first and by day: 10-K and 10-Q, or one of `10-K`, `10-Q` and `8-K`. 50 at a time |
+| `/companies/[ticker]` | One sentence with the newest revenue; sector, SEC industry, exchange, fiscal year end; six metrics that every company has, for five years, as charts and as a table; the newest report with its sections; all its 10-Ks and 10-Qs |
+| `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, with its sources |
+| `/compare?tickers=&metric=&period=` | One metric for up to five companies, as lines and as a table. The choice is in the URL |
+| `/filings/[accession]?item=` | The filing, its sections, the text of one, and a search in it. Without `item`: the first section |
 
 - **Columns are matched by fiscal year and period, never by position**: a metric can lack a year that another has. In a comparison the
   companies' years end on different days, so each value shows its period end.
-- **Every value links to its source filing** and carries a mark when it is derived (a quarter computed from longer periods), restated,
+- **Every value links to its source filing,** opens a receipt with where it comes from (`web-design.md` 8), and carries a mark when it is derived (a quarter computed from longer periods), restated,
   or a share count taken on another date (PRD F4, acceptance).
 - **Numbers** are handed to `Intl.NumberFormat` as strings, which formats decimals exactly; they are never parsed to a float. Dollars and
   shares are shown in millions, per-share values with 2 to 4 decimals.
@@ -104,3 +109,7 @@ since W8b-1 a line that says how old the data is (`launch.md` 5.1).
 - `web` can make more than 120 calls a minute; a visitor cannot, whatever headers they send.
 - All 50 companies have `sic`, `industry` and `exchange`; every stored section has `paragraph_starts`.
 - `make lint`, `make test` and the `web` job's checks pass.
+- Since the redesign, also in a browser: a receipt by mouse, keyboard and finger; the search of the bar; the filter of `/filings`; the theme after a reload;
+  the pages without JavaScript.
+- Two of these tests need Caddy and fail against `next dev`: "every kind of answer carries the security headers" (`headers.spec.ts`) and "one origin serves
+  the site and the API, and never the admin routes" (`smoke.spec.ts`).

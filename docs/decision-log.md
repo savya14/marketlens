@@ -714,8 +714,29 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **The lens and the two views of the window are radio buttons with `:has(:checked)`.** They work without JavaScript.
 - **The lens shows a line only when its figure equals the stored value.** A report that is worded otherwise loses the place, and the page still builds.
 - **"Follow one number" ends in an open receipt.** Otherwise nobody sees one without pointing at a number.
-- **Known mistakes of Deere say "since fiscal 2022".** Found on the way: the 10-K for fiscal 2026 (`0001104659-26-138268`) ends at the same sentence, so the gap in `STATUS.md` (FY2022 to FY2025) has one more year.
-- **The video is the new design,** filmed on a throwaway copy that was built from this branch: 63 s, 3.0 MB. Its first picture is an AVIF of 57 KB instead of the JPEG of 111 KB.
+- **Known mistakes of Deere say "since fiscal 2022".** Found on the way: the 10-K for fiscal 2026 (`0001104659-26-138268`) ends at the same sentence, so the gap in `STATUS.md` has one more year (FY2022 to FY2026).
+- **The video is the new design,** filmed on a throwaway copy that was built from this branch: 63 s, 3.0 MB. Its first picture is an AVIF of 57 KB instead of the JPEG of 111 KB. It exists in the light theme only: a second file of 3 MB would need another exception in the check before a commit, and would double what every clone carries.
 - **The five weakest points of the showcase, found in the pictures and fixed:** half of a wide screen was empty under the five steps, and the first lacked the accession number; the mistakes were the quietest part; the window was 1,700 px tall on a phone; nothing showed the full app; the misses in the fields of 100 were too small.
 - **A mistake that only the production build showed:** a company and a metric chosen quickly after each other lost the company, because the second change started from an old address. Fixed.
-- Measured on the static build (412 px, 1.6 Mbit/s, 150 ms, processor four times slower, before the video was added): LCP 0.72 s in both themes, CLS 0.011 light and 0.012 dark. JavaScript of the start page: 162 KB compressed, of which about 34 KB is ours.
+- **The controls of Financials are in the row of the tabs on a large screen.** They stood above the chart and pushed the table, which is the point of the page, to the lower edge of a laptop's screen. At 1440 × 790 six of its rows are now visible without scrolling. Rejected: the chart below the table, because then a row that is chosen changes something out of sight.
+- **A shade behind small text on the light film, and nowhere else.** Measured on the pixels, that text had a contrast of only 3.0 where a bright line of the film ran behind it. Rejected: a shade behind the whole column, which hid the film on a phone, and a shadow around the text, whose edge can be seen.
+- **In a low window the bars scroll away.** At 400% zoom three bars left 35% of the reader for its text; now it is 57%, and more on all other pages. The bar at the bottom stays, so every place can still be reached.
+- **A value with the keyboard's focus is scrolled into view by us.** Browsers are content with a part of it, and put a value that was out of sight behind the fixed first column. Gone through with the keyboard, both ways, on eight combinations of page and size (about 1,300 stops): every one is fully visible.
+- **The Tab key skips what cannot be seen,** such as the passages of the lens that are not chosen. Before that, the focus was lost after the first receipt of the start page, and most of the page could not be reached with the keyboard.
+- **The theme is also set by the switch.** Next.js builds the page for an unknown company in the browser, where the script in `<head>` never runs, so a visitor with the dark theme got a white page. The production build did it too.
+- **The comparison says that it needs JavaScript.** It showed grey boxes for ever. Its server may not ask for what a visitor chose (`web-pages.md` 2), so it leads to the pages of the companies.
+- **Points of the comparison that lie close together stay smaller than 24 px.** Their place is the information, which WCAG 2.5.8 allows, and the table below has the same links.
+- **A small loss takes only the room it needs.** The first rule let every axis end at a round number, so Amazon's loss of $2.7 billion in fiscal 2022 pulled the comparison of the start page down to -$50 billion, and a quarter of it was empty.
+- **Measured on the final build, 2026-12-23**
+
+| What | Result | Target |
+|---|---|---|
+| LCP of the start page (412 px, 1.6 Mbit/s, 150 ms, processor four times slower) | 0.80 s in both themes | under 2.5 s |
+| CLS | 0.009 light, 0.008 dark | under 0.05 |
+| JavaScript, compressed | 162 KB, of which at most 31 KB is ours (with Next's link and the helper for class names) | 60 KB of our own |
+| The finished showcase in a browser, all pages | 44 pages, 133 jumps inside pages, 42 links to other sites: no dead link, no console error, no request to another site | the same |
+| Contrast on the film, six widths from 320 to 1920 px, both themes, three places of the lens; the worst hundredth of the pixels around the letters | small text 4.56, headline 4.50 | 4.5 and 3 |
+| Values in tables that get the keyboard's focus | 1,304 stops, every value fully visible | all |
+| Sideways scrolling at 320, 375, 768, 1024 and 1440 px, with and without JavaScript | none, 18 addresses | none |
+| The start page in both themes and six pages of the app in WebKit, the engine of Safari (macOS 15.7), at 1440 and 390 px; used there: the receipt, the search, the find, the lens, the theme | the same as in Chromium, no script error | the same |
+| End-to-end tests | 27 of 27 through Caddy on the production build; 25 of 27 on `next dev`, without the two that need Caddy | |

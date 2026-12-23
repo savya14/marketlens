@@ -14,7 +14,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 |---|---|---|
 | Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
 | Public read API and its contract tests | Built | `docs/specs/read-api.md` |
-| Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
+| Website: companies, all filings, company, financials with charts, compare, filing viewer | Built; new design on the branch `web-redesign` | `docs/specs/web-pages.md`, `web-design.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
 | Showcase site and its daily refresh | Built and public since 2026-12-23: <https://savya14.github.io/marketlens/> | `launch.md` 7.2 |
@@ -105,7 +105,7 @@ What the old plan built, and what became of it:
 
 - **v0.2 is split in two (2026-12-20):** v0.2a "Data site", released by 2027-01-25: W5a, W7b and W8a (done), **W8b-1 (in progress)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. These are stages 1 and 2. Stage 3 (v0.3), before the campus drive in July 2027: prices and the stock page (W13a, W21), risk changes (W9, W10), about 500 companies (W20), the full eval (W19). After that: My stocks (4), Explore (5), calls and agents (6), the whole market and paid plans (7). The classifier is a side track. Order: TRD section 12; reasons: decision log.
 - **Data in the database:** 50 companies; 1,593 10-K and 10-Q documents, all parsed into 3,915 sections; 5,267 8-Ks (listed, not downloaded); 721,276 XBRL facts; 26,345 `metrics_resolved` rows. 462 MB in all.
-- **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2025 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
+- **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2026 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
 
 ## Done
 
@@ -152,7 +152,7 @@ What the old plan built, and what became of it:
 - Follow-up, not built: let a series use two concepts where they agree within 0.5% on two shared periods, to win back rows lost to one concept per company.
 - The filing viewer shows plain text: tables keep one line per row but lose their columns, some headings of several cells break, and page numbers and "Table of Contents" lines stay in the text. The page links to the original.
 - The SEC's industry names can be dated (Netflix is "Services-Video Tape Rental"), so the page says "SEC industry" and shows our sector first.
-- Not built, left out of W8a on purpose: a chart on the financials page (PRD "Screens"; the library needs approval) and margins, growth and free cash flow (FR-4.2, a later step in the API).
+- Not built, left out of W8a on purpose: margins, growth and free cash flow (FR-4.2, a later step in the API).
 
 ## Next prompt
 
@@ -181,15 +181,36 @@ CIK mapping.
 
 ## The redesign (branch `web-redesign`, 2026-12-23)
 
-Built and committed, not pushed: the app, the showcase, the share image and the video. It is merged only after step 9. The numbers on the start page moved from `web/showcase/app/page.tsx` to `web/showcase/lib/measured.ts`: what step 9 changes there must be carried over. Choices: `decision-log.md`, "The redesign".
+**Built and checked, not pushed.** On the plan in Savya's prompt of that day. It is merged only after step 9.
 
-Still open:
+| What | Where |
+|---|---|
+| The design: colours, fonts, two themes, the receipt of every number, charts drawn by hand | `web/app/globals.css`, `web/components/`; the rules are in `docs/specs/web-design.md` |
+| The app: every page is new, and there are the page `/filings` and a search on every page (⌘K) | `web/app/`; `docs/specs/web-pages.md` 6 |
+| The showcase: the film with the lens, nine sections, the image for shared links, a new video | `web/showcase/`; `web-design.md` 15 |
+| The script that makes the film | `web/scripts/film.mjs` |
 
-1. `make showcase ARGS=--no-update` from the worktree, and its Python tests. The last run was before the new start page.
-2. `npm run types:check`, and all end-to-end tests in one run after the last fix. On the production build 20 of 21 passed; the one that failed is fixed, and `pages.spec.ts` passed again.
-3. Contrast of the hero's text on the real pixels of the film, 200% zoom, reading the app without JavaScript, and the speed again with the video in the page.
-4. `web-design.md` section 15 (the showcase), `web-pages.md` (pages, who fetches what, charts), and the line on charts under "Known gaps".
+Choices and measured values: `docs/decision-log.md`, "The redesign". **Not checked:** a real iPhone, a screen reader, and GitHub Pages itself. The pages
+were looked at in Chromium and in WebKit, the engine of Safari.
+
+**To know before the merge**
+
+1. **A release with the new design must follow at once.** The start page shows the new app, and its command installs the published release. As long as that is
+   `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
+2. **The numbers of the start page have moved** from `web/showcase/app/page.tsx` to `web/showcase/lib/measured.ts`. What row 8 of step 9 changes there must
+   be carried over by hand; git will show a conflict.
+3. The list of mistakes on the start page is `web/showcase/lib/gaps.ts`. When one of them is fixed, it leaves that list too.
 
 ### Next prompt for the redesign
 
-Continue the redesign in `../marketlens-redesign` (branch `web-redesign`). Read "The redesign" in `docs/STATUS.md` and in `docs/decision-log.md`, then do the four open points in this order, fix what they find, and commit in small steps. Do not push.
+```
+Read CLAUDE.md, then "The redesign" at the end of docs/STATUS.md and in docs/decision-log.md on the branch `web-redesign`. The branch is in the
+worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest release and whether the second PR of
+step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
+If both are done: bring the branch up to date with `main` in the worktree. The start page conflicts: keep the new page, and carry the new numbers and
+their day over to web/showcase/lib/measured.ts. Check that the video still shows the right command. Then run lint, typecheck, types:check and test in
+web/, the end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page at 1440 and 375 px in both themes.
+Then plan the release that brings the new design to the people who install it (v0.2.1): what must happen on the same day, in which order, so that
+the start page never shows a design that its command does not install. Wait for my yes.
+Never push, open a PR or create a tag: give me the commands, one per block. No new npm package. README.md in the main folder is mine: leave it alone.
+```
