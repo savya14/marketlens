@@ -8,8 +8,9 @@ const NVDA_10K = "0001045810-25-000023";
 
 test("search leads to a company, and its key figures to all of them", async ({ page }) => {
   await page.goto("/");
+  // A list since the second redesign: beside the companies there is no room for columns.
   await expect(
-    page.getByRole("region", { name: "Latest filings" }).getByRole("row").nth(1),
+    page.getByRole("region", { name: "Latest filings" }).getByRole("listitem").first(),
   ).toBeVisible();
 
   const companies = page.getByRole("region", { name: "Companies" });

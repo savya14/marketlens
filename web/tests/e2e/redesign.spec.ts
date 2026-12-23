@@ -42,6 +42,45 @@ test("the search says so when no company fits, and / stays a letter in a field",
   await expect(finder(page).getByRole("status")).toContainText("No company matches “zzz”");
 });
 
+test("a sector of the sidebar leaves only its companies, and has its own address", async ({ page }) => {
+  await page.goto("/");
+  const sectors = page.getByRole("navigation", { name: "Main" }).getByRole("list", { name: "Sectors" });
+  const sector = sectors.getByRole("link", { name: /^Information Technology/ });
+  const count = Number(/(\d+) compan/.exec((await sector.textContent()) ?? "")?.[1]);
+  expect(count).toBeGreaterThan(0);
+
+  await sector.click();
+  await expect(page).toHaveURL("/?sector=information-technology");
+  await expect(sector).toHaveAttribute("aria-current", "page");
+  const companies = page.getByRole("region", { name: "Companies" });
+  await expect(companies.getByRole("row")).toHaveCount(count + 1);
+  await page.reload();
+  await expect(companies.getByRole("row")).toHaveCount(count + 1);
+
+  await companies.getByRole("link", { name: "Information Technology: show all sectors again" }).click();
+  await expect(page).toHaveURL("/");
+
+  // Anything else is no filter.
+  await page.goto("/?sector=tulips");
+  await expect(companies.getByRole("button", { name: "By sector" })).toBeVisible();
+});
+
+test("the sidebar stays narrow after a reload", async ({ page }) => {
+  await page.goto("/");
+  const width = async () => (await page.getByRole("banner").boundingBox())?.width;
+  const whole = (await width()) ?? 0;
+
+  await page.getByRole("button", { name: "Make the sidebar narrow" }).click();
+  const narrow = (await width()) ?? 0;
+  expect(narrow).toBeLessThan(whole / 3);
+  await page.reload();
+  expect(await width()).toBe(narrow);
+  await expect(page.getByRole("link", { name: "Filings", exact: true })).toBeVisible(); // still by name
+
+  await page.getByRole("button", { name: "Show the whole sidebar" }).click();
+  expect(await width()).toBe(whole);
+});
+
 test("the filings of one form have their own address", async ({ page }) => {
   await page.goto("/filings");
   const forms = page.getByRole("navigation", { name: "Form" });
@@ -160,6 +199,16 @@ test("words are found in the loaded part of a section, and then in all of it", a
 test.describe("on a phone", () => {
   const { viewport, userAgent, hasTouch, isMobile } = devices["iPhone 15"];
   test.use({ viewport, userAgent, hasTouch, isMobile });
+
+  test("the places are in a drawer", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Menu" }).tap();
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    await drawer.getByRole("link", { name: "Filings" }).tap();
+
+    await expect(page).toHaveURL("/filings");
+    await expect(drawer).toBeHidden();
+  });
 
   test("the sections of a filing are a sheet", async ({ page }) => {
     await page.goto(NVDA_10K);
