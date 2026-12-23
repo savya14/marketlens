@@ -2,15 +2,40 @@
 
 Where we are now. Read this first in every session; update it at the end of every step. The long history (parser rounds, scores, W3b build notes, every known gap in full) is in `docs/status-archive.md`; read that only when a task needs it.
 
+## The project in short
+
+For a session that knows nothing yet. Details are in the documents named here.
+
+**What it is:** a research app for US stocks built on SEC filings. Every number and every passage links to the filing it came from. It never gives investment advice. The goal since 2026-12-20 is to match StocksBrew's features in seven stages (PRD 1, 4 and 8); what stays ours is proof: sources, and published quality numbers.
+
+**How the parts fit:** SEC EDGAR → Celery workers (discover, download, parse, figures) → Postgres → FastAPI `/v1` → Next.js pages → Caddy, all in Docker Compose. Redis carries the queue, the locks and the SEC rate limit.
+
+| Part | State | Read |
+|---|---|---|
+| Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
+| Public read API and its contract tests | Built | `docs/specs/read-api.md` |
+| Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
+| Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
+| Updates when the app opens | **In progress, plan approved 2026-12-23** | `launch.md` 5 |
+| Showcase site, load test, video, first release | Not started | `launch.md` 7, 10, 11 |
+| Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
+| Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
+
+**Decided, not to be opened again without Savya:** no server and no paid service; the item parser is frozen; Savya writes the hybrid search and the risk matcher, Claude only reviews them; the crash-recovery design in `scratch/` is not approved.
+
+**Two copies on one computer, never mixed up:** the development copy is the Compose project `marketlens` (`make up`), with the real database in the volume `marketlens_pgdata`. An installed release is `marketlens-app`, with its own volumes and network range.
+
+**A release:** a tag `v*` on `main` makes CI build and push the images; then `gh release create` with the six files named in `launch.md` 2. Savya runs every push, PR, merge, tag and release.
+
 ## Now
 
 **The plan after v0.2 changed on 2026-12-20:** the goal is now to match StocksBrew's features in seven stages (PRD sections 4 and 8, TRD section 12, decision log). W8b-1, the launch, keeps its date, but since 2026-12-22 not its scope (below).
 
 **There is no server (Savya, 2026-12-22).** The full app runs on the user's own computer in Docker, with a ready-made database, and a free showcase site on GitHub Pages has a video and three demos that refresh themselves. Do not ask for a VM, Azure, a paid domain or any paid service. Savya had decided this on 2026-12-20, it was not written down, and the launch plan of 2026-12-21 was wrongly built around an Azure VM; `docs/specs/launch.md` is rewritten and the decision log says what changed ("W8b-1: no server").
 
-**W8b-1, the launch, is in progress**. Steps 1 to 4 are on `main` (PR #13 and #14). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file) and 4 (the install command) are done. The trial release `v0.2.0-rc.2` is out and installs. **Next: step 5, updates when the app opens.**
+**W8b-1, the launch, is in progress**. Steps 1 to 4 are on `main` (PR #13, #14 and #15). The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file) and 4 (the install command) are done. The trial release `v0.2.0-rc.2` is out and installs. **Next: step 5, updates when the app opens.** Its plan is in `launch.md` section 5 (2026-12-23), tested on throwaway copies and approved. It is built on the branch `week-8b1-app-update`.
 
-**Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. **Not checked:** the CI jobs `build` and `release-images` on GitHub (their scripts ran here for arm64, the join as a dry run), the amd64 images in a release, and Linux.
+**Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
 **Step 3, checked on the laptop:** `make release-database` made a trial file from the real database (52.8 MB, 758,447 rows, 62 s), wrote nothing to it, and `make restore-check` passes. The release of step 2 ran on that file as a throwaway project: all 152 pages tried answer 200 (every company, its financials, its newest report) and all 8 browser tests pass. 2,534 tests pass, coverage 99%. The trial file is in `dist/`, not in Git; it is attached to `v0.2.0-rc.2`. **Not checked:** the file on an amd64 computer.
 
@@ -82,7 +107,7 @@ What the old plan built, and what became of it:
 - **It is not tested that the SEC answers GitHub's machines.** The daily refresh of the demos depends on it, so it is tried first (step 6).
 - **Make the database file again just before the first release** (step 9), after an update: `make release-database`, then `make restore-check`. It refuses a file with anything private in it.
 - **A job whose process is killed stays `running`, and no alert sees it.** For a facts job it also blocks the company: the refresh finds the row and queues no new job. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
-- **The daily facts task only looks at companies with a filing in the last 7 days**, so an app that was closed for longer needs the full refresh (step 5).
+- **Closing the app during an update blocks the next one for up to 2 hours, and a power cut can block a company's figures for good** (found 2026-12-23; both are fixed by step 5's plan). Without internet the nightly chain ends as a success, with every company in discover's `failed` list.
 - **120 days gives about three false alerts a year** (COST nearly every October; the longest gap since 2019 is 132 days). Proposed: 135. The predecessor/successor CIK mapping moved to W20 (decision log, "W8b-1").
 - **`v0.2.0-rc.2` is a trial**, a pre-release that the normal install command does not find; install it with `MARKETLENS_RELEASE=v0.2.0-rc.2`. The tag `v0.2.0-rc.1` made no release. Both GHCR packages are public.
 - The CI runner is pinned to `ubuntu-24.04` (GitHub moves `ubuntu-latest` to Ubuntu 26 on 19 October 2026); upgrade deliberately.
@@ -113,19 +138,16 @@ What the old plan built, and what became of it:
 ## Next prompt
 
 ```
-Read CLAUDE.md and docs/STATUS.md first. W8b-1, the launch, is in progress on branch week-8b1-launch.
-There is NO server and no paid service: the full app runs on the user's own computer in Docker, and a
-free showcase site on GitHub Pages has a video and three demos. I approved that architecture on
-2026-12-22: docs/specs/launch.md (read all of it; section 11 is the order of work, section 13 what is
-still open) and the decision log entry "W8b-1: no server". Never ask me for a VM, Azure or a domain.
+Read CLAUDE.md and docs/STATUS.md first; its section "The project in short" is the whole project on one page.
+Then read docs/specs/launch.md: all of section 5, and sections 11 and 13. W8b-1, the launch, is in progress.
+Steps 1 to 4 and the trial release v0.2.0-rc.2 are done and on main. We are at step 5, updates when the app opens.
+Its plan is in launch.md section 5; I approved it on 2026-12-23. It is built on the branch week-8b1-app-update: look at
+`git log main..` for the commits of 5.4 that exist, and continue with the next one. Do not redo the research.
+There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
-Steps 1 to 4 and the trial release v0.2.0-rc.2 are done. Next is step 5, updates when the app opens (launch.md section 5): if the last update is more than a day
-old, discover, download and parse new filings, then the figures, with the full refresh after a break of more than 7
-days; opening the app never waits for it; the page says how old the data is. The job history is not in the database
-file, so a new install has no last update. Today the app is opened with `docker compose up -d --wait`. Write a short
-plan first and wait for my approval before any code.
-One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the
-commands. Never ask for a secret in chat. Throwaway checks in scratch/<n>.py, no inline heredocs, no
-sed -i; use the Edit tool. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices, no
-crash recovery, no CIK mapping (moved to W20).
+One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the commands, one per block.
+Never ask for a secret in chat, and never print or read out the contact address in .env. No SEC requests in tests,
+and the real database (volume marketlens_pgdata) is only ever read. Throwaway checks in scratch/<n>.py, no inline
+heredocs, no sed -i. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices, no crash recovery, no
+CIK mapping.
 ```

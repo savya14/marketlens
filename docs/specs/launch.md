@@ -103,17 +103,80 @@ newest filing.
 
 ## 5. Updates when the app opens
 
-The scheduler runs at 03:00 and 04:00 UTC, about 8:30 and 9:30 in India, when a laptop may be closed. So the app also updates when it is
-opened, if the last successful update is more than a day old:
+**Status: plan approved by Savya, 2026-12-23.** The goal (section 1): the app updates when it is opened,
+opening never waits for it, and the page says how old the data is.
 
-1. discover, download and parse new filings (`daily_filings`, exists);
-2. then the figures. **The daily facts task only looks at companies with a filing in the last 7 days**, so after a longer break it would miss
-   some. Then the full refresh runs instead (`refresh_company_facts` with `full`, exists).
+### 5.1 What the user sees
 
-- The page says how old the data is, and that an update is running. Opening the app never waits for it.
-- A second start does not run it twice: the tasks take a lock.
-- The nightly schedule stays, off by default, for a computer that is always on.
-- Each user's requests come from their own address and stay under the SEC's limit through the existing token bucket.
+One line in the footer of every page, read by the browser, because the pages themselves are cached for five minutes:
+
+| Situation | The line |
+|---|---|
+| Just installed, or no email given | Filings up to 18 Dec 2026. Not updated since it was installed. |
+| Updated | Filings up to 23 Dec 2026. Last update: 23 Dec 2026, 14:05. |
+| An update is running | the same, and "Updating now" |
+| The last one failed | the same, and "The last update did not finish. It is tried again within the hour." |
+
+### 5.2 What was tested first [Measured, 2026-12-23]
+
+On throwaway copies of the release with the trial database file, no internet and no SEC requests (`scratch/step5/closed.sh`, `offline_run.sh`):
+
+| Question | Result |
+|---|---|
+| The app is closed during an update, then opened | **The next update is skipped** ("already running"): the lock of the stopped task stays for up to 2 hours (7,242 s left) |
+| Power cut with 50 facts jobs waiting | **No company gets new figures any more.** The messages are lost, the rows stay `queued`, and asking again queues 0 new jobs: "already waiting 50" |
+| The same two, with the old rows closed and the locks removed before the workers start | Both work: the update runs, and 50 new jobs are queued |
+| The computer is offline | **Every job of the chain succeeds**, with all companies in discover's `failed` list, so the page would say "updated". With three companies it took 33 s; 50 would take about 9 minutes |
+| A worker that sends itself a task at its start and on a timer | Works, without the scheduler (`beat` alone takes 75 MB) |
+| How long the figures of all 50 companies take | 56 s (the real run of 2026-12-20) |
+
+An update keeps the SEC's answers on disk: 278 MB on the laptop (209 MB of company facts, 69 MB of submissions).
+
+### 5.3 The rules
+
+- **When it is checked:** `worker-io` sends the task `marketlens.update_if_due` when it is ready, and every hour after that, because a laptop can
+  sleep for days with the app open. Only with the new setting `UPDATE_ON_OPEN`, which is on in a release and **off in the development copy**: so
+  `make up` never contacts the SEC by itself.
+- **When it is due:** no complete update in the last 24 hours. "Complete" is read from `job_runs`: the older of the newest successful
+  `parse_sections` and the newest successful `refresh_company_facts`. No new table and no migration. A new install has no job history, so it is due.
+- **What runs:** one chain, discover, download, parse, then the figures. A link that fails stops the rest, so a success at the end proves the
+  links before it.
+- **Which figures:** all companies if the last *full* refresh is more than 7 days old (or there was none), otherwise only companies with a filing
+  in the last 7 days. The two periods are the same, so no filing falls between them, and restated values arrive weekly, as in the Sunday run.
+- **Offline:** discover stops with `EdgarUnavailable` when three companies in a row get no answer. The task then fails after its normal retries, and
+  the next hourly check starts again.
+- **A closed app:** a worker that starts first closes the `queued` and `running` rows of its own queue ("Interrupted: the app was closed") and removes
+  their locks. This is right because there is one worker per queue. A message that survived may run once more, which every task allows.
+  **This is not the crash-recovery design** (section 13): a single task that dies while its worker lives is still not handled.
+
+### 5.4 Commits
+
+| # | Change | Where |
+|---|---|---|
+| 1 | A starting worker clears what a closed app left | `workers/celery_app.py`, `db/job_runs.py` |
+| 2 | Discover stops when the SEC does not answer three companies in a row | `ingestion/filings.py` |
+| 3 | The setting, the rule, the task, the chain with the figures, the hourly check | `core/config.py`, `workers/tasks.py`, **new** `workers/app_update.py`, `docker-compose.prod.yml` |
+| 4 | `GET /v1/status`: newest filing date, last update, `idle`, `updating` or `failed`. Never cached, no error text | **new** `api/routers/status.py`, the OpenAPI snapshot and the web types |
+| 5 | The line in the footer | **new** `web/components/data-status.tsx`, `web/app/layout.tsx` or the footer |
+| 6 | Documents | TRD section 4 and 6, this file, STATUS, decision log |
+
+Each comes with its tests. No new package, no new service.
+
+### 5.5 How it is checked
+
+- All tests, lint and the browser tests.
+- The release as a throwaway project with a stand-in for the SEC that has one made-up new filing: open it and the filing appears; open it again and
+  nothing runs; close it during an update and open it; pull the plug; open it offline.
+- The real database is not touched, and no request goes to the SEC.
+- **Once, by Savya, when they want:** a real update of the development copy, started with one command. It is the first run of the whole chain
+  against the live SEC, and step 9 needs the fresh data anyway.
+
+### 5.6 What it does not do
+
+- No "update now" button, and nothing new for the nightly schedule, which stays off by default.
+- One company whose figures fail does not count as a failed update. It is tried again the next day if it filed in the last 7 days, otherwise by the
+  weekly full refresh.
+- The list of companies does not change by itself: that needs the company sync, with stage 3's 500 companies.
 
 ## 6. Alerts (built)
 
@@ -195,7 +258,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 2 | Done 2026-12-22. Release files for a user's computer: `docker-compose.prod.yml` without a server, arm64 images, `SEC_USER_AGENT` optional | none new |
 | 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
-| 5 | Update when the app opens; the age of the data on the page | a task |
+| 5 | **In progress, plan approved 2026-12-23 (section 5).** Update when the app opens; the age of the data on the page | `workers/app_update.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Try the SEC from GitHub's machines | a workflow |
 | 7 | The showcase website and its daily refresh | a folder and a workflow |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
