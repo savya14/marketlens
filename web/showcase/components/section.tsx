@@ -6,12 +6,18 @@ import { cn } from "@/lib/utils";
 export function Section({
   id,
   onBand = false,
+  tall,
   children,
   className,
 }: {
   id: string;
   /** The grey ground; the parts alternate. */
   onBand?: boolean;
+  /**
+   * Classes that say how tall it is, for a part that is drawn only when it comes near. A wrong height moves
+   * the page under a reader who scrolls up, so only a part whose height is known at every width has them.
+   */
+  tall?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -19,7 +25,7 @@ export function Section({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={cn("border-t border-line", onBand && "bg-band", className)}
+      className={cn("border-t border-line", onBand && "bg-band", tall && ["drawn-late", tall], className)}
     >
       <div className="mx-auto max-w-show px-(--gutter) py-18 lg:pt-26 lg:pb-24">{children}</div>
     </section>

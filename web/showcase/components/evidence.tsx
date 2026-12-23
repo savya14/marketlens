@@ -38,7 +38,7 @@ export function Evidence({
 }) {
   const day = refreshed ?? newest;
   return (
-    <Section id="measured">
+    <Section id="measured" tall="[--tall:3835px] sm:[--tall:2370px] md:[--tall:2243px] lg:[--tall:2305px] min-[72rem]:[--tall:1705px]">
       <SectionHead id="measured" lines={["Measured,", "not promised"]}>
         Counted in the database and timed on the full app, on {formatDate(MEASURED_ON)}. Each drawing
         is made of its number, and each card links to where that is written down.

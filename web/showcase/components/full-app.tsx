@@ -18,7 +18,7 @@ export function FullApp() {
   const release = setting("SHOWCASE_RELEASE");
   const command = installCommand(release);
   return (
-    <Section id="install">
+    <Section id="install" tall="[--tall:1300px] lg:[--tall:885px]">
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[5fr_8fr] lg:items-center">
         <div className="min-w-0">
           <SectionHead id="install" lines={["The full app,", "on your computer"]}>

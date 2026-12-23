@@ -1,5 +1,11 @@
 /* The parts of the start page between the first screen and the pipeline. */
 @layer components {
+  /* A part that is drawn when it comes near: less to do before the first screen is there. */
+  .drawn-late {
+    contain-intrinsic-height: auto var(--tall);
+    content-visibility: auto;
+  }
+
   /* Two sentences on a stage that stands still while the page goes on for more than another window. */
   .sentences {
     border-top: 1px solid var(--line);

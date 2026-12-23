@@ -7,6 +7,15 @@
 @source "../../components";
 @source "../components";
 
+/* The bar of the start page goes away with its first screen: a link to a part leads to the upper edge of that part. */
+:root:has(.hero) {
+  scroll-padding-block-start: 1rem;
+
+  & main > * {
+    scroll-margin-block-start: -1rem;
+  }
+}
+
 /* The space at the sides of every section, and the headline of the first screen as large as fits between it. */
 :root {
   --gutter: 1.25rem;

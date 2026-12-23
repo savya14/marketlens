@@ -21,7 +21,7 @@ const NEXT = [
 /** What is missing, in large type; what is planned stands in dashed frames, because it is not there. */
 export function NotYet() {
   return (
-    <Section id="not-yet" onBand>
+    <Section id="not-yet" onBand tall="[--tall:995px] sm:[--tall:795px] lg:[--tall:760px]">
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[5fr_8fr]">
         <SectionHead id="not-yet" lines={["What it does", "not do yet"]} />
         <div>

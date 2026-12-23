@@ -21,7 +21,7 @@ export async function TwoWays({
   const compared = await comparisonOf("net_income");
   const cash = metrics.find(({ metric }) => metric === "operating_cash_flow");
   return (
-    <Section id="two-ways">
+    <Section id="two-ways" tall="[--tall:1325px] sm:[--tall:1260px] lg:[--tall:895px]">
       <SectionHead id="two-ways" lines={["Two ways in"]}>
         Look at one company, or at several of them side by side. Every value here has its receipt too.
       </SectionHead>
