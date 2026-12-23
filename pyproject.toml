@@ -2,6 +2,7 @@
 name = "marketlens"
 version = "0.1.0"
 description = "Research assistant for US equities built on SEC filings"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.0",
