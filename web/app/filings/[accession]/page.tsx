@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
-import { filingPeriod } from "@/components/filings-table";
+import { FilingHeading } from "@/components/filing-heading";
 import { SectionText } from "@/components/section-text";
 import { SecLink, TextLink } from "@/components/text-link";
 import { apiGet, FIRST_WINDOW, getFiling, ONE_DAY } from "@/lib/api/server";
@@ -33,19 +33,7 @@ export default async function FilingPage({ params, searchParams }: Props) {
   const hasText = filing.sections.some((section) => section.item_code === chosen);
   return (
     <>
-      <p className="text-sm">
-        <TextLink href={`/companies/${filing.ticker}`}>
-          {filing.company_name ?? filing.ticker}
-        </TextLink>
-      </p>
-      <h1 className="mt-1 text-2xl font-semibold">
-        {filing.form_type}, {filingPeriod(filing)}
-      </h1>
-      <p className="mt-2 mb-8 text-sm text-muted-foreground">
-        Filed {formatDate(filing.filing_date)}
-        {filing.period_of_report && `, for the period ended ${formatDate(filing.period_of_report)}`}.{" "}
-        <SecLink href={filing.sec_url}>Original on sec.gov</SecLink>
-      </p>
+      <FilingHeading filing={filing} />
       {typeof chosen !== "string" || state === undefined ? (
         <p>The text of this filing has not been read yet. The original is on sec.gov.</p>
       ) : (
