@@ -1,0 +1,627 @@
+/* The parts of the start page between the first screen and the pipeline. */
+@layer components {
+  /* Two sentences on a stage that stands still while the page goes on for more than another window. */
+  .sentences {
+    border-top: 1px solid var(--line);
+    padding: 6rem var(--gutter);
+    text-align: center;
+
+    & [data-sentence] {
+      opacity: var(--lit, 1);
+      transition: opacity 150ms linear;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+      height: 220svh;
+      padding-block: 0;
+
+      > .sentences-stage {
+        position: sticky;
+        top: 0;
+        display: grid;
+        height: 100svh;
+        place-items: center;
+      }
+    }
+  }
+
+  /* A card with a drawing, a number and what it means. */
+  .result {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-window);
+    background: var(--card);
+
+    > .drawing {
+      flex: 1;
+      min-height: 15.5rem;
+    }
+  }
+
+  .result-words {
+    padding: 0 1.5rem 1.5rem;
+  }
+
+  /* A tall card, two beside it with a wide one below them, and three more. */
+  .evidence {
+    display: grid;
+    gap: 0.875rem;
+    margin-top: 2.75rem;
+
+    > .result > .drawing {
+      min-height: 16.5rem;
+    }
+
+    > .evidence-tall > .drawing {
+      min-height: 24rem;
+    }
+
+    @media (width >= 40rem) {
+      grid-template-columns: 1fr 1fr;
+
+      > .evidence-tall {
+        grid-row: span 2;
+      }
+    }
+
+    @media (width >= 72rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 3.25rem;
+
+      > .evidence-wide {
+        display: grid;
+        grid-column: span 2;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+
+        > .drawing {
+          align-self: stretch;
+          min-height: 18.5rem;
+        }
+        > .result-words {
+          padding: 1.5rem 1.5rem 1.5rem 0;
+        }
+      }
+    }
+  }
+
+  /* A list of mistakes and a window with the evidence for the open one, which runs out of the page. */
+  .wrong {
+    display: grid;
+    gap: 2.5rem;
+
+    @media (width >= 64rem) {
+      grid-template-columns: 5fr 8fr;
+      gap: 1.5rem;
+    }
+  }
+
+  .wrong-tabs {
+    --row: 4.75rem;
+    --hovered: 0;
+    position: relative;
+    display: grid;
+    margin-top: 2.25rem;
+
+    /* A soft light behind the entry under the pointer; it slides from one to the next. */
+    @media (hover: hover) {
+      grid-auto-rows: var(--row);
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 2.25rem;
+        height: var(--row);
+        border-radius: var(--radius-panel);
+        background: var(--well);
+        opacity: 0;
+        transform: translateY(calc(var(--hovered) * var(--row)));
+        transition:
+          transform 300ms var(--ease-lens),
+          opacity 200ms;
+      }
+      &:has(> :hover)::before {
+        opacity: 1;
+      }
+      &:has(> :nth-child(2):hover) {
+        --hovered: 1;
+      }
+      &:has(> :nth-child(3):hover) {
+        --hovered: 2;
+      }
+      &:has(> :nth-child(4):hover) {
+        --hovered: 3;
+      }
+    }
+  }
+
+  .wrong-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--row);
+    border-radius: var(--radius-panel);
+    text-align: left;
+    color: var(--ink-2);
+    transition: color 150ms;
+
+    &:hover,
+    &[aria-selected="true"] {
+      color: var(--ink);
+    }
+  }
+
+  /* A piece of a ruler: seven lines, longer towards the one in the middle, which belongs to the entry. */
+  .wrong-ruler {
+    --tick: color-mix(in srgb, var(--control) 65%, transparent);
+    --half: calc(100% / 14);
+    position: relative;
+    align-self: stretch;
+    width: 2.75rem;
+    background:
+      linear-gradient(var(--tick), var(--tick)) 0 50% / 16px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 11px 35.71% / 2px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 11px 64.29% / 2px 1px no-repeat,
+      repeating-linear-gradient(
+          to bottom,
+          transparent 0 calc(var(--half) - 0.5px),
+          var(--tick) calc(var(--half) - 0.5px) calc(var(--half) + 0.5px),
+          transparent calc(var(--half) + 0.5px) calc(2 * var(--half))
+        )
+        0 0 / 11px 100% no-repeat;
+  }
+
+  .wrong-bar {
+    position: absolute;
+    top: calc(50% - 1px);
+    left: 0;
+    width: 26px;
+    height: 2px;
+    background: var(--film);
+    transform-origin: left;
+  }
+
+  .wrong-words {
+    position: relative;
+    padding-right: 1rem;
+    transition: transform 250ms var(--ease-lens);
+
+    [aria-selected="true"] > & {
+      transform: translateX(8px);
+    }
+  }
+
+  /* All windows lie in the same place, so the page is as high as the largest and never jumps. */
+  .wrong-panels {
+    display: grid;
+    min-width: 0;
+    margin-right: calc(-1 * var(--gutter));
+
+    @media (scripting: enabled) {
+      > * {
+        grid-area: 1 / 1;
+
+        &:not([data-open]) {
+          visibility: hidden;
+        }
+      }
+    }
+  }
+
+  .wrong-window {
+    min-width: 0;
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-radius: var(--radius-window) 0 0 0;
+    background: var(--card);
+    padding-bottom: 4.5rem;
+    mask-image:
+      linear-gradient(to right, #000 var(--clear), transparent),
+      linear-gradient(to top, transparent, #000 4.5rem);
+    mask-composite: intersect;
+    --clear: 90%;
+    --mark-column: 4.25rem;
+
+    @media (width >= 40rem) {
+      --clear: 72%;
+      --mark-column: 5rem;
+    }
+  }
+
+  /* The words end before the window fades. */
+  .wrong-text {
+    padding-right: max(var(--gutter), 100% - var(--clear) - 4%);
+  }
+
+  .wrong-line {
+    display: grid;
+    grid-template-columns: var(--mark-column) minmax(0, 1fr);
+    padding-block: 0.25rem;
+
+    > .wrong-mark {
+      border-right: 1px solid var(--line);
+      padding-right: 0.75rem;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: var(--text-micro);
+      line-height: 1.6;
+      color: var(--ink-3);
+    }
+    > .wrong-text {
+      padding-left: 0.875rem;
+    }
+  }
+
+  .wrong-line-marked {
+    background: var(--note-soft);
+    box-shadow: inset 2px 0 var(--note);
+
+    > .wrong-mark {
+      border-color: var(--note);
+      color: var(--note);
+    }
+  }
+
+  /*
+   * Papers on a desk. The desk goes from edge to edge of the page and fades out at both sides, but not at the side
+   * where the paper in front lies.
+   */
+  .desk {
+    --fade-left: 9%;
+    --fade-right: 9%;
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    margin: 2.5rem calc(-1 * var(--gutter)) 0;
+    padding: 0.5rem var(--gutter) 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+    mask-image: linear-gradient(to bottom, #000 78%, transparent);
+  }
+
+  .paper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: min(34rem, 100cqw - 3.5rem);
+    height: 34rem;
+    scroll-snap-align: start;
+    border-radius: var(--radius-window);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    overflow: clip;
+
+    &:nth-child(even) {
+      margin-top: 1.25rem;
+    }
+  }
+
+  .paper-content {
+    --bg: var(--card);
+    min-height: 0;
+    padding: 1.125rem 1rem 1rem;
+  }
+
+  .paper-title {
+    border-radius: var(--radius-control);
+  }
+
+  .paper-large {
+    margin: auto;
+    width: min(46rem, 100vw - 1rem);
+    max-width: none;
+    max-height: min(52rem, 100dvh - 2rem);
+    overflow: clip;
+    border-radius: var(--radius-window);
+    background: var(--card);
+    color: var(--ink);
+    padding: 0;
+
+    .paper-content {
+      padding: 1.5rem 1.5rem 2rem;
+    }
+  }
+
+  /* The value that the receipt below belongs to. */
+  .paper-page tbody tr:first-child td:first-of-type a {
+    @apply under-lens;
+  }
+
+  .paper-check {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.875rem;
+
+    & + & {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  @media (width >= 64rem) {
+    .desk {
+      display: block;
+      height: 46.25rem;
+      margin-bottom: -3rem;
+      padding: 0;
+      overflow: visible;
+      mask-image:
+        linear-gradient(
+          to right,
+          transparent,
+          #000 var(--fade-left) calc(100% - var(--fade-right)),
+          transparent
+        ),
+        linear-gradient(to bottom, #000 62%, transparent 98%);
+      mask-composite: intersect;
+
+      &[data-front="0"] {
+        --fade-left: 0%;
+      }
+      &[data-front="3"] {
+        --fade-right: 0%;
+      }
+    }
+
+    .paper {
+      position: absolute;
+      top: var(--top);
+      left: var(--left);
+      z-index: var(--layer);
+      width: 45.5%;
+      height: 38.75rem;
+      margin: 0;
+
+      &:nth-child(1) {
+        --left: var(--gutter);
+        --top: 11%;
+        --layer: 1;
+      }
+      &:nth-child(2) {
+        --left: 18.2%;
+        --top: 0%;
+        --layer: 2;
+        margin-top: 0.5rem;
+      }
+      &:nth-child(3) {
+        --left: 36.4%;
+        --top: 15%;
+        --layer: 3;
+      }
+      &:nth-child(4) {
+        --left: calc(54.5% - var(--gutter));
+        --top: 4%;
+        --layer: 2;
+      }
+      &[data-front] {
+        z-index: 5;
+        box-shadow: var(--shadow-window);
+      }
+
+      /* The first click on a paper further back only brings it to the front. */
+      &:not([data-front]) .paper-title::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+    }
+
+    .paper-content {
+      padding: 1.25rem 1.25rem 0;
+    }
+  }
+
+  /* The end of every page. The name fills the width and sinks into the page. */
+  .site-end {
+    container-type: inline-size;
+    overflow: clip;
+  }
+
+  .site-name {
+    margin-top: 3.5rem;
+    font-family: var(--font-display);
+    font-size: calc((100cqw - 2 * var(--gutter)) / 4.62);
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    /* Its letters are lower than the line: what hangs out of it at the top and the bottom is painted too. */
+    padding-block: 0.12em 0.02em;
+    color: transparent;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--ink) 14%, transparent),
+        color-mix(in srgb, var(--ink) 6%, transparent) 55%,
+        transparent
+      )
+      text;
+  }
+
+  /* Four cards around the lens. On a large screen they fill the window together. */
+  .four {
+    display: grid;
+    gap: 0.875rem;
+    max-width: var(--container-show);
+    margin-inline: auto;
+    padding: 3.5rem var(--gutter);
+
+    @media (width >= 40rem) {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (width >= 64rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 21.25rem) minmax(0, 1fr);
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 2rem 0;
+      height: 100svh;
+      min-height: 47rem;
+      padding-block: 2rem;
+
+      > .result:nth-of-type(even) {
+        grid-column: 3;
+      }
+
+      > .result > .drawing {
+        min-height: 0;
+      }
+    }
+  }
+
+  .four-middle {
+    --strip: var(--film-fill);
+    display: none;
+
+    @media (width >= 64rem) {
+      display: grid;
+      grid-area: 1 / 2 / 3 / 3;
+    }
+  }
+
+  .four-figure {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .four-strips {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    stroke: var(--strip);
+    stroke-width: 13;
+  }
+
+  .four-frames {
+    stroke: rgb(255 255 255 / 0.3);
+    stroke-width: 6;
+    stroke-dasharray: 9 5;
+  }
+
+  /* It holds the edge of a card: open to the side of the card, and over its edge. */
+  .four-bracket {
+    position: absolute;
+    width: 1.375rem;
+    height: 3.75rem;
+    translate: 0 -50%;
+    border: 0.5rem solid var(--strip);
+
+    &[data-side="left"] {
+      left: -0.875rem;
+      border-left: 0;
+    }
+    &[data-side="right"] {
+      right: -0.875rem;
+      border-right: 0;
+    }
+  }
+
+  /* The mark, large: three lines on film, the one in the middle bright. */
+  .four-lens {
+    position: relative;
+    display: grid;
+    width: 9.25rem;
+    height: 9.25rem;
+    overflow: clip;
+    border-radius: 2.25rem;
+    background: var(--strip);
+
+    > span {
+      position: absolute;
+      left: 0;
+      width: 62.5%;
+      height: 6.25%;
+      background: rgb(255 255 255 / 0.5);
+
+      &:nth-child(1) {
+        top: 25%;
+      }
+      &:nth-child(2) {
+        top: 43.75%;
+        left: 18.75%;
+        height: 12.5%;
+        background: #fff;
+      }
+      &:nth-child(3) {
+        top: 68.75%;
+        left: 37.5%;
+      }
+    }
+  }
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* The strips open out of the middle. */
+  .four-figure {
+    clip-path: inset(40% 50%);
+    transition: clip-path 900ms 350ms var(--ease-lens);
+
+    [data-seen] > & {
+      clip-path: inset(-5% -8%);
+    }
+  }
+
+  /* It fills while the list goes on by itself, and waits while someone looks at an entry. */
+  .wrong[data-playing] .wrong-bar {
+    background:
+      linear-gradient(var(--film), var(--film)) 0 0 / 100% 100% no-repeat,
+      color-mix(in srgb, var(--film) 28%, transparent);
+    animation: bar-fills 5s linear;
+  }
+
+  .wrong:is(:not([data-seen]), [data-away], :hover, :has(:focus-visible)) .wrong-bar {
+    animation-play-state: paused;
+  }
+
+  .wrong-window[data-open] {
+    animation: window-opens 300ms var(--ease-lens);
+  }
+
+  .site-name {
+    transition:
+      transform 900ms var(--ease-rise),
+      opacity 900ms var(--ease-rise);
+
+    &:not([data-seen]) {
+      opacity: 0;
+      transform: translateY(24%);
+    }
+  }
+
+  .four-frames {
+    animation: frames-travel 1.6s linear infinite;
+
+    [data-enters]:is(:not([data-seen]), [data-away]) & {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes frames-travel {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+@keyframes bar-fills {
+  from {
+    background-size:
+      0 100%,
+      auto;
+  }
+}
+
+@keyframes window-opens {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

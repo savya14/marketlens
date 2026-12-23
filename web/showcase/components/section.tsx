@@ -2,36 +2,54 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** A part of the start page: one thing to say in large type, a sentence beside it, and what shows it. */
+/** A part of the start page: a hairline above it, its ground, and the same room at the sides everywhere. */
 export function Section({
   id,
-  title,
-  lead,
+  onBand = false,
   children,
   className,
 }: {
   id: string;
-  title: string;
-  lead?: ReactNode;
+  /** The grey ground; the parts alternate. */
+  onBand?: boolean;
   children: ReactNode;
-  /** The ground, if it is not that of the page. */
   className?: string;
 }) {
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={cn("scroll-mt-4 py-18 lg:py-32", className)}
+      className={cn("border-t border-line", onBand && "bg-band", className)}
     >
-      <div className="mx-auto max-w-show px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-x-12 gap-y-5 lg:grid-cols-12 lg:items-end">
-          <h2 id={`${id}-title`} className="text-section font-semibold lg:col-span-7">
-            {title}
-          </h2>
-          {lead && <p className="max-w-text text-lead text-ink-2 lg:col-span-5 lg:pb-1">{lead}</p>}
-        </div>
-        {children}
-      </div>
+      <div className="mx-auto max-w-show px-(--gutter) py-18 lg:pt-26 lg:pb-24">{children}</div>
     </section>
+  );
+}
+
+/** Its headline, broken into short lines, and a sentence below. */
+export function SectionHead({
+  id,
+  lines,
+  children,
+  className,
+}: {
+  id: string;
+  lines: string[];
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <h2 id={`${id}-title`} className="font-display text-section">
+        {lines.map((line) => (
+          <span key={line} className="block">
+            {line}{" "}
+          </span>
+        ))}
+      </h2>
+      {children && (
+        <p className="mt-5 max-w-[60ch] text-lead text-pretty text-ink-2 lg:mt-6">{children}</p>
+      )}
+    </div>
   );
 }

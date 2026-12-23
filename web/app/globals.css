@@ -39,6 +39,9 @@
   --control: light-dark(#7f859c, #646b86);
   --film: light-dark(#2a3fb8, #93a3ff);
   --film-soft: light-dark(#e9ecfb, #1b2350);
+  /* A filled area in a drawing, and its thin lines. */
+  --film-fill: light-dark(#2a3fb8, #4567e1);
+  --draw: light-dark(#343a50, #a0a7c0);
   /* The points of a ground that a part lies on. */
   --dot: light-dark(#e3e5eb, #232940);
   --focus: var(--film);
@@ -134,6 +137,8 @@
   --color-control: var(--control);
   --color-film: var(--film);
   --color-film-soft: var(--film-soft);
+  --color-film-fill: var(--film-fill);
+  --color-draw: var(--draw);
   --color-on-film: var(--on-film);
   --color-note: var(--note);
   --color-note-soft: var(--note-soft);
@@ -228,6 +233,12 @@
   --text-title: 1.75rem;
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.01em;
+  /* What was counted, on the start page of the showcase. */
+  --text-number: clamp(2.5rem, 3.6vw, 3.25rem);
+  --text-number--line-height: 1;
+  --text-sentence: clamp(1.75rem, 4.2vw, 3.75rem);
+  --text-sentence--line-height: 1.08;
+  --text-sentence--letter-spacing: -0.01em;
   --text-section: clamp(2rem, 4.4vw, 3.5rem);
   --text-section--line-height: 1.02;
   --text-section--letter-spacing: -0.01em;

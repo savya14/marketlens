@@ -1,0 +1,146 @@
+/*
+ * The drawings of the start page (components/drawings): thin lines, white faces, one blue. Their parts arrive one
+ * after the other when their card comes into view: components/scroll-follower.tsx marks it with `data-seen`, and
+ * with `data-away` while it is out of view, where nothing endless goes on. Without the script, and with less
+ * motion, everything is there from the beginning.
+ */
+@layer components {
+  .drawing {
+    position: relative;
+    isolation: isolate;
+
+    /* The faint ground: two sets of parallels at 30 degrees, which fade out towards the edges. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        repeating-linear-gradient(30deg, var(--line) 0 1px, transparent 1px 34px),
+        repeating-linear-gradient(150deg, var(--line) 0 1px, transparent 1px 34px);
+      mask-image: radial-gradient(closest-side, #000, transparent);
+      opacity: 0.55;
+    }
+
+    > svg {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: calc(100% - 3rem);
+      max-width: var(--wide);
+      height: calc(100% - 2.5rem);
+      max-height: var(--high);
+      overflow: visible;
+      fill: none;
+      stroke: var(--draw);
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    & :is(path, line, circle) {
+      vector-effect: non-scaling-stroke;
+    }
+
+    & text {
+      fill: var(--ink-2);
+      stroke: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+
+      &.strong {
+        fill: var(--ink);
+        font-weight: 600;
+      }
+      &.on-film {
+        fill: #fff;
+        font-weight: 600;
+      }
+    }
+
+    & .lift {
+      transition: transform 400ms var(--ease-lens);
+    }
+  }
+
+  @media (hover: hover) {
+    .result:hover .drawing .lift {
+      transform: translateY(-5px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawing {
+    & .pop,
+    & .drop,
+    & .pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    & .pop {
+      animation: part-pops 500ms calc(200ms + var(--part, 0) * 22ms) var(--ease-pop) backwards;
+    }
+
+    & .drop {
+      animation: part-drops 550ms calc(300ms + var(--part, 0) * 45ms) var(--ease-lens) backwards;
+    }
+
+    /* A line that draws itself: its path has the length 1. */
+    & .sweep {
+      stroke-dasharray: 1;
+      animation: part-sweeps 1.6s 500ms var(--ease-lens) backwards;
+    }
+
+    & .march {
+      animation: part-marches 1.6s linear infinite;
+    }
+
+    & .pulse {
+      animation: part-breathes 2.4s ease-in-out infinite;
+    }
+  }
+
+  .result:hover .drawing .pulse {
+    animation-duration: 1.2s;
+  }
+
+  @media (scripting: enabled) {
+    [data-enters]:is(:not([data-seen]), [data-away]) .drawing :is(.pop, .drop, .sweep, .march, .pulse) {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes part-pops {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes part-drops {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes part-sweeps {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes part-marches {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@keyframes part-breathes {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}

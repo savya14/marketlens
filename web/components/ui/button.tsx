@@ -9,6 +9,8 @@ const BASE =
 const VARIANTS = {
   primary: "border border-film bg-film text-on-film hover:bg-film/88",
   outline: "border border-control bg-card text-ink hover:border-ink-2 hover:bg-well",
+  /** For a link that looks like a button: its words are enough to know it by. */
+  soft: "border border-line bg-card text-ink hover:border-control hover:bg-well",
   quiet: "text-ink-2 hover:bg-well hover:text-ink",
 };
 /** On a touch screen the main targets are 44 px high, whatever the size here. */

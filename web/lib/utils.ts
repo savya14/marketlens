@@ -16,6 +16,8 @@ const twMerge = extendTailwindMerge({
         "heading",
         "figure",
         "title",
+        "number",
+        "sentence",
         "section",
         "hero",
       ],

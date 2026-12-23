@@ -1,0 +1,138 @@
+import type { Schemas } from "@/lib/api/client";
+import { formatCount, formatDate, formatExact } from "@/lib/format";
+
+import {
+  EVIDENCE,
+  FOUND,
+  MEASURED_ON,
+  OPENED,
+  percent,
+  SPEED,
+  TESTS,
+  TOTALS,
+} from "../lib/measured";
+import {
+  CabinetDrawing,
+  CalendarDrawing,
+  DoorsDrawing,
+  FIGURES_IN_SHEET,
+  RunwayDrawing,
+  SlabsDrawing,
+  TESTS_IN_SLAB,
+  TowerDrawing,
+} from "./drawings/evidence";
+import { ResultCard } from "./result-card";
+import { Section, SectionHead } from "./section";
+
+/** What was measured, each number with a drawing that is made of it, its conditions and its source. */
+export function Evidence({
+  example,
+  newest,
+  refreshed,
+}: {
+  /** The figure that is pulled out of all the others. */
+  example?: Schemas["MetricValue"];
+  /** The newest filing in the data, and the day on which the SEC was last asked, if it was. */
+  newest: string | null;
+  refreshed?: string;
+}) {
+  const day = refreshed ?? newest;
+  return (
+    <Section id="measured">
+      <SectionHead id="measured" lines={["Measured,", "not promised"]}>
+        Counted in the database and timed on the full app, on {formatDate(MEASURED_ON)}. Each drawing
+        is made of its number, and each card links to where that is written down.
+      </SectionHead>
+      <div className="evidence">
+        <ResultCard
+          className="evidence-tall"
+          drawing={
+            <TowerDrawing
+              figures={TOTALS.figures}
+              words={
+                example
+                  ? [example.source_concept, formatExact(example.value, "").trim()]
+                  : []
+              }
+            />
+          }
+          number={formatCount(TOTALS.figures)}
+          unit="figures"
+          label="Each with the filing it came from"
+          link={{ href: EVIDENCE.state, text: "The state of the data" }}
+        >
+          From the XBRL data that {TOTALS.companies} companies filed with their reports. A sheet is{" "}
+          {formatCount(FIGURES_IN_SHEET)} of them.
+        </ResultCard>
+        <ResultCard
+          drawing={<CabinetDrawing columns={10} open={[[6, 3]]} facing="right" />}
+          number={percent(FOUND.annual, TOTALS.annual)}
+          label="Annual reports with both main sections"
+          link={{ href: EVIDENCE.counted, text: "How it was counted" }}
+        >
+          Risk factors and management&apos;s discussion were found in {FOUND.annual} of{" "}
+          {TOTALS.annual}. The others put the discussion in another document.
+        </ResultCard>
+        <ResultCard
+          drawing={
+            <CabinetDrawing
+              columns={20}
+              open={[
+                [12, 2],
+                [13, 2],
+              ]}
+              facing="left"
+            />
+          }
+          number={percent(FOUND.quarterly, TOTALS.quarterly)}
+          label="Quarterly reports with the discussion"
+          link={{ href: "#gaps", text: "See what is missing" }}
+        >
+          Management&apos;s discussion was found in {formatCount(FOUND.quarterly)} of{" "}
+          {formatCount(TOTALS.quarterly)}. The others are all of one company.
+        </ResultCard>
+        <ResultCard
+          className="evidence-wide"
+          drawing={<RunwayDrawing value={SPEED.milliseconds} target={SPEED.target} />}
+          number={`${SPEED.milliseconds} ms`}
+          unit="or less"
+          label="For 95 of 100 pages"
+          link={{ href: EVIDENCE.load, text: "The load test" }}
+        >
+          At {SPEED.requests} requests a second on a MacBook Air M4, with the visitors simulated on the
+          same computer and no network in between. The target was {SPEED.target} ms.
+        </ResultCard>
+        <ResultCard
+          drawing={<DoorsDrawing pages={OPENED.pages} />}
+          number={String(OPENED.answered)}
+          unit={`of ${OPENED.pages}`}
+          label="Pages answer after a fresh install"
+          link={{ href: EVIDENCE.release, text: "The release check" }}
+        >
+          Every company, its financials and its newest report, in the trial release {OPENED.release}. A
+          door for each.
+        </ResultCard>
+        <ResultCard
+          drawing={<SlabsDrawing tests={TESTS.python} />}
+          number={formatCount(TESTS.python)}
+          unit="tests"
+          label="Pass before anything is merged"
+          link={{ href: EVIDENCE.tests, text: "The last runs" }}
+        >
+          A slab is {TESTS_IN_SLAB} of them. The pages have {TESTS.unit + TESTS.browser} more,{" "}
+          {TESTS.browser} of them in a real browser.
+        </ResultCard>
+        {day && (
+          <ResultCard
+            drawing={<CalendarDrawing date={day} />}
+            number={formatDate(day).replace(/,.*/, "")}
+            label={refreshed ? "The last time this site asked the SEC" : "The newest filing in this data"}
+            link={{ href: EVIDENCE.refresh, text: "The daily runs" }}
+          >
+            This site asks for new filings every day, and every page says how old its data is.
+          </ResultCard>
+        )}
+      </div>
+    </Section>
+  );
+}
