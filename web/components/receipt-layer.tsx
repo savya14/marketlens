@@ -106,7 +106,7 @@ function Layer() {
           "fixed z-50 bg-card shadow-window outline-none print:hidden",
           sheet
             ? "inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-window p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-window p-3.5",
+            : "top-0 left-0 max-h-[calc(100dvh-1rem)] w-92 max-w-[calc(100vw-1rem)] sm:low:max-w-[calc(50vw-3rem)] overflow-y-auto rounded-window p-3.5",
         )}
       >
         <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} factsId={FACTS_ID} />
