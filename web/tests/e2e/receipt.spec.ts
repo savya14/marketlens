@@ -92,13 +92,15 @@ test("a receipt stays when the mark of another company lies on its own", async (
   await mark.evaluate((link) => {
     link.closest("svg")?.append(link.querySelector("rect")?.cloneNode() ?? "");
   });
+  await page.evaluate(() => window.scrollTo(0, 120));
   await mark.focus();
   await expect(receipt(page)).toContainText("130,497,000,000 USD");
 
-  // The place of the panel is worked out again when the page scrolls, as it does for the Tab key.
+  // When the page scrolls, the panel looks whether its value is still there. Upwards: the mark moves away
+  // from the panel above it, which would count as well.
   await page.evaluate(async () => {
-    window.scrollBy(0, 40);
-    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    window.scrollBy(0, -60);
+    for (let frame = 0; frame < 10; frame++) await new Promise(requestAnimationFrame);
   });
   await expect(receipt(page)).toContainText("130,497,000,000 USD");
 });
