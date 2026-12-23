@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MARK } from "@/components/mark";
 import { currentAt } from "@/components/nav-links";
-import { choiceAfterSwitch, shownTheme } from "@/lib/theme";
+import { choiceAfterSwitch, shownTheme, storedTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, "../..", file), "utf8");
@@ -55,6 +55,22 @@ describe("the colours", () => {
   });
 });
 
+describe("the film", () => {
+  /** The colours that are the same in both themes. */
+  const fixed = (name: string) =>
+    new RegExp(`--${name}: (#\\w{6});`).exec(read("app/globals.css"))?.[1] ?? "";
+
+  // This is the film without its pages. The lines on them are brighter: see `film-shade`.
+  it.each(["light", "dark"] as const)("can carry its text in the %s theme", (theme) => {
+    for (const text of ["on-film-deep", "on-film-quiet"]) {
+      for (const ground of ["film-deep", "film-lit"]) {
+        const value = contrast(fixed(text), colours.get(ground)![theme]);
+        expect(value, `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
 describe("the paper under the lens", () => {
   it("has the light colours in both themes", () => {
     const [, paper = ""] =
@@ -75,6 +91,22 @@ describe("the theme", () => {
     expect(shownTheme(root(), false)).toBe("light");
     expect(shownTheme(root("light"), true)).toBe("light");
     expect(shownTheme(root("nonsense"), false)).toBe("light");
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is read from the storage, if that is open and has one", () => {
+    const store = (getItem: () => string | null) => vi.stubGlobal("localStorage", { getItem });
+    store(() => "dark");
+    expect(storedTheme()).toBe("dark");
+    store(() => null);
+    expect(storedTheme()).toBeNull();
+    store(() => "nonsense");
+    expect(storedTheme()).toBeNull();
+    store(() => {
+      throw new Error("The operation is insecure.");
+    });
+    expect(storedTheme()).toBeNull();
   });
 
   it("keeps a choice against the system, and forgets one that agrees with it", () => {
