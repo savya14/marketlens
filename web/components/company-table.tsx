@@ -119,7 +119,7 @@ export function CompaniesBySector({ companies, revenues, reports }: Props) {
     <Table className="table-fixed" frameClassName="overflow-visible">
       <TableHeader>
         <TableRow>
-          <TableHead className={cn(BESIDE, "w-46 px-4")}>
+          <TableHead className={cn(BESIDE, "w-40 px-4 @min-[68rem]/main:w-46")}>
             <ColumnHead by="sector" />
           </TableHead>
           <TableHead className="px-4">
@@ -166,7 +166,7 @@ export function CompaniesBySector({ companies, revenues, reports }: Props) {
 const WIDTHS: Record<Sort["by"], string> = {
   name: "",
   sector: "w-52",
-  revenue: "w-27 pl-1 @xl/main:w-50 @xl/main:pl-4 @min-[60rem]/main:w-64",
+  revenue: "w-27 pl-1 @xl/main:w-46 @xl/main:pl-4 @min-[68rem]/main:w-64",
 };
 
 function ColumnName({ by }: { by: Sort["by"] }) {
@@ -238,7 +238,7 @@ function RevenueCell({
   return (
     <TableCell className="pl-1 align-middle">
       <span className="flex items-center gap-4">
-        <span aria-hidden className="flex-1 @max-[60rem]/main:hidden">
+        <span aria-hidden className="flex-1 @max-[68rem]/main:hidden">
           <span className="sheets block h-3" style={{ width: `${length}%` }} />
         </span>
         <span className="ml-auto text-right tabular-nums">

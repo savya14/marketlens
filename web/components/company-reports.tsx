@@ -75,6 +75,9 @@ const PERIODS = [
   ["Q1", "Q1"],
 ] as const;
 
+/** The years need far less room than the names of metrics. */
+const YEAR = cn(FIXED, "w-28 min-w-28 @2xl/main:w-28 @2xl/main:min-w-28");
+
 /** All reports of a company at a glance: a row for each fiscal year, newest first. */
 export function ReportsTable({ filings }: { filings: Schemas["FilingItem"][] }) {
   const years = [...new Set(filings.map(({ fiscal_year }) => fiscal_year))]
@@ -87,7 +90,7 @@ export function ReportsTable({ filings }: { filings: Schemas["FilingItem"][] }) 
     <Table>
       <TableHeader>
         <TableRow className="*:border-t">
-          <TableHead className={cn(FIXED, "w-28 min-w-28")}>Fiscal year</TableHead>
+          <TableHead className={YEAR}>Fiscal year</TableHead>
           {PERIODS.map(([period, name]) => (
             <TableHead key={period}>{name}</TableHead>
           ))}
@@ -96,7 +99,7 @@ export function ReportsTable({ filings }: { filings: Schemas["FilingItem"][] }) 
       <TableBody className="[&>tr:last-child>*]:border-b-0">
         {years.map((year) => (
           <TableRow key={year}>
-            <TableHead scope="row" className={cn(FIXED, "w-28 min-w-28 text-sm text-ink")}>
+            <TableHead scope="row" className={cn(YEAR, "text-sm text-ink")}>
               FY{year}
             </TableHead>
             {PERIODS.map(([period]) => (
