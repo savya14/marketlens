@@ -1,0 +1,86 @@
+name: Release check
+
+# A published release, installed on a clean Linux machine with the command from its page, as a visitor
+# does it (docs/specs/launch.md 11.1). CI's job `install` tests the files of a commit; this one tests
+# what is really on GitHub. It has no secret and gives no contact address, so nothing asks the SEC.
+on:
+  # A pre-release too: it is tested before it becomes the latest release.
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Tag, for example v0.2.0. Empty: the short command, which installs the latest release"
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # With pipefail: when `curl` fails in `curl ... | bash`, the step must fail too.
+    shell: bash
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WANTED: ${{ github.event.release.tag_name || inputs.release }}
+    steps:
+      # Before the checkout: a visitor has nothing of the repository.
+      - name: Install with the public command
+        id: installed
+        run: |
+          releases=https://github.com/savya14/marketlens/releases
+          if [ -n "$WANTED" ]; then
+            curl -fsSL "$releases/download/$WANTED/install.sh" | MARKETLENS_RELEASE="$WANTED" bash
+          else
+            curl -fsSL "$releases/latest/download/install.sh" | bash
+          fi
+          seconds=$SECONDS
+          release=$(sed -n 's/^RELEASE=//p' ~/marketlens/.env)
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "$release was installed and running after $seconds s ($(uname -sm))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Open three pages of every company
+        run: |
+          open() { curl --fail --silent --show-error --max-time 20 "http://localhost:8080$1"; }
+          tickers=$(open /v1/companies | jq -r '.companies[].ticker')
+          open / > /dev/null
+          for ticker in $tickers; do
+            report=$(open "/companies/$ticker" | grep -o '/filings/[0-9-]*' | sed -n 1p)
+            open "/companies/$ticker/financials" > /dev/null
+            open "$report" > /dev/null
+          done
+          companies=$(wc -w <<< "$tickers")
+          echo "The pages of $companies companies open" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$companies" -eq 50 ]
+
+      - name: Nobody else can reach it
+        run: |
+          address=$(hostname -I | cut -d ' ' -f 1)
+          if curl --silent --max-time 5 --output /dev/null "http://$address:8080/"; then
+            echo "The site answers at $address, so the whole network can open it"
+            exit 1
+          fi
+          answer=$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' http://localhost:8080/v1/admin/jobs)
+          echo "Refused at $address; /v1/admin/jobs answers $answer"
+          [ "$answer" -eq 404 ]
+
+      # The browser tests of the release itself, not those of the newest commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.installed.outputs.release }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: npm --prefix web ci
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: web
+      - run: npm --prefix web run e2e
+
+      - name: Service logs
+        if: failure()
+        run: docker compose --project-name marketlens-app logs --tail 100
