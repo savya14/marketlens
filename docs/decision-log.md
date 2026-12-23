@@ -646,3 +646,24 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **The second start asks the site itself** whether the first one worked, not GitHub. That needs no further rights, and it also helps when the publishing failed.
 - **One job for data and pages, not two.** The step with the npm packages is not given the contact address, but it runs on the same machine. Two jobs would be stricter and would have to hand the database over as a file; for an address that opens nothing, that is not worth it. To be opened again if the workflow ever gets a secret that does.
 - **The numbers on the start page are written by hand, with their date.** The five companies of the showcase cannot measure the fifty of the app. They need a look at every release.
+
+## W8b-1, step 8: the load test (2026-12-23)
+
+- Approved (Savya): the plan, the new file `load/locustfile.py`, Locust in a dependency group of its own, and the setting `API_PROCESSES` with 1 as its default.
+- **The result: at 50 requests a second the p95 is 22 ms for the pages and 16 ms for the API; the target is 200 ms.** On a MacBook Air M4 with Locust on the same machine and no network in between; say so wherever it is quoted. Conditions and first visits: `launch.md` 10.1.
+
+| Round (the middle one of three) | p95 before, one process | p95 after, two processes |
+|---|---|---|
+| Pages, 50 a second | 22 ms (22, 44, 19) | 32 ms (36, 32, 21) |
+| API, 50 a second | 16 ms (16, 21, 16) | 15 ms (18, 15, 14) |
+| API, 200 a second | 200 ms (200, 210, 120) | 8 ms (34, 6, 8) |
+| API, 200 a second, shorter rounds a few minutes later | 9 ms (32, 9, 9) | 7 ms (7, 7, 9) |
+
+- **Do not quote "from 200 to 8 ms".** The last row is the same setup and does not repeat it. Two processes were better or equal in all six pairs of rounds; how much better is not stable.
+- **The default stays at one process.** At the target's rate a second one brings nothing, and an installed app has one user, who would pay 110 MB of memory for it.
+- **The rounds with one and with two processes ran in turns,** so that a warm laptop or something else running on it could not favour one of them.
+- **Visitors wait a random time.** With Locust's `constant_throughput` 50 visitors click in the same instant, and the same app shows a p95 of about 290 ms. Caddy's log showed it: 99% of the requests arrived in bunches, against none with random waits.
+- **Tried as the reason for the waiting at 200 a second, and rejected:** too few kept database connections. 15 instead of 5 changed nothing that could be told from chance. The real reason was not found; the target does not need it.
+- **Two processes share one rate limit:** 400 quick requests with a limit of 120 got exactly 120 answers, and both processes had worked.
+- **A stopped app keeps the answers of Next.js on disk** (252 of them), so "first visit" had to be measured with new containers too.
+- **The lock file was made with uv 0.11.29,** CI's version. The laptop's newer one writes another revision number into it.

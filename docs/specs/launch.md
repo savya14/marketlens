@@ -441,7 +441,7 @@ could: 6,860 filing pages, each cached five minutes, are up to 1,372 calls a min
 
 ## 10. Step 8: the load test (the gate's number)
 
-**Status: planned 2026-12-23, waits for Savya's yes. Nothing is built.**
+**Status: done 2026-12-23, on the plan below (approved that day). The result is in 10.1.**
 
 **The question:** does the full app answer 95 of 100 requests within 200 ms at 50 requests a second (TRD 10)? And what gives way first when more come?
 
@@ -499,6 +499,36 @@ with the two limits raised, `make load-test`, start it again without them. The m
 **Not in it:** a load test in CI (GitHub's machines differ from run to run), Ask and search (they do not exist; W8b-2), the showcase site (it is GitHub's server),
 load while an update runs, and any change for speed that no number asks for.
 
+### 10.1 Result
+
+**The gate's number: at 50 requests a second the p95 is 22 ms for the pages and 16 ms for the API; the target is 200 ms.** [Measured 2026-12-23 with
+`make load-test` on a throwaway copy of the release with the release's data: MacBook Air M4, 16 GB, on battery and in ordinary use; Locust on the
+same machine; no network in between. About 57 counted seconds a round, three rounds, the middle one counts]
+
+| Round | One process: p50, p95, p99 | p95 of all three | Two processes: p50, p95, p99 | p95 of all three |
+|---|---|---|---|---|
+| Pages, 50 a second | 8, **22**, 41 ms | 22, 44, 19 | 9, 32, 90 ms | 36, 32, 21 |
+| API, 50 a second | 6, **16**, 35 ms | 16, 21, 16 | 6, 15, 41 ms | 18, 15, 14 |
+| API, 200 a second | 4, 200, 680 ms | 200, 210, 120 | 4, 8, 46 ms | 34, 6, 8 |
+
+- None of the 102,427 counted answers failed. Locust never used more than a tenth of a processor core.
+- **At the target's rate the second process changes nothing.** At 200 a second it was better in all three pairs. It costs about 110 MB (83 to 191 MB).
+- **The 200 ms of one process at 200 a second is not a stable number.** Six shorter rounds (30 counted seconds) a few minutes later gave 32, 9 and 9 ms
+  with one process and 7, 7 and 9 ms with two. What can be said: one process sometimes makes everybody wait, two did so far less.
+- **It is a waiting line in front of the process, not a slow query:** in the round with 200 ms all nine routes had about the same p95 (170 to 230 ms),
+  the smallest included, while half of all answers took 4 ms or less. The process was only about half busy on average. What starts such a line was not found.
+  Too few kept database connections was tried as the reason and is not it: with 15 kept ones instead of 5 the p95 was 8, 16 and 29 ms.
+- **First visits,** one person, every page once, right after the start (three starts each). With new containers, as after an install or an update: the
+  start page 163 to 226 ms, all 152 pages together p95 20 to 24 ms. Stopped and started again: 97 to 121 ms and 12 to 13 ms, because Next.js keeps its
+  answers on disk.
+
+**Different from the plan**
+
+- The round at 200 a second is reported and not judged: the target names 50, and a command that fails at random is of no use.
+- Locust adds 23 packages to `uv.lock`, not 21 (two are for other systems), and it needs a newer `certifi`, the list of trusted certificates. The app uses
+  that one too, so it moved from 2026.7.22 to 2026.11.20.
+- `make load-test` runs Locust in an environment of its own (`uv run --isolated`), because Locust brings a plugin that pytest would load.
+
 ## 11. Order of work
 
 Done on the old plan and kept: migrations in the image, the CI `build` job, security headers, `make restore-check`, the `web` rate limit,
@@ -513,7 +543,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
 | 7 | Done 2026-12-23 (section 7.2) and public; the three days by itself are still to come. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
-| 8 | **Planned 2026-12-23, waits for a yes (section 10).** Load test, one fix, load test again | `load/locustfile.py`, `locust` in a group of its own, the setting `API_PROCESSES` |
+| 8 | Done 2026-12-23 (section 10.1): p95 22 ms for pages, 16 ms for the API, target 200. Load test, one fix, load test again | `load/locustfile.py`, `locust` in a group of its own, the setting `API_PROCESSES` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
 Savya does: the push and PR of each part, the first tag, both packages set to public, Pages switched on, the contact-address secret, the video
@@ -531,7 +561,7 @@ launch: the app then updates by a command.
 - After an update, a filing newer than the release's database file is in the app.
 - Nothing but `127.0.0.1:8080` is open; `/v1/admin/*` is 404 there.
 - The release's database file passed `make restore-check` and contains no contact address.
-- The load-test table exists, before and after one fix. **Gate: the public showcase, a clean install, and that p95.**
+- The load-test table exists, before and after one fix (done, section 10.1). **Gate: the public showcase, a clean install, and that p95.**
 - `make lint`, `make test` and the `web` job pass.
 
 ## 13. Open decisions

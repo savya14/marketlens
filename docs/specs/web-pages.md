@@ -34,7 +34,8 @@ The server fetches from a fixed set of URLs. What is built from a visitor's inpu
 - **The bucket of `web`.** A request whose **socket** address is in `WEB_SERVER_IPS` is counted under `WEB_RATE_LIMIT_PER_MINUTE` (1,200)
   and not `PUBLIC_RATE_LIMIT_PER_MINUTE` (120). Compose gives `web` the fixed address 172.30.50.11. No header takes part: a visitor behind
   Caddy who claims that address is still a visitor. 1,200 a minute is 40% of TRD 10's 50 requests a second; reading every URL above once
-  takes about five minutes. The load test of W8b-1 checks the number.
+  takes about five minutes. The load test of W8b-1 ran with a raised limit, so it says nothing about it; one person who opens all 152 pages of
+  a freshly started app causes 252 of these requests (2026-12-23).
 - **Made-up accession numbers** cost nothing from that bucket: a 404 answered to `web` is not counted (since W8b-1, `launch.md` section 8,
   which also says why the limit stays although the table above leaves out the 5,267 8-Ks). Addresses that cannot be an accession number or a
   ticker are refused without a call. Pages already in the cache keep working.
