@@ -195,7 +195,8 @@ function Finder({
         </button>
       </div>
 
-      <div className="max-h-[min(26rem,60dvh)] overflow-y-auto overscroll-contain p-1.5">
+      {/* The arrow keys go through it from the field, so it is no stop for the Tab key. */}
+      <div tabIndex={-1} className="max-h-[min(26rem,60dvh)] overflow-y-auto overscroll-contain p-1.5 outline-none">
         {error !== undefined && <Failure error={error} retry={retry} className="m-3" />}
         {companies === undefined && error === undefined && (
           <>

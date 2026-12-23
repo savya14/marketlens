@@ -105,6 +105,8 @@ export function CompanyPicker({
       />
       <div
         hidden={!open}
+        // The field keeps the focus, so the next company can be typed at once.
+        onPointerDown={(event) => event.preventDefault()}
         className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-panel border border-line bg-bg p-1.5 text-ink shadow-float @xl/main:right-auto @xl/main:w-80 @xl/main:min-w-full"
       >
         <ul
@@ -112,6 +114,8 @@ export function CompanyPicker({
           id={`${id}-list`}
           role="listbox"
           aria-label={label}
+          // A browser stops with Tab at a list that scrolls, and this one closes when the field is left.
+          tabIndex={-1}
           className="max-h-72 overflow-y-auto overscroll-contain"
         >
           {found.map(({ ticker, name }, at) => (
@@ -120,8 +124,6 @@ export function CompanyPicker({
               id={`${id}-${at}`}
               role="option"
               aria-selected={at === active}
-              // The field keeps the focus, so the next company can be typed at once.
-              onPointerDown={(event) => event.preventDefault()}
               onPointerMove={() => at !== active && setActive(at)}
               onClick={() => choose(ticker)}
               className="flex h-9 cursor-pointer items-center gap-3 rounded-control px-2.5 text-sm aria-selected:bg-film-soft pointer-coarse:h-11"

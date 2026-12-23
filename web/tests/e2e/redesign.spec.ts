@@ -188,6 +188,23 @@ test("a row of the financials decides what is drawn", async ({ page }) => {
   await expect(page.getByRole("group", { name: /^Total assets as a chart/ })).toBeVisible();
 });
 
+test("the Tab key goes from a search to the next control, and not into its list", async ({ page }) => {
+  await page.goto("/compare?tickers=NVDA");
+  const field = page.getByRole("combobox", { name: "Company" });
+  await field.focus();
+  await expect(page.getByRole("listbox", { name: "Company" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: "Metric" })).toBeFocused();
+
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog");
+  await expect(palette.getByRole("row")).not.toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(palette.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(palette.getByRole("grid")).not.toBeFocused();
+});
+
 test("words are found in the loaded part of a section, and then in all of it", async ({ page }) => {
   await page.goto(`${NVDA_10K}?item=1A`);
   const field = page.getByRole("searchbox", { name: "Find in this section" });
