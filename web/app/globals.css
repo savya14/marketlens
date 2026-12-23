@@ -29,6 +29,8 @@
   --card: light-dark(#ffffff, #151929);
   /* A box inside of it. */
   --well: light-dark(#f4f5f7, #1e2338);
+  /* A box inside of it that must not be overlooked. */
+  --well-deep: light-dark(#e8eaef, #2a3049);
   --ink: light-dark(#10131f, #eceef6);
   --ink-2: light-dark(#4a5064, #a9afc4);
   --ink-3: light-dark(#676d82, #858ba3);
@@ -37,6 +39,8 @@
   --control: light-dark(#7f859c, #646b86);
   --film: light-dark(#2a3fb8, #93a3ff);
   --film-soft: light-dark(#e9ecfb, #1b2350);
+  /* The points of a ground that a part lies on. */
+  --dot: light-dark(#e3e5eb, #232940);
   --focus: var(--film);
   --on-film: light-dark(#ffffff, #0c0e17);
   --note: light-dark(#8a5200, #f0b45a);
@@ -122,6 +126,7 @@
   --color-bg: var(--bg);
   --color-band: var(--band);
   --color-well: var(--well);
+  --color-well-deep: var(--well-deep);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -201,6 +206,9 @@
  */
 @theme {
   --text-*: initial;
+  /* For the tags of the pipeline only: nothing that is read is smaller than `micro`. */
+  --text-tag: 0.6875rem;
+  --text-tag--line-height: 1.3;
   --text-micro: 0.75rem;
   --text-micro--line-height: 1.35;
   --text-caption: 0.8125rem;

@@ -43,6 +43,9 @@ describe("the colours", () => {
     for (const text of ["ink", "ink-2", "film"]) {
       expect(between(text, "film-soft", theme), `${text} on film-soft`).toBeGreaterThanOrEqual(4.5);
     }
+    for (const text of ["ink", "ink-2", "note"]) {
+      expect(between(text, "well-deep", theme), `${text} on well-deep`).toBeGreaterThanOrEqual(4.5);
+    }
     expect(between("note", "note-soft", theme)).toBeGreaterThanOrEqual(4.5);
     expect(between("on-film", "film", theme)).toBeGreaterThanOrEqual(4.5);
     // The edge of a control, and the bars of a chart: WCAG 1.4.11.

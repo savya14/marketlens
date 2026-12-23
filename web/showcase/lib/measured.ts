@@ -8,6 +8,26 @@ import { REPOSITORY } from "./demo";
 /** The day of all of these measurements. */
 export const MEASURED_ON = "2026-12-23";
 
+/** Counted in the database of the full app, with all 50 companies. */
+export const TOTALS = {
+  companies: 50,
+  /** 398 annual and 1,195 quarterly ones. */
+  reports: 1_593,
+  sections: 3_915,
+  metrics: 18,
+  /** From XBRL, as the companies reported them. */
+  figures: 721_276,
+  /** What the pages show, made from those figures. */
+  values: 26_345,
+  restated: 412,
+  /** Values that the rules of docs/specs/xbrl-facts.md leave out: 6.7 (a difference that cannot be right), 6.6. */
+  refusedQuarters: 64,
+  lostToTags: 148,
+  leftOut: 240,
+  /** Names of revenue in config/concept_map.yaml. */
+  revenueTags: 5,
+};
+
 type Fact = {
   /** As it is said. */
   number: string;

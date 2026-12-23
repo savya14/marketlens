@@ -1,0 +1,297 @@
+/*
+ * The pipeline (components/pipeline.tsx) has two forms with the same elements: a list from top to bottom, and
+ * on a large screen a stage that stands still while its track moves sideways. lib/follow.ts writes two
+ * variables while the page scrolls: `--shift`, how far the track has moved, and `--front`, how far the line is
+ * drawn. Without them the track is at its start and every line is complete.
+ */
+
+@custom-variant sideways (@media (width >= 48rem) and (height >= 35rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference));
+
+/* Only the track itself reads it: nothing inside has to be looked at again when it changes. */
+@property --shift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer components {
+  .pipeline {
+    --moves: down;
+    padding-block: 5rem;
+  }
+
+  .pipeline-track {
+    max-width: var(--container-show);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .pipeline-title {
+    margin-bottom: 2.5rem;
+    font-size: var(--text-section);
+    line-height: var(--text-section--line-height);
+    letter-spacing: var(--text-section--letter-spacing);
+  }
+
+  .pipeline-list,
+  .pipeline-flow {
+    position: relative;
+  }
+
+  .pipeline-list {
+    max-width: var(--container-text);
+  }
+
+  .pipeline-lines {
+    display: none;
+  }
+
+  /* The line, below the tags of the phases. */
+  .pipeline-rail {
+    position: absolute;
+    inset-block: 0;
+    left: 5px;
+    width: 3px;
+    background: var(--line);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--film);
+      transform: scaleY(clamp(0, var(--front, 99999) / var(--length, 1), 1));
+      transform-origin: top;
+    }
+  }
+
+  .pipeline-phase {
+    position: relative;
+    padding-bottom: 2.5rem;
+  }
+
+  .pipeline-step {
+    position: relative;
+    margin-top: 0.75rem;
+    padding-left: 1.5rem;
+  }
+
+  /* A point on the line at each card, hollow until the line has reached it. */
+  .pipeline-dot {
+    position: absolute;
+    top: 1.25rem;
+    left: 0;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    background: var(--card);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      background: var(--film);
+      opacity: calc((var(--front, 99999) - var(--at, 0) - 26) / 8);
+    }
+  }
+
+  /* The two ends side by side, each at the end of a curve. */
+  .pipeline-ends {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    padding-top: 6rem;
+  }
+
+  .pipeline-fork {
+    position: absolute;
+    top: 0;
+    left: 6.5px;
+    width: calc(100% - 6.5px);
+    height: 6rem;
+    overflow: visible;
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 3px;
+  }
+
+  .pipeline-fork-lit {
+    stroke: var(--film);
+    clip-path: inset(0 -2px calc(100% - clamp(0, (var(--front, 99999) - var(--at, 0)) / 96, 1) * 100%) -2px);
+  }
+
+  .pipeline-end {
+    position: relative;
+  }
+
+  .pipeline-label {
+    position: absolute;
+    top: -1.75rem;
+    left: 50%;
+    translate: -50% -50%;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    padding: 0.25rem 0.75rem;
+    white-space: nowrap;
+    opacity: calc((var(--front, 99999) - var(--at, 0) - 60) / 40);
+  }
+
+  .pipeline-drawn {
+    stroke-dasharray: 1;
+  }
+
+  @variant sideways {
+    .pipeline {
+      --moves: sideways;
+      /* The unit of the stage. Everything in it is a multiple, so it fills a low window and a high one alike. */
+      --u: clamp(0.9px, 100svh / 848, 1.3px);
+      --spacing: calc(4 * var(--u));
+      --text-tag: calc(11 * var(--u));
+      --text-micro: calc(13.4 * var(--u));
+      --text-caption: calc(13.4 * var(--u));
+      --text-sm: calc(14.2 * var(--u));
+      --text-base: calc(15.4 * var(--u));
+      --text-heading: calc(22 * var(--u));
+      --radius-control: calc(7 * var(--u));
+      --radius-panel: calc(10 * var(--u));
+      --radius-window: calc(14 * var(--u));
+
+      /* The way of the track: as long as what does not fit into the window, one pixel for one pixel. */
+      height: max(100svh, calc(var(--p-track) * var(--u) - 100cqw + 100svh));
+      padding: 0;
+    }
+
+    .pipeline-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+
+    /* The title and the frames are 591 units high together, in the middle of the window. */
+    .pipeline-track {
+      width: calc(var(--p-track) * var(--u));
+      height: 100%;
+      max-width: none;
+      margin: 0;
+      padding: calc((100svh - 591 * var(--u)) / 2) 0 0;
+      background: radial-gradient(circle, var(--dot) 1px, transparent 1.4px) 0 0 / calc(20 * var(--u))
+        calc(20 * var(--u));
+      transform: translateX(var(--shift));
+      will-change: transform;
+    }
+
+    .pipeline-title {
+      height: calc(101 * var(--u));
+      margin: 0 0 0 calc(68 * var(--u));
+      font-size: calc(72 * var(--u));
+      line-height: 1;
+    }
+
+    .pipeline-list {
+      max-width: none;
+      padding-left: calc(var(--p-side) * var(--u));
+    }
+
+    .pipeline-flow {
+      position: static;
+    }
+
+    .pipeline-rail,
+    .pipeline-dot,
+    .pipeline-fork {
+      display: none;
+    }
+
+    .pipeline-phases {
+      display: flex;
+      gap: calc(var(--p-between) * var(--u));
+      width: max-content;
+    }
+
+    .pipeline-phase {
+      z-index: 0;
+      height: calc(var(--p-frame) * var(--u));
+      padding: calc(var(--p-cards) * var(--u)) calc(var(--p-inset) * var(--u)) 0;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border: 1px dashed color-mix(in srgb, var(--control) 38%, transparent);
+        border-radius: calc(12 * var(--u));
+        background: color-mix(in srgb, var(--card) 65%, transparent);
+      }
+    }
+
+    .pipeline-head {
+      position: absolute;
+      top: calc(22 * var(--u));
+      left: calc(26 * var(--u));
+      white-space: nowrap;
+    }
+
+    .pipeline-steps {
+      display: flex;
+      align-items: flex-start;
+      gap: calc(var(--p-gap) * var(--u));
+    }
+
+    .pipeline-step {
+      width: calc(var(--p-card) * var(--u));
+      margin: 0;
+      padding: 0;
+    }
+
+    /* An open card ends inside the window; in a low one it scrolls. */
+    .pipeline-card {
+      max-height: calc(50svh + 102 * var(--u) - 0.75rem);
+      overflow-y: auto;
+    }
+
+    .pipeline-ends {
+      display: contents;
+    }
+
+    .pipeline-end {
+      position: absolute;
+      top: calc(var(--top) * var(--u));
+      left: calc((var(--p-track) - var(--p-side) - var(--p-end)) * var(--u));
+      width: calc(var(--p-end) * var(--u));
+    }
+
+    .pipeline-label {
+      top: calc(var(--label) * var(--u));
+      left: calc(var(--p-away) / -2 * var(--u) - var(--p-inset) / 2 * var(--u));
+      z-index: 2;
+      padding: calc(4 * var(--u)) calc(11 * var(--u));
+      opacity: var(--seen);
+    }
+
+    .pipeline-lines {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      display: block;
+      width: calc(var(--p-track) * var(--u));
+      height: calc(var(--p-frame) * var(--u));
+      pointer-events: none;
+
+      & svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        stroke-width: 3.3;
+      }
+
+      & circle {
+        stroke: none;
+      }
+    }
+  }
+}

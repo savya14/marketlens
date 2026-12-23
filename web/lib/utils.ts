@@ -6,6 +6,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: [
+        "tag",
         "micro",
         "caption",
         "sm",

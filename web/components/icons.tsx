@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * The few icons the pages use, drawn for them: 16 by 16, lines of 1.5, square ends like the pages of a
  * film. They are decoration: the control that shows one has its own name.
  */
-function Icon({ className, ...props }: ComponentProps<"svg">) {
+export function Icon({ className, ...props }: ComponentProps<"svg">) {
   return (
     <svg
       aria-hidden

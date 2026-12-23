@@ -5,6 +5,7 @@ import { newestOf } from "@/lib/periods";
 
 import { comparisonChoices, reportsOf, sectionHref, wholeSection } from "./demo";
 import { firstRisk, type Passage, riskGroup, rowWith } from "./passage";
+import type { Examples } from "./pipeline";
 
 type Value = Schemas["MetricValue"];
 type Report = Schemas["FilingDetail"];
@@ -95,6 +96,35 @@ async function sectionOf(report: Report, kind: string): Promise<Excerpt | undefi
     .map((line) => line.trim())
     .filter(Boolean);
   return { lines, href: sectionHref(report, section), characters: section.char_count };
+}
+
+/** The company with a restated value among its older years, and how far back that is. */
+const RESTATED = { ticker: "GOOGL", metric: "operating_income", years: 10 };
+
+/** Stored values that show the rules of the pipeline at work, each with its receipt. */
+export async function examplesOf({ company, metrics, revenue }: Story): Promise<Examples> {
+  const companies = await getCompanies();
+  const [quarters, older] = await Promise.all([
+    getFinancials(company.ticker, "quarterly"),
+    companies.some(({ ticker }) => ticker === RESTATED.ticker)
+      ? apiGet("/v1/companies/{ticker}/financials", {
+          path: { ticker: RESTATED.ticker },
+          query: { period: "annual", years: RESTATED.years },
+        })
+      : undefined,
+  ]);
+  const valuesOf = (all: Schemas["MetricSeries"][] | undefined, metric: string) =>
+    all?.find((each) => each.metric === metric)?.values ?? [];
+  const sameYear = ({ fiscal_year }: Value) => fiscal_year === revenue?.fiscal_year;
+  return {
+    revenue,
+    quarter: valuesOf(quarters.metrics, "revenue").find(
+      (value) => sameYear(value) && value.fiscal_period === "Q4",
+    ),
+    counted: valuesOf(metrics, "shares_outstanding").find(sameYear),
+    split: valuesOf(metrics, "eps_diluted").find(({ split_factor }) => split_factor !== "1"),
+    restated: valuesOf(older?.metrics, RESTATED.metric).find(({ restated }) => restated),
+  };
 }
 
 /** One key metric of all companies that are compared, and the address of its page. */

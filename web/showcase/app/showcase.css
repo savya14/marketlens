@@ -1,8 +1,21 @@
 @import "../../app/globals.css";
 @import "../film/film.css";
+@import "./pipeline.css";
 /* Tailwind reads the files around this one only; the classes of these folders are used here too. */
 @source "../../components";
 @source "../components";
+
+/* The space at the sides of every section. */
+:root {
+  --gutter: 1.25rem;
+
+  @media (width >= 40rem) {
+    --gutter: 2.5rem;
+  }
+  @media (width >= 64rem) {
+    --gutter: 4rem;
+  }
+}
 
 /*
  * Two grounds with colours of their own. What stands on them uses the same names as everywhere, and each
