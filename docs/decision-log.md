@@ -740,3 +740,80 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 | Sideways scrolling at 320, 375, 768, 1024 and 1440 px, with and without JavaScript | none, 18 addresses | none |
 | The start page in both themes and six pages of the app in WebKit, the engine of Safari (macOS 15.7), at 1440 and 390 px; used there: the receipt, the search, the find, the lens, the theme | the same as in Chromium, no script error | the same |
 | End-to-end tests | 27 of 27 through Caddy on the production build; 25 of 27 on `next dev`, without the two that need Caddy | |
+
+## The rebuild (2026-12-24)
+
+- Approved (Savya): a second prompt, as the plan: the same product with the structure, the pace and the scroll-driven pipeline of <https://tessera.atharv.site/>. It replaces the redesign above wherever they differ. Kept from it: the receipt, the charts, the reader, the palette, the tests. No new package, and nothing under `src/` changes.
+- **Learned from the running site, written in our own code.** Tessera's frontend is not public and its repository has no licence. Heights, timings and the way things follow the scroll were measured in a browser. Its code, pictures, drawings, mascot, name and sentences are not used. Cal Sans and Figtree are free under the OFL.
+
+**The first screen**
+
+- **The film is photographed by a camera in our own script.** A flat pattern of pages looked like wallpaper. The camera stands at an angle, is sharp in one band only and has a lamp behind the film. Bright pages lie only where no words stand.
+- **The window's film is CSS over the last state.** A script that builds the scene step by step would show an empty window until it runs, and for ever without JavaScript.
+- **The receipt in it is the real one,** also on a phone. A drawn receipt for the film gives way to it when the film ends.
+- **Glass with 17% to 10% white, not 36% to 26%.** Our film is darker than a sky: with more white, "Compare" on it has less than 4.5:1.
+- **The film is as high as the largest window** (`100lvh`), not `100svh`. On a phone the bar of the browser goes away while scrolling, and the ground showed below the film.
+- **An own sign for the code instead of GitHub's logo,** because the logo has rules of its own.
+- No strip of film in the footer: the prompt wants the film in the hero and the share image only.
+
+**The sections**
+
+- **Drawings are made of their number:** 72 sheets for 721,276 figures, 100 drawers, 152 doors. A filing cabinet of microfiche drawers instead of a plate with cubes, because it says what is counted.
+- **Four straight strips from the lens, at an angle.** Right-angled arms would be Tessera's.
+- **Numbers on the cards are set in Figtree.** The digits of Cal Sans that are equally wide have too much space between them.
+- **The fourth mistake is JPMorgan's quarterly reports,** whose discussion is missing in all 24. It is the largest gap in the sections.
+- **The lines that show a mistake are copied word for word into one dated file.** Three of the four companies are not on the site, so the build cannot ask for them.
+- **The list of mistakes has no timer.** The bar of the open entry is an animation, and its end opens the next one. So the bar and the change can never disagree, and a pause stops both.
+- **The papers on the desk are opaque,** not 80% white with a blur. Text through glass was hard to read. Below 1024 px they lie in a row to swipe.
+- **Sections are up to 1920 px wide,** because the original fills a wide screen too. **The large name is "marketlens"** with less negative spacing than the original's (-0.04em), and its size follows from its own width, so ten letters fit.
+- **Three columns of links, not four,** and no strip of figures twice: everything in the footer leads somewhere.
+- "Two ways in" shows operating cash flow, because revenue is already in the first screen and in the sentence.
+
+**The pipeline**
+
+- **One set of elements for both forms.** The stylesheet decides whether it is a stage or a list, and the script reads the answer. Rejected: two versions, of which one is hidden, which doubles the page and can drift apart.
+- **`--front` is written only on the few elements that draw.** On the whole section, the browser looked at all of its elements in every frame.
+- **Everything is a multiple of one unit** that follows the height of the window. With fixed sizes the cards were cut off on a small laptop and lost on a large screen.
+- **The prompt's list of steps was checked against the code and corrected:** an amended report is not listed, but its figures count; what is left out has its number and its reason. "We ask" and "See the rule" are our own words.
+- **An example stands on a card only as long as the stored value belongs to it.** What it is compared with is not in the API, so it was read in the filings and is written down with the number of the filing.
+
+**The app**
+
+- **A bar with a drawer below 1024 px,** also on a tablet: a sidebar of 256 px would take a third of it.
+- **The newest revenue of every company on the first page.** It was only a table of names. Ten comparisons with fixed addresses bring it, so the rule for the server holds (`web-pages.md` 2). No small charts there, because every chart needs its table on the page.
+- **Bars of sheets only where there is room for the names too.** At 1280 px, a common laptop, they cut the names of the companies.
+- **The older bars of a chart are stacks of sheets, the newest is solid.** The newest year is no longer known by its colour alone, and the charts look like ours.
+- **The controls of Financials are in the row of the tabs, and its chart is lower:** nine rows of the table are in the first view at 1440 × 900.
+- **Shared parts look at the width of the content, not of the window.** Beside a sidebar the two differ.
+- **No small charts, no logos, no scores.** The ticker stands on a tile where others have a logo.
+
+**Access**
+
+- **In a low window the receipt stands beside its value and is as wide as that side is free.** At 200% zoom it covered the value that had the focus. With a fixed share of the window it still did, for values in the middle.
+- **A list that a search opens is no stop for the Tab key.** Chrome makes every box that scrolls a stop when nothing in it can have the focus. The list closed at once, and the focus was nowhere. Found because the check now reports a lost focus instead of ending there.
+- **Text that is typed before the scripts arrive is kept** (`useEarlyText`). React would clear the field.
+- **What is cut off in the window and on the papers moves for the keyboard only,** so everything with the focus can be seen.
+
+**Speed**
+
+- **`content-visibility` only for "Measured, not promised" and the three sections after the pipeline.** Measured on a phone's page with a processor four times slower: the first paint takes 148 ms instead of 200, and the work until the page is loaded 399 ms instead of 580. For all sections (another run) it was 116 instead of 226, and 351 instead of 621. But Safari has no scroll anchoring: a wrong height above the reader moves the page under them. While scrolling it costs about 3 of 470 frames.
+
+**Laid beside pictures of the original, and fixed because of it.** Start page: the numbers on the cards were too heavy; the paper in front, "The check", was half empty, so it now lists the figures too, each with the name it was taken from; the window with the mistakes was too tall. App: the first page was only a table; the columns of the filings collided on a tablet; the focus ring of the search was too heavy; the titles in the reader had the wrong face; the company table and the smallest charts were cut off on a narrow screen.
+
+**A test that failed twice under load was not a fault of the reader.** Against `next dev`, all browsers of the tests are one visitor to the API, and a second run within a minute reaches its limit of 120 requests (`web-pages.md` 7).
+
+**Measured on the final build, 2026-12-24** (MacBook Air M4)
+
+| What | Result | Target |
+|---|---|---|
+| Frames while scrolling through the pipeline, 1440 × 900 | median 16.7 ms, slowest 16.8; processor four times slower: median 16.7, slowest 33.3, 0.8% over 20 ms | close to 60 a second |
+| Frames through the whole page on a phone's screen, processor four times slower | median 16.7 ms, 99 of 100 under 16.8, slowest 33.4 | the same |
+| LCP of the start page (412 px, 1.6 Mbit/s, 150 ms, processor four times slower) | 1.08 s in both themes; 0.80 s before the rebuild | under 2.5 s |
+| CLS | 0.000 | under 0.05 |
+| JavaScript, compressed | 172 KB, of which at most 40 KB is ours (with the helper for class names and parts of Next's link) | 60 KB of our own |
+| The whole start page | 499 KB light, 539 KB dark | |
+| The finished showcase in a browser | 44 pages, 133 jumps inside pages, 49 links to other sites: no dead link, no console error, no request to another site | the same |
+| Contrast on the real pixels, both themes, 1440 and 375 px; the first screen at five widths | about 5,400 texts of the showcase and 8,300 of the app: none below its limit. Not counted: the number under the lens, which the lens shows itself, and two lines in the faded end of a paper | 4.5 and 3 |
+| Places that get the keyboard's focus, at 1440 × 900, 375 × 812 and at 200% zoom | about 3,000, each with a visible outline, and every value in view | all |
+| Sideways scrolling at 320, 375, 768, 1440 px and at 200% zoom | none | none |
+| End-to-end tests | 32 of 32 through Caddy on the production build; 30 of 32 on `next dev`, without the two that need Caddy | |
