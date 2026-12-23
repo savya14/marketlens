@@ -25,7 +25,14 @@ REQUIRED = {
     "SEC_USER_AGENT": "MarketLens tests@marketlens.test",
 }
 # Also read by Compose. What the developer's shell has set must not decide a test.
-OPTIONAL = {"SEC_MAX_RPS", "COMPOSE_FILE", "COMPOSE_PROFILES", "RELEASE", "MARKETLENS_PORT"}
+OPTIONAL = {
+    "API_PROCESSES",
+    "COMPOSE_FILE",
+    "COMPOSE_PROFILES",
+    "MARKETLENS_PORT",
+    "RELEASE",
+    "SEC_MAX_RPS",
+}
 
 # A release on the user's own computer (docs/specs/launch.md 2).
 RELEASE_FILES = ("-f", "docker-compose.yml", "-f", "docker-compose.prod.yml")
@@ -95,6 +102,19 @@ def test_the_api_knows_caddy_and_web_by_an_address_nobody_else_can_get(
     assert config["services"]["api"]["environment"][setting] == address
     assert ip_address(address) in ip_network(pool["subnet"])
     assert ip_address(address) not in ip_network(pool["ip_range"])
+
+
+@pytest.mark.parametrize("files", [(), RELEASE_FILES], ids=["development", "release"])
+@pytest.mark.parametrize(
+    ("setting", "processes"), [({}, "1"), ({"API_PROCESSES": "2"}, "2")], ids=["default", "two"]
+)
+def test_one_process_serves_the_api_unless_a_setting_says_more(
+    tmp_path: Path, setting: dict[str, str], processes: str, files: tuple[str, ...]
+) -> None:
+    config = resolved(tmp_path, *files, RELEASE="v9.9.9", **setting)
+
+    # The name uvicorn reads it under.
+    assert config["services"]["api"]["environment"]["WEB_CONCURRENCY"] == processes
 
 
 def test_the_public_side_cannot_reach_the_database(tmp_path: Path) -> None:

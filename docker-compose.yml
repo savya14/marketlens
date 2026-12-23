@@ -51,6 +51,9 @@ services:
       # it has a rate limit of its own.
       WEB_SERVER_IPS: 172.30.50.11
       WEB_RATE_LIMIT_PER_MINUTE: ${WEB_RATE_LIMIT_PER_MINUTE:-1200}
+      # uvicorn starts this many processes, and each can use one processor core. One answers far more
+      # than one person asks (docs/specs/launch.md 10). They share the rate limits, in Redis.
+      WEB_CONCURRENCY: ${API_PROCESSES:-1}
     ports:
       - "127.0.0.1:8000:8000"
     networks:
