@@ -343,7 +343,7 @@ class Page(HTMLParser):
             self.rows[-1].append("")
             self._cell = True
         for name, value in attrs:
-            if name in ("href", "src") and value and value.startswith("/"):
+            if name in ("href", "src", "poster") and value and value.startswith("/"):
                 self.addresses.add(value.split("#")[0].split("?")[0])
 
     def handle_endtag(self, tag: str) -> None:

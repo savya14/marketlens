@@ -254,6 +254,11 @@ def test_good_pages_have_no_problems(site: Path) -> None:
         # Next repeats the page in a script; a visitor does not see it there.
         ("404.html", f"<script>{script.ADVICE}</script>", "404.html does not say: Research"),
         ("_next/a.js", None, "links to /marketlens/_next/a.js, which is not there"),
+        (
+            "index.html",
+            page(f'<video src="{script.BASE_PATH}_next/a.js" poster="/tour.jpg"></video>'),
+            "index.html links to /tour.jpg, which is not there",
+        ),
         # The app's own address, without the folder that GitHub Pages puts in front.
         ("404.html", page('<a href="/compare">x</a>'), "links to /compare, which is not there"),
         ("companies/NVDA/index.html", company(revenue="—"), "NVDA has no revenue for its newest"),
