@@ -17,7 +17,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 | Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site and its daily refresh | Built on a branch, not yet run on GitHub | `launch.md` 7.2 |
+| Showcase site and its daily refresh | Built on a branch, not yet public | `launch.md` 7.2 |
 | Load test, video, first release | Not started | `launch.md` 10, 11 |
 | Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
 | Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
@@ -38,11 +38,11 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **The answer of step 6: yes, 10 of 10 machines** (two runs by hand, 2026-12-23 06:24 and 06:27 UTC; nine on Azure, one on AWS, seven regions), and the logs show no address. So GitHub refreshes the demos, and a refused day tries one more machine (`launch.md` 7.1). Both runs were in the middle of the night in the US, about when the daily refresh will run (05:17 UTC). Savya wants to make one more run during the US working day; nothing waits for it.
 
-**Step 7, the showcase site, is built (2026-12-23)** on the branch `week-8b1-showcase`, on the plan approved that day (`launch.md` 7.2). `make showcase` restores the release's data into throwaway containers, asks the SEC for what is new of AAPL, AMZN, GOOGL, MSFT and NVDA, builds 25 pages with the components of `web/`, checks them and puts them into `dist/showcase/marketlens/`; with `ARGS=--no-update` it asks the SEC nothing. `showcase.yml` does the same every day and publishes from `main` only. **Checked on the laptop** with a stand-in for the SEC: one good run and five kinds of failure, each of which kept the old pages; every page in a browser, also at 375 pixels. 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. **Not checked, because it needs GitHub:** the workflow itself, the live SEC through this command, and how GitHub Pages serves the pages.
+**Step 7, the showcase site, is built (2026-12-23)** on the branch `week-8b1-showcase`, on the plan approved that day (`launch.md` 7.2). `make showcase` restores the release's data into throwaway containers, asks the SEC for what is new of AAPL, AMZN, GOOGL, MSFT and NVDA, builds 25 pages with the components of `web/`, checks them and puts them into `dist/showcase/marketlens/`; with `ARGS=--no-update` it asks the SEC nothing. `showcase.yml` does the same every day and publishes from `main` only. **Checked on the laptop** with a stand-in for the SEC: one good run and five kinds of failure, each of which kept the old pages; every page in a browser, also at 375 pixels. 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. **Run on GitHub (2026-12-23, by hand on the branch):** green in 1 min 39 s; the SEC answered, there was no new filing, the same pages were built as on the laptop (compared by name), and the address is hidden in the log. **Not checked:** publishing, how GitHub Pages serves the pages, the second start of a day, and a new filing on its way through.
 
 **To finish step 7, in this order (Savya):**
 
-1. Push the branch, then one run on it: `gh workflow run showcase.yml --ref week-8b1-showcase`. It builds everything and publishes nothing.
+1. Done 2026-12-23: the branch is pushed, and the run on it is green.
 2. Open the PR. On GitHub: Settings, Pages, Source: "GitHub Actions".
 3. Merge, then `gh workflow run showcase.yml`. The site is at `https://savya14.github.io/marketlens/`.
 4. Three days in a row by itself (`launch.md` 12). Then step 8, the load test, which needs its own plan.

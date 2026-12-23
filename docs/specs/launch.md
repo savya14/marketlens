@@ -310,7 +310,7 @@ public repositories. No database, no pages and no publishing yet (step 7).
 
 ### 7.2 Step 7: the site and its daily refresh
 
-**Status: built 2026-12-23 on the plan Savya approved that day; on the branch `week-8b1-showcase`. Not yet run on GitHub, so nothing is public yet.**
+**Status: built 2026-12-23 on the plan Savya approved that day; on the branch `week-8b1-showcase`. It ran on GitHub the same day (below). Nothing is public before the merge.**
 
 **The pages.** They have the addresses of the app, so the links inside its components work unchanged.
 
@@ -389,6 +389,19 @@ after the merge, and then three days in a row by itself (section 12). **Not test
 | `make showcase ARGS=--no-update` | 13 s; the pages say "Not refreshed since release v0.2.0-rc.2" |
 | Every page in a browser, at 1,200 and 375 pixels | 25 pages; no dead link, no failed request, no other site asked, no script error, none wider than the phone |
 
+**The first run on GitHub** [Measured, 2026-12-23, 06:59 UTC, run 51271241288, by hand on the branch, a machine on Azure in `centralus`]: green in 1 min 39 s.
+
+| Step | Result |
+|---|---|
+| The SEC's three questions | All answered. With 7.1 that is 11 of 11 machines, all at night in the US |
+| Data | 60 s, with the images and the 53 MB release file to download. No new filing: the release file is from the day before |
+| Installing the npm packages | 6 s |
+| Pages, with their check | 10 s; the same pages as on the laptop by name, and as many files (120). Their contents were not compared |
+| `publish` | Skipped, as it must be on a branch |
+| The log | The contact address shows as `***`, and no other mail address is in it |
+
+**Still open:** a new filing on its way through this command from the live SEC, the second start of a day, the publishing, and the pages on GitHub Pages itself.
+
 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. To look at the pages: `make showcase ARGS=--no-update`,
 `python3 -m http.server 8090 -d dist/showcase`, then `http://localhost:8090/marketlens/`.
 
@@ -436,7 +449,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
 | 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
-| 7 | Built 2026-12-23 (section 7.2), not yet run on GitHub. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
+| 7 | Built 2026-12-23 (section 7.2), ran on GitHub on the branch, not yet public. The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
