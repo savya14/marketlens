@@ -81,7 +81,7 @@ export function ComparisonView({
                 onClick={() =>
                   choose({ tickers: choice.tickers.filter((other) => other !== ticker) })
                 }
-                className="gap-2 pr-2"
+                className="gap-2 pr-2 max-sm:gap-1.5 max-sm:px-2.5"
               >
                 <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
                 {ticker}

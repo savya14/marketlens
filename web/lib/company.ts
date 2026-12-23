@@ -1,7 +1,7 @@
 import type { Schemas } from "@/lib/api/client";
 import type { Period } from "@/lib/api/server";
 import { DEFAULT_METRIC } from "@/lib/compare";
-import { formatDate, formatRounded } from "@/lib/format";
+import { formatDate, formatMonthDay, formatRounded } from "@/lib/format";
 import { newestOf } from "@/lib/periods";
 
 /** The metrics that every company has (docs/STATUS.md, coverage per metric). */
@@ -57,4 +57,18 @@ export function openingSentence(
     { text: formatDate(value.period_end), value },
     { text: "." },
   ];
+}
+
+/**
+ * The day of the SEC's record, which is one day for all years. A company whose year has whole weeks ends
+ * it on another day each time, so its record is only near: "Around January 31" beside "Jan 25, 2026".
+ */
+export function fiscalYearEnd(record: string | null, metrics: Schemas["MetricSeries"][]): string | null {
+  if (record === null) return null;
+  const day = formatMonthDay(record);
+  const ends = metrics
+    .flatMap(({ values }) => values)
+    .filter(({ fiscal_period }) => fiscal_period === "FY")
+    .map(({ period_end }) => period_end.slice(5).replace("-", ""));
+  return ends.every((end) => end === record) ? day : `Around ${day}`;
 }

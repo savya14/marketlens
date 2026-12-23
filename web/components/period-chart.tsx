@@ -200,7 +200,7 @@ export function Places({ places, newest }: { places: Column[]; newest?: Value })
             "whitespace-nowrap",
             years &&
               (places.length > 5
-                ? "@max-[19rem]/chart:first:justify-self-start @max-[19rem]/chart:last:justify-self-end @max-[19rem]/chart:not-first:not-last:invisible"
+                ? "@max-[21rem]/chart:first:justify-self-start @max-[21rem]/chart:last:justify-self-end @max-[21rem]/chart:not-first:not-last:invisible"
                 : "@max-[15rem]/chart:first:justify-self-start @max-[15rem]/chart:last:justify-self-end @max-[15rem]/chart:not-first:not-last:invisible"),
             newest?.fiscal_year === year && newest.fiscal_period === period && "text-ink",
           )}

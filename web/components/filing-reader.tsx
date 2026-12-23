@@ -52,7 +52,7 @@ export function FilingReader({
     >
       <Details
         filing={filing}
-        className="pb-6 md:col-span-2 md:pb-8 xl:sticky xl:top-(--bar) xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:self-start xl:pt-8"
+        className="pb-6 md:col-span-2 md:pb-8 xl:sticky xl:top-(--bar) xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:self-start xl:pt-5"
       />
       {sections.length > 0 && (
         <nav
@@ -179,7 +179,7 @@ function SectionList({ sections, chosen }: { sections: SectionLink[]; chosen: st
             )}
             <span className="block text-caption text-ink-2">
               {itemName(code)}
-              {!hasText && <span className="whitespace-nowrap"> (no text here)</span>}
+              {!hasText && <span className="block text-ink-3"> (no text here)</span>}
             </span>
             {current && hasText && (
               <span data-read className="block text-caption text-ink-3 tabular-nums noscript:hidden">

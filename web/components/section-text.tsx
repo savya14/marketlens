@@ -84,7 +84,7 @@ export function SectionText({
 
   return (
     <>
-      <div className="sticky top-(--bar) z-20 -mx-4 mb-8 border-b border-line bg-bg px-4 py-2 sm:-mx-6 sm:px-6 md:mx-0 md:px-0">
+      <div className="sticky top-(--bar) z-20 -mx-4 mb-8 border-b border-line bg-bg px-4 py-2 sm:-mx-6 sm:px-6 md:mx-0 md:max-w-reading md:px-0">
         <div className="flex flex-wrap items-center gap-2">
           {sheet}
           <FindBar

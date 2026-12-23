@@ -2,8 +2,7 @@ import Link from "next/link";
 
 import { ValueLink } from "@/components/receipt";
 import type { Schemas } from "@/lib/api/client";
-import { openingSentence, type Tab } from "@/lib/company";
-import { formatMonthDay } from "@/lib/format";
+import { fiscalYearEnd, openingSentence, type Tab } from "@/lib/company";
 import { cn } from "@/lib/utils";
 
 /** The company's name, and its views in a row that stays below the bar while the page scrolls. */
@@ -63,7 +62,7 @@ export function CompanyOpening({
     ["Sector", company.sector],
     ["SEC industry", company.industry && `${company.industry} (SIC ${company.sic ?? "—"})`],
     ["Exchange", company.exchange],
-    ["Fiscal year ends", company.fiscal_year_end && formatMonthDay(company.fiscal_year_end)],
+    ["Fiscal year ends", fiscalYearEnd(company.fiscal_year_end, metrics)],
   ];
   return (
     <div className="grid gap-x-16 gap-y-8 pt-8 pb-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-10">
