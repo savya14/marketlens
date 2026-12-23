@@ -10,9 +10,15 @@ import { paragraphsOf } from "@/lib/paragraphs";
 
 const NEXT_WINDOW = 50_000;
 
-/** The text of one section: the first window came with the page, the rest on request. */
-export function SectionText({ first }: { first: Schemas["SectionWindow"] }) {
-  const [windows, setWindows] = useState([first]);
+type Window = Schemas["SectionWindow"];
+
+/**
+ * The text of one section: its first windows came with the page, the rest on request. The app sends
+ * one; the showcase, which has no API to ask later, sends them all.
+ */
+export function SectionText({ initial }: { initial: [Window, ...Window[]] }) {
+  const [windows, setWindows] = useState<Window[]>(initial);
+  const first = initial[0];
   const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: false });
   const last = windows.at(-1) ?? first;
   const offset = last.next_offset;
