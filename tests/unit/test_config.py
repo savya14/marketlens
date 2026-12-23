@@ -80,6 +80,29 @@ def test_invalid_database_url_fails(monkeypatch: pytest.MonkeyPatch) -> None:
         Settings(_env_file=None)
 
 
+@pytest.mark.parametrize(
+    ("name", "value", "private"),
+    [
+        ("DATABASE_URL", "postgres//ml:private-word@localhost/x", "private-word"),
+        ("REDIS_URL", "private-word", "private-word"),
+        ("SEC_USER_AGENT", "MarketLens private.word at example.test", "private.word"),
+        ("ADMIN_TOKEN", "private-word", "private-word"),
+        ("ALERT_WEBHOOK_URL", "private-word", "private-word"),
+        ("TRUSTED_PROXY_IPS", "private-word", "private-word"),
+    ],
+)
+def test_an_error_names_the_setting_and_never_shows_its_value(
+    required_env: None, monkeypatch: pytest.MonkeyPatch, name: str, value: str, private: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValidationError) as raised:
+        Settings(_env_file=None)
+
+    assert name.lower() in str(raised.value)
+    assert private not in str(raised.value)
+
+
 def test_env_file_extras_are_ignored(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text(

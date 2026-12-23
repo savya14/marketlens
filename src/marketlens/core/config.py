@@ -17,7 +17,11 @@ MIN_ADMIN_TOKEN_CHARS = 32
 class Settings(BaseSettings):
     """Application settings, read from environment variables (and a local .env file)."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # A refused value is never shown: it may be a password, and the logs of GitHub's jobs are
+    # public. GitHub hides only exact copies of a secret, not the shortened one pydantic prints.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     database_url: PostgresDsn
     redis_url: RedisDsn
