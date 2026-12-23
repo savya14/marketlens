@@ -1,29 +1,15 @@
 import Link from "next/link";
 
-import { CommandPalette } from "@/components/command-palette";
+import { Brand } from "@/components/brand";
+import { CommandPalette, SearchButton } from "@/components/command-palette";
 import type { Listed } from "@/components/company-picker";
 import { CodeIcon, CompareIcon } from "@/components/icons";
-import { Mark } from "@/components/mark";
 import { SkipLink } from "@/components/site-header";
 import { ThemeSwitch } from "@/components/theme";
 import { iconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { REPOSITORY } from "../lib/demo";
-
-/** The mark and the name, in small letters as in the large one at the end of the page. */
-export function Wordmark({ inverted = false }: { inverted?: boolean }) {
-  return (
-    <Link
-      href="/"
-      prefetch={false}
-      className="mr-auto flex h-11 items-center gap-2.5 font-display text-[1.375rem] sm:text-[1.625rem]"
-    >
-      <Mark inverted={inverted} className="sm:size-7" />
-      marketlens
-    </Link>
-  );
-}
 
 /** A button of glass, for the film. */
 const GLASS =
@@ -52,9 +38,12 @@ export function ShowcaseHeader({ companies, onFilm = false }: { companies?: List
             onFilm ? "h-20 sm:h-26 sm:gap-2.5" : "mx-auto h-(--bar) max-w-show",
           )}
         >
-          <Wordmark inverted={onFilm} />
+          <Brand inverted={onFilm} className="mr-auto sm:text-[1.625rem]" markClassName="sm:size-7" />
           {companies && (
-            <CommandPalette views={[{ label: "Overview", href: "/companies/TICKER" }]} companies={companies} />
+            <>
+              <SearchButton look="icon" className="sm:hidden" />
+              <SearchButton look="field" className="max-sm:hidden" />
+            </>
           )}
           <Link
             href="/compare"
@@ -73,6 +62,9 @@ export function ShowcaseHeader({ companies, onFilm = false }: { companies?: List
           <ThemeSwitch className={cn("noscript:hidden", button)} />
         </div>
       </header>
+      {companies && (
+        <CommandPalette views={[{ label: "Overview", href: "/companies/TICKER" }]} companies={companies} />
+      )}
     </>
   );
 }

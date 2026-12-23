@@ -8,7 +8,7 @@ import { Failure } from "@/components/failure";
 import { CloseIcon, SearchIcon } from "@/components/icons";
 import { Skeleton } from "@/components/skeleton";
 import { iconButton } from "@/components/ui/button";
-import { browserGet } from "@/lib/api/browser";
+import { loadCompanies, useCompanies } from "@/lib/companies";
 import { bestFirst, nextRow } from "@/lib/search";
 import { asksForSearch, setSlash, slashIsOn } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
@@ -16,8 +16,8 @@ import { cn } from "@/lib/utils";
 /** What a company has: "Overview" at "/companies/TICKER". The first one is where Enter leads. */
 export type View = { label: string; href: string };
 
-/** The API's largest page: more than the universe has. */
-const ALL = 200;
+/** What a button for the search sends. */
+const OPEN = "marketlens:search";
 const CHIP =
   "flex h-7 items-center rounded-control px-2 text-caption font-medium text-ink-2 transition-colors hover:bg-film hover:text-on-film pointer-coarse:h-11 pointer-coarse:px-3";
 
@@ -25,35 +25,57 @@ const never = () => () => {};
 const isApple = () => /mac|iphone|ipad/i.test(navigator.platform);
 
 /**
- * The search of every page: a button in the bar, and a dialog with a field over a grid of companies and
- * their views. The focus stays in the field; the arrow keys move through the grid (the pattern
- * "combobox with a grid popup" of ARIA). The showcase has no API, so it gives its companies here.
+ * A button for the search. A page can have several, and one search: the button only says that it is wanted. `row` is
+ * for the sidebar, `field` for a bar with room, `icon` for one without.
+ */
+export function SearchButton({ look, className }: { look: "row" | "field" | "icon"; className?: string }) {
+  const apple = useSyncExternalStore(never, isApple, () => undefined);
+  return (
+    <button
+      type="button"
+      onClick={() => document.dispatchEvent(new Event(OPEN))}
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Meta+K Control+K"
+      className={cn("noscript:hidden", look === "icon" ? iconButton() : BUTTON[look], className)}
+    >
+      <SearchIcon className="text-ink-2" />
+      <span className={cn("truncate narrow:sr-only", look === "icon" && "sr-only")}>Find a company</span>
+      {look !== "icon" && (
+        <kbd
+          aria-hidden
+          className="ml-auto rounded-[5px] border border-line bg-card px-1.5 font-sans text-micro/5 whitespace-nowrap text-ink-2 narrow:hidden pointer-coarse:hidden"
+        >
+          {apple === false ? "Ctrl K" : "⌘K"}
+        </kbd>
+      )}
+    </button>
+  );
+}
+
+const BUTTON = {
+  row: "flex h-8.5 w-full items-center gap-2.5 rounded-control px-2 text-left text-sm transition-colors hover:bg-well narrow:justify-center pointer-coarse:h-11",
+  field:
+    "flex h-9 w-full max-w-72 min-w-0 items-center gap-2 rounded-panel border border-control bg-card pr-1.5 pl-3 text-left text-sm text-ink-2 transition-colors hover:border-ink-2 hover:text-ink pointer-coarse:h-11 pointer-coarse:pr-3",
+};
+
+/**
+ * The search of every page: a dialog with a field over a grid of companies and their views. The focus stays in the
+ * field; the arrow keys move through the grid (the pattern "combobox with a grid popup" of ARIA). The showcase has
+ * no API, so it gives its companies here.
  */
 export function CommandPalette({ views, companies }: { views: View[]; companies?: Listed[] }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // The content is made anew each time, so it begins with an empty field.
   const [openings, setOpenings] = useState(0);
   const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(companies);
-  const [error, setError] = useState<unknown>();
-  const apple = useSyncExternalStore(never, isApple, () => undefined);
-
-  async function load() {
-    setError(undefined);
-    try {
-      const answer = await browserGet("/v1/companies", { query: { limit: ALL } });
-      setLoaded(answer.companies);
-    } catch (problem) {
-      setError(problem);
-    }
-  }
+  const shared = useCompanies();
 
   function show() {
     if (dialogRef.current?.open) return;
     setOpenings(openings + 1);
     setOpen(true);
     dialogRef.current?.showModal();
-    if (loaded === undefined) void load();
+    if (companies === undefined) void loadCompanies();
   }
 
   const close = () => dialogRef.current?.close(); // the browser puts the focus back where it was
@@ -66,49 +88,32 @@ export function CommandPalette({ views, companies }: { views: View[]; companies?
       else show();
     }
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener(OPEN, show);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener(OPEN, show);
+    };
   });
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={show}
-        aria-haspopup="dialog"
-        aria-keyshortcuts="Meta+K Control+K"
-        className="flex h-9 max-w-72 min-w-0 items-center gap-2 sm:w-full rounded-control border border-control bg-bg px-3 text-left text-sm text-ink-3 transition-colors hover:border-ink-2 hover:text-ink-2 pointer-coarse:h-11 noscript:hidden"
-      >
-        <SearchIcon />
-        <span className="truncate">
-          <span className="max-sm:hidden">Find a company</span>
-          <span className="sm:hidden">Search</span>
-        </span>
-        <kbd
-          aria-hidden
-          className="ml-auto font-sans text-micro whitespace-nowrap pointer-coarse:hidden"
-        >
-          {apple !== undefined && (apple ? "⌘K" : "Ctrl K")}
-        </kbd>
-      </button>
-      <dialog
-        ref={dialogRef}
-        aria-label="Find a company"
-        onClose={() => setOpen(false)}
-        onClick={(event) => event.target === event.currentTarget && close()}
-        className="mx-auto mt-2 mb-auto w-160 max-w-[calc(100vw-1rem)] rounded-panel border border-line bg-bg p-0 text-ink shadow-float backdrop:bg-scrim sm:mt-[12vh]"
-      >
-        {open && (
-          <Finder
-            key={openings}
-            companies={loaded}
-            error={error}
-            retry={load}
-            views={views}
-            close={close}
-          />
-        )}
-      </dialog>
-    </>
+    <dialog
+      ref={dialogRef}
+      aria-label="Find a company"
+      onClose={() => setOpen(false)}
+      onClick={(event) => event.target === event.currentTarget && close()}
+      className="mx-auto mt-2 mb-auto w-160 max-w-[calc(100vw-1rem)] rounded-window border border-line bg-card p-0 text-ink shadow-float backdrop:bg-scrim sm:mt-[12vh]"
+    >
+      {open && (
+        <Finder
+          key={openings}
+          companies={companies ?? shared.companies}
+          error={companies ? undefined : shared.error}
+          retry={loadCompanies}
+          views={views}
+          close={close}
+        />
+      )}
+    </dialog>
   );
 }
 

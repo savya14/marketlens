@@ -1,9 +1,8 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
-
+import { Brand } from "@/components/brand";
+import { SearchButton } from "@/components/command-palette";
 import { DataStatus } from "@/components/data-status";
-import { Mark } from "@/components/mark";
 import { NavLinks, type Place } from "@/components/nav-links";
+import { Drawer, SidebarSwitch } from "@/components/sidebar";
 import { ThemeSwitch } from "@/components/theme";
 
 /** The first thing that the Tab key reaches on a page. */
@@ -18,50 +17,40 @@ export function SkipLink() {
   );
 }
 
-/** The mark and the name, as the way to the start page. `inverted` is for the film. */
-export function Brand({ inverted }: { inverted?: boolean }) {
-  return (
-    <Link
-      href="/"
-      prefetch={false}
-      className="mr-2 flex h-11 items-center gap-2.5 text-base font-semibold tracking-tight md:mr-4"
-    >
-      <Mark inverted={inverted} />
-      MarketLens
-    </Link>
-  );
-}
-
 /**
- * The bar at the top; on a phone its places move to a bar at the bottom, where a thumb reaches them.
- * `children` is the search. The places come from outside, because the showcase has fewer of them.
+ * The sidebar of the app. On a small screen it is a bar at the top, and the places are in a drawer; without
+ * JavaScript, which a drawer needs, they stand below the bar.
  */
-export function SiteHeader({ places, children }: { places: Place[]; children?: ReactNode }) {
+export function SiteHeader({ places }: { places: Place[] }) {
   return (
     <>
       <SkipLink />
-      <header className="sticky top-0 z-30 border-b border-line bg-bg low:static">
-        <div className="mx-auto flex h-(--bar) max-w-app items-center gap-2 px-4 sm:px-6 lg:px-8">
-          <Brand />
-          <NavLinks places={places} className="hidden h-full md:block" />
-          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
-            {children}
-            <ThemeSwitch className="noscript:hidden" />
-          </div>
+      <header className="z-30 border-line max-lg:sticky max-lg:top-0 max-lg:border-b max-lg:bg-bg max-lg:low:static lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:bg-band narrow:w-14 noscript:max-lg:static">
+        <div className="flex items-center gap-1 px-2 max-lg:h-(--bar) sm:max-lg:px-4 lg:px-2 lg:pt-2 narrow:flex-col narrow:gap-0">
+          <Drawer places={places} className="lg:hidden noscript:hidden" />
+          <Brand className="mr-auto px-2 narrow:mr-0">
+            <span className="narrow:sr-only">marketlens</span>
+          </Brand>
+          <SearchButton look="icon" className="lg:hidden" />
+          <ThemeSwitch className="max-lg:hidden noscript:hidden" />
+          <SidebarSwitch className="max-lg:hidden noscript:hidden" />
         </div>
+        <div className="px-2 pt-1 max-lg:hidden">
+          <SearchButton look="row" />
+        </div>
+        <NavLinks
+          places={places}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-4 pb-6 max-lg:hidden narrow:pt-0 noscript:max-lg:block noscript:max-lg:pt-0 noscript:max-lg:pb-3"
+        />
       </header>
-      <NavLinks
-        places={places}
-        className="fixed inset-x-0 bottom-0 z-30 h-14 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden"
-      />
     </>
   );
 }
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-line pb-14 md:pb-0">
-      <div className="mx-auto flex max-w-app flex-col gap-x-8 gap-y-1 px-4 py-6 text-caption text-ink-2 sm:px-6 md:flex-row md:justify-between lg:px-8">
+    <footer className="px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto mt-10 flex max-w-app flex-wrap justify-between gap-x-8 gap-y-1 border-t border-line py-5 text-caption text-ink-3">
         <p>Research only, not investment advice. Data from SEC EDGAR filings.</p>
         <DataStatus />
       </div>
