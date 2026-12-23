@@ -99,7 +99,7 @@ export function ReceiptBody({
           ))}
         </ul>
       </div>
-      <div className={cn("mt-3.5 flex gap-2", sheet ? "flex-col" : "flex-wrap")}>
+      <div className={cn("mt-3.5 flex gap-2", sheet ? "flex-col" : "flex-wrap max-sm:*:grow")}>
         <a
           href={receipt.url}
           target="_blank"

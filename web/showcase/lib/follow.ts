@@ -60,7 +60,8 @@ function pipeline(section: HTMLElement): Part {
     if (!sideways || !(target instanceof HTMLElement) || !target.matches(":focus-visible")) return;
     const box = target.getBoundingClientRect();
     if (box.left >= 0 && box.right <= view && topOf(section) <= window.scrollY) return;
-    const along = goneThrough(window.scrollY, top, room) + box.left + box.width / 2 - view / 2;
+    const start = track?.getBoundingClientRect().left ?? 0;
+    const along = box.left - start + box.width / 2 - view / 2;
     window.scrollTo({ top: top + Math.min(Math.max(along, 0), room), behavior: "instant" });
   });
 

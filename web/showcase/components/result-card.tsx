@@ -51,10 +51,10 @@ export function ResultCard({
     <article data-enters className={cn("result", className)}>
       {drawing}
       <div className="result-words">
-        <h3 className="font-display text-title">
-          <span className="text-number">{number}</span>
+        <h3 className="text-title tracking-[-0.02em]">
+          <span className="text-number font-medium">{number}</span>
           {unit && ` ${unit}`}
-          <span className="mt-2.5 block font-sans text-base font-medium">{label}</span>
+          <span className="mt-2.5 block text-base font-medium tracking-normal">{label}</span>
         </h3>
         <p className="mt-1 max-w-[46ch] text-caption text-ink-2">{children}</p>
         <LinkButton href={link.href} className="mt-4">

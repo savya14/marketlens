@@ -87,9 +87,6 @@ export const GAPS: Gap[] = [
       path: ["filings/0001104659-25-122321/", "Item 7"],
       kind: "filing",
       lines: [
-        { mark: "368", text: "● the likelihood of recoverability from future taxable income" },
-        { mark: "369", text: "● reversal of deferred tax liabilities" },
-        { mark: "370", text: "● tax planning strategies" },
         {
           mark: "371",
           text: "Valuation allowances are established when we determine that the deferred tax benefit may not be realized. The recoverability analysis requires significant judgment and relies on estimates. The valuation allowance as of November 2, 2025, was $1.6 billion. Changes in foreign income tax laws, income for certain jurisdictions, or our tax structure could impact the valuation allowance balance.",

@@ -64,7 +64,12 @@ export function Inside({
       count: `${found.length} of ${items.length}`,
       file: `/v1/filings/${annual.accession_no}`,
       about: "What was looked for in this report, how it was found, and how sure that is.",
-      content: <Check report={annual} items={items} />,
+      content: (
+        <>
+          <Check report={annual} items={items} />
+          <Concepts metrics={metrics} from={annual.accession_no} />
+        </>
+      ),
     },
     {
       name: "page",
@@ -173,6 +178,29 @@ function Check({ report, items }: { report: Report; items: string[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** Which of its figures are on the page of the company, and under which name the company filed them. */
+function Concepts({ metrics, from }: { metrics: Schemas["MetricSeries"][]; from: string }) {
+  const taken = metrics.flatMap(({ metric, label, values }) => {
+    const value = values.find(({ source_accession }) => source_accession === from);
+    return value ? { metric, label, value } : [];
+  });
+  return (
+    <>
+      <h4 className="mt-3 border-t border-line pt-4 text-caption text-ink-2">
+        Its figures, and the name in the filing that each was taken from
+      </h4>
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 text-caption">
+        {taken.map(({ metric, label, value }) => (
+          <div key={metric} className="col-span-full grid grid-cols-subgrid items-baseline py-1">
+            <dt>{label}</dt>
+            <dd className="truncate text-right font-mono text-micro text-ink-2">{value.source_concept}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 
