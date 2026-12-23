@@ -554,7 +554,7 @@ launch: the app then updates by a command.
 
 ### 11.1 Step 9: the video and the first release
 
-**Status: approved by Savya on 2026-12-23. The first PR is built on the branch `week-8b1-release` and waits for its push; the release has not begun.**
+**Status: approved by Savya on 2026-12-23. The first PR is merged (PR #20) and row 1 of the second table is done; the release itself has not begun.**
 
 **Found first** [Measured on the laptop, 2026-12-23, on a throwaway copy; `scratch/step9/`]
 
@@ -585,7 +585,8 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 | The start page in Chrome at 1280, 768 and 375 pixels | The video plays and is loaded only after a click; the command fits; nothing is wider than the screen |
 | `make showcase ARGS=--no-update` | 25 pages, no dead link, no request to another site |
 | The steps of `release-check.yml` on the public `v0.2.0-rc.2` | Installed in 135 s, with the image of Postgres already there; 50 companies open; refused at the laptop's network address; `/v1/admin/jobs` is 404; the 8 browser tests of that release pass. A tag that does not exist fails the step, and so does a company without a report |
-| Not checked | The workflow on GitHub's machine (row 1 below), and the video on GitHub Pages |
+| `release-check.yml` on GitHub, by hand on `v0.2.0-rc.2` (2026-12-23) | Green. **On Linux amd64 the public command had the app running after 69 s**; 50 companies open; refused at the machine's network address; 8 of 8 browser tests |
+| The live site after a refresh by hand (2026-12-23) | The video plays at the three widths; 25 pages, no dead link. The SEC answered; there was no new filing |
 
 **Commits, first PR** (branch `week-8b1-release`)
 
@@ -600,7 +601,7 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 
 | # | What | Who |
 |---|---|---|
-| 1 | Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2`: `gh workflow run release-check.yml -f release=v0.2.0-rc.2` | Savya |
+| 1 | **Done 2026-12-23.** Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2`: `gh workflow run release-check.yml -f release=v0.2.0-rc.2` | Savya |
 | 2 | One real update of the development copy: `make run-task TASK=update_if_due`. It does nothing within 20 hours of the last one, which was on 2026-12-23 at 11:27 am India time | Savya |
 | 3 | `make release-database`, `make restore-check`; measure the numbers of the start page again | Claude |
 | 4 | The tag `v0.2.0`; CI tests everything and builds the images | Savya |
