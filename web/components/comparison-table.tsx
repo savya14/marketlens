@@ -35,7 +35,7 @@ export function ComparisonTable({ comparison }: { comparison: Schemas["Compariso
           <TableRow>
             <TableHead>Company</TableHead>
             {columns.map((column) => (
-              <TableHead key={column.key} className="text-right">
+              <TableHead key={column.key} numeric>
                 {column.label}
               </TableHead>
             ))}
@@ -44,7 +44,7 @@ export function ComparisonTable({ comparison }: { comparison: Schemas["Compariso
         <TableBody>
           {comparison.series.map((series) => (
             <TableRow key={series.ticker}>
-              <TableHead scope="row" className="py-2">
+              <TableHead scope="row">
                 <TextLink href={`/companies/${series.ticker}`}>{series.ticker}</TextLink>
                 <span className="block text-xs font-normal text-muted-foreground">
                   {series.name}
@@ -53,8 +53,12 @@ export function ComparisonTable({ comparison }: { comparison: Schemas["Compariso
               {columns.map((column) => {
                 const value = valueAt(series.values, column);
                 return (
-                  <TableCell key={column.key} className="text-right tabular-nums">
-                    <ValueCell value={value} />
+                  <TableCell key={column.key} numeric>
+                    <ValueCell
+                      value={value}
+                      label={comparison.label}
+                      company={series.name ?? series.ticker}
+                    />
                     {value && (
                       <span className="block text-xs text-muted-foreground">
                         {formatDate(value.period_end)}

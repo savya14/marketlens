@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CompaniesIcon, CompareIcon } from "@/components/icons";
 import type { Place } from "@/components/nav-links";
+import { ReceiptLayer } from "@/components/receipt-layer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeScript } from "@/components/theme";
 import { apiGet } from "@/lib/api/server";
@@ -44,6 +45,7 @@ export default async function ShowcaseLayout({ children }: Readonly<{ children: 
             <p>{dataLine(newest_filing, process.env.SHOWCASE_REFRESHED)}</p>
           </div>
         </footer>
+        <ReceiptLayer />
       </body>
     </html>
   );

@@ -1,0 +1,73 @@
+import { devices, expect, type Page, test } from "@playwright/test";
+
+/** The receipt of a value: with the mouse, with the keyboard and with a finger. */
+
+const receipt = (page: Page) => page.getByLabel("Where this number comes from");
+const value = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
+
+test("a mouse on a value shows where it comes from", async ({ page }) => {
+  await page.goto("/companies/NVDA");
+  await value(page, "130,497").hover();
+
+  await expect(receipt(page)).toContainText("130,497,000,000 USD");
+  await expect(receipt(page)).toContainText("Jan 29, 2024 to Jan 26, 2025");
+  await expect(receipt(page)).toContainText("us-gaap:Revenues");
+  await expect(receipt(page)).toContainText("Reported by the company in this filing.");
+  await expect(
+    receipt(page).getByRole("link", { name: "Open the filing on sec.gov" }),
+  ).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\/.*0001045810-25-000023/);
+
+  // The same panel, for the next value.
+  await value(page, "60,922").hover();
+  await expect(receipt(page)).toHaveCount(1);
+  await expect(receipt(page)).toContainText("60,922,000,000 USD");
+
+  await page.keyboard.press("Escape");
+  await expect(receipt(page)).toHaveCount(0);
+
+  // It stays open while the pointer goes into it, and leads to our own page of the filing.
+  await value(page, "130,497").hover();
+  await receipt(page).getByRole("link", { name: "Read it here" }).click();
+  await expect(page).toHaveURL("/filings/0001045810-25-000023");
+  await expect(receipt(page)).toHaveCount(0);
+});
+
+test("the keyboard reaches a receipt and the links in it", async ({ page }) => {
+  await page.goto("/companies/NVDA");
+  await value(page, "130,497").focus();
+  await expect(receipt(page)).toContainText("130,497,000,000 USD");
+
+  await page.keyboard.press("Tab");
+  await expect(
+    receipt(page).getByRole("link", { name: "Open the filing on sec.gov" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(receipt(page).getByRole("link", { name: "Read it here" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(value(page, "60,922")).toBeFocused();
+  await expect(receipt(page)).toContainText("60,922,000,000 USD");
+
+  await page.keyboard.press("Escape");
+  await expect(receipt(page)).toHaveCount(0);
+  await expect(value(page, "60,922")).toBeFocused();
+});
+
+test.describe("with a finger", () => {
+  const { viewport, userAgent, hasTouch, isMobile } = devices["iPhone 15"];
+  test.use({ viewport, userAgent, hasTouch, isMobile });
+
+  test("the first tap opens a sheet and not sec.gov", async ({ page, context }) => {
+    await page.goto("/companies/NVDA");
+    await value(page, "130,497").tap();
+
+    const sheet = page.getByRole("dialog", { name: "Where this number comes from" });
+    await expect(sheet).toContainText("130,497,000,000 USD");
+    expect(context.pages()).toHaveLength(1);
+    const button = await sheet.getByRole("link", { name: /^Open the filing/ }).boundingBox();
+    expect(button?.height).toBeGreaterThanOrEqual(44);
+
+    await sheet.getByRole("button", { name: "Close" }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(value(page, "130,497")).toBeFocused();
+  });
+});

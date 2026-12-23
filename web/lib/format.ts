@@ -33,9 +33,9 @@ export function formatValue(value: string, unit: string): string {
   return WHOLE.format(`${value}E-6` as Numeric);
 }
 
-/** Every digit of a value, for a tooltip. */
+/** Every digit of a value, with its unit in words. */
 export function formatExact(value: string, unit: string): string {
-  return `${EXACT.format(value as Numeric)} ${unit}`;
+  return `${EXACT.format(value as Numeric)} ${unit.replace("/shares", " per share")}`;
 }
 
 export function unitLabel(unit: string): string {

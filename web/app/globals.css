@@ -49,6 +49,9 @@
   --float: 0 1px 2px light-dark(rgb(16 19 31 / 0.08), rgb(0 0 0 / 0.5)),
     0 16px 40px -12px light-dark(rgb(16 19 31 / 0.24), rgb(0 0 0 / 0.8));
 
+  /* Behind a sheet or the palette. */
+  --scrim: light-dark(rgb(16 19 31 / 0.4), rgb(0 0 0 / 0.6));
+
   /* What sticks to the top: the bar, and below it the tabs of a company. */
   --bar: 3.5rem;
   --tabs: 2.75rem;
@@ -104,6 +107,7 @@
   --color-on-film-deep: var(--on-film-deep);
   --color-on-film-quiet: var(--on-film-quiet);
   --color-mark: var(--mark);
+  --color-scrim: var(--scrim);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -173,6 +177,17 @@
   --ease-lens: cubic-bezier(0.2, 0.8, 0.2, 1);
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The value whose receipt is open: the lens has landed on it. 2 px and a ring of 4 are the 6 px of a control. */
+@utility under-lens {
+  border-radius: 2px;
+  background: var(--film-soft);
+  color: var(--film);
+  text-decoration-color: transparent;
+  box-shadow:
+    0 0 0 3px var(--film-soft),
+    0 0 0 4px var(--film);
 }
 
 @layer base {

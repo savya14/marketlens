@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+
+import { packReceipt, placeReceipt, receiptOf, unpackReceipt } from "@/lib/receipt";
+
+import { metricValue } from "./values";
+
+/** The notes of a value's receipt, each as one sentence. */
+function notes(changes: Parameters<typeof metricValue>[0]) {
+  const receipt = receiptOf({ label: "Revenue", value: metricValue(changes) });
+  return receipt.notes.map((note) => `${note.mark ?? "-"} ${note.word}${note.rest}`);
+}
+
+describe("the content of a receipt", () => {
+  it("has every digit, the period, the concept and the filing of a reported value", () => {
+    const value = metricValue();
+
+    expect(receiptOf({ label: "Revenue", value, here: "/filings/1" })).toEqual({
+      title: "Revenue, FY2025",
+      company: undefined,
+      exact: "130,497,000,000 USD",
+      period: { name: "Period", text: "Jan 29, 2024 to Jan 26, 2025" },
+      concept: "us-gaap:Revenues",
+      notes: [{ kind: "reported", word: "Reported", rest: " by the company in this filing." }],
+      accession: "0001045810-25-000023",
+      url: "https://www.sec.gov/source",
+      here: "/filings/1",
+    });
+  });
+
+  it("gives the day of a balance, which has no beginning", () => {
+    const cash = metricValue({ period_start: null, value: "8589000000" });
+
+    expect(receiptOf({ label: "Cash", value: cash }).period).toEqual({
+      name: "As of",
+      text: "Jan 26, 2025",
+    });
+  });
+
+  it.each([
+    ["Q2", "ytd_difference", "the first two quarters minus the first"],
+    ["Q3", "ytd_difference", "the first three quarters minus the first two"],
+    ["Q4", "fy_minus_9m", "the fiscal year minus its first three quarters"],
+  ] as const)("says how a derived %s was computed, and that it is not in the filing", (period, derivation, how) => {
+    expect(notes({ fiscal_period: period, derivation })).toEqual([
+      `d Derived: ${how}. The filing has the longer period, not this figure.`,
+    ]);
+  });
+
+  it("says that a restated value is the later one", () => {
+    expect(notes({ restated: true })).toEqual([
+      "- Reported by the company in this filing.",
+      "r Restated: a later filing changed the value first reported. This is the later value, from that filing.",
+    ]);
+    // The difference of two figures is no value that anybody reported first.
+    expect(notes({ restated: true, derivation: "fy_minus_9m", fiscal_period: "Q4" })[1]).toBe(
+      "r Restated: a later filing changed one of the two figures it is computed from.",
+    );
+  });
+
+  it("says what a split did to the figure in the filing", () => {
+    expect(notes({ unit: "USD/shares", value: "0.385", split_factor: "10" })[1]).toBe(
+      "- Split-adjusted: the filing's own figure is divided by 10, for stock splits since then.",
+    );
+    expect(notes({ unit: "shares", value: "25100000000", split_factor: "10" })[1]).toBe(
+      "- Split-adjusted: the filing's own figure is multiplied by 10, for stock splits since then.",
+    );
+  });
+
+  it("gives the day on which shares were counted, if it is another one", () => {
+    const shares = { unit: "shares", period_start: null };
+
+    expect(notes({ ...shares, count_date: "2025-02-21" })[1]).toBe(
+      "c Counted on another day: these are the shares of Feb 21, 2025, not of the last day of the period.",
+    );
+    expect(notes({ ...shares, count_date: "2025-01-26" })).toHaveLength(1);
+  });
+
+  it("can say all of it at once", () => {
+    const all = { derivation: "fy_minus_9m", fiscal_period: "Q4", restated: true, split_factor: "3" } as const;
+
+    expect(notes(all).map((note) => note.split(":")[0])).toEqual([
+      "d Derived",
+      "r Restated",
+      "- Split-adjusted",
+    ]);
+  });
+});
+
+describe("the attribute of a value", () => {
+  it("brings the whole subject back, with the address of the link", () => {
+    const plain = { label: "Revenue", value: metricValue() };
+    const full = {
+      label: "Diluted \"earnings\" <per> share",
+      company: "NVIDIA CORP",
+      here: "/filings/1",
+      value: metricValue({
+        derivation: "fy_minus_9m",
+        fiscal_period: "Q4",
+        restated: true,
+        split_factor: "10",
+        period_start: null,
+        count_date: "2025-02-21",
+        served_from: "FY",
+      }),
+    };
+
+    for (const subject of [plain, full]) {
+      expect(unpackReceipt(packReceipt(subject), subject.value.source_url)).toEqual(subject);
+    }
+  });
+
+  it("leaves out what is usual, because a page has hundreds of them", () => {
+    const packed = packReceipt({ label: "Revenue", value: metricValue() });
+
+    expect(packed).not.toMatch(/restated|split_factor|derivation|sec\.gov/);
+    expect(packed.length).toBeLessThan(260);
+  });
+});
+
+describe("the place of a receipt", () => {
+  const panel = { width: 340, height: 260 };
+  const screen = { width: 1440, height: 900 };
+  const valueAt = (left: number, top: number) => ({ left, top, width: 60, height: 20 });
+
+  it("is above the value, in its middle", () => {
+    expect(placeReceipt(valueAt(700, 500), panel, screen)).toEqual({
+      left: 560,
+      top: 232,
+      origin: { x: 170, y: 278 },
+    });
+  });
+
+  it("is below the value when there is no room above", () => {
+    expect(placeReceipt(valueAt(700, 200), panel, screen).top).toBe(228);
+  });
+
+  it("never leaves the screen, whatever its size", () => {
+    for (const size of [screen, { width: 360, height: 640 }, { width: 360, height: 300 }, { width: 800, height: 240 }]) {
+      for (const left of [0, size.width / 2, size.width - 60]) {
+        for (const top of [0, size.height / 2, size.height - 20]) {
+          const place = placeReceipt(valueAt(left, top), panel, size);
+          expect(place.left).toBeGreaterThanOrEqual(8);
+          expect(place.left + panel.width).toBeLessThanOrEqual(size.width - 8);
+          expect(place.top).toBeGreaterThanOrEqual(8);
+          if (size.height >= panel.height + 16) {
+            expect(place.top + panel.height).toBeLessThanOrEqual(size.height - 8);
+          }
+        }
+      }
+    }
+  });
+});

@@ -1,4 +1,4 @@
-import { SecLink } from "@/components/text-link";
+import { ValueLink } from "@/components/receipt";
 import {
   Table,
   TableBody,
@@ -8,39 +8,40 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Schemas } from "@/lib/api/client";
-import { formatDate, formatExact, formatValue, unitLabel } from "@/lib/format";
+import { formatDate, unitLabel } from "@/lib/format";
 import { columnsOf, periodEnd, valueAt } from "@/lib/periods";
+import { type Mark, marksOf, type ReceiptSubject } from "@/lib/receipt";
 
 type Value = Schemas["MetricValue"];
 
-const NOTES = {
+const NOTES: Record<Mark, string> = {
   d: "derived: the company reported a longer period, and this quarter is the difference",
   r: "restated: a later filing changed the value first reported",
   c: "shares counted on another day than the period's last",
-} as const;
-type Mark = keyof typeof NOTES;
+};
 
-/** What a reader has to know about a value besides the number. */
-export function marksOf(value: Value): Mark[] {
-  const marks: Mark[] = [];
-  if (value.derivation !== "reported") marks.push("d");
-  if (value.restated) marks.push("r");
-  if (value.count_date !== null && value.count_date !== value.period_end) marks.push("c");
-  return marks;
-}
+type CellProps = Omit<ReceiptSubject, "value" | "here"> & {
+  value: Value | undefined;
+  /** The accession numbers of the reports we have a page for, as far as this page knows them. */
+  reports?: ReadonlySet<string>;
+};
 
-/** A value that links to the filing it came from, with its marks; a dash when there is none. */
-export function ValueCell({ value }: { value: Value | undefined }) {
-  if (value === undefined) return <span className="text-muted-foreground">—</span>;
+/** A value with its marks and its receipt; a dash when there is none. */
+export function ValueCell({ value, reports, ...about }: CellProps) {
+  if (value === undefined) return <span className="text-ink-3">—</span>;
   const marks = marksOf(value);
-  const counted = marks.includes("c") ? `, counted ${formatDate(value.count_date ?? "")}` : "";
+  const { source_accession } = value;
+  const here = reports?.has(source_accession) ? `/filings/${source_accession}` : undefined;
   return (
-    <>
-      <SecLink href={value.source_url} title={formatExact(value.value, value.unit) + counted}>
-        {formatValue(value.value, value.unit)}
-      </SecLink>
-      {marks.length > 0 && <sup className="ml-0.5 text-muted-foreground">{marks.join(" ")}</sup>}
-    </>
+    <span className="relative">
+      <ValueLink value={value} here={here} {...about} />
+      {marks.length > 0 && (
+        // Beside the number and not after it, so that the digits of a column stay in line.
+        <sup className="absolute -top-0.5 left-full ml-1.25 text-micro/4 text-note">
+          {marks.join(" ")}
+        </sup>
+      )}
+    </span>
   );
 }
 
@@ -62,7 +63,13 @@ export function MarkLegend({ values }: { values: Value[] }) {
 }
 
 /** Metrics down, periods across, newest first. */
-export function FinancialsTable({ metrics }: { metrics: Schemas["MetricSeries"][] }) {
+export function FinancialsTable({
+  metrics,
+  reports,
+}: {
+  metrics: Schemas["MetricSeries"][];
+  reports?: ReadonlySet<string>;
+}) {
   const series = metrics.map((metric) => metric.values);
   const columns = columnsOf(series);
   if (columns.length === 0) {
@@ -77,7 +84,7 @@ export function FinancialsTable({ metrics }: { metrics: Schemas["MetricSeries"][
             {columns.map((column) => {
               const end = periodEnd(series, column);
               return (
-                <TableHead key={column.key} className="py-2 text-right">
+                <TableHead key={column.key} numeric>
                   {column.label}
                   {end && (
                     <span className="block text-xs font-normal text-muted-foreground">
@@ -92,15 +99,19 @@ export function FinancialsTable({ metrics }: { metrics: Schemas["MetricSeries"][
         <TableBody>
           {metrics.map((metric) => (
             <TableRow key={metric.metric}>
-              <TableHead scope="row" className="py-2 font-normal">
+              <TableHead scope="row" className="font-normal">
                 {metric.label}
                 <span className="block text-xs text-muted-foreground">
                   {unitLabel(metric.unit)}
                 </span>
               </TableHead>
               {columns.map((column) => (
-                <TableCell key={column.key} className="text-right tabular-nums">
-                  <ValueCell value={valueAt(metric.values, column)} />
+                <TableCell key={column.key} numeric>
+                  <ValueCell
+                    value={valueAt(metric.values, column)}
+                    label={metric.label}
+                    reports={reports}
+                  />
                 </TableCell>
               ))}
             </TableRow>

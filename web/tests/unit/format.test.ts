@@ -23,6 +23,11 @@ describe("formatValue", () => {
     );
   });
 
+  it("writes a unit as people do", () => {
+    expect(formatExact("0.385", "USD/shares")).toBe("0.385 USD per share");
+    expect(formatExact("8255338887", "shares")).toBe("8,255,338,887 shares");
+  });
+
   it("names the unit it uses", () => {
     expect(["USD", "shares", "USD/shares"].map(unitLabel)).toEqual([
       "$ millions",

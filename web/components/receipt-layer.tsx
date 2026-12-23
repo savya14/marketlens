@@ -1,0 +1,145 @@
+"use client"; // It follows the pointer, the keyboard and the finger (lib/receipt-events.ts).
+
+import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { CloseIcon } from "@/components/icons";
+import { ReceiptBody } from "@/components/receipt";
+import { iconButton } from "@/components/ui/button";
+import { placeReceipt, receiptOf } from "@/lib/receipt";
+import { type Anchor, followValues, type Shown } from "@/lib/receipt-events";
+import { cn } from "@/lib/utils";
+
+const LENS = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const GROW: Keyframe[] = [
+  { transform: "scale(0.2)", opacity: 0 },
+  { opacity: 1, offset: 0.5 },
+  { transform: "none", opacity: 1 },
+];
+
+/** The one receipt of a page. The layout has it once; the values are found by their attribute. */
+export function ReceiptLayer() {
+  // Another page starts without a receipt.
+  return <Layer key={usePathname()} />;
+}
+
+function Layer() {
+  const [shown, setShown] = useState<Shown | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const hideRef = useRef<(refocus?: boolean) => void>(null);
+  /** Where the panel was for the value before this one. */
+  const lastRef = useRef<{ left: number; top: number }>(null);
+
+  useEffect(() => {
+    const { hide, stop } = followValues(() => panelRef.current, setShown);
+    hideRef.current = hide;
+    return stop;
+  }, []);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (shown === null || panel === null) {
+      lastRef.current = null;
+      return;
+    }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (shown.sheet) {
+      if (!still) {
+        panel.animate([{ transform: "translateY(100%)" }, { transform: "none" }], {
+          duration: 200,
+          easing: LENS,
+        });
+      }
+      panel.focus({ preventScroll: true });
+      return;
+    }
+
+    const last = lastRef.current;
+    const { left, top, origin } = place(panel, shown.anchor);
+    lastRef.current = { left, top };
+    if (!still && last === null) {
+      // The lens lands: the panel grows out of the value.
+      panel.style.transformOrigin = `${origin.x}px ${origin.y}px`;
+      panel.animate(GROW, { duration: 160, easing: LENS });
+    } else if (!still && last !== null) {
+      // The lens moves on: it is at the next value at once, and glides there.
+      const from = `translate(${last.left - left}px, ${last.top - top}px)`;
+      panel.animate([{ transform: from }, { transform: "none" }], { duration: 120, easing: LENS });
+    }
+
+    let frame = 0;
+    const follow = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        if (isVisible(shown.anchor, panel)) lastRef.current = place(panel, shown.anchor);
+        else hideRef.current?.();
+      });
+    };
+    const stop = new AbortController();
+    window.addEventListener("scroll", follow, { signal: stop.signal, capture: true, passive: true });
+    window.addEventListener("resize", follow, { signal: stop.signal });
+    return () => {
+      stop.abort();
+      cancelAnimationFrame(frame);
+    };
+  }, [shown]);
+
+  if (shown === null) return null;
+  const { sheet } = shown;
+  return (
+    <>
+      {sheet && (
+        <div
+          aria-hidden
+          onClick={() => hideRef.current?.(true)}
+          className="fixed inset-0 z-50 touch-none bg-scrim"
+        />
+      )}
+      <div
+        ref={panelRef}
+        role={sheet ? "dialog" : "group"}
+        aria-modal={sheet || undefined}
+        aria-label="Where this number comes from"
+        tabIndex={-1}
+        className={cn(
+          "fixed z-50 border-line bg-bg shadow-float outline-none print:hidden",
+          sheet
+            ? "inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-panel border-t p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            : "top-0 left-0 w-92 max-w-[calc(100vw-1rem)] rounded-panel border p-4",
+        )}
+      >
+        <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} />
+        {sheet && (
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => hideRef.current?.(true)}
+            className={iconButton("absolute top-2 right-2")}
+          >
+            <CloseIcon />
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Puts the panel beside its value. In a chart that is a point or the end of a bar in the mark. */
+function place(panel: HTMLElement, anchor: Anchor) {
+  const spot = anchor.querySelector("[data-spot]") ?? anchor;
+  const at = placeReceipt(
+    spot.getBoundingClientRect(),
+    { width: panel.offsetWidth, height: panel.offsetHeight },
+    { width: document.documentElement.clientWidth, height: window.innerHeight },
+  );
+  panel.style.left = `${at.left}px`;
+  panel.style.top = `${at.top}px`;
+  return at;
+}
+
+/** Whether the value can still be seen: it may have been scrolled away, or below a fixed header. */
+function isVisible(anchor: Anchor, panel: HTMLElement): boolean {
+  const { left, top, width, height } = anchor.getBoundingClientRect();
+  const seen = document.elementFromPoint(left + width / 2, top + height / 2);
+  return seen !== null && (anchor.contains(seen) || panel.contains(seen));
+}

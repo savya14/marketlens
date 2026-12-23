@@ -689,3 +689,9 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **Tailwind's own colours, sizes, radii and shadows are switched off,** so a class outside the design does nothing instead of slowly bending it.
 - **Source Serif 4 without its axis for optical size:** 51 KB instead of 122 KB, and it is used at 16 to 26 px only.
 - **The mark is one drawing in one colour pair.** Of four drafts, the two with a label and a number in each row looked like a face at 64 px, and the outline like a list icon.
+- **The receipt is one element, filled by events on the document.** Values carry a short JSON in `data-receipt` (about 200 bytes; what is usual is left out). Rejected: the native `popover` with one element per value, which a table of 150 values pays for 150 times, and which cannot stay open while the pointer goes into it.
+- **It follows `pointermove`, not `pointerover`.** `pointerover` also fires when a table scrolls under a resting mouse, and then receipts would pop up by themselves.
+- **The panel is above the value.** Below it would cover the rows that are read next.
+- **The words of a derived value count quarters, not months:** a quarter of Costco has 12 or 16 weeks. They also say that the filing has the longer period and not this figure, because that is what a reader finds there.
+- **Numbers are not blue.** They are in the colour of text, with a thin underline in the film colour; the accent is left for the one that is marked.
+- **"Read it here" depends on what the page has loaded.** The company page knows its filings; the comparison does not load any, so its receipts lead to sec.gov only.

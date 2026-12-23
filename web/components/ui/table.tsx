@@ -26,21 +26,29 @@ export function TableRow({ className, ...props }: ComponentProps<"tr">) {
   return <tr data-slot="table-row" className={cn("border-b border-line", className)} {...props} />;
 }
 
-export function TableHead({ className, ...props }: ComponentProps<"th">) {
+/** `numeric`: digits stand below each other, and there is room at the right for the marks of a value. */
+type Numeric = { numeric?: boolean };
+const NUMERIC = "pr-5 text-right tabular-nums";
+
+export function TableHead({ className, numeric, ...props }: ComponentProps<"th"> & Numeric) {
   return (
     <th
       data-slot="table-head"
-      className={cn("px-3 py-2 text-left align-bottom font-medium whitespace-nowrap text-ink", className)}
+      className={cn(
+        "px-3 py-2 text-left align-bottom font-medium whitespace-nowrap text-ink",
+        numeric && NUMERIC,
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function TableCell({ className, ...props }: ComponentProps<"td">) {
+export function TableCell({ className, numeric, ...props }: ComponentProps<"td"> & Numeric) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("px-3 py-2 align-baseline whitespace-nowrap", className)}
+      className={cn("px-3 py-2 align-baseline whitespace-nowrap", numeric && NUMERIC, className)}
       {...props}
     />
   );

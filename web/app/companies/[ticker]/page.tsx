@@ -31,6 +31,7 @@ export default async function CompanyPage({ params }: Props) {
         </h2>
         <FinancialsTable
           metrics={financials.metrics.filter(({ metric }) => KEY_METRICS.includes(metric))}
+          reports={new Set(filings.map(({ accession_no }) => accession_no))}
         />
         <p className="mt-3 flex gap-4 text-sm">
           <TextLink href={`/companies/${ticker}/financials`}>All metrics and quarters</TextLink>

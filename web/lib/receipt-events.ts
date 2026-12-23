@@ -1,0 +1,191 @@
+import { type ReceiptSubject, unpackReceipt } from "@/lib/receipt";
+
+/** The element of a value: a link in a table or a sentence, or a mark in a chart. */
+export type Anchor = HTMLElement | SVGElement;
+/** `sheet`: opened by a finger, so it is a sheet at the bottom of the screen. */
+export type Shown = { anchor: Anchor; subject: ReceiptSubject; sheet: boolean };
+
+/** What a screen reader reads with the value while its receipt is open. */
+export const FACTS_ID = "receipt-facts";
+
+export const OPEN_AFTER_MS = 120;
+/** Long enough to reach the panel, or the next value, without a rush. */
+const CLOSE_AFTER_MS = 250;
+
+const TABBABLE =
+  "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex]";
+
+function valueAt(target: EventTarget | null): Anchor | null {
+  return target instanceof Element ? target.closest<Anchor>("[data-receipt]") : null;
+}
+
+/** Where Tab goes from a value once its receipt has been read. */
+function nextAfter(anchor: Anchor, panel: HTMLElement): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>(TABBABLE)].find(
+    (element) =>
+      element.tabIndex >= 0 &&
+      element.getClientRects().length > 0 &&
+      !panel.contains(element) &&
+      !anchor.contains(element) &&
+      anchor.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
+/**
+ * Decides which value's receipt is shown, from what the visitor does. It listens on the document, so
+ * every element with `data-receipt` has one, also those that come later, and a table of 150 values
+ * costs no more than one value.
+ *
+ * Mouse: opens after a moment, stays while the pointer is on the value or in the panel, and moves to the
+ * next value at once. Keyboard: opens with the focus; Tab goes into the panel and then on to the next
+ * value, Escape closes. Finger: the first tap opens the sheet; its button leads to the filing.
+ */
+export function followValues(
+  panel: () => HTMLElement | null,
+  change: (shown: Shown | null) => void,
+): { hide: (refocus?: boolean) => void; stop: () => void } {
+  let shown: Shown | null = null;
+  let byFocus = false;
+  let opening: ReturnType<typeof setTimeout> | undefined;
+  let closing: ReturnType<typeof setTimeout> | undefined;
+  /** The value the pointer is on, before its receipt opens. */
+  let waiting: Anchor | null = null;
+  /** The value that gets the focus back: its receipt was just closed and must not open again. */
+  let quiet: Anchor | null = null;
+  let finger = false;
+
+  const isInside = (target: EventTarget | null) =>
+    target instanceof Node && (panel()?.contains(target) ?? false);
+
+  function keep() {
+    clearTimeout(closing);
+    closing = undefined;
+  }
+
+  function wait(anchor: Anchor | null) {
+    clearTimeout(opening);
+    waiting = anchor;
+    if (anchor !== null) opening = setTimeout(() => show(anchor, "pointer"), OPEN_AFTER_MS);
+  }
+
+  function closeSoon() {
+    wait(null);
+    if (shown !== null && !shown.sheet && !byFocus) closing ??= setTimeout(hide, CLOSE_AFTER_MS);
+  }
+
+  function release() {
+    wait(null);
+    keep();
+    shown?.anchor.removeAttribute("data-open");
+    shown?.anchor.removeAttribute("aria-describedby");
+  }
+
+  function show(anchor: Anchor, how: "pointer" | "focus" | "finger") {
+    release();
+    const subject = unpackReceipt(anchor.dataset.receipt ?? "", anchor.getAttribute("href") ?? "");
+    anchor.removeAttribute("title"); // else the browser's own tooltip comes on top
+    anchor.setAttribute("data-open", "");
+    anchor.setAttribute("aria-describedby", FACTS_ID);
+    byFocus = how === "focus";
+    shown = { anchor, subject, sheet: how === "finger" };
+    change(shown);
+  }
+
+  function hide(refocus = false) {
+    const anchor = shown?.anchor;
+    release();
+    shown = null;
+    change(null);
+    if (refocus && anchor) focusQuietly(anchor);
+  }
+
+  function focusQuietly(anchor: Anchor) {
+    quiet = anchor;
+    anchor.focus({ preventScroll: true });
+    quiet = null;
+  }
+
+  /** Not `pointerover`: that also comes when the page scrolls under a pointer that rests. */
+  function onPointerMove(event: PointerEvent) {
+    // A pressed button means that text is being selected.
+    if (event.pointerType === "touch" || event.buttons !== 0 || shown?.sheet) return;
+    const anchor = valueAt(event.target);
+    if (anchor === null) {
+      if (isInside(event.target)) keep();
+      else closeSoon();
+      return;
+    }
+    keep();
+    if (anchor === shown?.anchor || anchor === waiting) return;
+    anchor.removeAttribute("title");
+    if (shown === null) wait(anchor);
+    else show(anchor, "pointer");
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    finger = event.pointerType !== "mouse";
+    if (finger && shown !== null && !shown.sheet && !isInside(event.target)) hide();
+  }
+
+  function onClick(event: MouseEvent) {
+    const anchor = valueAt(event.target);
+    if (anchor === null || !finger || event.detail === 0) return; // 0: Enter on the keyboard
+    event.preventDefault();
+    show(anchor, "finger");
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    if (shown?.sheet) {
+      if (!isInside(event.target)) panel()?.focus();
+      return;
+    }
+    const anchor = valueAt(event.target);
+    if (anchor !== null && anchor === quiet) return;
+    if (anchor?.matches(":focus-visible")) show(anchor, "focus");
+    else if (shown !== null && byFocus && !isInside(event.target)) hide();
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const box = panel();
+    if (shown === null || box === null) return;
+    if (event.key === "Escape") hide(shown.sheet || isInside(document.activeElement));
+    if (event.key !== "Tab" || shown === null) return;
+
+    const links = [...box.querySelectorAll<HTMLElement>("a[href], button")];
+    const at = links.indexOf(document.activeElement as HTMLElement);
+    let next: Anchor | undefined;
+    if (shown.sheet) {
+      next = links.at((at + (event.shiftKey ? -1 : 1)) % links.length); // it stays in the sheet
+    } else if (document.activeElement === shown.anchor && !event.shiftKey) {
+      next = links[0];
+    } else if (at === 0 && event.shiftKey) {
+      event.preventDefault();
+      focusQuietly(shown.anchor);
+    } else if (at !== -1 && at === links.length - 1 && !event.shiftKey) {
+      next = nextAfter(shown.anchor, box);
+      if (next !== undefined) hide();
+    }
+    if (next === undefined) return;
+    event.preventDefault();
+    next.focus();
+  }
+
+  const stop = new AbortController();
+  const { signal } = stop;
+  document.addEventListener("pointermove", onPointerMove, { signal });
+  document.documentElement.addEventListener("pointerleave", closeSoon, { signal });
+  document.addEventListener("pointerdown", onPointerDown, { signal });
+  document.addEventListener("click", onClick, { signal, capture: true });
+  document.addEventListener("focusin", onFocusIn, { signal });
+  document.addEventListener("keydown", onKeyDown, { signal });
+  // The keyboard may have been quicker than this script.
+  const focused = valueAt(document.activeElement);
+  if (focused?.matches(":focus-visible")) show(focused, "focus");
+  return {
+    hide,
+    stop: () => {
+      stop.abort();
+      release();
+    },
+  };
+}

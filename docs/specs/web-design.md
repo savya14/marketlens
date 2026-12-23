@@ -91,3 +91,46 @@ third button is needed. Each colour is written once, as `light-dark(light, dark)
 An aperture over a few lines of text, one of them bright; the two dim ones run out of the frame. Drawn on a grid of 16, so its lines are sharp in
 a browser tab. The tile keeps its blue in both themes, because the one bright line must be the white one. `web/components/mark.tsx`, and the same
 drawing as `icon.svg` in both apps.
+
+## 8. The receipt
+
+The one thing people should remember. Every financial value in both frontends is a link to its filing, and shows where it comes from:
+
+| Line | From the `MetricValue` |
+|---|---|
+| "Revenue, FY2025", and the company where a page has several | `label`, `fiscal_year`, `fiscal_period` |
+| "130,497,000,000 USD" | `value`, `unit`: every digit |
+| Period "Jan 29, 2024 to Jan 26, 2025", or As of "Jan 26, 2025" for a balance | `period_start`, `period_end` |
+| Concept `us-gaap:Revenues` | `source_concept` |
+| Filing `0001045810-25-000023` | `source_accession` |
+| how it was obtained, below | `derivation`, `restated`, `split_factor`, `count_date` |
+| "Open the filing on sec.gov" | `source_url` |
+| "Read it here" | only if the page knows that we have a page for this report |
+
+How it was obtained, in words (`web/lib/receipt.ts`). The letters are those beside the number in a table.
+
+| Case | Mark | Words |
+|---|---|---|
+| reported | | **Reported** by the company in this filing. |
+| derived | d | **Derived**: the fiscal year minus its first three quarters. The filing has the longer period, not this figure. |
+| restated | r | **Restated**: a later filing changed the value first reported. This is the later value, from that filing. |
+| derived and restated | d r | **Restated**: a later filing changed one of the two figures it is computed from. |
+| split | | **Split-adjusted**: the filing's own figure is divided by 10, for stock splits since then. (A number of shares is multiplied.) |
+| counted | c | **Counted on another day**: these are the shares of Feb 21, 2025, not of the last day of the period. |
+
+**The claim is exact.** The link opens the filing, not the line in it. Nothing says or shows that we jump to a line, and a derived or adjusted
+value says that the filing has another figure.
+
+| | Behaviour |
+|---|---|
+| Without JavaScript | a link to sec.gov with every digit in its title |
+| Mouse | opens after 120 ms and stays while the pointer is on the value or in the panel; the next value has it at once; 250 ms after leaving, or on Escape, it closes. A click on the value opens sec.gov. It follows moves of the pointer, so a table that scrolls under a resting pointer opens nothing |
+| Keyboard | opens with the focus. Tab goes into it and then to the next value, Shift+Tab back to the value, Escape closes it and the value keeps the focus |
+| Finger or pen | the first tap opens it as a sheet at the bottom, with buttons of 44 px. The focus stays in the sheet and returns to the value |
+
+- **One element per page.** `ReceiptLayer` is once in each layout and listens on the document. A value is any element with `data-receipt` (its
+  subject as short JSON) and `href`: a link in a table or a sentence, or a mark in a chart. The behaviour is in `web/lib/receipt-events.ts`, without React.
+- **Its place** is above the value, in its middle, so the rows still to be read stay free; below when there is no room; never outside the
+  window (`placeReceipt`, tested). It is `fixed` and never moves the page.
+- **The opening:** the value gets a ring and the soft film colour, and the panel grows out of it in 160 ms. On the way to the next value it glides in 120 ms.
+- A value in a table is `ink` with a thin line in `film`, not blue: a table of thirty blue numbers is loud. Digits stand below each other; the marks hang beside them.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CompaniesIcon, CompareIcon } from "@/components/icons";
 import type { Place } from "@/components/nav-links";
+import { ReceiptLayer } from "@/components/receipt-layer";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { ThemeScript } from "@/components/theme";
 import { sans } from "@/lib/fonts/sans";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </main>
         <SiteFooter />
+        <ReceiptLayer />
       </body>
     </html>
   );
