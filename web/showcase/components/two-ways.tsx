@@ -33,13 +33,15 @@ export async function TwoWays({
         >
           <OpeningSentence company={company} metrics={metrics} reports={reports} />
           {cash && (
-            <PeriodChart
-              label={cash.label}
-              values={cash.values}
-              columns={columnsOf([cash.values])}
-              reports={reports}
-              className="mt-auto h-44"
-            />
+            <div className="mt-auto">
+              <PeriodChart
+                label={cash.label}
+                values={cash.values}
+                columns={columnsOf([cash.values])}
+                reports={reports}
+                className="h-44 xl:h-56"
+              />
+            </div>
           )}
         </Way>
         {compared && (

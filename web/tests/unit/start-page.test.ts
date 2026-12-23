@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { tabAfter } from "@/showcase/components/tab-list";
-import { beginningOf } from "@/showcase/lib/explorer";
+import { beginningOf, receiptBy } from "@/showcase/lib/explorer";
 
 describe("beginningOf", () => {
   it("leaves out the title, which the window shows itself, and empty lines", () => {
@@ -28,6 +28,23 @@ describe("beginningOf", () => {
     expect(beginningOf(["Twenty characters...", "And one more line."], "Item 7", 30)).toEqual([
       "Twenty characters...",
     ]);
+  });
+});
+
+describe("receiptBy", () => {
+  const lens = { x: 400, y: 100, width: 140, height: 46 };
+
+  it("lies beside the lens, over the whole header, where there is room", () => {
+    expect(receiptBy(lens, { width: 1180, top: 48 })).toEqual({ x: 558, y: 53 });
+  });
+
+  it("lies under the lens where there is none, and never closer to the edge than 12 px", () => {
+    expect(receiptBy(lens, { width: 930, top: 48 })).toEqual({ x: 400, y: 147 });
+    expect(receiptBy(lens, { width: 720, top: 48 })).toEqual({ x: 340, y: 147 });
+  });
+
+  it("is as wide as the window of a phone lets it be", () => {
+    expect(receiptBy({ ...lens, x: 150 }, { width: 335, top: 48 })).toEqual({ x: 12, y: 147 });
   });
 });
 

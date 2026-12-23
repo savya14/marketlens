@@ -247,7 +247,8 @@ function Page({
       <div
         role="group"
         aria-label="The receipt of this value"
-        className="mt-5 max-w-92 rounded-window bg-card p-3.5 shadow-float"
+        // Under the value and not under the name of its row, where there is room for that.
+        className="mt-5 ml-[clamp(0px,100%-23rem,8rem)] max-w-92 rounded-window bg-card p-3.5 shadow-float"
       >
         <ReceiptBody receipt={receiptOf({ label, value, company, here })} />
       </div>

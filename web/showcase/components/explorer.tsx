@@ -26,13 +26,14 @@ import { PeriodChart } from "@/components/period-chart";
 import { ReceiptBody } from "@/components/receipt";
 import { TextLink } from "@/components/text-link";
 import { iconButton } from "@/components/ui/button";
+import { useEarlyText } from "@/lib/early-text";
 import { formatCount, formatValue } from "@/lib/format";
 import { columnsOf, newestOf } from "@/lib/periods";
 import { receiptOf } from "@/lib/receipt";
 import { matchCompanies } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-import type { Entry, EntrySection } from "../lib/explorer";
+import { type Entry, type EntrySection, receiptBy } from "../lib/explorer";
 import { panelOf, TabList } from "./tab-list";
 
 type View = "figures" | "text";
@@ -41,8 +42,6 @@ type View = "figures" | "text";
 const LENS = { width: 140, height: 46 };
 /** What a visitor sees first in the second tab. */
 const FIRST_SECTION = "1A";
-/** Below this width the receipt lies under its value and not beside it. */
-const NARROW = 700;
 
 /**
  * The window of the start page: the companies of this site with their newest annual report, their figures and the
@@ -185,7 +184,10 @@ export function Explorer({ entries }: { entries: Entry[] }) {
             key={`figures ${run}`}
             className="min-h-0 flex-1 overflow-clip px-4 pt-1 lg:px-6"
           >
-            <Figures entry={entry} />
+            {/* The table takes as much room for its names as in the app. */}
+            <div className="@container/main">
+              <Figures entry={entry} />
+            </div>
           </div>
           {section && (
             <div
@@ -231,13 +233,12 @@ function placeLens(root: HTMLElement) {
   if (value.width === 0) return; // The other tab is open.
   const x = value.left + value.width / 2 - frame.left - LENS.width / 2;
   const y = value.top + value.height / 2 - frame.top - LENS.height / 2;
-  const narrow = frame.width < NARROW;
+  const receipt = receiptBy({ x, y, ...LENS }, { width: frame.width, top: panel.top - frame.top });
   const set = (name: string, at: number) => root.style.setProperty(name, `${Math.round(at)}px`);
   set("--lens-x", x);
   set("--lens-y", y);
-  set("--receipt-x", narrow ? 12 : x + LENS.width + 18);
-  // Its edge never goes through a line of text: it covers the row below the value, or all of the header.
-  set("--receipt-y", narrow ? y + LENS.height + 1 : panel.top - frame.top + 5);
+  set("--receipt-x", receipt.x);
+  set("--receipt-y", receipt.y);
   root.style.setProperty("--lens-clip", "none");
   root.dataset.measured = "";
 }
@@ -263,6 +264,8 @@ function Tree({
   onChoose: (entry: Entry, view: View, code?: string) => void;
 }) {
   const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEarlyText(inputRef, setText);
   const found = matchCompanies(entries, text);
   const at = found.indexOf(chosen);
 
@@ -279,6 +282,7 @@ function Tree({
       <div className="relative m-2.5 noscript:hidden">
         <SearchIcon className="absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-ink-3" />
         <input
+          ref={inputRef}
           type="search"
           aria-label="Find a company in this window"
           placeholder="Find a company"

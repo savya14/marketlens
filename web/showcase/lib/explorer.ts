@@ -102,3 +102,20 @@ export async function entries(first: string): Promise<Entry[]> {
   );
   return all.sort((a, b) => Number(b.ticker === first) - Number(a.ticker === first));
 }
+
+/** The receipt in the window, as in app/hero.css: at most this wide, and never closer to the edge than this. */
+const RECEIPT = { width: 368, edge: 12 };
+
+/**
+ * Where the receipt of the value under the lens lies: beside it if there is room, else under it. Its edge never goes
+ * through a line of text: it covers all of the header (`top` is where that begins), or the row below the value.
+ */
+export function receiptBy(
+  lens: { x: number; y: number; width: number; height: number },
+  frame: { width: number; top: number },
+): { x: number; y: number } {
+  const farthest = frame.width - Math.min(RECEIPT.width, frame.width - 2 * RECEIPT.edge) - RECEIPT.edge;
+  const beside = lens.x + lens.width + 18;
+  if (beside <= farthest) return { x: beside, y: frame.top + 5 };
+  return { x: Math.min(lens.x, farthest), y: lens.y + lens.height + 1 };
+}
