@@ -25,6 +25,28 @@
   color: var(--ink);
 }
 
+/*
+ * A soft shade between the light theme's film and small text. Without it the brightest lines of the film leave
+ * the text a contrast of 3.0; with it every text on the film has 4.5 or more.
+ */
+@utility film-shade {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1.25rem;
+    z-index: -5;
+    background: var(--bg);
+    filter: blur(1rem);
+    opacity: 0.7;
+
+    @variant dark {
+      display: none;
+    }
+  }
+}
+
 /* Paper: what the lens shows is bright in both themes. A test compares these with the light theme. */
 @utility ground-paper {
   --bg: #ffffff;
@@ -60,7 +82,7 @@
 
   .film {
     position: absolute;
-    z-index: -1;
+    z-index: -10;
     left: calc(50% - var(--film-x) * var(--page));
     top: calc(50% - var(--film-y) * var(--page));
     width: calc(var(--film-w) * var(--page));
