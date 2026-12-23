@@ -1,4 +1,6 @@
 import { getCompanies } from "@/lib/api/server";
+import { serif } from "@/lib/fonts/serif";
+import { cn } from "@/lib/utils";
 
 import { FullApp } from "../components/full-app";
 import { Gaps } from "../components/gaps";
@@ -19,7 +21,7 @@ export default async function StartPage() {
   return (
     <>
       <ShowcaseHeader onFilm />
-      <main id="content" tabIndex={-1} className="flex-1 outline-none">
+      <main id="content" tabIndex={-1} className={cn(serif.variable, "flex-1 outline-none")}>
         <div className="isolate">
           <Hero companies={companies} story={told} />
           <ProductWindow story={told} reports={reports} />

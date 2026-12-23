@@ -29,8 +29,8 @@ export function ShowcaseHeader({ companies, onFilm = false }: { companies?: List
       >
         <div
           className={cn(
-            "mx-auto flex h-(--bar) items-center gap-2 px-4 sm:px-6 lg:px-8",
-            onFilm ? "max-w-show md:h-18" : "max-w-app",
+            "mx-auto flex h-(--bar) max-w-show items-center gap-2 px-4 sm:px-6 lg:px-8",
+            onFilm && "md:h-18",
           )}
         >
           <Brand inverted={onFilm} />
