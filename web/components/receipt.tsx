@@ -5,7 +5,6 @@ import { OutIcon } from "@/components/icons";
 import { buttonStyle } from "@/components/ui/button";
 import { formatDate, formatExact, formatValue } from "@/lib/format";
 import { packReceipt, type Receipt, type ReceiptSubject } from "@/lib/receipt";
-import { FACTS_ID } from "@/lib/receipt-events";
 import { cn } from "@/lib/utils";
 
 /**
@@ -55,12 +54,21 @@ function Concept({ name }: { name: string }) {
 }
 
 /** What a receipt says. `sheet` is the form for a finger, with larger buttons below each other. */
-export function ReceiptBody({ receipt, sheet = false }: { receipt: Receipt; sheet?: boolean }) {
+export function ReceiptBody({
+  receipt,
+  sheet = false,
+  factsId,
+}: {
+  receipt: Receipt;
+  sheet?: boolean;
+  /** For the open receipt: the value that it belongs to is described by it. */
+  factsId?: string;
+}) {
   const { company, period } = receipt;
   const size = sheet ? "large" : "default";
   return (
     <>
-      <div id={FACTS_ID}>
+      <div id={factsId}>
         <p className="text-caption text-ink-2">
           {receipt.title}
           {company && <span className="text-ink-3"> · {company}</span>}
@@ -91,7 +99,7 @@ export function ReceiptBody({ receipt, sheet = false }: { receipt: Receipt; shee
           ))}
         </ul>
       </div>
-      <div className={cn("mt-4 flex gap-2", sheet && "flex-col")}>
+      <div className={cn("mt-4 flex gap-2", sheet ? "flex-col" : "flex-wrap")}>
         <a
           href={receipt.url}
           target="_blank"

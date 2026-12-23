@@ -7,7 +7,7 @@ import { CloseIcon } from "@/components/icons";
 import { ReceiptBody } from "@/components/receipt";
 import { iconButton } from "@/components/ui/button";
 import { placeReceipt, receiptOf } from "@/lib/receipt";
-import { type Anchor, followValues, type Shown } from "@/lib/receipt-events";
+import { type Anchor, FACTS_ID, followValues, type Shown } from "@/lib/receipt-events";
 import { cn } from "@/lib/utils";
 
 const LENS = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -108,7 +108,7 @@ function Layer() {
             : "top-0 left-0 w-92 max-w-[calc(100vw-1rem)] rounded-panel border p-4",
         )}
       >
-        <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} />
+        <ReceiptBody receipt={receiptOf(shown.subject)} sheet={sheet} factsId={FACTS_ID} />
         {sheet && (
           <button
             type="button"
