@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { FinancialsTable, ValueCell } from "@/components/financials-table";
 import { PeriodChart } from "@/components/period-chart";
+import { Panel, PanelHead } from "@/components/ui/panel";
 import type { Schemas } from "@/lib/api/client";
 import { KEY_METRICS } from "@/lib/company";
 import { formatRounded } from "@/lib/format";
@@ -23,19 +24,21 @@ export function KeyFinancials({
   const key = metrics.filter(({ metric }) => KEY_METRICS.includes(metric));
   const columns = columnsOf(key.map(({ values }) => values));
   return (
-    <section aria-labelledby="key-financials">
-      <h2 id="key-financials" className="sr-only">
-        Key financials
-      </h2>
+    <section aria-labelledby="key-financials" className="space-y-6">
       {columns.length > 0 && (
-        <div className="mb-10 grid gap-x-12 gap-y-6 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
+        // The lines between the figures are the ground that shows between them.
+        <div className="panel grid grid-cols-1 gap-px overflow-clip bg-line @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
           {key.map((metric) => (
             <MetricFigure key={metric.metric} metric={metric} columns={columns} reports={reports} />
           ))}
         </div>
       )}
-      <FinancialsTable metrics={key} reports={reports} />
-      {children}
+      <Panel className="overflow-clip">
+        <PanelHead id="key-financials" title="Key financials">
+          {children}
+        </PanelHead>
+        <FinancialsTable metrics={key} reports={reports} />
+      </Panel>
     </section>
   );
 }
@@ -52,29 +55,42 @@ function MetricFigure({
   const newest = newestOf(values);
   return (
     // On the smallest phone the chart gives way, not the number.
-    <figure className="grid grid-cols-[minmax(10.75rem,1fr)_minmax(0,9rem)] items-end gap-x-4 border-t border-line pt-4 sm:block">
+    <figure className="grid grid-cols-[minmax(10.5rem,1fr)_minmax(0,9rem)] items-end gap-x-4 bg-card px-4 pt-3.5 pb-3 @xl/main:block">
       <figcaption>
-        <span className="block text-sm text-ink-2">
+        <span className="flex justify-between gap-3 text-sm text-ink-2">
           {label}
-          {newest && `, ${periodLabel(newest.fiscal_year, newest.fiscal_period)}`}
+          <span className="text-ink-3 tabular-nums @max-xl/main:sr-only">
+            {newest && periodLabel(newest.fiscal_year, newest.fiscal_period)}
+          </span>
         </span>
-        <span className="mt-1 block text-figure font-semibold">
+        <span className="mt-1 block font-medium">
           <ValueCell label={label} value={newest} reports={reports} className="underline-offset-[0.22em]">
-            {newest && formatRounded(newest.value, newest.unit)}
+            {newest && <Amount text={formatRounded(newest.value, newest.unit)} />}
           </ValueCell>
         </span>
       </figcaption>
       {newest && (
-        <div className="sm:mt-5">
+        <div className="@xl/main:mt-4">
           <PeriodChart
             label={label}
             values={values}
             columns={columns}
             reports={reports}
-            className="h-14 sm:h-28"
+            className="h-14 @xl/main:h-26"
           />
         </div>
       )}
     </figure>
+  );
+}
+
+/** "$215.9 billion" with its first word large: it is what the eye looks for. */
+export function Amount({ text }: { text: string }) {
+  const [amount, ...unit] = text.split(" ");
+  return (
+    <>
+      <span className="text-figure">{amount}</span>
+      {unit.length > 0 && ` ${unit.join(" ")}`}
+    </>
   );
 }

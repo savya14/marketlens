@@ -62,7 +62,7 @@ export function ValueCell({ value, reports, children, ...about }: CellProps) {
 export function MarkLegend({ values }: { values: Value[] }) {
   const used = new Set(values.flatMap(marksOf));
   return (
-    <div className="mt-3 space-y-0.5 text-caption text-ink-2">
+    <div className="space-y-0.5 border-t border-line px-4 py-3 text-caption text-ink-2">
       <p>Every number links to its filing on sec.gov. Per-share values are split-adjusted.</p>
       {(Object.keys(NOTES) as Mark[])
         .filter((mark) => used.has(mark))
@@ -83,8 +83,8 @@ export function FinancialsTable({ metrics, reports }: { metrics: Metric[]; repor
   return (
     <>
       <Table className="cross-hair">
-        <Periods columns={columns} series={series} />
-        <TableBody>
+        <Periods columns={columns} series={series} className="[&_th]:border-t" />
+        <TableBody className="[&>tr:last-child>*]:border-b-0">
           {metrics.map((metric) => (
             <MetricRow key={metric.metric} metric={metric} columns={columns} reports={reports} />
           ))}
@@ -122,12 +122,18 @@ export function GroupedTable({
     <>
       <Table
         id={id}
-        className="cross-hair [&_a]:scroll-mt-16" // the height of the periods, which stay above the rows
-        frameClassName={cn(
-          "max-h-[calc(100dvh-var(--below-tabs)-6rem)] border-b low:max-h-none",
+        className={cn(
+          "cross-hair [&_a]:scroll-mt-16", // the height of the periods, which stay above the rows
+          // The names have as much room as the values leave them, and the values of eight quarters stand closer.
           wide
-            ? "xl:max-h-none xl:overflow-visible xl:border-b-0"
-            : "md:max-h-none md:overflow-visible md:border-b-0",
+            ? "@2xl/main:[&_tr>:first-child]:w-52 @2xl/main:[&_tr>:first-child]:min-w-52 [&_tr>:not(:first-child)]:pr-5 [&_tr>:not(:first-child)]:pl-2"
+            : "@min-[54rem]/main:[&_tr>:first-child]:w-68 @min-[54rem]/main:[&_tr>:first-child]:min-w-68",
+        )}
+        frameClassName={cn(
+          "max-h-[calc(100dvh-var(--below-tabs)-6rem)] low:max-h-none",
+          wide
+            ? "@min-[68rem]/main:max-h-none @min-[68rem]/main:overflow-visible"
+            : "@min-[54rem]/main:max-h-none @min-[54rem]/main:overflow-visible",
         )}
       >
         <Periods
@@ -135,15 +141,15 @@ export function GroupedTable({
           series={series}
           className={cn(
             "sticky top-0 z-20",
-            wide ? "xl:top-(--below-tabs)" : "md:top-(--below-tabs)",
+            wide ? "@min-[68rem]/main:top-(--below-tabs)" : "@min-[54rem]/main:top-(--below-tabs)",
           )}
         />
         {groupMetrics(metrics).map(({ name, metrics: members }) => (
-          <TableBody key={name} aria-label={name}>
+          <TableBody key={name} aria-label={name} className="last:[&>tr:last-child>*]:border-b-0">
             <TableRow>
               {/* A cell and not a heading of rows: the metrics are the rows. */}
               <TableCell colSpan={columns.length + 1} className="bg-band py-1.5">
-                <span className="sticky left-3 text-caption font-semibold">{name}</span>
+                <span className="sticky left-4 text-caption font-medium text-ink-2">{name}</span>
               </TableCell>
             </TableRow>
             {members.map((metric) => (
@@ -165,7 +171,11 @@ export function GroupedTable({
 }
 
 function NoData() {
-  return <p className="text-sm text-ink-2">No financial data yet. It comes with the next update.</p>;
+  return (
+    <p className="border-t border-line px-4 py-3 text-sm text-ink-2">
+      No financial data yet. It comes with the next update.
+    </p>
+  );
 }
 
 function Periods({
@@ -180,16 +190,16 @@ function Periods({
   return (
     <TableHeader className={className}>
       <TableRow>
-        <TableHead className={cn(FIXED, "text-caption font-normal text-ink-3")}>
+        <TableHead className={cn(FIXED, "font-normal text-ink-3")}>
           {unitLabel("USD")}
         </TableHead>
         {columns.map((column) => {
           const end = periodEnd(series, column);
           return (
-            <TableHead key={column.key} numeric data-period={column.label} className="bg-bg">
+            <TableHead key={column.key} numeric data-period={column.label} className="bg-bg pl-3 text-ink">
               {column.label}
               {end && (
-                <span className="block text-caption font-normal text-ink-3">{formatDate(end)}</span>
+                <span className="block font-normal text-ink-3">{formatDate(end)}</span>
               )}
             </TableHead>
           );
@@ -220,14 +230,14 @@ function MetricRow({
   );
   return (
     <TableRow data-metric={label} data-chosen={chosen || undefined}>
-      <TableHead scope="row" className={cn(FIXED, "font-normal", href && "p-0")}>
+      <TableHead scope="row" className={cn(FIXED, "py-2 text-sm font-normal text-ink", href && "p-0")}>
         {href ? (
           <Link
             href={href}
             prefetch={false}
             scroll={false}
             aria-current={chosen || undefined}
-            className="block px-3 py-2 transition-colors hover:text-film aria-current:font-medium aria-current:text-film aria-current:shadow-[inset_3px_0_0_var(--film)]"
+            className="block px-4 py-2 transition-colors focus-visible:-outline-offset-2 hover:text-film aria-current:font-medium aria-current:text-film aria-current:shadow-[inset_3px_0_0_var(--film)]"
           >
             {name}
           </Link>
@@ -236,7 +246,7 @@ function MetricRow({
         )}
       </TableHead>
       {columns.map((column) => (
-        <TableCell key={column.key} numeric>
+        <TableCell key={column.key} numeric className="py-2 pl-3">
           <ValueCell value={valueAt(values, column)} label={label} reports={reports} />
         </TableCell>
       ))}

@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 
 import type { Schemas } from "@/lib/api/client";
 import {
@@ -19,9 +19,10 @@ import { cn } from "@/lib/utils";
 type Value = Schemas["MetricValue"];
 
 /**
- * One metric over its periods, drawn by hand: bars for the amounts of a period, points on a line for
- * balances. The newest one is in the film colour. Places along the chart are in percent and strokes in
- * pixels, so it fits any width without a script and its text is never stretched.
+ * One metric over its periods, drawn by hand: bars for the amounts of a period, points on a line for balances. The
+ * older ones are stacks of sheets, the newest is solid and in the film colour, like the line under the lens; so is
+ * every other one while its receipt is open. Places along the chart are in percent and strokes in pixels, so it fits
+ * any width without a script and its text is never stretched.
  *
  * Every mark is a link to the filing of its value, with a receipt; the arrow keys go from one to the
  * next (lib/receipt-events.ts). The page has the same values in a table.
@@ -47,6 +48,7 @@ export function PeriodChart({
   /** The height of the plot. */
   className?: string;
 }) {
+  const sheets = useId();
   const places = timeline(columns);
   const shown = places.map((place) => valueAt(values, place));
   const newest = newestOf(values);
@@ -66,6 +68,9 @@ export function PeriodChart({
         aria-label={`${label}${company ? ` of ${company.ticker}` : ""} as a chart, ${places[0]?.label} to ${places.at(-1)?.label}`}
         className={cn("block w-full overflow-visible", className)}
       >
+        <pattern id={sheets} width="8" height="4" patternUnits="userSpaceOnUse">
+          <rect width="8" height="3" className="fill-mute" shapeRendering="crispEdges" />
+        </pattern>
         <GridLines scale={scale} unit={newest?.unit ?? ""} />
         <line x2="100%" y1={zero} y2={zero} className="stroke-control" shapeRendering="crispEdges" />
         {!bars &&
@@ -87,9 +92,15 @@ export function PeriodChart({
           if (value === undefined) return null;
           const { x, y } = point(at, value);
           const { top, height } = barOf(value, scale);
-          const fill = cn(
-            "transition-colors group-data-open/mark:fill-film group-data-twin/mark:fill-film",
-            value === newest ? "fill-film" : "fill-mute",
+          const bar = {
+            x,
+            y: `${top}%`,
+            height: `${height}%`,
+            style: { width: `min(${46 / places.length}%, 2.5rem)` },
+          };
+          const lit = cn(
+            "-translate-x-1/2 fill-film transition-opacity transform-fill",
+            value !== newest && "opacity-0 group-data-open/mark:opacity-100 group-data-twin/mark:opacity-100",
           );
           return (
             <ChartMark
@@ -102,14 +113,23 @@ export function PeriodChart({
             >
               <rect x={`${(100 / places.length) * at}%`} width={width} height="100%" className={COLUMN} />
               {bars ? (
-                <rect
-                  x={x}
-                  y={`${top}%`}
-                  height={`${height}%`}
-                  className={cn("w-4 -translate-x-1/2 transform-fill sm:w-6", fill)}
-                />
+                <>
+                  {value !== newest && (
+                    <rect {...bar} fill={`url(#${sheets})`} className="-translate-x-1/2 transform-fill" />
+                  )}
+                  <rect {...bar} className={lit} />
+                </>
               ) : (
-                <circle cx={x} cy={y} r={5} strokeWidth={2} className={cn("stroke-bg", fill)} />
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={4.5}
+                  strokeWidth={2}
+                  className={cn(
+                    "transition-colors group-data-open/mark:fill-film group-data-open/mark:stroke-film group-data-twin/mark:fill-film group-data-twin/mark:stroke-film",
+                    value === newest ? "fill-film stroke-film" : "fill-bg stroke-mute",
+                  )}
+                />
               )}
             </ChartMark>
           );
@@ -197,7 +217,7 @@ export function Places({ places, newest }: { places: Column[]; newest?: Value })
         <span
           key={key}
           className={cn(
-            "whitespace-nowrap",
+            "whitespace-nowrap @max-[6rem]/chart:first:invisible",
             years &&
               (places.length > 5
                 ? "@max-[21rem]/chart:first:justify-self-start @max-[21rem]/chart:last:justify-self-end @max-[21rem]/chart:not-first:not-last:invisible"

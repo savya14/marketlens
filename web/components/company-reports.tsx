@@ -1,6 +1,9 @@
-import { OutIcon } from "@/components/icons";
+import Link from "next/link";
+
+import { ChevronIcon, OutIcon } from "@/components/icons";
 import { ROOMY, TextLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
+import { Panel, PanelHead } from "@/components/ui/panel";
 import {
   FIXED,
   Table,
@@ -24,38 +27,43 @@ export function ReportCard({
   report: Schemas["FilingDetail"];
   hrefOf?: SectionHref;
 }) {
+  const id = `report-${report.accession_no}`;
   return (
-    <article className="self-start rounded-panel bg-band p-5 sm:p-6">
-      <h3 className="text-heading font-semibold">
-        {report.form_type} for {filingPeriod(report)}
-      </h3>
-      <p className="mt-1 text-caption text-ink-2">
+    <Panel aria-labelledby={id} className="self-start overflow-clip">
+      <PanelHead
+        id={id}
+        title={`${report.form_type} for ${filingPeriod(report)}`}
+        className="min-h-0 pt-3.5 pb-0.5"
+      />
+      <p className="px-4 pb-3.5 text-caption text-ink-2">
         Filed {formatDate(report.filing_date)}
         {report.period_of_report && `, for the period to ${formatDate(report.period_of_report)}`}
       </p>
-      <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
+      <ul className="divide-y divide-line border-y border-line text-sm">
         {report.sections.map((section) => (
-          <li key={section.item_code} className="relative py-2.5">
-            <TextLink href={hrefOf(report, section)} className="after:absolute after:inset-0">
-              {itemName(section.item_code)}
-            </TextLink>
-            <span className="block text-caption text-ink-3">{itemNumber(section.item_code)}</span>
+          <li key={section.item_code}>
+            <Link
+              href={hrefOf(report, section)}
+              prefetch={false}
+              className="flex min-h-11 items-center gap-3 px-4 py-2 transition-colors hover:bg-band focus-visible:-outline-offset-2"
+            >
+              <span className="w-15 shrink-0 text-caption text-ink-3">{itemNumber(section.item_code)}</span>
+              <span className="min-w-0 flex-1 font-medium">{itemName(section.item_code)}</span>
+              <ChevronIcon className="-rotate-90 text-ink-3" />
+            </Link>
           </li>
         ))}
         {report.sections.length === 0 && (
-          <li className="py-2.5 text-ink-2">No section of this report can be read here yet.</li>
+          <li className="px-4 py-3 text-ink-2">No section of this report can be read here yet.</li>
         )}
       </ul>
-      <a
-        href={report.sec_url}
-        target="_blank"
-        rel="noreferrer"
-        className={buttonStyle({}, "mt-5")}
-      >
-        Open the original on sec.gov
-        <OutIcon />
-      </a>
-    </article>
+      <div className="p-4">
+        <a href={report.sec_url} target="_blank" rel="noreferrer" className={buttonStyle({}, "w-full")}>
+          Open the original on sec.gov
+          <OutIcon />
+        </a>
+      </div>
+    </Panel>
   );
 }
 
@@ -72,21 +80,23 @@ export function ReportsTable({ filings }: { filings: Schemas["FilingItem"][] }) 
   const years = [...new Set(filings.map(({ fiscal_year }) => fiscal_year))]
     .filter((year) => year !== null)
     .sort((a, b) => b - a);
-  if (years.length === 0) return <p className="text-sm text-ink-2">No reports yet.</p>;
+  if (years.length === 0) {
+    return <p className="border-t border-line px-4 py-3 text-sm text-ink-2">No reports yet.</p>;
+  }
   return (
     <Table>
       <TableHeader>
-        <TableRow>
-          <TableHead className={cn(FIXED, "min-w-0")}>Fiscal year</TableHead>
+        <TableRow className="*:border-t">
+          <TableHead className={cn(FIXED, "w-28 min-w-28")}>Fiscal year</TableHead>
           {PERIODS.map(([period, name]) => (
             <TableHead key={period}>{name}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="[&>tr:last-child>*]:border-b-0">
         {years.map((year) => (
           <TableRow key={year}>
-            <TableHead scope="row" className={cn(FIXED, "min-w-0")}>
+            <TableHead scope="row" className={cn(FIXED, "w-28 min-w-28 text-sm text-ink")}>
               FY{year}
             </TableHead>
             {PERIODS.map(([period]) => (
@@ -112,11 +122,11 @@ function Reports({ filings }: { filings: Schemas["FilingItem"][] }) {
       <TextLink
         href={`/filings/${filing.accession_no}`}
         aria-label={filingName(filing)}
-        className={ROOMY}
+        className={cn("font-medium", ROOMY)}
       >
         {filing.form_type}
       </TextLink>{" "}
-      <span className="text-caption text-ink-3">{formatDate(filing.filing_date)}</span>
+      <span className="block text-caption text-ink-3 tabular-nums">{formatDate(filing.filing_date)}</span>
     </span>
   ));
 }

@@ -1,26 +1,56 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
+import { PageHead } from "@/components/page-head";
 import { ValueLink } from "@/components/receipt";
+import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { fiscalYearEnd, openingSentence, type Tab } from "@/lib/company";
 import { cn } from "@/lib/utils";
 
-/** The company's name, and its views in a row that stays below the bar while the page scrolls. */
-export function CompanyHeader({
-  name,
-  ticker,
-  tabs,
-}: {
-  name: string | null;
-  ticker: string;
-  tabs: Tab[];
-}) {
+type About = {
+  company: Schemas["CompanyProfile"];
+  /** The annual values: they say on which days its years really ended. */
+  metrics: Schemas["MetricSeries"][];
+};
+
+/** Who the company is, and its views in a row that stays at the top while the page scrolls. */
+export function CompanyHeader({ company, metrics, tabs }: About & { tabs: Tab[] }) {
+  const { name, ticker, sector, industry, sic, exchange } = company;
+  const yearEnd = fiscalYearEnd(company.fiscal_year_end, metrics);
+  const facts: [name: string, fact: string | null, said?: boolean][] = [
+    ["Sector", sector],
+    ["SEC industry", industry && `${industry} (SIC ${sic ?? "—"})`],
+    ["Exchange", exchange],
+    ["Fiscal year ends", yearEnd && yearEnd.replace(/^Around/, "around"), true],
+  ];
   return (
     <>
-      <h1 className="text-title font-semibold">
-        {name ?? ticker} <span className="font-normal text-ink-3">{ticker}</span>
-      </h1>
-      <CompanyTabs tabs={tabs} className="sticky top-(--below-bar) z-25 mt-3 low:static" />
+      <PageHead
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {name ?? ticker}
+            <Ticker className="h-7 bg-bg font-sans text-caption">{ticker}</Ticker>
+          </span>
+        }
+        className="mb-1.5 [&_h1]:tracking-normal" // most names are in capitals, which need the air
+      />
+      <dl className="flex flex-wrap gap-x-2 text-sm text-ink-2 @2xl/main:text-base">
+        {facts
+          .filter(([, fact]) => fact !== null)
+          .map(([label, fact, said]) => (
+            <div key={label} className="group flex gap-x-1">
+              <dt className={cn("whitespace-nowrap", !said && "sr-only")}>{label}</dt>
+              <dd>
+                {fact}
+                <span aria-hidden className="ml-2 text-ink-3 group-last:hidden">
+                  ·
+                </span>
+              </dd>
+            </div>
+          ))}
+      </dl>
+      <CompanyTabs tabs={tabs} className="sticky top-(--below-bar) z-25 mt-2.5 low:static" />
     </>
   );
 }
@@ -46,19 +76,18 @@ export function CompanyTabs({ tabs, className }: { tabs: Tab[]; className?: stri
   );
 }
 
-type About = {
-  company: Schemas["CompanyProfile"];
-  metrics: Schemas["MetricSeries"][];
-  reports?: ReadonlySet<string>;
-};
-
 /** The newest year of a company in one sentence; its amount and its date have receipts. */
-export function OpeningSentence({ company, metrics, reports }: About) {
+export function OpeningSentence({
+  company,
+  metrics,
+  reports,
+  className,
+}: About & { reports?: ReadonlySet<string>; className?: string }) {
   const sentence = openingSentence(company.name ?? company.ticker, metrics);
   const revenue = metrics.find(({ metric }) => metric === "revenue")?.label ?? "";
   if (sentence === null) return null;
   return (
-    <p className="text-heading text-ink-2 sm:text-figure sm:leading-tight">
+    <p className={cn("text-heading text-ink-2 sm:text-[1.5rem] sm:leading-tight", className)}>
       {sentence.map(({ text, value }) =>
         value === undefined ? (
           text
@@ -78,32 +107,17 @@ export function OpeningSentence({ company, metrics, reports }: About) {
   );
 }
 
-/** What a page about a company says first: one sentence about its newest year, and who it is. */
-export function CompanyOpening({ company, metrics, reports }: About) {
-  const facts: [string, string | null][] = [
-    ["Sector", company.sector],
-    ["SEC industry", company.industry && `${company.industry} (SIC ${company.sic ?? "—"})`],
-    ["Exchange", company.exchange],
-    ["Fiscal year ends", fiscalYearEnd(company.fiscal_year_end, metrics)],
-  ];
+/** What a page about a company says first: one sentence about its newest year, and what to do with a number. */
+export function CompanyOpening({ children, ...about }: About & { reports?: ReadonlySet<string>; children?: ReactNode }) {
   return (
-    <div className="grid gap-x-16 gap-y-8 pt-8 pb-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-10">
-      <div className="max-w-3xl">
-        <OpeningSentence company={company} metrics={metrics} reports={reports} />
-        <p className="mt-4 text-caption text-ink-3">
-          <span className="pointer-coarse:hidden">Point at</span>
-          <span className="not-pointer-coarse:hidden">Tap</span> any number on this page to see the
-          filing it came from.
-        </p>
-      </div>
-      <dl className="grid grid-cols-[auto_1fr] content-start gap-x-6 gap-y-1.5 text-sm md:max-lg:grid-cols-[auto_1fr_auto_1fr]">
-        {facts.map(([name, fact]) => (
-          <div key={name} className="col-span-2 grid grid-cols-subgrid">
-            <dt className="text-ink-3">{name}</dt>
-            <dd>{fact ?? "—"}</dd>
-          </div>
-        ))}
-      </dl>
+    <div className="max-w-4xl pt-6 pb-6">
+      <OpeningSentence {...about} />
+      <p className="mt-2 text-sm text-ink-3">
+        <span className="pointer-coarse:hidden">Point at</span>
+        <span className="not-pointer-coarse:hidden">Tap</span> any number on this page to see the filing it came
+        from.
+      </p>
+      {children}
     </div>
   );
 }

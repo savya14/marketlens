@@ -7,7 +7,16 @@ import { GroupedTable } from "@/components/financials-table";
 import { KeepInView } from "@/components/keep-in-view";
 import { MetricChart } from "@/components/metric-chart";
 import { LinkSegments } from "@/components/ui/segments";
-import { apiGet, getFinancials, knownTicker, LARGEST_PAGE, type Period, YEARS } from "@/lib/api/server";
+import { Panel } from "@/components/ui/panel";
+import {
+  apiGet,
+  getFinancials,
+  knownTicker,
+  LARGEST_PAGE,
+  orNotFound,
+  type Period,
+  YEARS,
+} from "@/lib/api/server";
 import { companyTabs, financialsUrl } from "@/lib/company";
 import { chosenMetric } from "@/lib/metrics";
 import { columnsOf } from "@/lib/periods";
@@ -30,7 +39,9 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
   const ticker = await knownTicker((await params).ticker);
   const asked = await searchParams;
   const period: Period = asked.period === "quarterly" ? "quarterly" : "annual";
-  const [{ name, metrics }, { filings }] = await Promise.all([
+  const [company, annual, { metrics }, { filings }] = await Promise.all([
+    orNotFound(apiGet("/v1/companies/{ticker}", { path: { ticker } })),
+    getFinancials(ticker, "annual"),
     getFinancials(ticker, period),
     apiGet("/v1/companies/{ticker}/filings", { path: { ticker }, query: { limit: LARGEST_PAGE } }),
   ]);
@@ -38,9 +49,9 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
   const metric = chosenMetric(metrics, asked.metric);
   return (
     <>
-      <CompanyHeader name={name} ticker={ticker} tabs={companyTabs(ticker, "financials")} />
+      <CompanyHeader company={company} metrics={annual.metrics} tabs={companyTabs(ticker, "financials")} />
       {/* On a large screen they are in the row of the tabs: the table gets the room, and they stay in reach. */}
-      <div className="mt-4 flex items-center justify-between gap-3 lg:sticky lg:top-(--below-bar) lg:z-26 low:static lg:-mt-[calc(var(--tabs)+1px)] lg:ml-auto lg:h-(--tabs) lg:w-fit">
+      <div className="my-4 flex items-center justify-between gap-3 @3xl/main:sticky @3xl/main:top-(--below-bar) @3xl/main:z-26 @3xl/main:-mt-[calc(var(--tabs)+1px)] @3xl/main:mb-5.25 @3xl/main:ml-auto @3xl/main:h-(--tabs) @3xl/main:w-fit low:static">
         <LinkSegments
           label="Period"
           options={(Object.keys(VIEWS) as Period[]).map((view) => ({
@@ -48,7 +59,7 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
             text: (
               <>
                 {VIEWS[view]}
-                <span className="max-sm:sr-only">, {YEARS[view]} years</span>
+                <span className="@max-xl/main:sr-only">, {YEARS[view]} years</span>
               </>
             ),
             current: view === period,
@@ -65,7 +76,7 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
           />
         </KeepInView>
       )}
-      <div className="mt-8">
+      <Panel aria-label="All metrics" className="mt-6 overflow-clip">
         <GroupedTable
           id={TABLE}
           metrics={metrics}
@@ -74,7 +85,7 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
           hrefOf={(each) => financialsUrl(ticker, period, each)}
           wide={period === "quarterly"}
         />
-      </div>
+      </Panel>
     </>
   );
 }

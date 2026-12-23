@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { CompanyHeader, CompanyOpening } from "@/components/company-header";
 import { ReportCard, ReportsTable } from "@/components/company-reports";
 import { KeyFinancials } from "@/components/key-financials";
-import { ALONE, TextLink } from "@/components/text-link";
+import { MoreLink } from "@/components/text-link";
+import { Panel, PanelHead } from "@/components/ui/panel";
 import {
   apiGet,
   getFiling,
@@ -34,27 +35,18 @@ export default async function CompanyPage({ params }: Props) {
   const reports = new Set(filings.map(({ accession_no }) => accession_no));
   return (
     <>
-      <CompanyHeader name={company.name} ticker={ticker} tabs={companyTabs(ticker, "overview")} />
+      <CompanyHeader company={company} metrics={metrics} tabs={companyTabs(ticker, "overview")} />
       <CompanyOpening company={company} metrics={metrics} reports={reports} />
       <KeyFinancials metrics={metrics} reports={reports}>
-        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm pointer-coarse:gap-y-6">
-          <TextLink href={`/companies/${ticker}/financials`} className={ALONE}>
-            All metrics and quarters
-          </TextLink>
-          <TextLink href={`/compare?tickers=${ticker}`} className={ALONE}>
-            Compare with others
-          </TextLink>
-        </p>
+        <MoreLink href={`/companies/${ticker}/financials`}>All metrics and quarters</MoreLink>
       </KeyFinancials>
-      <section aria-labelledby="reports" className="mt-16">
-        <h2 id="reports" className="mb-5 text-heading font-semibold">
-          Reports
-        </h2>
-        <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          {newest && <ReportCard report={newest} />}
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 @4xl/main:grid-cols-[22rem_minmax(0,1fr)]">
+        {newest && <ReportCard report={newest} />}
+        <Panel aria-labelledby="reports" className="overflow-clip">
+          <PanelHead id="reports" title="Reports" count={filings.length} />
           <ReportsTable filings={filings} />
-        </div>
-      </section>
+        </Panel>
+      </div>
     </>
   );
 }

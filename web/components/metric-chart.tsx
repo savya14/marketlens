@@ -1,10 +1,12 @@
 import { ValueCell } from "@/components/financials-table";
+import { Amount } from "@/components/key-financials";
 import { PeriodChart } from "@/components/period-chart";
+import { Panel } from "@/components/ui/panel";
 import type { Schemas } from "@/lib/api/client";
 import { formatDate, formatRounded } from "@/lib/format";
 import { type Column, newestOf, periodLabel } from "@/lib/periods";
 
-/** One metric, large: its newest value, and all of them against an axis. */
+/** One metric, large: its newest value, and all of them against an axis. It is low, so that the table has the room. */
 export function MetricChart({
   metric: { label, values },
   columns,
@@ -16,37 +18,29 @@ export function MetricChart({
 }) {
   const newest = newestOf(values);
   return (
-    <section
+    <Panel
       aria-labelledby="chosen-metric"
-      className="grid gap-x-12 gap-y-6 pt-7 lg:grid-cols-[17rem_minmax(0,1fr)]"
+      className="grid gap-x-10 gap-y-4 px-4 pt-3.5 pb-3 @3xl/main:grid-cols-[15rem_minmax(0,1fr)]"
     >
       <div>
-        <h2 id="chosen-metric" className="text-heading font-semibold">
+        <h2 id="chosen-metric" className="text-lead font-medium">
           {label}
         </h2>
         {newest ? (
           <>
-            <p className="mt-3 text-title font-semibold">
-              <ValueCell
-                label={label}
-                value={newest}
-                reports={reports}
-                className="underline-offset-[0.22em]"
-              >
-                {formatRounded(newest.value, newest.unit)}
+            <p className="mt-1.5 font-medium">
+              <ValueCell label={label} value={newest} reports={reports} className="underline-offset-[0.22em]">
+                <Amount text={formatRounded(newest.value, newest.unit)} />
               </ValueCell>
             </p>
             <p className="mt-1 text-caption text-ink-2">{whenOf(newest)}</p>
+            <p className="mt-3 text-caption text-ink-3 @max-3xl/main:hidden">
+              Choose a row of the table to see another metric.
+            </p>
           </>
         ) : (
-          <p className="mt-3 text-sm text-ink-2">
-            The company does not report this as a figure of its own. Choose another metric in the
-            table.
-          </p>
-        )}
-        {newest && (
-          <p className="mt-4 text-caption text-ink-3">
-            Choose a row of the table to see another metric.
+          <p className="mt-2 text-sm text-ink-2">
+            The company does not report this as a figure of its own. Choose another metric in the table.
           </p>
         )}
       </div>
@@ -57,11 +51,10 @@ export function MetricChart({
           values={values}
           columns={columns}
           reports={reports}
-          // A low window keeps room for the table: that is what the page is for.
-          className="h-56 sm:h-64 lg:h-[clamp(10rem,26dvh,16rem)]"
+          className="mt-1.5 h-28 @3xl/main:h-[clamp(7rem,17dvh,11rem)]"
         />
       )}
-    </section>
+    </Panel>
   );
 }
 

@@ -39,19 +39,14 @@ export default async function CompanyPage({ params }: Props) {
   const reports = new Set(newest.map(({ accession_no }) => accession_no));
   return (
     <>
-      <CompanyHeader name={company.name} ticker={ticker} tabs={companyTabs(ticker)} />
+      <CompanyHeader company={company} metrics={metrics} tabs={companyTabs(ticker)} />
       <CompanyOpening company={company} metrics={metrics} reports={reports} />
       <KeyFinancials metrics={metrics} reports={reports} />
-      <section aria-labelledby="reports" className="mt-16">
-        <h2 id="reports" className="mb-5 text-heading font-semibold">
-          Newest reports
-        </h2>
-        <div className="grid gap-6 md:grid-cols-2">
-          {newest.map((report) => (
-            <ReportCard key={report.accession_no} report={report} hrefOf={sectionHref} />
-          ))}
-        </div>
-      </section>
+      <div className="mt-6 grid grid-cols-1 gap-6 @3xl/main:grid-cols-2">
+        {newest.map((report) => (
+          <ReportCard key={report.accession_no} report={report} hrefOf={sectionHref} />
+        ))}
+      </div>
     </>
   );
 }
