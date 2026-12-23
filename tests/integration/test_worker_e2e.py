@@ -20,6 +20,12 @@ from celery.result import AsyncResult
 from redis import Redis as SyncRedis
 
 from marketlens.core.config import Settings, get_settings
+from marketlens.core.queue import (
+    LOCK_PREFIX,
+    TASK_DISCOVER_FILINGS,
+    TASK_DOWNLOAD_FILINGS,
+    TASK_PARSE_SECTIONS,
+)
 from marketlens.ingestion.company_master import SyncResult
 from marketlens.ingestion.download import DownloadResult
 from marketlens.ingestion.edgar_client import EdgarBlocked
@@ -28,13 +34,9 @@ from marketlens.ingestion.sections import ParseSectionsResult
 from marketlens.workers import tasks
 from marketlens.workers.celery_app import (
     TASK_DAILY_FILINGS,
-    TASK_DISCOVER_FILINGS,
-    TASK_DOWNLOAD_FILINGS,
-    TASK_PARSE_SECTIONS,
     TASK_SYNC_COMPANY_MASTER,
     make_celery_app,
 )
-from marketlens.workers.tasks import LOCK_PREFIX
 
 USER_AGENT = "MarketLens tests@marketlens.test"
 DATABASE_URL = "postgresql+asyncpg://ml:secret@localhost:5432/marketlens"

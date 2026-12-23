@@ -19,6 +19,7 @@ import yaml
 from celery.schedules import crontab
 
 from marketlens.core.config import Settings, get_settings
+from marketlens.core.queue import TASK_DISCOVER_FILINGS, TASK_DOWNLOAD_FILINGS
 from marketlens.ingestion.edgar_client import (
     EdgarBlocked,
     EdgarConfigError,
@@ -33,8 +34,6 @@ from marketlens.workers.celery_app import (
     TASK_ALERT_JOBS,
     TASK_ALERT_STALE_FILERS,
     TASK_DAILY_FILINGS,
-    TASK_DISCOVER_FILINGS,
-    TASK_DOWNLOAD_FILINGS,
     TASK_PARSE_SECTIONS,
     TASK_REFRESH_COMPANY_FACTS,
     TASK_SYNC_COMPANY_MASTER,

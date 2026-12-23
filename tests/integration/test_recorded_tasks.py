@@ -16,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from marketlens.core.config import get_settings
+from marketlens.core.queue import LOCK_PREFIX
 from marketlens.db.job_runs import create_job, find_active_job, finish_job, start_job
 from marketlens.db.models import Company, Filing, JobRun
 from marketlens.db.session import create_engine, create_session_factory
@@ -30,7 +31,6 @@ from marketlens.ingestion.xbrl import (
     refresh_company_facts,
 )
 from marketlens.workers import tasks
-from marketlens.workers.tasks import LOCK_PREFIX
 
 USER_AGENT = "MarketLens tests@marketlens.test"
 SYNC = SyncResult(inserted=1, updated=2, unchanged=47, deactivated=0)
