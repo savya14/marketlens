@@ -141,5 +141,7 @@ function place(panel: HTMLElement, anchor: Anchor) {
 function isVisible(anchor: Anchor, panel: HTMLElement): boolean {
   const { left, top, width, height } = anchor.getBoundingClientRect();
   const seen = document.elementFromPoint(left + width / 2, top + height / 2);
-  return seen !== null && (anchor.contains(seen) || panel.contains(seen));
+  // The points of two companies can lie on each other, so for a mark its whole chart counts.
+  const own = anchor.closest("svg") ?? anchor;
+  return seen !== null && (own.contains(seen) || panel.contains(seen));
 }

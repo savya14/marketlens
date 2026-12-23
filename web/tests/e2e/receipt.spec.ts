@@ -86,6 +86,23 @@ test.describe("with a finger", () => {
   });
 });
 
+test("a receipt stays when the mark of another company lies on its own", async ({ page }) => {
+  await page.goto("/compare?tickers=NVDA,AAPL");
+  const mark = page.getByRole("link", { name: /^NVIDIA CORP FY2025: / });
+  await mark.evaluate((link) => {
+    link.closest("svg")?.append(link.querySelector("rect")?.cloneNode() ?? "");
+  });
+  await mark.focus();
+  await expect(receipt(page)).toContainText("130,497,000,000 USD");
+
+  // The place of the panel is worked out again when the page scrolls, as it does for the Tab key.
+  await page.evaluate(async () => {
+    window.scrollBy(0, 40);
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+  });
+  await expect(receipt(page)).toContainText("130,497,000,000 USD");
+});
+
 test("the arrow keys go through the years of a chart", async ({ page }) => {
   await page.goto("/companies/NVDA");
   const chart = page.getByRole("group", { name: /^Revenue as a chart/ });
