@@ -42,6 +42,20 @@ test("the search says so when no company fits, and / stays a letter in a field",
   await expect(finder(page).getByRole("status")).toContainText("No company matches “zzz”");
 });
 
+test("what is typed before the scripts have loaded is not lost", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await page.getByRole("searchbox", { name: "Search companies" }).fill("nvid");
+  release();
+
+  await expect(page.getByRole("region", { name: "Companies" }).getByRole("row")).toHaveCount(2);
+});
+
 test("a sector of the sidebar leaves only its companies, and has its own address", async ({ page }) => {
   await page.goto("/");
   const sectors = page.getByRole("navigation", { name: "Main" }).getByRole("list", { name: "Sectors" });

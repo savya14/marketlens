@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { SearchIcon } from "@/components/icons";
 import { Input } from "@/components/ui/field";
 import type { Schemas } from "@/lib/api/client";
+import { useEarlyText } from "@/lib/early-text";
 import { bestFirst, nextRow } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ export function CompanyPicker({
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const found = bestFirst(companies, text);
 
@@ -47,6 +49,11 @@ export function CompanyPicker({
     // Enter takes the first one that fits, but nothing before a letter is typed.
     setActive(next.trim() === "" ? -1 : 0);
   }
+
+  useEarlyText(inputRef, (early) => {
+    type(early);
+    setOpen(document.activeElement === inputRef.current);
+  });
 
   function choose(ticker: string) {
     setText("");
@@ -77,6 +84,7 @@ export function CompanyPicker({
     <div className={cn("relative", className)}>
       <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
       <Input
+        ref={inputRef}
         role="combobox"
         aria-label={label}
         aria-autocomplete="list"

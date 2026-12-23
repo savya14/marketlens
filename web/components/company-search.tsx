@@ -10,6 +10,7 @@ import { Button, buttonStyle } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { ButtonSegments } from "@/components/ui/segments";
 import type { Schemas } from "@/lib/api/client";
+import { useEarlyText } from "@/lib/early-text";
 import { matchCompanies, type Sort, sortCompanies } from "@/lib/search";
 
 const EDGAR = "https://www.sec.gov/edgar/search/";
@@ -33,6 +34,7 @@ export function CompanySearch({
   const inputRef = useRef<HTMLInputElement>(null);
   const found = matchCompanies(companies, text);
 
+  useEarlyText(inputRef, setText);
   useEffect(() => {
     // Not on a touch screen, where the keyboard would cover half of the page, and not while somebody goes through
     // the sectors with the keyboard.

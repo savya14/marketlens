@@ -1,10 +1,11 @@
 "use client"; // It searches the text that the page has, while the reader types.
 
-import { type RefObject, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { type RefObject, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { ChevronIcon, SearchIcon } from "@/components/icons";
 import { Button, iconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { useEarlyText } from "@/lib/early-text";
 import { findAll, matchFrom, MOST_MATCHES, SHORTEST_QUERY } from "@/lib/find";
 import { clearMarks, markMatches, paragraphInView, showMatch } from "@/lib/find-marks";
 import { formatCount } from "@/lib/format";
@@ -34,6 +35,9 @@ export function FindBar({
   const asked = useDeferredValue(query);
   const matches = useMemo(() => findAll(paragraphs, asked), [paragraphs, asked]);
   const searching = asked.trim().length >= SHORTEST_QUERY;
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEarlyText(inputRef, setQuery);
 
   useEffect(() => {
     if (textRef.current) markMatches(textRef.current, matches, at);
@@ -64,6 +68,7 @@ export function FindBar({
       <div className="relative min-w-40 flex-1">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
         <Input
+          ref={inputRef}
           type="search"
           aria-label="Find in this section"
           placeholder="Find in this section"
