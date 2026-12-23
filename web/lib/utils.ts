@@ -19,9 +19,10 @@ const twMerge = extendTailwindMerge({
         "hero",
       ],
       radius: ["control", "panel", "window"],
-      shadow: ["float"],
-      container: ["app", "show", "text"],
-      ease: ["lens"],
+      shadow: ["card", "float", "window"],
+      container: ["app", "show", "text", "reading"],
+      ease: ["lens", "pop", "rise"],
+      font: ["display"],
     },
   },
 });

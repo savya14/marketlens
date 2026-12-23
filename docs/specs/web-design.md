@@ -1,6 +1,7 @@
 # Spec: the design of both frontends
 
-Status: approved by Savya, 2026-12-23 (the prompt of the redesign). Decisions and measurements: `docs/decision-log.md`, "The redesign".
+Status: approved by Savya, 2026-12-23, in two prompts: the redesign, and then its rebuild with the structure and motion of <https://tessera.atharv.site/>.
+Decisions and measurements: `docs/decision-log.md`, "The redesign" and "The rebuild".
 Source: PRD section 1, `docs/specs/web-pages.md` (what the pages show), `docs/specs/launch.md` 7.2 (the showcase).
 The tokens are in `web/app/globals.css`; this file says what they are for. A value that is not here is not in the design.
 
@@ -8,9 +9,12 @@ The tokens are in `web/app/globals.css`; this file says what they are for. A val
 
 Before EDGAR went online, people read filings on microfiche: deep blue film with hundreds of tiny pages, read through a lens.
 
-- **Film** is the mass of filings. It is shown in three places only: the showcase's hero, the share image, a strip in the showcase's footer.
+- **Film** is the mass of filings. It is shown in two places only: the showcase's hero and the share image.
 - **The lens** is what we do: it lands on one line, and that line becomes bright and readable. In the pages it is the receipt (section 8).
 - **Paper** is the source. What comes word for word from a filing is set in the serif. What we say ourselves is set in the sans.
+
+**What is ours and what is not.** The order of the sections, their proportions, the pace and the way things follow the scroll are learned from the running
+site of Tessera, and written again in our own code. Its code, pictures, drawings, mascot, name and sentences are not used and not redrawn.
 
 The visitor holds a few US stocks and does not trust AI stock tools. In ten seconds they must see: here I can check every number myself.
 
@@ -19,7 +23,9 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `bg` | `#FFFFFF` | `#0C0E17` | the page |
-| `band` | `#F5F6F9` | `#121523` | alternate sections, table headers |
+| `band` | `#FAFAFA` | `#121523` | alternate sections, the sidebar, table headers |
+| `card` | `#FFFFFF` | `#151929` | what lies on the page or a band: a card, a window |
+| `well` | `#F4F5F7` | `#1E2338` | a box inside a card |
 | `ink` | `#10131F` | `#ECEEF6` | text and numbers |
 | `ink-2` | `#4A5064` | `#A9AFC4` | secondary text |
 | `ink-3` | `#676D82` | `#858BA3` | labels and captions; not on the soft fills |
@@ -43,23 +49,25 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 
 | Face | For | File |
 |---|---|---|
-| Instrument Sans, 400 to 700 | everything we say: headlines, interface, numbers | `web/lib/fonts/sans.ts` |
+| Cal Sans, one weight | headlines, titles of pages, a number that stands alone in large type | `web/lib/fonts/sans.ts` (`font-display`) |
+| Figtree, 300 to 900 | everything else that we say | the same (`font-sans`) |
 | Source Serif 4 | only text taken from a filing | `web/lib/fonts/serif.ts`, imported and preloaded only where it is used |
 | the system's monospace | accession numbers, XBRL concepts, commands | none |
 
-Both are Latin subsets under the OFL, taken from the packages `@fontsource-variable/instrument-sans` 5.3.1 and
-`@fontsource-variable/source-serif-4` 5.3.2, with their licences beside them. The digits of Instrument Sans have different widths: every number
-in a table, a receipt or on an axis is `tabular-nums`.
+All are Latin subsets under the OFL, taken from the packages `@fontsource/cal-sans` 5.3.1, `@fontsource-variable/figtree` 5.3.1 and
+`@fontsource-variable/source-serif-4` 5.3.2, with their licences beside them. The digits of both sans faces have different widths: every number
+in a table, a receipt or on an axis is `tabular-nums` (both files have them).
 
 | Class | Size | For |
 |---|---|---|
-| `text-hero` | `clamp(2.75rem, 7vw, 6rem)`, 0.95, -0.035em, weight 600 | the headline of the showcase |
-| `text-section` | `clamp(2rem, 4vw, 3.25rem)` | the headlines of its sections |
-| `text-title` | 32 px | the title of a page |
-| `text-figure` | 28 px | the newest value of a chart |
+| `text-hero` | `clamp(2rem, min(7.5cqw, 11svh), 6.25rem)`, 0.93 | the headline of the showcase |
+| `text-section` | `clamp(2rem, 4.4vw, 3.5rem)`, 1.02 | the headlines of its sections, usually in two short lines |
+| `text-title` | 28 px | the title of a page |
+| `text-figure` | 30 px | the newest value of a chart, a number in a strip |
 | `text-heading` | 20 px | a heading inside a page |
-| `text-lead`, `text-filing` | 18 px; filing text at 1.65 and at most 68 characters wide | an opening sentence; the text of a filing |
-| `text-base` | 16 px at 1.55 | body |
+| `text-lead` | 17 px at 1.4 | the sentence under a headline, at most 60 characters wide |
+| `text-filing` | 18 px at 1.65, at most 68 characters wide | the text of a filing |
+| `text-base` | 16 px at 1.5 | body |
 | `text-sm` | 14 px | interface and tables |
 | `text-caption` | 13 px | captions |
 | `text-micro` | 12 px | the smallest there is: marks and units |
@@ -68,10 +76,14 @@ No small capitals above headlines and no numbered sections. Headlines have balan
 
 ## 4. Shape, space, depth
 
-- Radius: `control` 6 px, `panel` 10 px, `window` 16 px (the product window). Bars and pages of film have square corners.
-- Depth is hairlines. The one shadow, `shadow-float`, is for what really floats: the receipt, the palette, the product window.
-- Tables and text sit on the page, not in cards.
-- Widths: the app 1200 px (`max-w-app`), the showcase 1240 px (`max-w-show`), long text 680 px (`max-w-text`).
+- Radius: `window` 14 px (windows and cards), `panel` 10 px (boxes inside them, panels of the app, buttons and fields), `control` 6 px (small things). Bars
+  have square corners.
+- Depth is hairlines, and soft layers only under what floats: `shadow-card` (a card on a ground of its own), `shadow-window` (a window, with a ring as its
+  edge), `shadow-float` (the receipt and the palette, which have an edge).
+- Widths: the app's content at most 1320 px (`max-w-app`), long text 680 px (`max-w-text`). A section of the showcase takes the whole width up to
+  1920 px (`max-w-show`), with 20, 40 and 64 px at its sides.
+- The sizes of text, the radii and the unit of all distances are variables of the page. A part that is drawn to scale gives them other values, and all
+  classes in it follow.
 - Targets are at least 24 px, and the main ones 44 px on a touch screen (`pointer-coarse:`). What is drawn stays small: around a link that stands alone
   (`ALONE`) or in a table (`ROOMY`, both in `web/components/text-link.tsx`) the space counts too. The one exception are points of a comparison that
   lie close together: their place is the information, and the table has the same links.
@@ -80,9 +92,20 @@ No small capitals above headlines and no numbered sections. Headlines have balan
 
 ## 5. Motion
 
-120, 200 and 400 ms with `cubic-bezier(0.2, 0.8, 0.2, 1)` (`ease-lens`), on `transform` and `opacity` only, except where a chart draws its line.
-One orchestrated moment: the lens in the hero. Nothing fades in on scroll and nothing takes over scrolling. With `prefers-reduced-motion`
-everything is there at once. Content is visible without JavaScript and before any animation has run.
+| Curve | For |
+|---|---|
+| `ease-lens`, `cubic-bezier(0.22, 1, 0.36, 1)` | what moves: 300 ms, small things 200 to 250 ms |
+| `ease-pop`, `cubic-bezier(0.34, 1.56, 0.64, 1)`, 500 ms | what arrives in a drawing |
+| `ease-rise`, `cubic-bezier(0.34, 1.4, 0.64, 1)`, 900 ms | what rises from behind a window |
+| the default, `cubic-bezier(0.4, 0, 0.2, 1)`, 150 ms | a change of colour |
+
+- Only `transform`, `opacity`, `clip-path` and `stroke-dashoffset` move.
+- **What follows the scroll follows it directly,** one pixel for one pixel, without smoothing. The page itself scrolls as always; nothing takes it over.
+- **One listener for the page** writes a few CSS variables, and CSS does the rest. Places are measured on load and when a size changes, never while scrolling,
+  and nothing renders again.
+- What enters does so once. What repeats for ever stops outside the window.
+- With `prefers-reduced-motion` everything is there in its final state, what is sticky is an ordinary section, and the pipeline is a list from top to bottom.
+  Without JavaScript the same. Content is visible before any animation has run.
 
 ## 6. Themes
 

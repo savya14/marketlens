@@ -50,7 +50,7 @@
 /* Paper: what the lens shows is bright in both themes. A test compares these with the light theme. */
 @utility ground-paper {
   --bg: #ffffff;
-  --band: #f5f6f9;
+  --band: #fafafa;
   --ink: #10131f;
   --ink-2: #4a5064;
   --ink-3: #676d82;

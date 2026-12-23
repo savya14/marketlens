@@ -36,7 +36,7 @@ describe("the colours", () => {
 
   it.each(["light", "dark"] as const)("can be read in the %s theme", (theme) => {
     for (const text of ["ink", "ink-2", "ink-3", "film", "note", "negative"]) {
-      for (const ground of ["bg", "band"]) {
+      for (const ground of ["bg", "band", "card", "well"]) {
         expect(between(text, ground, theme), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
       }
     }
@@ -48,6 +48,7 @@ describe("the colours", () => {
     // The edge of a control, and the bars of a chart: WCAG 1.4.11.
     expect(between("control", "bg", theme)).toBeGreaterThanOrEqual(3);
     expect(between("control", "band", theme)).toBeGreaterThanOrEqual(3);
+    expect(between("control", "card", theme)).toBeGreaterThanOrEqual(3);
     expect(between("mute", "bg", theme)).toBeGreaterThanOrEqual(3);
     for (const line of [1, 2, 3, 4, 5]) {
       expect(between(`series-${line}`, "bg", theme), `series-${line}`).toBeGreaterThanOrEqual(3);
