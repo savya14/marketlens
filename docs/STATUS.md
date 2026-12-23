@@ -17,7 +17,8 @@ For a session that knows nothing yet. Details are in the documents named here.
 | Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site, load test, video, first release | Not started | `launch.md` 7, 10, 11 |
+| Showcase site | Being built | `launch.md` 7.2 |
+| Load test, video, first release | Not started | `launch.md` 10, 11 |
 | Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
 | Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
 
@@ -33,7 +34,11 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **There is no server (Savya, 2026-12-22).** The full app runs on the user's own computer in Docker, with a ready-made database, and a free showcase site on GitHub Pages has a video and three demos that refresh themselves. Do not ask for a VM, Azure, a paid domain or any paid service. Savya had decided this on 2026-12-20, it was not written down, and the launch plan of 2026-12-21 was wrongly built around an Azure VM; `docs/specs/launch.md` is rewritten and the decision log says what changed ("W8b-1: no server").
 
-**W8b-1, the launch, is in progress**. The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file), 4 (the install command) and 5 (updates when the app opens, PR #16) are done and on `main`. The trial release `v0.2.0-rc.2` is out and installs; it does not have step 5. **Next: step 6, try whether the SEC answers GitHub's machines.** Its plan is in `launch.md` 7.1, approved and built on 2026-12-23 (branch `week-8b1-sec-check`). **It is not finished: the answer comes from GitHub.** Savya creates the secret `SEC_CONTACT_EMAIL`, merges, and starts the workflow `showcase.yml` twice at different times of day; the rule for the decision is in 7.1.
+**W8b-1, the launch, is in progress**. The architecture is approved; each code step still needs its own short plan and a yes. Order of work: `launch.md` section 11. Steps 1 (these documents), 2 (the release files), 3 (the database file), 4 (the install command), 5 (updates when the app opens, PR #16) and 6 (does the SEC answer GitHub's machines, PR #17) are done and on `main`. The trial release `v0.2.0-rc.2` is out and installs; it does not have step 5.
+
+**The answer of step 6: yes, 10 of 10 machines** (two runs by hand, 2026-12-23 06:24 and 06:27 UTC; nine on Azure, one on AWS, seven regions), and the logs show no address. So GitHub refreshes the demos, and a refused day tries one more machine (`launch.md` 7.1). Both runs were in the middle of the night in the US, about when the daily refresh will run (05:17 UTC). Savya makes one more run during the US working day; it does not hold up step 7.
+
+**Next: step 7, the showcase site.** Its plan is in `launch.md` 7.2, **approved on 2026-12-23 and being built on the branch `week-8b1-showcase`.** What it rests on was tried first, on throwaway copies without a request to the SEC (`scratch/step7/`): the components of `web/` become 27 finished pages without a new package, and the data half runs in 22 s without a change to the ingestion.
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
@@ -45,7 +50,7 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **Step 5, checked on the laptop (2026-12-23)** with a stand-in for the SEC, on throwaway copies of the release: the site is up after 20 s and a made-up new filing is on its page after 150 s; opened again it asks for nothing; closed or killed during an update, it finishes the update when opened again; offline it says that the update did not finish. The table is in `launch.md` 5.5. 2,611 Python tests pass (1 strict xfail), coverage 99%; 67 Vitest and 9 browser tests pass. **Run against the live SEC (2026-12-23, started by Savya on the development copy):** `make run-task TASK=update_if_due` took about 90 s, and every step succeeded. The SEC's lists of all 50 companies had one new filing that we track, an 8-K of DE, and it is in the database. **Not checked:** a new 10-K or 10-Q on the way through the live chain; there was none that day.
 
-**Step 6, checked on the laptop (2026-12-23):** the steps of `showcase.yml` on clean Linux with a stand-in for the SEC, in five situations (`launch.md` 7.1). 2,635 Python tests pass (1 strict xfail), coverage 99%. **Not checked:** the workflow on GitHub, and the SEC's answer.
+**Step 6, checked on the laptop (2026-12-23):** the steps of `showcase.yml` on clean Linux with a stand-in for the SEC, in five situations (`launch.md` 7.1). 2,635 Python tests pass (1 strict xfail), coverage 99%. On GitHub it ran the same way (above).
 
 What the old plan built, and what became of it:
 
@@ -107,8 +112,8 @@ What the old plan built, and what became of it:
 
 ## Open before the first release
 
-- **No licence.** The repository is public without one, so nobody has clear permission to use the app. Savya chooses.
-- **It is not tested that the SEC answers GitHub's machines.** The daily refresh of the demos depends on it, so it is tried first (step 6).
+- **No licence.** The repository is public without one, so nobody has clear permission to use the app. Savya chooses, before the showcase is shown to anyone: its page invites people to install.
+- **The SEC was asked from GitHub's machines at night in the US only** (10 of 10 answered). A run during the US working day is still to come.
 - **Make the database file again just before the first release** (step 9), after an update: `make release-database`, then `make restore-check`. It refuses a file with anything private in it.
 - **A job whose process is killed while its worker lives stays `running`, and no alert sees it.** For a facts job it also blocks the company, until the app is opened again: since step 5 a starting worker closes such rows. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
 - **No new 10-K or 10-Q has come through the update chain from the live SEC yet** (on 2026-12-23 there was none; the stand-in had one). The update before step 9 will most likely bring some: look at one of them on its page.
@@ -144,12 +149,14 @@ What the old plan built, and what became of it:
 
 ```
 Read CLAUDE.md and docs/STATUS.md first; its section "The project in short" is the whole project on one page.
-Then read docs/specs/launch.md: all of section 5, and sections 11 and 13. W8b-1, the launch, is in progress.
-Steps 1 to 5 and the trial release v0.2.0-rc.2 are done and on main. We are at step 6: try whether the SEC answers GitHub's machines, because the daily refresh of the
-showcase (section 7) depends on it. The plan is in section 7.1, approved and built on the branch
-week-8b1-sec-check. Check whether its PR is merged, whether the secret exists (`gh secret list`; never its value) and what the runs of
-showcase.yml say (`gh run list --workflow showcase.yml`). With 10 machines: apply the rule of 7.1, write the result into the documents,
-and plan step 7. With fewer: tell me what is left to run. My contact address becomes a GitHub secret: I create it myself.
+Then read docs/specs/launch.md: all of section 7, and sections 11 to 13. W8b-1, the launch, is in progress.
+Steps 1 to 6 and the trial release v0.2.0-rc.2 are done and on main. We are at step 7, the showcase site. Its plan is in
+section 7.2, approved on 2026-12-23. It is built commit by commit on the branch week-8b1-showcase: `git log main..` shows how far it
+is. The prototype it was tried with is in scratch/step7/.
+Read the runs of showcase.yml since 2026-12-23 06:27 UTC (`gh run list --workflow showcase.yml`; `scratch/step6/read_run.py RUN_ID`
+shows the answers), the daily ones too, and add them to launch.md 7.1. If none was made during the US working day (8 pm to 2 am
+India time), remind me to start one (`gh workflow run showcase.yml`) before step 7 is merged, because step 7 changes that workflow.
+The secret SEC_CONTACT_EMAIL exists. I switch on GitHub Pages myself, before the merge.
 There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
 One logical step per commit, single-line messages. Never push, open a PR or create a tag: give me the commands, one per block.

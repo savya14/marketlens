@@ -243,8 +243,8 @@ Each demo shows the date of its data and of its last refresh, so an old one neve
 
 **Risks:**
 
-- **The SEC may refuse GitHub's machines**, whose addresses are shared by many [Not tested]. This is tried first, before the rest is built.
-  If it fails, the demos are refreshed from the laptop, and say so by their date.
+- **The SEC may refuse GitHub's machines**, whose addresses are shared by many. Tried first (7.1): 10 of 10 were answered. A refused day is tried
+  once more, and otherwise yesterday's pages stay, with their date.
 - The job needs a contact address too: a GitHub Actions secret, set by Savya.
 - GitHub runs schedules only on `main`, can start them late, and switches them off after 60 days without activity in the repository
   [GitHub docs].
@@ -252,7 +252,12 @@ Each demo shows the date of its data and of its last refresh, so an old one neve
 
 ### 7.1 Step 6: does the SEC answer GitHub's machines?
 
-**Status: built 2026-12-23, on the plan Savya approved that day. The answer is still open: the workflow has not run yet.**
+**Status: built 2026-12-23, on the plan Savya approved that day. Answered the same day: yes, 10 of 10 machines. GitHub refreshes the demos.**
+
+**The result** [Measured, 2026-12-23, two runs by hand at 06:24 and 06:27 UTC]: all ten machines got all three answers. Nine were on Azure and one on AWS,
+in seven regions, and the logs show no address. **One condition of the rule below is not met:** both runs were at the same time of day, at night in the US.
+The daily refresh runs at about that time too, so step 7 does not wait. A run during the US working day is still to come; if it is refused, the daily
+refresh stays at night, where it was answered.
 
 **The question is small, the decision is not:** it settles who starts the daily refresh, GitHub or the laptop. It must not settle how the refresh is
 built. So step 7 makes the refresh **one command that runs on either**, and is not blocked by the answer.
@@ -284,7 +289,7 @@ built. So step 7 makes the refresh **one command that runs on either**, and is n
 
 **Checked** [Measured, 2026-12-23]: the workflow's own steps on clean Linux (arm64) with a stand-in for the SEC (`scratch/step6/as_github.sh`): it answers; both hosts refuse; one
 refuses; the secret is missing; the secret is mistyped. The exit code and the reason are right each time, no request goes out without an address,
-and no part of the address can be read in the output. **Not checked:** the workflow on GitHub, and what the SEC's real refusal looks like.
+and no part of the address can be read in the output. On GitHub it then ran the same way (the result above). **Not checked:** what the SEC's real refusal looks like.
 
 **Run it by hand** (after the merge): `gh workflow run showcase.yml`, then `gh run watch`.
 
@@ -302,6 +307,81 @@ step 7 is built.
 
 **Not done, on purpose:** no proxy, no browser disguise and no other way around a refusal. No runner of our own on the laptop: GitHub advises against it for
 public repositories. No database, no pages and no publishing yet (step 7).
+
+### 7.2 Step 7: the site and its daily refresh
+
+**Status: approved by Savya, 2026-12-23. Being built on the branch `week-8b1-showcase`.**
+
+**The pages.** They have the addresses of the app, so the links inside its components work unchanged.
+
+| Page | Shows |
+|---|---|
+| `/` | What MarketLens is, the three demos, the measured numbers with their dates, the install command, what it does not do |
+| `/companies/AAPL`, and AMZN, GOOGL, MSFT, NVDA | Six key figures over five years, each linked to its filing, and the newest report |
+| `/compare`, and one page for each other metric | The five companies side by side, for one of six metrics |
+| `/filings/{accession}`, and one page for each other section | The newest report of each company, whole sections, with a link to the original |
+
+Every page says "Filings up to …, refreshed …" and "Research only, not investment advice". The video gets its place in step 9.
+
+**Found first** [Measured on the laptop, 2026-12-23, no request to the SEC; `scratch/step7/`]
+
+| Question | Result |
+|---|---|
+| Can the components of `web/` become finished pages? | **Yes**, as a second Next.js app inside `web/`: the same packages, no new one. 27 pages, 4.9 MB, built in 3 s. Opened in a browser under `/marketlens/`: no dead link, no failed request, no script error |
+| Do they look like the app? | Only after telling Tailwind to read `web/components/` as well; without that the tables lost their spacing and alignment |
+| Does the ingestion need a change for "a few companies only"? | **No.** Every step takes the companies marked `in_universe`, so one SQL line in the throwaway database is enough. The API then knows only these five too |
+| Does the data half work without Celery? | **Yes, in 22 s:** restore 5 s, figures of five companies 10 s. A report removed from the database came back through discover, download and parse |
+| How often is the API asked? | 39 times; the limit is 120 a minute |
+| What goes wrong silently? | **Two things.** A second build asks the API nothing and uses the old answers again. A failed build leaves the old pages in place |
+| Is one window of text enough for a section? | No. Four sections of these companies are longer than the API's largest window (up to 130,406 characters of 100,000) |
+
+**One command, two halves:** `make showcase` runs both, on GitHub or on the laptop.
+
+| Half | Does | Knows the contact address |
+|---|---|---|
+| 1. Data | Asks the SEC the three questions of 7.1 first; starts a throwaway Postgres and Redis on free ports; downloads the database file of the release and checks its checksum; restores it, runs the migrations, keeps five companies; discover, download, parse, figures | yes |
+| 2. Pages | Starts the API, builds from nothing, checks the pages, puts them into `dist/showcase/marketlens/` and removes the containers | **no** |
+
+- **Why two halves:** the second runs code of several hundred npm packages. On GitHub each half is its own step, the packages are installed after the first,
+  and so none of them ever runs while the address is there.
+- **One company that fails stops everything**, and yesterday's pages stay.
+- **The check of the pages:** every expected page is there, every link inside the site leads somewhere, every company has its newest revenue, and the
+  advice line is on every page. Only then are they copied, so a failed build cannot leave old pages that look new.
+- `make showcase ARGS=--no-update` skips the SEC and shows the release file as it is, and the pages say so. This is for work on the pages.
+- The development copy and its database are not used or touched.
+
+**On GitHub:** `showcase.yml` gets the jobs `refresh` and `publish`. Only `publish` may write, and only to Pages; it has no secret and no code of ours.
+**The second machine of 7.1** is a second start at 06:47 UTC: it stops at once if the site already has today's date. So it helps with every kind of failure,
+not only with a refusal. A run by hand on a branch builds everything and publishes nothing. The five machines by hand of step 6 go away.
+
+**Commits**, on the branch `week-8b1-showcase`
+
+| # | Change | Where |
+|---|---|---|
+| 1 | The section text accepts several windows from the start | `web/components/section-text.tsx`, the filing page |
+| 2 | The pages, and a CI step that builds them on the test data | **new folder** `web/showcase/`, `web/package.json` (one script), `ci.yml` |
+| 3 | The data half | **new** `scripts/showcase.py`, `Makefile` |
+| 4 | The pages half and the check | the same |
+| 5 | The daily refresh and the publishing | `showcase.yml` |
+| 6 | Documents | TRD 2 and 11, this file, STATUS, decision log |
+
+**Approved with it:** the folder `web/showcase/`, the script `scripts/showcase.py`, two actions made by GitHub (`actions/upload-pages-artifact`,
+`actions/deploy-pages`, pinned by commit like the others), and the five companies.
+
+**Savya does:** the push and the PR; before the merge, once, Settings, Pages, Source: "GitHub Actions" (it is off now); then one run by hand.
+
+**How it will be checked:** tests for every function; both halves on the laptop with a stand-in for the SEC, also with one company refused, a damaged file
+and a build that fails; the pages in a browser, also at 375 pixels; `make lint`, `make test`, the `web` job. On GitHub: one run on the branch, one
+after the merge, and then three days in a row by itself (section 12). **Not testable before:** the workflow itself and how GitHub Pages serves the pages.
+
+**Good to know**
+
+- The site is public from the first run after the merge, without the video. Show it to people after step 9.
+- Until `v0.2.0` there is no "latest" release, so the install command on the page names the trial release. The tag stands in one place, for the
+  database file too, and step 9 changes it.
+- The page invites people to install, so the licence (section 13) is needed before the site is shown to anyone.
+
+**Not in it:** search, a choice of companies or periods, charts, the p95 (step 8), and publishing from the laptop, which 10 of 10 answers make unnecessary.
 
 ## 8. The rate limit of `web` (built)
 
@@ -337,8 +417,8 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
-| 6 | **Built 2026-12-23, waiting for the runs on GitHub (section 7.1).** Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
-| 7 | The showcase website and its daily refresh | a folder and a workflow |
+| 6 | Done 2026-12-23 (section 7.1): 10 of 10 machines were answered. Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
+| 7 | **Approved 2026-12-23, being built (section 7.2).** The showcase website and its daily refresh | `web/showcase/`, `scripts/showcase.py`, two GitHub actions |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |
 
@@ -366,7 +446,7 @@ launch: the app then updates by a command.
 |---|---|---|
 | **Licence.** The repository is public but has none, so nobody has clear permission to use the app | Savya's choice; MIT is the simplest that allows it | the first release |
 | Windows | not supported: its visitors have the showcase. WSL 2 later, if somebody asks | open |
-| How the showcase pages are made | reuse the components of `web/`, so demos look like the app; prove it on one page first | step 7 |
+| How the showcase pages are made | **Settled 2026-12-23:** with the components of `web/`, so demos look like the app (section 7.2) | step 7 |
 | Where the video is | a file on the site if it stays small, otherwise a link | step 9 |
 | The large Postgres image | keep it for this launch: changing it touches the migrations, CI and ADR-002. An image with pgvector only is 170 MB | stage 3, with prices |
 | 135 days instead of 120; an alert for jobs running over a day | yes to both, small changes; not needed for the launch | any time |

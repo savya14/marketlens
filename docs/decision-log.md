@@ -626,7 +626,8 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 
 ## W8b-1, step 6: does the SEC answer GitHub's machines (2026-12-23)
 
-- Approved (Savya): the plan, the new files `scripts/sec_check.py` and `.github/workflows/showcase.yml`, and the contact address as a GitHub secret. The result is still open.
+- Approved (Savya): the plan, the new files `scripts/sec_check.py` and `.github/workflows/showcase.yml`, and the contact address as a GitHub secret.
+- **The result: 10 of 10 machines were answered** (two runs by hand, 2026-12-23, 06:24 and 06:27 UTC; nine on Azure, one on AWS, seven regions). By the rule, GitHub refreshes the demos and a refused day gets one more machine. Both runs were at the same time of day, which the rule did not want; the daily refresh runs at about that time, so step 7 is planned without waiting for a run during the US working day.
 - **The test decides who starts the daily refresh, not how it is built.** The refresh will be one command that runs on GitHub or on the laptop, so a refusal costs no work.
 - **Ten machines, and the rule fixed before the result.** The jobs of five past runs were in two clouds and nine regions, so one answer says little. The rule is in `launch.md` 7.1.
 - **The secret is the address alone, and settings errors no longer show values.** GitHub hides only exact copies of a secret, and pydantic shortened a mistyped value in the middle, so parts of it stayed readable. The same error could print the database password. Found by trying it before writing the workflow.
