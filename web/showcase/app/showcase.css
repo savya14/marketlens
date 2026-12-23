@@ -1,0 +1,3 @@
+@import "../../app/globals.css";
+/* Tailwind reads the files around this one only; the classes of the app's components are here too. */
+@source "../../components";
