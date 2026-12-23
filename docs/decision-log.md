@@ -623,3 +623,13 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **Clearing at the start is not crash recovery.** It is right because a release has one worker per queue and everything stops together. A task that dies while its worker lives is still not handled.
 - **The page asks for the state from the browser and `/v1/status` is never cached.** The pages are cached for five minutes, so "updating now" would be wrong most of the time.
 - **The development copy never updates by itself**, so `make up` sends nothing to the SEC. `make run-task TASK=update_if_due` does the same by hand.
+
+## W8b-1, step 6: does the SEC answer GitHub's machines (2026-12-23)
+
+- Approved (Savya): the plan, the new files `scripts/sec_check.py` and `.github/workflows/showcase.yml`, and the contact address as a GitHub secret. The result is still open.
+- **The test decides who starts the daily refresh, not how it is built.** The refresh will be one command that runs on GitHub or on the laptop, so a refusal costs no work.
+- **Ten machines, and the rule fixed before the result.** The jobs of five past runs were in two clouds and nine regions, so one answer says little. The rule is in `launch.md` 7.1.
+- **The secret is the address alone, and settings errors no longer show values.** GitHub hides only exact copies of a secret, and pydantic shortened a mistyped value in the middle, so parts of it stayed readable. The same error could print the database password. Found by trying it before writing the workflow.
+- **A refusal is logged with the title of the SEC's page.** Its two kinds of 403 looked the same in our logs, and only one of them is our mistake. Only the title: the page can name the computer's address.
+- **Tests hold the workflow's rules:** no pull request trigger, the secret in one step only, read-only rights, one machine at a time.
+- **Ruled out:** a proxy or a browser's User-Agent to get around a refusal, and the laptop as a GitHub runner (GitHub advises against it for public repositories).

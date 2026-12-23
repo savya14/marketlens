@@ -252,7 +252,7 @@ Each demo shows the date of its data and of its last refresh, so an old one neve
 
 ### 7.1 Step 6: does the SEC answer GitHub's machines?
 
-**Status: plan approved by Savya, 2026-12-23.**
+**Status: built 2026-12-23, on the plan Savya approved that day. The answer is still open: the workflow has not run yet.**
 
 **The question is small, the decision is not:** it settles who starts the daily refresh, GitHub or the laptop. It must not settle how the refresh is
 built. So step 7 makes the refresh **one command that runs on either**, and is not blocked by the answer.
@@ -272,7 +272,7 @@ built. So step 7 makes the refresh **one command that runs on either**, and is n
 |---|---|---|
 | 1 | Settings errors name the setting but never show its value | `core/config.py` |
 | 2 | A refusal says why: the title of the SEC's page goes into the log line and the error | `ingestion/edgar_client.py` |
-| 3 | The check: the real client asks for the three things, one request a second, both hosts even if one refuses; one line each, exit code 1 if any fails | **new** `scripts/sec_check.py` |
+| 3 | The check: the real client asks for the three things, one request a second, both hosts even if one refuses; a host that refuses is not asked a second time; one line each, exit code 1 if any fails | **new** `scripts/sec_check.py` |
 | 4 | The workflow: by hand on five machines, one after another; every day at 05:17 UTC on one | **new** `.github/workflows/showcase.yml` |
 | 5 | Documents, with the results | this file, STATUS, decision log |
 
@@ -281,6 +281,12 @@ built. So step 7 makes the refresh **one command that runs on either**, and is n
 - **Polite:** the SEC allows 10 requests a second per user, over all machines [sec.gov]. This is one a second, on one machine at a time.
 - 05:17 UTC is after EDGAR closes for the day, and not at the start of an hour, when GitHub's schedules are late most often.
 - The same workflow file grows into the daily refresh in step 7. The check stays as its first step: it takes seconds, and the rest takes minutes.
+
+**Checked** [Measured, 2026-12-23]: the workflow's own steps on clean Linux (arm64) with a stand-in for the SEC (`scratch/step6/as_github.sh`): it answers; both hosts refuse; one
+refuses; the secret is missing; the secret is mistyped. The exit code and the reason are right each time, no request goes out without an address,
+and no part of the address can be read in the output. **Not checked:** the workflow on GitHub, and what the SEC's real refusal looks like.
+
+**Run it by hand** (after the merge): `gh workflow run showcase.yml`, then `gh run watch`.
 
 **The decision, fixed before the result is known.** Two runs by hand at different times of day: 10 machines.
 
@@ -331,7 +337,7 @@ the alerts. Each code step below is one or a few commits, after its own short pl
 | 3 | Done 2026-12-22. The database file: dump, counts, nothing private in it, `make restore-check` | `scripts/release_database.py` |
 | 4 | Done 2026-12-22. The install command, and a CI job that runs it on a clean Linux machine. TimescaleDB's usage reports are off in a release | `ops/install.sh`, CI job `install` |
 | 5 | Done 2026-12-23 (section 5). Update when the app opens; the age of the data on the page | `workers/app_update.py`, `ingestion/updates.py`, `api/routers/status.py`, `web/components/data-status.tsx` |
-| 6 | **In progress, plan approved 2026-12-23 (section 7.1).** Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
+| 6 | **Built 2026-12-23, waiting for the runs on GitHub (section 7.1).** Try the SEC from GitHub's machines | `scripts/sec_check.py`, `.github/workflows/showcase.yml` |
 | 7 | The showcase website and its daily refresh | a folder and a workflow |
 | 8 | Load test, one fix, load test again | `load/locustfile.py`, `locust` |
 | 9 | Video; first release `v0.2.0`; TRD, STATUS and the decision log | none |

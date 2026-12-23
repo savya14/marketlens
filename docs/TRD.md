@@ -148,6 +148,7 @@ marketlens/
 │   └── conftest.py
 ├── scripts/                  # hand-run tools: edgartools_baseline.py (make baseline), facts_coverage.py
 │                             # release_database.py (make release-database), restore_check.py
+│                             # sec_check.py (does the SEC answer this computer; showcase.yml)
 ├── load/locustfile.py
 ├── notebooks/                # exploration only
 └── docs/
@@ -290,7 +291,7 @@ Company facts run as a separate task per company: fetch `data.sec.gov/api/xbrl/c
 - **Shared token bucket.** A Redis Lua script holds a global bucket of 8 requests per second (under the SEC's 10). Every worker takes a token before each request, so adding workers cannot break the limit. Celery's own `rate_limit` is per worker and is not enough.
 - **Identity.** `User-Agent: MarketLens <your email>` from settings; the client refuses to start without it.
 - **Retries.** tenacity with exponential backoff and jitter on 429, 5xx and timeouts; honour `Retry-After`; at most 5 attempts.
-- **403 means stop.** A 403 usually means a missing User-Agent or a block, so the client stops all SEC work, logs an error and raises an alert instead of retrying.
+- **403 means stop.** A 403 usually means a missing User-Agent or a block, so the client stops all SEC work, logs an error and raises an alert instead of retrying. The log line has the title of the SEC's page, which says whether our User-Agent or the address of the computer is the reason.
 - **Disk cache.** Filing documents never change once filed, so they are cached forever. `submissions` responses are cached for 10 minutes.
 
 **Backfill estimate:** about 35 requests per company (submissions, facts, roughly 30 documents) × 50 companies ≈ 1,750 requests, which is under 4 minutes of request time at 8 per second. Parsing and embedding will dominate the total time, so measure them.
@@ -801,7 +802,7 @@ Line coverage of at least 75% on `src/` is enforced in CI. For load tests, keep 
 
 ### Security
 
-- **Secrets.** Environment variables only; `.env` is git-ignored; gitleaks runs in pre-commit and CI; an installed app makes its own passwords in `.env`; GitHub Actions secrets hold only what the showcase refresh needs.
+- **Secrets.** Environment variables only; `.env` is git-ignored; gitleaks runs in pre-commit and CI; an installed app makes its own passwords in `.env`; GitHub Actions secrets hold only what the showcase refresh needs: the contact address, alone, so that GitHub hides it wherever it is printed. A workflow with a secret never runs for a pull request. An error in the settings names the setting and never shows its value, because the logs of a public repository are public.
 - **Passwords and tokens.** Argon2id hashing; short-lived access tokens; refresh tokens stored hashed, rotated on use and revocable.
 - **API keys.** High-entropy and shown once; stored as SHA-256 hashes; scopes limited to read.
 - **Input.** Pydantic validation on every request; questions capped at 500 characters; tickers checked against the universe.
