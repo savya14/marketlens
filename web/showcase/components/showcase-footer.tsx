@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { OutIcon } from "@/components/icons";
 import { Mark } from "@/components/mark";
 import { getCompanies } from "@/lib/api/server";
-import { GAPS } from "@/lib/gaps";
 import { REPOSITORY } from "@/lib/links";
 import { ALL_METRICS } from "@/lib/metrics";
 
@@ -34,7 +33,6 @@ export async function ShowcaseFooter({ data }: { data: string }) {
     {
       title: "Behind it",
       entries: [
-        { text: "Known mistakes", href: "/#gaps", note: GAPS.length },
         { text: "How it is built", href: "/how-it-is-built" },
         { text: "About", href: "/about" },
       ],

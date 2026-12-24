@@ -35,6 +35,16 @@ const KNOWN: Record<string, string> = {
   "JPM 10-Q I.2": "JPMorgan's quarterly reports have no title for it, so we do not have this section.",
 };
 
+/** What to know about a section that we have, but not all of it (docs/STATUS.md, "Known gaps in the data"). */
+export function cutShort(
+  { ticker, form_type, fiscal_year }: Pick<Schemas["FilingDetail"], "ticker" | "form_type" | "fiscal_year">,
+  code: string,
+): string | undefined {
+  return ticker === "DE" && form_type === "10-K" && code === "7" && fiscal_year !== null && fiscal_year >= 2022
+    ? "Our text of this section ends early. The original has all of it."
+    : undefined;
+}
+
 /** The Items of a report that have no text here, each with the reason. */
 export function missingItems({
   ticker,

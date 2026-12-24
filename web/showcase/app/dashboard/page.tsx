@@ -5,16 +5,14 @@ import { ComparisonView } from "@/components/comparison-view";
 import { Day } from "@/components/day";
 import { FourFigures } from "@/components/four-figures";
 import { LatestFilings } from "@/components/latest-filings";
-import { Mistakes } from "@/components/mistakes";
 import { LIST_ID } from "@/components/nav-links";
 import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
-import { MoreLink, SecLink } from "@/components/text-link";
+import { MoreLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
 import { apiGet, getCompanies } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
 import { formatCount, formatDate } from "@/lib/format";
-import { ALL_GAPS } from "@/lib/gaps";
 
 import { allReports, countValues, notRefreshed, rowsOf } from "../../lib/demo";
 import { comparedAtFirst, comparisonLinks } from "../../lib/comparison";
@@ -32,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-/** All companies on one page: how much there is, a comparison, the table, what is new and what is wrong. */
+/** All companies on one page: how much there is, a comparison, the table, and what is new. */
 export default async function DashboardPage() {
   const [companies, rows, reports, values, { newest_filing }, first] = await Promise.all([
     getCompanies(),
@@ -101,19 +99,12 @@ export default async function DashboardPage() {
           </PanelHead>
           <CompanyBrowser rows={rows} metrics={KEY_METRICS} list="/dashboard" reports={here} />
         </Panel>
-        <div className="grid grid-cols-1 items-start gap-4 @4xl/main:grid-cols-2">
-          <Panel aria-labelledby="latest-filings" className="overflow-clip">
-            <PanelHead id="latest-filings" title="Newest reports">
-              <MoreLink href="/companies">All companies</MoreLink>
-            </PanelHead>
-            <LatestFilings filings={newest.slice(0, SHOWN_REPORTS)} />
-          </Panel>
-          <Mistakes>
-            <SecLink href={ALL_GAPS} className="text-sm">
-              The full list
-            </SecLink>
-          </Mistakes>
-        </div>
+        <Panel aria-labelledby="latest-filings" className="overflow-clip">
+          <PanelHead id="latest-filings" title="Newest reports">
+            <MoreLink href="/companies">All companies</MoreLink>
+          </PanelHead>
+          <LatestFilings filings={newest.slice(0, SHOWN_REPORTS)} />
+        </Panel>
       </div>
     </Page>
   );

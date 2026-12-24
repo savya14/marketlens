@@ -25,7 +25,7 @@ export type Mark = "d" | "r" | "c";
 
 /** One thing to know about how the number was obtained: a word, and the rest of its sentence. */
 export type Note = {
-  kind: "reported" | "derived" | "restated" | "split" | "counted";
+  kind: "reported" | "derived" | "restated" | "split" | "counted" | "doubtful";
   mark?: Mark;
   word: string;
   rest: string;
@@ -53,6 +53,12 @@ const LONGER_PERIODS: Partial<Record<Value["fiscal_period"], string>> = {
   Q2: "the first two quarters minus the first",
   Q3: "the first three quarters minus the first two",
   Q4: "the fiscal year minus its first three quarters",
+};
+
+/** Values that are wrong in our data, by filing, concept and period (docs/STATUS.md, "Known gaps in the data"). */
+const DOUBTFUL: Record<string, string> = {
+  "0001403161-21-000060 us-gaap:CommonStockDividendsPerShareDeclared FY2021":
+    ": this is the dividend of one quarter. The filing's data gives it for the whole year.",
 };
 
 function notesOf(value: Value): Note[] {
@@ -95,6 +101,8 @@ function notesOf(value: Value): Note[] {
       rest: `: these are the shares of ${formatDate(value.count_date)}, not of the last day of the period.`,
     });
   }
+  const doubt = DOUBTFUL[`${value.source_accession} ${value.source_concept} ${value.fiscal_period}${value.fiscal_year}`];
+  if (doubt) notes.push({ kind: "doubtful", word: "Too low", rest: doubt });
   return notes;
 }
 

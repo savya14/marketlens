@@ -13,7 +13,7 @@ import { companyName } from "@/lib/company-names";
 import { FORMS, type Form, filingPeriod, formName, hasPage } from "@/lib/filings";
 import { serif } from "@/lib/fonts/serif";
 import { formatDate } from "@/lib/format";
-import { itemName, itemNumber } from "@/lib/items";
+import { cutShort, itemName, itemNumber } from "@/lib/items";
 import { cn } from "@/lib/utils";
 
 type Report = Schemas["FilingDetail"];
@@ -42,6 +42,7 @@ export function FilingReader({
 }) {
   const list = <SectionList sections={sections} chosen={chosen} />;
   const title = chosen && `${itemNumber(chosen)}: ${itemName(chosen)}`;
+  const short = chosen && cutShort(filing, chosen);
   const next = sections
     .slice(sections.findIndex(({ code }) => code === chosen) + 1)
     .find(({ hasText }) => hasText);
@@ -79,9 +80,15 @@ export function FilingReader({
               next={next && { href: next.href, name: `${itemNumber(next.code)}, ${itemName(next.code)}` }}
             >
               <h2 className="font-display text-title">{title}</h2>
-              <p className="mt-1 mb-8 text-caption text-ink-2">
+              <p className="mt-1 text-caption text-ink-2">
                 Plain text taken from the filing. Tables lose their columns; see the original for their layout.
               </p>
+              {short && (
+                <p className="mt-2 text-caption text-note">
+                  {short} <SecLink href={filing.sec_url}>Open it on sec.gov</SecLink>
+                </p>
+              )}
+              <div className="mb-8" />
             </SectionText>
           ) : (
             <div className="py-4 @2xl/main:px-8 @2xl/main:py-7">

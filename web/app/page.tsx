@@ -7,11 +7,10 @@ import { ComparisonView } from "@/components/comparison-view";
 import { Day } from "@/components/day";
 import { FourFigures } from "@/components/four-figures";
 import { LatestFilings } from "@/components/latest-filings";
-import { Mistakes } from "@/components/mistakes";
 import { LIST_ID } from "@/components/nav-links";
 import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
-import { MoreLink, SecLink, TextLink } from "@/components/text-link";
+import { MoreLink, TextLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
 import type { Schemas } from "@/lib/api/client";
 import { apiGet, getCompanies, getFinancials, LARGEST_PAGE } from "@/lib/api/server";
@@ -20,7 +19,6 @@ import { rowOf } from "@/lib/company-rows";
 import { comparisonQuery, DEFAULT_METRIC, firstCompared } from "@/lib/compare";
 import { queryWith } from "@/lib/query";
 import { formatDate } from "@/lib/format";
-import { ALL_GAPS } from "@/lib/gaps";
 import { ALL_METRICS } from "@/lib/metrics";
 import { inSectors } from "@/lib/search";
 
@@ -32,7 +30,7 @@ type Company = Schemas["CompanyItem"];
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-/** The first page of the app: what is there, a comparison, every company, and what is new or known to be wrong. */
+/** The first page of the app: what is there, a comparison, every company, and what is new. */
 export default async function DashboardPage({ searchParams }: Props) {
   // Render on request: an image build has no API to ask. The fetches themselves are still cached.
   await connection();
@@ -75,19 +73,12 @@ export default async function DashboardPage({ searchParams }: Props) {
         <Suspense fallback={<Companies companies={companies} query={query} reports={reports} loading />}>
           <Figures companies={companies} query={query} reports={reports} />
         </Suspense>
-        <div className="grid grid-cols-1 items-start gap-4 @4xl/main:grid-cols-2">
-          <Panel aria-labelledby="latest-filings" className="overflow-clip">
-            <PanelHead id="latest-filings" title="Latest filings">
-              <MoreLink href="/filings">View all</MoreLink>
-            </PanelHead>
-            <LatestFilings filings={filings.slice(0, SHOWN_FILINGS)} />
-          </Panel>
-          <Mistakes>
-            <SecLink href={ALL_GAPS} className="text-sm">
-              The full list
-            </SecLink>
-          </Mistakes>
-        </div>
+        <Panel aria-labelledby="latest-filings" className="overflow-clip">
+          <PanelHead id="latest-filings" title="Latest filings">
+            <MoreLink href="/filings">View all</MoreLink>
+          </PanelHead>
+          <LatestFilings filings={filings.slice(0, SHOWN_FILINGS)} />
+        </Panel>
       </div>
     </Page>
   );

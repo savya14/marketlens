@@ -56,11 +56,8 @@ export default async function AboutPage() {
       </Part>
       <Part id="not" title="What it is not">
         <p>
-          It gives no advice and no share prices, and it can be wrong. The mistakes we know are{" "}
-          <TextLink href="/#gaps">listed openly</TextLink>.
-        </p>
-        <p>
-          <SecLink href={reportUrl("/about")}>Report a mistake</SecLink> on GitHub. You need a GitHub account for it.
+          It gives no advice and no share prices. If a number looks wrong to you,{" "}
+          <SecLink href={reportUrl("/about")}>tell us on GitHub</SecLink>. You need a GitHub account for it.
         </p>
       </Part>
       <Part id="who" title="Who made it">
