@@ -910,13 +910,13 @@ Two wishes of the reviewer as a stranger are built as well: "Newer: Q3 FY2027" b
 |---|---|---|---|
 | Pages; files; size | 47; 303; 22 MB | 473; 2,498; 223 MB | under 300 MB |
 | Building the pages | 38 s | 42 s; 16 to 24 s with the cache | under 5 minutes |
-| `/`: HTML compressed (and not) | 105 KB (770) | 82 KB (634) | under 150 KB |
-| `/`: JavaScript, fonts, pictures, compressed | 175, 91, 202 KB | 204, 91, 202 KB | |
+| `/`: HTML compressed (and not) | 105 KB (770) | 82 KB (637) | under 150 KB |
+| `/`: JavaScript, fonts, pictures, compressed | 175, 91, 202 KB | 206, 91, 189 KB | |
 | `/`: height on a phone, 375 × 812 | 24.3 screens | 13.9 screens | 14 |
-| `/companies/NVDA/`: HTML, JavaScript, fonts | 24, 160, 41 KB | 23, 186, 41 KB | |
-| `/compare/`: HTML, JavaScript, fonts | 15, 166, 41 KB | 19, 191, 41 KB | |
-| `/dashboard/`: HTML, JavaScript | | 52, 195 KB | |
-| LCP on a simulated phone (1.6 Mbit/s, 150 ms, processor four times slower): `/`, a company, the dashboard | | 1,040, 692, 784 ms | 2.5 s |
+| `/companies/NVDA/`: HTML, JavaScript, fonts | 24, 160, 41 KB | 24, 187, 41 KB | |
+| `/compare/`: HTML, JavaScript, fonts | 15, 166, 41 KB | 19, 192, 41 KB | |
+| `/dashboard/`: HTML, JavaScript | | 52, 196 KB | |
+| LCP on a simulated phone (1.6 Mbit/s, 150 ms, processor four times slower): `/`, a company, the dashboard | | 1,072, 700, 784 ms | 2.5 s |
 | CLS, the same three pages | | 0.0000 | 0.05 |
 | First picture after a refresh, the same three pages, also with a processor four times slower | values behind grey boxes for 4 to 5 s | equal to the finished page, to the pixel | all values readable |
 | Layout shift after a click, the largest of all rows of the table in `web-design.md` 5 | | 0.0028 | 0.02 |
@@ -925,4 +925,4 @@ Two wishes of the reviewer as a stranger are built as well: "Newer: Q3 FY2027" b
 | 470 pages in a browser | | no error, no dead link, no request to another site | the same |
 | Tests | 235 unit, 32 browser | 360 unit, 34 browser (app), 28 browser (public site); 2,729 Python | |
 
-The JavaScript has grown by 25 to 29 KB: the search with its names, the chart that changes in place and the page changes are new.
+The JavaScript has grown by 26 to 31 KB: the search with its names, the chart that changes in place and the page changes are new.
