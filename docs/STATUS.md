@@ -235,8 +235,8 @@ Read CLAUDE.md, then "The new design and the 50 companies" at the end of docs/ST
 `web-redesign`. The branch is in the worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest
 release and whether the second PR of step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
 If both are done: bring the branch up to date with `main` in the worktree. The start page conflicts: keep the new page, and carry the new numbers and
-their day over to web/showcase/lib/measured.ts. The video was filmed again on 2026-12-24 with the new app: check that its
-last command is the one on the page. Then run lint, typecheck, types:check and test in web/, both sets of
+their day over to web/showcase/lib/measured.ts. The video was made anew on 2026-12-25 with the new site: check that its
+command is the one on the page, and that its numbers (1,593 reports, 8,705 figures, 50 companies) still hold. Then run lint, typecheck, types:check and test in web/, both sets of
 end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page, the dashboard and one company at 1440 and 375 px in both themes.
 Then give me the command for one run of showcase.yml by hand on the branch (it publishes nothing). Read its log with me: how long it took with 50
 companies, how many requests the SEC got, and which companies were not refreshed. It must stay well inside its 20 minutes.

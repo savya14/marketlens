@@ -122,7 +122,7 @@ export default async function InstallPage() {
             ))}
           </ol>
         </Part>
-        <Part id="film" title="What you get">
+        <Part id="film" title="See what it does">
           <Tour id="tour" />
         </Part>
       </div>

@@ -1135,3 +1135,12 @@ open place in the sidebar was bright through that part, so now its line takes th
 
 - **Savya: "use this shade of blue rather than the one that you have. The one that you have right now looks like a lighter shade of purple."** The mark had a lighter blue in the tab and on dark pages, first `#aab6ff` and then `#5b74ff`. Now it is `#2a3fb8` everywhere.
 - **In the tab and on dark pages this blue is a tile, with the mark in white.** The bare mark in this blue has a contrast of 1.3 on a dark tab and 1.9 on a darker one, so it would hardly be seen.
+
+## 2026-12-25: A new video, with sound
+
+- **Savya: "Get an aesthetic-looking video with the necessary sound effects … Do not show the subtitles as a bar on the bottom."** The old one was a silent walk through the app with a line of text at the bottom, and it still had the old mark. The new one tells one story: a number, the page it comes from, and the way between them.
+- **It shows this site and not the installed app.** The site is what a visitor can open at once. The app appears as its command.
+- **The site in it is real.** The built pages run in a browser whose clock is moved by a sixtieth of a second for each picture, so the search, the receipt and the charts move as they do for a visitor. The page of the report is NVIDIA's text from our database, set anew, with its table in columns.
+- **The sound is made by a script,** music and effects, from sine waves and noise. Nothing is borrowed, so there is no licence to keep. It has -16 LUFS and a true peak of -1.5 dB. It was checked by measuring only.
+- **7.5 MB instead of 2.8.** It has 60 pictures a second, and hundreds of small pages move in it. It loads only when somebody plays it.
+- The scripts stay in `scratch/video/` as before, so they are not in the repository.

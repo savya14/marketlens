@@ -380,8 +380,11 @@ can bring each to the front and enlarge it.
 
 **Heavy parts are drawn when they come near** (`drawn-late`, with a height for every width): the sections after the pipeline. Not the others: Safari has no scroll anchoring, so there a wrong height moves the page under the reader.
 
-**The video** has no sound; its captions are in the picture, and a text below says what it shows. It loads when it is played, and its first picture is
-58 KB. It exists in the light theme only, because the check before a commit lets one file be larger than 500 KB.
+**The video** lasts 45 seconds and has sound, so it plays only when somebody starts it. It loads then too; its first picture has 19 KB. It asks where the
+number 215,938 comes from, goes back from it to one page among 1,593 reports, lets the mark come together, and shows on the site how one gets from the number
+to the same number in the report. Then the comparison, the dashboard, a sector and the install command. Its words are large and part of the picture;
+there is no bar at the bottom. Nobody speaks, and nothing is said by sound alone. The text below says what it shows. It begins and ends dark and is light
+between, so there is one file for both themes.
 
 **The other pages** have no bar at the top: the brand, the search, the theme and all places are in the sidebar (section 10), and below 1024 px in a bar with a drawer. Their footer is two lines. Only the start page has the large one. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
 the system. `/about` says who made it and what the browser stores. "Report a mistake" there and on every company and filing page opens a GitHub issue with the page already filled in.

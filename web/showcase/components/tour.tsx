@@ -1,4 +1,4 @@
-/** The film of the app. `id` names its caption, which describes it. */
+/** The film about MarketLens. It has sound, so it plays only when somebody asks. `id` names its caption. */
 export function Tour({ id }: { id: string }) {
   return (
     <figure className="min-w-0">
@@ -15,8 +15,8 @@ export function Tour({ id }: { id: string }) {
         className="h-auto w-full rounded-window bg-card shadow-window"
       />
       <figcaption id={id} className="mt-4 max-w-text text-caption text-ink-2">
-        One minute with the app, without sound: a search, the receipt of a number, a comparison, a report,
-        the same data from the API, and the command that installs it.
+        45 seconds, with sound: one number, the page it comes from, and how you get from one to the other.
+        Then a comparison, the dashboard, a sector, and the command that installs the app.
       </figcaption>
     </figure>
   );
