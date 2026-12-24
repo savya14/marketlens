@@ -38,16 +38,22 @@ export default function MetricsPage() {
           {METRIC_GROUPS.map(({ name, metrics }) => (
             <TableBody key={name} aria-label={name} className="last:[&>tr:last-child>*]:border-b-0">
               <TableRow>
-                <TableCell colSpan={3} className="bg-band py-1.5 text-caption font-medium text-ink-2">
+                <TableCell colSpan={2} className="bg-band py-1.5 text-caption font-medium text-ink-2">
                   {name}
                 </TableCell>
+                {/* Two columns on a phone: a cell over three would add an empty one there. */}
+                <TableCell className="bg-band @max-2xl/main:hidden" />
               </TableRow>
-              {metrics.map(({ metric, label, sentence }) => {
+              {metrics.map(({ metric, label, short, sentence }) => {
                 const count = HAVE.get(metric) ?? 0;
                 return (
                   <TableRow key={metric}>
                     <TableHead scope="row" className="py-3 align-top text-sm font-medium whitespace-normal text-ink">
                       {label}
+                      {/* The name in buttons, charts and cards. */}
+                      {short !== label && (
+                        <span className="block text-caption font-normal text-ink-2">Short: {short}</span>
+                      )}
                       <span className="mt-0.5 block font-normal text-ink-2 @2xl/main:hidden">{sentence}</span>
                     </TableHead>
                     <TableCell className="py-3 align-top whitespace-normal text-ink-2 @max-2xl/main:hidden">

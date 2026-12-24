@@ -113,6 +113,25 @@ test.describe("on a phone", () => {
   });
 });
 
+test("the rows of every table reach the side of their frame, on a phone too", async ({ page }) => {
+  // A cell over more columns than are visible adds an empty one, and all other rows end before it.
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const path of ["dashboard/", "companies/", "companies/BRK-B/financials/", "metrics/"]) {
+    await page.goto(path);
+    const early = await page.locator("table").evaluateAll((tables) =>
+      tables.flatMap((table) => {
+        const { right, width } = table.getBoundingClientRect();
+        return [...(table as HTMLTableElement).rows].flatMap(({ cells }) => {
+          const seen = [...cells].map((cell) => cell.getBoundingClientRect()).filter((cell) => cell.width > 1);
+          const end = Math.max(...seen.map((cell) => cell.right));
+          return width > 1 && seen.length > 0 && Math.abs(right - end) > 2 ? [cells[0]?.textContent] : [];
+        });
+      }),
+    );
+    expect(early, path).toEqual([]);
+  }
+});
+
 test("a company that is clicked right after typing opens, and Back shows what was typed", async ({ page }) => {
   await page.goto("companies/");
   await page.getByRole("searchbox", { name: "Search companies" }).fill("nvid");
