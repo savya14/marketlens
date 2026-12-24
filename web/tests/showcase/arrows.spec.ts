@@ -1,0 +1,34 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/** What of the chosen row can be seen: its name, and whether something lies over its upper or lower end. */
+const chosen = (page: Page) =>
+  page.evaluate(() => {
+    const id = document.activeElement?.getAttribute("aria-activedescendant");
+    const found = id ? document.getElementById(id) : null;
+    const row = found?.closest("[role=row], [role=option]");
+    if (!row) return "nothing is chosen";
+    const { left, top, bottom } = row.getBoundingClientRect();
+    const covered = [top + 1, bottom - 1].some((y) => !row.contains(document.elementFromPoint(left + 40, y)));
+    return covered ? `covered: ${row.textContent}` : "seen";
+  });
+
+for (const [name, open] of [
+  ["the search of the header", async (page: Page) => page.keyboard.press("ControlOrMeta+k")],
+  ["the search of the first screen", async (page: Page) => page.locator(".hero-words").getByRole("combobox").click()],
+] as const) {
+  test(`${name}: the chosen company is never behind the title of its sector`, async ({ page }) => {
+    await page.goto("./");
+    await open(page);
+    const rows = page.locator("[role=grid] [role=row], [role=listbox] [role=option]").filter({ visible: true });
+    await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(5);
+    const count = await rows.count();
+    // The pointer rests on the list, as a hand does that has just opened it; it must not take the choice back.
+    await rows.nth(3).hover();
+
+    for (const key of ["ArrowDown", "ArrowUp"])
+      for (let step = 0; step < count + 2; step++) {
+        await page.keyboard.press(key);
+        expect(await chosen(page), `${key} ${step + 1}`).toBe("seen");
+      }
+  });
+}

@@ -138,7 +138,8 @@ export function CompanyPicker({
           // The field keeps the focus, so the next company can be typed at once.
           onPointerDown={(event) => event.pointerType === "mouse" && event.preventDefault()}
           className={cn(
-            "max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain p-1.5",
+            // The title of a sector stays at the top, so the chosen row stops below it.
+            "max-h-[min(22rem,50dvh)] scroll-pt-9 scroll-pb-1.5 overflow-y-auto overscroll-contain p-1.5",
             rows.length === 0 && "hidden",
           )}
         >

@@ -245,8 +245,11 @@ function Finder({
         </button>
       </div>
 
-      {/* The arrow keys go through it from the field, so it is no stop for the Tab key. */}
-      <div tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 outline-none">
+      {/*
+        The arrow keys go through it from the field, so it is no stop for the Tab key. The title of a sector stays at the
+        top, so the chosen row stops below it (scroll-pt).
+      */}
+      <div tabIndex={-1} className="min-h-0 flex-1 scroll-pt-9 scroll-pb-1.5 overflow-y-auto overscroll-contain p-1.5 outline-none">
         {error !== undefined && <Failure error={error} retry={retry} className="m-3" />}
         {companies === undefined && error === undefined && (
           <>
