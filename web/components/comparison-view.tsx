@@ -256,11 +256,7 @@ export function ComparisonView({
               </li>
             ))}
           </ul>
-          {full ? (
-            <p className="text-caption text-ink-2 noscript:hidden">
-              Five at most, so that each line can be read. Remove one to add another.
-            </p>
-          ) : (
+          {!full && (
             <CompanyPicker
               label="Company"
               placeholder="Add a company"
@@ -274,6 +270,11 @@ export function ComparisonView({
             <Button variant="quiet" onClick={() => keep([])} className="noscript:hidden">
               Remove all
             </Button>
+          )}
+          {full && (
+            <p className="text-caption text-ink-2 noscript:hidden">
+              Five at most, so that each line can be read. Remove one to add another.
+            </p>
           )}
           {flat && (
             <ButtonSegments
