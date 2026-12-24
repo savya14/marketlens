@@ -294,11 +294,10 @@ in `web/showcase/`. What both frontends share gets its links and its data as pro
 | First screen | what this is, a search, and a real table whose numbers open their receipts | the headline types itself once in a session; the reader comes up behind the window |
 | Two sentences | why it exists | each lights up in its half of the scroll |
 | Four results | how much is in it, each with a link to the place | four strips open from the lens to the cards |
-| Compare them all | one chart of the dashboard with three metrics; companies are chosen and sorted there, not here | the chart |
+| Computed from filings, not typed by hand | how much and how well, in five measured numbers of `/how-it-is-built` | the drawings (section 14) |
 | Inside one filing | one report as text, as a figure, as a check, as a page | a paper comes to the front |
 | How a number gets here | the ten steps from the SEC to the page | the track (section 13) |
 | What we refuse to show | the four rules that leave out a value, each with its count and one real case as a sum | the mark on the ruler goes to the next entry every 5 seconds |
-| Measured, not promised | three of the numbers of `/how-it-is-built` | the drawings |
 | The full app | why to install it, the command, the video, what it needs | |
 | Footer | links with their counts, the advice line, the age of the data, the name | the name rises once |
 
@@ -308,6 +307,7 @@ A part whose data is missing is left out, and the page still builds: the test da
 
 - **The headline types itself once in a session** (`lib/intro.ts`, about a second); any click, key, touch or scroll ends it. **It is CSS only, over the last state,** so the page is complete without a script.
 - **The table is plain.** Nothing in it is marked or opened before the visitor points at a value.
+- **Nothing lies over the window.** It is sharp down to the end of the first screen. Only the film goes over into the page, behind the window and beside it (`.hero-fade`).
 - **The reader** (`components/reader.tsx`) is a small figure of dots, like the film of the dark theme: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
   the search of the window. It comes up behind the upper edge when the page opens, without a bounce, and its eyes follow the pointer (`lib/gaze.ts`). It does nothing else, takes no clicks and is hidden from screen readers. With less motion it is there and stays still.
   The idea of a figure that looks at the pointer is Tessera's; the drawing and the code are ours.
@@ -320,8 +320,10 @@ A part whose data is missing is left out, and the page still builds: the test da
 **What we refuse to show** is in `showcase/lib/refused.ts`: 62 + 28 + 148 + 2 = 240 values, one case for each rule of `xbrl-facts.md` 6.6 and 6.7. Every figure of a case was read in
 the stored facts and links to its filing; a test does the sums again. The list stands beside a ruler with eight lines for each rule. At the open one, a blue mark
 of 26 px takes the place of the longest line and fills in 5 seconds; its end opens the next one, so there is no timer, and whatever stops the mark stops the list. The open words move 8 px to the right
-and the others are dimmed, with 5.1:1 at least. The ruler and its movement follow Tessera's "What we threw away", at Savya's request; the code is ours. The list waits while the pointer is on the slip or the focus is in the section, stays 10 seconds after a click, and has a
+and the others are dimmed, with 5.1:1 at least. The ruler and its movement follow Tessera's "What we threw away", at Savya's request; the code is ours. The list waits while the pointer is on the window or the focus is in the section, stays 10 seconds after a click, and has a
 pause button. With less motion it never starts. This is the only part of the page that goes on by itself.
+The case is a window that belongs to the page: it has only its upper left corner, runs out to the right edge of the page, and fades there and at its lower end. The values stand at its left like the numbers of lines,
+and the words end before the fade begins, so nothing that is to be read fades. All four windows lie in the same place, so the page never jumps.
 
 **The start page has no list of weaknesses.** What is wrong or missing in our data is said where somebody would rely on it: in the receipt of the value (`lib/receipt.ts`), above the section
 of the report (`lib/items.ts`), or as a quiet row of the company. The full list is in `docs/STATUS.md`.
@@ -360,14 +362,25 @@ the system. `/about` says who made it and what the browser stores. "Report a mis
 Thin lines, white faces and one blue, in isometric projection (`lib/iso.ts`), on a faint ground of lines at 30 degrees. **Each is made of its number:** the
 tower has a sheet for every 10,000 figures, the block has a drawer for every report in a hundred, the field has a door for every page that was opened.
 
-| Movement | What it does |
-|---|---|
-| `pop` | a part grows from 0.4 to 1: 500 ms, 200 ms after the start and 22 ms for each part before it |
-| `drop` | it falls 14 px: 550 ms, 300 ms after the start and 45 ms for each part |
-| `sweep` | a line draws itself in 1.6 s |
-| `march` | dashes go along a line for ever, 1.6 s |
-| `pulse` | one point breathes, 2.4 s, and twice as fast while the pointer is on the card |
-| `lift` | raised parts go up 5 px under the pointer, 400 ms |
+**Every part moves as the thing would** (`Slide` and `Fall` in `drawings/drawing.tsx`, `drawings.css`). There is no general lift and nothing grows from a point.
+While the pointer is on the card, what came out goes in again.
+
+| Drawing | When it comes into view | Under the pointer |
+|---|---|---|
+| Tower of figures | the bundles fall on each other, the lowest first; then one sheet is pulled out, and its line comes down | the sheet goes back into the tower |
+| Runway | the mark runs from 0 to 22 ms and brakes | it goes back to the start; the time stays where it was measured |
+| Cabinets | the empty drawers run out on their rails | they are pushed in |
+| Slabs of tests | the slabs fall on three stacks, then each stack gets its mark | the mark is taken back |
+| Doors | they turn on their hinges, one row after the other | they close |
+| Calendar | the mark of the day slides along its week | one day back |
+| Companies | the blocks fall on their strips and bounce once | the strips move apart |
+| Reports | the stacks fall on the plate, year by year | the annual ones go to the others of their year |
+| Sections, metrics | the columns come up out of the plate | the blue column is pulled out of the row; the metrics that not every company has go back into the plate |
+
+- **A slide** goes along an edge of the room. What it slides out of hides it: only what lies within its block is drawn. 0.7 s, 1 s for a long way, with `--ease-lens`; under the pointer 0.55 s.
+- **A fall** has the curve of a free fall, and its time is the root of its height. So the sheets of a stack begin at the same moment and none goes through another.
+- **A door** is the projection of its angle, so it is right at every moment of its turn.
+- `march` (dashes along a line, 1.6 s) and `pulse` (one point breathes, 2.4 s) go on for ever.
 
 They start when the card comes into view, once, and what repeats stops outside the window (`data-seen`, `data-away`).
 

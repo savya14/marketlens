@@ -977,3 +977,14 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **The arrow keys put a company behind the title of its sector.** The title stays at the top of the list while it scrolls, and `scrollIntoView` takes a row below it for visible. Both lists of companies had
   the fault, in the app too. They have a `scroll-padding` of the height of the title now, so the first company of a sector also shows the title.
 - **Its test goes through the whole list, down and up,** and asks what lies on top of the chosen row. It fails on the build of before, at Alphabet.
+
+## 2026-12-24: Less haze, and drawings that move as things do
+
+- **The first screen has no white veil over its window any more.** Savya: "too much haze". The film still goes over into the page, but behind the window.
+- **"Compare them all" is gone from the start page.** The dashboard opens with the same chart. In its place are five measured cards of `/how-it-is-built`, "Computed from filings, not typed by hand"; "Measured, not
+  promised" at the end of the page went away, because it showed three of the same cards. The headline follows the one that Savya named from Tessera, and says "from filings", because that is what is true here.
+- **The case in "What we refuse to show" is a window that runs out of the page** and no slip of paper in the middle of it. The values moved to its left, because the right side fades.
+- **Every drawing moves in its own way.** Before, all parts dropped or grew on arrival and went up 5 px under the pointer, also a drawer, which can only slide. Rejected: a library for motion or physics. The curve of
+  a free fall is a cubic Bézier exactly, and the rest is a way along an edge of the room.
+- **What is hidden is cut off by the outline of the part's own block.** That is exact for a part that goes along one of its edges, and needs no second drawing.
+- **The comparison lost its small form** (`small`, `address="none"`), which only the start page used.

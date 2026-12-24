@@ -282,3 +282,38 @@ test("the search on the film is the same glass in both themes, and the bar has a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("bar"))).toBe("true");
 });
+
+test("a drawer goes along its own edge into the cabinet, and comes out again", async ({ page }) => {
+  await page.goto("./");
+  const card = page.locator("#proof .result", { hasText: "Annual reports with both main sections" });
+  await card.scrollIntoViewIfNeeded();
+  const drawer = card.locator(".slides-on");
+  await expect(drawer).toHaveCount(1);
+  const way = () => drawer.evaluate((part) => getComputedStyle(part).translate);
+  await expect.poll(way).toBe("none");
+
+  await card.hover();
+  const closed = await drawer.evaluate((part) => part.style.getPropertyValue("--hover"));
+  await expect.poll(way).toBe(closed);
+  // To the upper left at 30 degrees, and not only up.
+  const [x = 0, y = 0] = closed.split(" ").map(parseFloat);
+  expect(x).toBeLessThan(0);
+  expect(y / x).toBeCloseTo(Math.tan(Math.PI / 6), 1);
+
+  await page.mouse.move(2, 2);
+  await expect.poll(way).toMatch(/^(none|0px)$/);
+});
+
+test("nothing lies over the window of the first screen, down to its end", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator(".hero-fade")).toHaveCount(1);
+  const over = await page.evaluate(() => {
+    // Also what lets the pointer through is asked for.
+    document.querySelector<HTMLElement>(".hero-fade")!.style.pointerEvents = "auto";
+    const box = document.querySelector(".explorer")!.getBoundingClientRect();
+    window.scrollTo({ top: box.bottom + window.scrollY - innerHeight, behavior: "instant" });
+    const { left, width, bottom } = document.querySelector(".explorer")!.getBoundingClientRect();
+    return [0.1, 0.5, 0.9].map((part) => document.elementFromPoint(left + width * part, bottom - 8)?.closest(".explorer, .hero-fade")?.className);
+  });
+  expect(over.every((name) => name?.includes("explorer"))).toBe(true);
+});
