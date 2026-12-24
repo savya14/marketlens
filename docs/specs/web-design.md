@@ -297,7 +297,7 @@ in `web/showcase/`. What both frontends share gets its links and its data as pro
 | Compare them all | one chart of the dashboard with three metrics; companies are chosen and sorted there, not here | the chart |
 | Inside one filing | one report as text, as a figure, as a check, as a page | a paper comes to the front |
 | How a number gets here | the ten steps from the SEC to the page | the track (section 13) |
-| What we refuse to show | the four rules that leave out a value, each with its count and one real case as a sum | the lens slides to the next frame every 8 seconds |
+| What we refuse to show | the four rules that leave out a value, each with its count and one real case as a sum | the mark on the ruler goes to the next entry every 5 seconds |
 | Measured, not promised | three of the numbers of `/how-it-is-built` | the drawings |
 | The full app | why to install it, the command, the video, what it needs | |
 | Footer | links with their counts, the advice line, the age of the data, the name | the name rises once |
@@ -318,8 +318,9 @@ A part whose data is missing is left out, and the page still builds: the test da
   `view-transition-name` cuts `backdrop-filter` inside it off from the page, so the header has its name only while a page changes (`:active-view-transition`).
 
 **What we refuse to show** is in `showcase/lib/refused.ts`: 62 + 28 + 148 + 2 = 240 values, one case for each rule of `xbrl-facts.md` 6.6 and 6.7. Every figure of a case was read in
-the stored facts and links to its filing; a test does the sums again. A strip of film has a frame for each rule. The lens lies on the open one and fills with light; its end opens the next
-one, so there is no timer, and whatever stops the light stops the list. It waits while the pointer is on the slip or the focus is in the section, stays 10 seconds after a click, and has a
+the stored facts and links to its filing; a test does the sums again. The list stands beside a ruler with eight lines for each rule. At the open one, a blue mark
+of 26 px takes the place of the longest line and fills in 5 seconds; its end opens the next one, so there is no timer, and whatever stops the mark stops the list. The open words move 8 px to the right
+and the others are dimmed, with 5.1:1 at least. The ruler and its movement follow Tessera's "What we threw away", at Savya's request; the code is ours. The list waits while the pointer is on the slip or the focus is in the section, stays 10 seconds after a click, and has a
 pause button. With less motion it never starts. This is the only part of the page that goes on by itself.
 
 **The start page has no list of weaknesses.** What is wrong or missing in our data is said where somebody would rely on it: in the receipt of the value (`lib/receipt.ts`), above the section

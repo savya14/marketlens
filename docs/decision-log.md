@@ -960,3 +960,12 @@ Savya looked at the finished start page and asked for these changes.
 **Later the same day: the first reader was wrong, and the lens is gone.** With a smile, paws and a magnifying glass it was a cartoon, and it did too much. Savya wants it to appear from behind the
 window and nothing else, and no number marked. So the lens, the receipt that opened by itself and the button "Play it again" are removed. The new figure was chosen from twelve drawings on the real film:
 lines looked like a beehive, flat shapes like a ghost of an old game, dots lost their eyes on the dark film. Frosted glass belongs to the window it stands behind. Only its eyes still move, with the pointer.
+
+## 2026-12-24: A ruler instead of the strip of film
+
+- **Savya did not like the strip of film in "What we refuse to show"** and asked for exactly the ruler and the movement of Tessera's "What we threw away". So the measures and times are the ones measured on that
+  page: 8 lines for each entry, a mark of 26 px, 5 seconds, words that move 8 px in 250 ms. The code, the words, the colour and the slip of paper are ours. The likeness is wanted.
+- **Two differences stay:** the list waits while the pointer is on the slip, and it has a pause button, because WCAG 2.2.2 asks for a way to stop what moves by itself.
+- **The dimmed words are a little darker than there** (62% and not 55%), so that they have 5.1:1 in the light theme.
+- **Found on the way:** the light on the strip of film never filled. Its animation changed the size of a background picture that it did not have, and the test only asked whether an animation runs. The test
+  measures the width of the mark now.
