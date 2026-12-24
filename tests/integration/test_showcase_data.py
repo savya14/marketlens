@@ -239,7 +239,9 @@ async def test_more_than_five_companies_that_fail_stop_the_day(
     async def no_wait(_: float) -> None:
         pass
 
-    monkeypatch.setitem(EdgarClient.__init__.__kwdefaults__, "sleep", no_wait)
+    defaults = EdgarClient.__init__.__kwdefaults__
+    assert defaults is not None
+    monkeypatch.setitem(defaults, "sleep", no_wait)
     await script.keep_companies(settings, others)
 
     with pytest.raises(
