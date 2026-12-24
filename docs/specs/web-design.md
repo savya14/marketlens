@@ -308,8 +308,8 @@ A part whose data is missing is left out, and the page still builds: the test da
 
 - **The headline types itself once in a session** (`lib/intro.ts`, about a second); any click, key, touch or scroll ends it. **It is CSS only, over the last state,** so the page is complete without a script.
 - **The table is plain.** Nothing in it is marked or opened before the visitor points at a value.
-- **The reader** (`components/reader.tsx`) is a small figure of the same frosted glass as the window: one shape, one edge of light, two slits for eyes. It comes up behind the upper edge when the page
-  opens, without a bounce, and its eyes follow the pointer (`lib/gaze.ts`). It does nothing else, takes no clicks and is hidden from screen readers. With less motion it is there and stays still.
+- **The reader** (`components/reader.tsx`) is a small figure of dots, like the film of the dark theme: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
+  the search of the window. It comes up behind the upper edge when the page opens, without a bounce, and its eyes follow the pointer (`lib/gaze.ts`). It does nothing else, takes no clicks and is hidden from screen readers. With less motion it is there and stays still.
   The idea of a figure that looks at the pointer is Tessera's; the drawing and the code are ours.
 - An entry of the tree opens in the window; an arrow marks the ones that lead to a page of their own. The figures of the other 49 companies come from their data files when a
   pointer or the focus comes near, so the page stays small.

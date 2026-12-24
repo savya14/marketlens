@@ -969,3 +969,11 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **The dimmed words are a little darker than there** (62% and not 55%), so that they have 5.1:1 in the light theme.
 - **Found on the way:** the light on the strip of film never filled. Its animation changed the size of a background picture that it did not have, and the test only asked whether an animation runs. The test
   measures the width of the mark now.
+
+## 2026-12-24: The dotted reader, and a chosen company that nobody could see
+
+- **The reader is made of dots now, and sits at the left above the search of the window.** Savya chose "L big dots" from the twelve drawings, instead of the glass one that Claude had picked. It is drawn from
+  the number of dots in each row (`components/reader.tsx`). A thin ring in the colour of the dots goes around each eye: on the dark film the gaps between the dots are as dark as the eyes.
+- **The arrow keys put a company behind the title of its sector.** The title stays at the top of the list while it scrolls, and `scrollIntoView` takes a row below it for visible. Both lists of companies had
+  the fault, in the app too. They have a `scroll-padding` of the height of the title now, so the first company of a sector also shows the title.
+- **Its test goes through the whole list, down and up,** and asks what lies on top of the chosen row. It fails on the build of before, at Alphabet.
