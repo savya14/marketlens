@@ -54,7 +54,9 @@ describe("the colours", () => {
     expect(between("control", "card", theme)).toBeGreaterThanOrEqual(3);
     expect(between("mute", "bg", theme)).toBeGreaterThanOrEqual(3);
     for (const line of [1, 2, 3, 4, 5]) {
-      expect(between(`series-${line}`, "bg", theme), `series-${line}`).toBeGreaterThanOrEqual(3);
+      for (const ground of ["bg", "card"] as const) {
+        expect(between(`series-${line}`, ground, theme), `series-${line} on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 });

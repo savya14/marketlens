@@ -114,9 +114,9 @@ export function FinancialsTable({
 }
 
 /**
- * All metrics in their groups. The names of the rows choose what the chart above shows. The header stays:
- * below the bar where the whole table fits (`wide`: it needs a larger screen for that), else at the top
- * of the table's own frame.
+ * All metrics in their groups. The names of the rows choose what the chart above shows. Where the whole table fits, its
+ * header stays below the bar (`wide`: it needs a larger screen for that). Where it goes sideways nothing can stay on top,
+ * so every group says the periods again: a frame of its own height would hide half of the rows without a word.
  */
 export function GroupedTable({
   id,
@@ -154,27 +154,32 @@ export function GroupedTable({
             : "@min-[54rem]/main:[&_tr>:first-child]:w-68 @min-[54rem]/main:[&_tr>:first-child]:min-w-68",
         )}
         frameClassName={cn(
-          "max-h-[calc(100dvh-var(--below-tabs)-6rem)] low:max-h-none",
-          wide
-            ? "@min-[68rem]/main:max-h-none @min-[68rem]/main:overflow-visible"
-            : "@min-[54rem]/main:max-h-none @min-[54rem]/main:overflow-visible",
+          wide ? "@min-[68rem]/main:overflow-visible" : "@min-[54rem]/main:overflow-visible",
         )}
       >
         <Periods
           columns={columns}
           series={series}
           className={cn(
-            "sticky top-0 z-20",
-            wide ? "@min-[68rem]/main:top-(--below-tabs)" : "@min-[54rem]/main:top-(--below-tabs)",
+            "z-20 low:static",
+            wide
+              ? "@min-[68rem]/main:sticky @min-[68rem]/main:top-(--below-tabs)"
+              : "@min-[54rem]/main:sticky @min-[54rem]/main:top-(--below-tabs)",
           )}
         />
-        {groupMetrics(metrics).map(({ name, metrics: members }) => (
+        {groupMetrics(metrics).map(({ name, metrics: members }, group) => (
           <TableBody key={name} aria-label={name} className="last:[&>tr:last-child>*]:border-b-0">
             <TableRow data-group="">
               {/* A cell and not a heading of rows: the metrics are the rows. */}
-              <TableCell colSpan={columns.length + 1} className="bg-band py-1.5">
-                <span className="sticky left-4 text-caption font-medium text-ink-2">{name}</span>
-              </TableCell>
+              <TableCell className={cn(FIXED, "bg-band py-1.5 text-caption font-medium text-ink-2")}>{name}</TableCell>
+              {columns.map((column) => (
+                <TableCell key={column.key} aria-hidden numeric className="bg-band py-1.5 pl-3 text-caption text-ink-2">
+                  {/* The first group stands right below the header. */}
+                  {group > 0 && (
+                    <span className={wide ? "@min-[68rem]/main:hidden" : "@min-[54rem]/main:hidden"}>{column.label}</span>
+                  )}
+                </TableCell>
+              ))}
             </TableRow>
             {members.map((metric) => (
               <MetricRow

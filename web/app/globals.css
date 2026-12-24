@@ -67,8 +67,8 @@
   --series-1: light-dark(#2a3fb8, #4567e1);
   --series-2: light-dark(#cd7c36, #d9862b);
   --series-3: light-dark(#10a1a5, #21b1b7);
-  --series-4: light-dark(#8e106b, #ab3186);
-  --series-5: light-dark(#5c6201, #5f6b01);
+  --series-4: light-dark(#8e106b, #b0348a);
+  --series-5: light-dark(#5c6201, #637003);
 
   /*
    * Motion, and there is no other: what leaves, what arrives, what changes its size or slides, what answers a hand.
@@ -505,7 +505,7 @@
  */
 @utility cross-hair {
   @media (hover: hover) {
-    & tr:has(> [data-slot="table-cell"]:nth-child(n + 2)):hover > *,
+    & tr:not([data-group]):has(> [data-slot="table-cell"]:nth-child(n + 2)):hover > *,
     &:has(tbody > tr > :nth-child(2):hover) tr > :nth-child(2),
     &:has(tbody > tr > :nth-child(3):hover) tr > :nth-child(3),
     &:has(tbody > tr > :nth-child(4):hover) tr > :nth-child(4),
