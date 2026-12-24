@@ -31,9 +31,10 @@ function neighbourOf(mark: Element, key: string): Anchor | undefined {
     ...(from?.querySelectorAll<Anchor>(marks) ?? []),
   ];
   const depth = (each: Anchor) => (each.querySelector("[data-spot]") ?? each).getBoundingClientRect().top;
-  const marks = find(mark.closest("[data-line]") ?? mark.closest("svg"), "[data-mark]");
+  const chart = mark.closest("svg, [data-marks]");
+  const marks = find(mark.closest("[data-line]") ?? chart, "[data-mark]");
   const at = marks.indexOf(mark as Anchor);
-  const same = find(mark.closest("svg"), `[data-mark="${(mark as Anchor).dataset.mark}"]`).sort(
+  const same = find(chart, `[data-mark="${(mark as Anchor).dataset.mark}"]`).sort(
     (a, b) => depth(a) - depth(b),
   );
   const here = same.indexOf(mark as Anchor);

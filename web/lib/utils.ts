@@ -6,6 +6,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: [
+        "axis",
         "tag",
         "micro",
         "caption",
@@ -15,13 +16,14 @@ const twMerge = extendTailwindMerge({
         "filing",
         "heading",
         "figure",
+        "count",
         "title",
         "number",
         "sentence",
         "section",
         "hero",
       ],
-      radius: ["control", "panel", "window"],
+      radius: ["control", "row", "panel", "window"],
       shadow: ["card", "float", "window"],
       container: ["app", "show", "text", "reading"],
       ease: ["lens", "pop", "rise"],

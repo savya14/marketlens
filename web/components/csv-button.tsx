@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { Schemas } from "@/lib/api/client";
 import type { Period } from "@/lib/api/server";
 import { csvName, toCsv } from "@/lib/csv";
+import { saveFile } from "@/lib/save";
 
 const THANKS_MS = 2_000;
 
@@ -29,12 +30,8 @@ export function CsvButton({
   }, [saved]);
 
   function download() {
-    const file = URL.createObjectURL(new Blob([toCsv(metrics)], { type: "text/csv;charset=utf-8" }));
-    const link = Object.assign(document.createElement("a"), { href: file, download: csvName(ticker, period) });
-    link.click();
+    saveFile(csvName(ticker, period), "text/csv", toCsv(metrics));
     setSaved(true);
-    // Not at once: Safari reads the file a moment after the click.
-    setTimeout(() => URL.revokeObjectURL(file), 10_000);
   }
   return (
     <>

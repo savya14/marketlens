@@ -16,6 +16,17 @@ export type CompanyRow = {
   stale?: string;
 };
 
+/** The companies with the largest values of a metric, the largest first. */
+export function largestBy(rows: CompanyRow[], metric: string, count: number): { row: CompanyRow; value: Value }[] {
+  return rows
+    .flatMap((row) => {
+      const value = row.values[metric];
+      return value ? [{ row, value }] : [];
+    })
+    .sort((a, b) => Number(b.value.value) - Number(a.value.value))
+    .slice(0, count);
+}
+
 export function rowOf(
   { ticker, name, sector }: Pick<Schemas["CompanyItem"], "ticker" | "name" | "sector">,
   annual: Schemas["MetricSeries"][],

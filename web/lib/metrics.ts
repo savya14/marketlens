@@ -144,6 +144,10 @@ export function shortLabel(metric: string, label = metric): string {
   return ALL_METRICS.find((about) => about.metric === metric)?.short ?? label;
 }
 
+/** Its full label, for a receipt. */
+export const labelOf = (metric: string): string =>
+  ALL_METRICS.find((about) => about.metric === metric)?.label ?? metric;
+
 /** The plain sentence about the metric with this full label. */
 export function sentenceOf(label: string): string | undefined {
   return ALL_METRICS.find((about) => about.label === label)?.sentence;

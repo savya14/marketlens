@@ -60,6 +60,9 @@
   --note: light-dark(#8a5200, #f0b45a);
   --note-soft: light-dark(#fff1d6, #33240b);
   --negative: light-dark(#b3261e, #ff8a80);
+  /* The charts of small squares: their colour, and that of the second part of something. */
+  --dots: light-dark(#3d5af1, #7286ff);
+  --dots-pale: light-dark(#a9b8ff, #3c4a9e);
   /* The older periods of a chart. */
   --mute: light-dark(#8a90a5, #5f6680);
 
@@ -138,7 +141,8 @@
   --ring: var(--film);
 }
 
-/* The app has no bar where there is room for its sidebar. */
+/* A page with a sidebar has no bar where there is room for it. The start page of the showcase has no sidebar. */
+:root:has(.has-sidebar),
 .has-sidebar {
   @media (width >= 64rem) {
     --bar: 0px;
@@ -208,7 +212,6 @@
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   /* Headlines and titles. It has one weight, so no other class for the weight belongs beside it. */
   --font-display: var(--font-cal-sans), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --shadow-*: initial;
@@ -220,8 +223,8 @@
   /* A section of the showcase, with the space at its sides. */
   --container-show: 120rem;
   --container-text: 42.5rem;
-  /* Lines of at most 68 characters in the serif at 18 px. */
-  --container-reading: 33.5rem;
+  /* Lines of about 70 characters at 18 px. */
+  --container-reading: 38rem;
 
   /* What is there after 200 ms is never seen: a placeholder that flashes is worse than none. */
   --animate-wait: late 1ms 200ms backwards, wait 1.6s 200ms ease-in-out infinite;
@@ -241,7 +244,10 @@
  */
 @theme {
   --text-*: initial;
-  /* For the tags of the pipeline only: nothing that is read is smaller than `micro`. */
+  /* The numbers and names at the axis of a chart, in the monospace. */
+  --text-axis: 0.625rem;
+  --text-axis--line-height: 1.5;
+  /* For the tags of the pipeline and the tiles of a list: nothing else that is read is smaller than `micro`. */
   --text-tag: 0.6875rem;
   --text-tag--line-height: 1.3;
   --text-micro: 0.75rem;
@@ -260,6 +266,9 @@
   --text-heading--line-height: 1.25;
   --text-figure: 1.875rem;
   --text-figure--line-height: 1.1;
+  /* What was counted, on a dashboard. */
+  --text-count: 2.125rem;
+  --text-count--line-height: 1;
   --text-title: 1.75rem;
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.01em;
@@ -279,6 +288,8 @@
 
   --radius-*: initial;
   --radius-control: 6px;
+  /* A row of the sidebar. */
+  --radius-row: 8px;
   --radius-panel: 10px;
   --radius-window: 14px;
 }
@@ -294,6 +305,12 @@
 :root:active-view-transition:not([data-bar-away]) {
   & .site-bar {
     view-transition-name: site-bar;
+  }
+  /* The sidebar is something else than the bar of the start page: one goes and the other comes. */
+  & .site-side {
+    @media (width >= 64rem) {
+      view-transition-name: site-side;
+    }
   }
   /* The bar has two heights, on the film and on white. Each part glides to its place, else all would be seen twice. */
   & .bar-brand {
@@ -383,7 +400,8 @@
 ::view-transition-group(tab-line) {
   z-index: 2;
 }
-::view-transition-group(site-bar) {
+::view-transition-group(site-bar),
+::view-transition-group(site-side) {
   z-index: 3;
 }
 ::view-transition-group(bar-brand),
@@ -473,6 +491,88 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--card);
+}
+
+/*
+ * The charts of the dashboard: shapes of small squares (lib/dither.ts) on a pale ground of the same colour. The squares
+ * are lines of the height 1. What is not pointed at steps back.
+ */
+.dotted-bars,
+.dotted-ring {
+  --lit: var(--dots);
+
+  & .dotted-dots {
+    fill: none;
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+  & .dotted-pale {
+    --lit: var(--dots-pale);
+  }
+  & rect.dotted-ground {
+    fill: color-mix(in srgb, var(--lit) 17%, transparent);
+  }
+  & path.dotted-ground {
+    fill: none;
+    stroke: color-mix(in srgb, var(--lit) 17%, transparent);
+    shape-rendering: crispEdges;
+  }
+  & .dotted-edge {
+    fill: color-mix(in srgb, var(--lit) 60%, transparent);
+  }
+  & .dotted-key {
+    background: var(--lit);
+  }
+}
+.dotted-bars {
+  display: grid;
+  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
+
+  & .dotted-bar {
+    transition: opacity var(--touch);
+  }
+  &:has([data-mark]:is(:hover, :focus-visible, [data-open])) [data-mark]:not(:hover, :focus-visible, [data-open]) .dotted-bar {
+    opacity: 0.45;
+  }
+  & [data-mark]:focus-visible {
+    border-radius: var(--radius-control);
+    outline: 2px solid var(--focus);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .dotted-bar {
+      animation: comes-up 700ms calc(var(--at) * 70ms) var(--ease-lens) backwards;
+    }
+  }
+}
+@keyframes comes-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 360deg;
+}
+.dotted-part {
+  transition: opacity var(--touch);
+
+  .dotted-ring:has(&:hover) &:not(:hover) {
+    opacity: 0.45;
+  }
+}
+/* The hand of a clock goes round once and leaves the ring behind it. */
+.dotted-sweep {
+  @media (prefers-reduced-motion: no-preference) {
+    mask-image: conic-gradient(#000 var(--turn), transparent 0);
+    animation: sweeps 900ms 100ms cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  }
+}
+@keyframes sweeps {
+  from {
+    --turn: 0deg;
+  }
 }
 
 /* A bar that lies down: the edges of a stack of sheets, as in the charts (period-chart.tsx). */
