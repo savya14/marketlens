@@ -195,6 +195,8 @@ test("a row of the financials decides what is drawn", async ({ page }) => {
 
 test("the Tab key goes from a search to the next control, and not into its list", async ({ page }) => {
   await page.goto("/compare?tickers=NVDA");
+  // The chart is the next thing that takes the focus, and it arrives a moment after the field.
+  await expect(page.getByRole("figure").getByRole("link", { name: /^NVIDIA FY/ }).first()).toBeVisible();
   const field = page.getByRole("combobox", { name: "Company" });
   await field.focus();
   await expect(page.getByRole("listbox", { name: "Company" })).toBeVisible();
