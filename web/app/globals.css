@@ -95,7 +95,7 @@
   --on-film-deep: #ffffff;
   --on-film-quiet: #c3cbff;
   /* The mark on a page. On the film it is white. */
-  --mark: light-dark(#2a3fb8, #aab6ff);
+  --mark: light-dark(#2a3fb8, #5b74ff);
 
   /*
    * Soft layers, for what floats. `card` is for one that lies on a ground of its own, `window` and `float` for

@@ -137,6 +137,9 @@ describe("the mark", () => {
 
     for (const path of Object.values(MARK)) expect(icon).toContain(`d="${path}"`);
     expect(read("showcase/app/icon.svg")).toBe(icon);
+    // The tab has the two colours that the mark has on a page.
+    const { light, dark } = colours.get("mark")!;
+    expect(icon.match(/#[0-9a-f]{6}/g)).toEqual([light, dark]);
   });
 });
 
