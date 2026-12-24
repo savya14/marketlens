@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getRevenues } from "@/lib/api/server";
+import { getElsewhere, getRevenues } from "@/lib/api/server";
 
 import { metricValue } from "./values";
 
@@ -42,5 +42,25 @@ describe("the revenues of the first page", () => {
     api(["AAPL", "BRK-B", "COST", "DE", "GE", "JPM", "NVDA"], "NVDA");
 
     expect(await getRevenues()).toBeUndefined();
+  });
+});
+
+describe("where else a company has a metric", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("also finds one that it only had in its quarters of older years", async () => {
+    vi.stubGlobal("fetch", async (address: URL) => {
+      const { period, years } = Object.fromEntries(address.searchParams);
+      const series = (metric: string, ...values: unknown[]) => ({ metric, values });
+      return Response.json({
+        metrics: [
+          series("revenue", metricValue({ value: "1" })),
+          series("capex", ...(period === "quarterly" && Number(years) > 5 ? [metricValue({ value: "2" })] : [])),
+          series("eps_diluted"),
+        ],
+      });
+    });
+
+    expect(await getElsewhere("LLY", "annual")).toEqual({ other: ["revenue"], older: ["revenue", "capex"] });
   });
 });

@@ -110,13 +110,19 @@ export const YEARS: Record<Period, number> = { annual: 5, quarterly: 2 };
 /** More fiscal years than any company has here. */
 const ALL_YEARS = 10;
 
-/** Which metrics a company has in its other periods or in older years: an empty row of its table says so. */
+/** Which metrics a company has in its other periods, or in older years of any period: an empty row of its table says so. */
 export const getElsewhere = cache(async (ticker: string, period: Period): Promise<Elsewhere> => {
-  const [other, older] = await Promise.all([
+  const all = (each: Period) =>
+    apiGet("/v1/companies/{ticker}/financials", { path: { ticker }, query: { period: each, years: ALL_YEARS } });
+  const [other, ...older] = await Promise.all([
     getFinancials(ticker, period === "annual" ? "quarterly" : "annual"),
-    apiGet("/v1/companies/{ticker}/financials", { path: { ticker }, query: { period, years: ALL_YEARS } }),
+    all("annual"),
+    all("quarterly"),
   ]);
-  return { other: metricsWithValues(other.metrics), older: metricsWithValues(older.metrics) };
+  return {
+    other: metricsWithValues(other.metrics),
+    older: [...new Set(metricsWithValues(older.flatMap(({ metrics }) => metrics)))],
+  };
 });
 
 export const getFinancials = cache((ticker: string, period: Period) =>
