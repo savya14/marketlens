@@ -284,8 +284,17 @@
  * From page to page (lib/travel.ts, components/page.tsx). What has a name here is on both pages and moves or stays;
  * the content leaves, and the new content arrives. The page can be used while it still moves.
  */
-.site-bar {
+/*
+ * The bar has its name only while a page changes: a named element cuts the glass in it (`backdrop-filter`) off from
+ * what lies behind, and the glass would blur nothing. A browser that cannot ask for that keeps the name.
+ */
+:root:active-view-transition .site-bar {
   view-transition-name: site-bar;
+}
+@supports not selector(:active-view-transition) {
+  .site-bar {
+    view-transition-name: site-bar;
+  }
 }
 .page-name {
   display: inline-block;

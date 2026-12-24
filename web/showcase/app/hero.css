@@ -82,20 +82,17 @@
     pointer-events: none;
   }
 
-  /* Glass on the film. It blurs only where the computer is likely to have the power for it. */
+  /* Frosted glass on the film, the same in both themes. Its own colour hides the film also where nothing blurs. */
   .on-glass {
-    background: linear-gradient(
-      to bottom,
-      light-dark(rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.13)),
-      light-dark(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.07))
-    );
+    /* The key beside the words is white in both themes too. */
+    --card: #fff;
+    --line: transparent;
+    --ink-2: #4a5064;
+    background: linear-gradient(to bottom, rgb(104 115 190 / 0.74), rgb(80 91 168 / 0.74));
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      inset 0 0 0 1px rgb(255 255 255 / 0.2),
       0 8px 24px -8px rgb(8 12 48 / 0.45);
-
-    @media (width >= 64rem) {
-      backdrop-filter: blur(14px);
-    }
+    backdrop-filter: blur(14px);
   }
 
   .hero-pill {
