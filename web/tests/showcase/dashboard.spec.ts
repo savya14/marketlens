@@ -40,6 +40,17 @@ test("the bars are as high as their values, and each has its receipt by mouse an
   await expect(page.getByRole("link", { name: /filing/i }).and(page.locator('[href^="https://www.sec.gov/"]')).last()).toBeVisible();
 });
 
+test("no figure of the strip is cut off, however wide the page is", async ({ page }) => {
+  await page.goto("dashboard/");
+  const values = page.locator("dl.panel dd:first-of-type");
+  await expect(values).toHaveCount(5);
+  for (const width of [320, 390, 600, 768, 1024, 1100, 1200, 1280, 1330, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const room = await values.evaluateAll((all) => all.map((value) => value.clientWidth - value.scrollWidth));
+    expect(Math.min(...room), `${width} px`).toBeGreaterThanOrEqual(0);
+  }
+});
+
 test("the ring says in numbers what it shows, and the parts are the whole", async ({ page }) => {
   await page.goto("dashboard/");
   const part = page.getByRole("region", { name: "Where the figures come from" });

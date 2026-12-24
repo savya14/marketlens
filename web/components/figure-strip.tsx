@@ -22,7 +22,7 @@ export function FigureStrip({ figures }: { figures: Figure[] }) {
           className="flex flex-col bg-card p-4 last:odd:col-span-2 @3xl/main:last:odd:col-span-1"
         >
           <dt className="order-2 mt-1 text-caption/4 font-medium">{name}</dt>
-          <dd className="order-1 font-display text-[1.75rem] leading-none whitespace-nowrap @xl/main:text-count">
+          <dd className="order-1 font-display text-[1.625rem] leading-none whitespace-nowrap @xl/main:text-count @3xl/main:text-[1.375rem] @5xl/main:text-count">
             {value}
             {of && <span className="ml-1.5 text-[0.55em]">{of}</span>}
           </dd>
