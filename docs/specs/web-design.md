@@ -109,12 +109,14 @@ No small capitals above headlines and no numbered sections; only the phases of t
 | `--slide` | 280 ms, `ease-lens` | what moves or changes its size. The sidebar takes `ease-side`, `cubic-bezier(0.4, 0, 0.2, 1)`: the whole page beside it moves too, so it starts gently |
 | `--touch` | 120 ms | hover, press, a change of colour |
 | `--turn-out`, `--turn-in` | 140 ms, then 360 ms | from page to page: the old one goes, then the new one comes |
+| `--grow` | 520 ms, `ease-grow`: `cubic-bezier(0.5, 0, 0.1, 1)` | between the start page and another page: its window grows into the page, or the page shrinks into the window |
 
 There are no others, except in the drawings, the pipeline and the opening of the start page. **Two pages are never readable at once:** the new one begins when the old one is gone, and between them lies the ground of the site.
 
 | Click | What happens | Where |
 |---|---|---|
-| A link to a page | The content leaves and arrives. The name of the company moves from the place of the click to the title, when both can be seen. In the bar the mark, the links, the search and the theme button each glide to their new place, and what does not change does not blink. From section to section of a report only its text changes. A frame such as the sidebar of the dashboard and the end of the page leave and arrive too. After 150 ms of waiting a thin line at the top says that the click was heard | `components/page.tsx` (React's `<ViewTransition>`), `lib/travel.ts` |
+| A link to a page | The content leaves and arrives. The name of the company moves from the place of the click to the title, when both can be seen. What does not change, such as the sidebar, does not blink. From section to section of a report only its text changes. A frame such as the sidebar of the dashboard and the end of the page leave and arrive too. After 150 ms of waiting a thin line at the top says that the click was heard | `components/page.tsx` (React's `<ViewTransition>`), `lib/travel.ts` |
+| From the start page to another page, and back | The window of the start page grows until it is the next page, which covers everything else as one sheet: the bar, the sidebar and the foot are parts of their pages, and nothing flies over it but the name of a clicked company. On the way back the page becomes the window again. While less than 80 px of the window can be seen, the pages change as everywhere else. The graphs of the dashboard wait until it is there. What is far below the window is left out while the page goes, because the browser would style it all again | `growFrom` in `lib/travel.ts`, `data-grows` in `globals.css` |
 | A link to a place on the same page | A near place, up to one and a half windows away: the page glides there. A far one comes like another page, because nobody can follow 13 screens that rush past | `followPlace` in `lib/travel.ts` |
 | Back | The same the other way round. The place of the page is restored before anything is painted | `lib/travel.ts` |
 | A click while a page still changes | It ends the change and goes to what lies under the pointer. A browser would give it to nobody | `clickThrough` in `lib/travel.ts` |

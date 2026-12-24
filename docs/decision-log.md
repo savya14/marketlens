@@ -1073,3 +1073,12 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **White tiles in both themes.** Coloured versions for dark mode would change the logos, and many owners do not allow that.
 - **Long words become a letter in small tiles** (six companies), not the ticker as first planned: the ticker stands beside the tile already.
 - **The largest net incomes and the newest reports of the dashboard** have the symbol where a rank and the form stood. The form now stands in the line below the name.
+
+## 2026-12-24: The window of the start page becomes the dashboard
+
+- **Savya: "Make the home page-to-dashboard transition even smoother."** Filmed frame by frame it had three faults: the screen was empty for a moment between the two pages, which is hard to miss from a dark film to a white page; the mark was seen twice, because it has other proportions on the two pages; and the theme button flew across the headline.
+- **Now it is one movement.** The window grows until it is the next page, and on the way back the page becomes the window again. That is also what it means: the window is a look into the dashboard. It counts for every page that is opened from the start page.
+- **Nothing flies over it.** The bar of the film, the sidebar and the foot belong to their pages and are covered or uncovered with them. This replaces the gliding parts of the bar.
+- **The still moment after the click went from 117 to 50 ms** (with a processor four times slower from 433 to 200 ms). For a change of pages the browser styles every element again, and most of the 10,000 of the start page are far below the screen: they are left out while the page goes. The place of the window is written only for the pictures of the change, because on the root of the page it cost another 35 ms.
+- **The graphs of the dashboard begin when the page has arrived.** Before, the first bars had risen before anyone could see them.
+- **Two tests changed.** "Each page goes before the next one comes" begins far below the window now, where that still holds, and the name of the sidebar is checked between two pages that both have it. A new test measures the way out and back.
