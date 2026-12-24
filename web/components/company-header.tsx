@@ -30,17 +30,17 @@ export function CompanyHeader({
       <PageHead
         title={
           <span data-keep="" className="flex w-fit flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="page-name">{companyName(ticker, name)}</span>
+            <span className="page-name" data-of={ticker}>{companyName(ticker, name)}</span>
             <Ticker className="page-ticker h-7 bg-bg font-sans text-caption">{ticker}</Ticker>
           </span>
         }
         className="mb-1.5"
       />
-      <p className="text-sm text-ink-2 @2xl/main:text-base">
+      <p className="page-line w-fit text-sm text-ink-2 @2xl/main:text-base">
         {[sector, exchange].filter(Boolean).join(" · ")}
       </p>
       {note}
-      <CompanyTabs tabs={tabs} className="sticky top-(--below-bar) z-25 mt-2.5 low:static print:hidden" />
+      <CompanyTabs tabs={tabs} className="page-tabs sticky top-(--below-bar) z-25 mt-2.5 low:static print:hidden" />
     </>
   );
 }

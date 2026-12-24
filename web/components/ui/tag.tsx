@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 export function Ticker({ children, className }: { children: string; className?: string }) {
   return (
     <span
+      data-plate=""
       className={cn(
         "inline-flex h-8.5 w-13 shrink-0 items-center justify-center rounded-control border border-line bg-band text-micro font-semibold tracking-tight text-ink",
         className,

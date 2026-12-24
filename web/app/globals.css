@@ -280,6 +280,114 @@
   --radius-window: 14px;
 }
 
+/*
+ * From page to page (lib/travel.ts, components/page.tsx). What has a name here is on both pages and moves or stays;
+ * the content leaves, and the new content arrives. The page can be used while it still moves.
+ */
+.site-bar {
+  view-transition-name: site-bar;
+}
+.page-name {
+  display: inline-block;
+  view-transition-name: page-name;
+}
+.page-ticker {
+  view-transition-name: page-ticker;
+}
+.page-line {
+  view-transition-name: page-line;
+}
+.page-tabs {
+  view-transition-name: page-tabs;
+}
+.tab-line {
+  view-transition-name: tab-line;
+}
+/* A page has one row of such links. */
+.segment-mark {
+  view-transition-name: segment-mark;
+}
+
+/* The theme changes the page as one picture. */
+[data-motion="theme"] * {
+  view-transition-name: none !important;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--slide);
+  animation-timing-function: var(--ease-lens);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--arrive);
+}
+::view-transition-old(.page),
+::view-transition-old(*):only-child {
+  animation: leave var(--leave) var(--ease-leave) both;
+}
+::view-transition-new(.page),
+::view-transition-new(*):only-child {
+  animation: arrive var(--arrive) 90ms var(--ease-lens) both;
+}
+/* On the film and on white the bar has two heights: the old one is gone before both can be read. */
+::view-transition-old(site-bar) {
+  animation-duration: var(--leave);
+}
+:root:not([data-motion="theme"]) {
+  &::view-transition-old(root) {
+    animation: leave var(--leave) var(--ease-leave) both;
+  }
+  &::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* A page that takes longer than 150 ms: the line says that the click was heard. How long it takes, nobody knows. */
+.waiting-line {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 2px;
+  background: var(--film);
+  box-shadow: 0 0 0 1px var(--bg);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-waits] .waiting-line {
+  visibility: visible;
+  animation: wait-for 10s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@keyframes wait-for {
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* A skeleton. */
 @keyframes late {
   from {

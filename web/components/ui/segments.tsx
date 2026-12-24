@@ -1,16 +1,22 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
+"use client"; // Its mark slides from the old choice to the new one.
 
+import Link from "next/link";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
+
+import { slideMark } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 const FRAME =
-  "inline-flex h-9 items-center rounded-panel border border-control bg-card px-0.75 text-sm font-medium pointer-coarse:h-11";
+  "isolate inline-flex h-9 items-center rounded-panel border border-control bg-card px-0.75 text-sm font-medium pointer-coarse:h-11";
 /**
  * What is hit is as high as the frame: 44 px on a touch screen.
  * The chosen one is `aria-current` in a row of links and `aria-pressed` in a row of buttons.
  */
 const SEGMENT =
-  "relative inline-flex h-[calc(100%-6px)] items-center rounded-[7px] px-3 whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-film-soft aria-pressed:text-film aria-[current=page]:bg-film-soft aria-[current=page]:text-film after:absolute after:inset-x-0 after:-inset-y-1";
+  "relative inline-flex h-[calc(100%-6px)] items-center rounded-[7px] px-3 whitespace-nowrap text-ink-2 transition-colors hover:text-ink active:text-film aria-pressed:text-film aria-[current=page]:text-film after:absolute after:inset-x-0 after:-inset-y-1";
+
+/** It lies behind the words of the chosen one. */
+const MARK = "absolute inset-0 -z-1 rounded-[7px] bg-film-soft";
 
 /** A few views of the same thing, each with its own address. */
 export function LinkSegments({
@@ -33,6 +39,7 @@ export function LinkSegments({
           aria-current={current ? "page" : undefined}
           className={SEGMENT}
         >
+          {current && <span aria-hidden className={cn(MARK, "segment-mark")} />}
           {text}
         </Link>
       ))}
@@ -54,15 +61,29 @@ export function ButtonSegments<T extends string>({
   onChoose: (option: T) => void;
   className?: string;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const names = Object.keys(options) as T[];
+  const at = names.indexOf(chosen);
+  const before = useRef(at);
+
+  useLayoutEffect(() => {
+    const buttons = frame.current?.children;
+    slideMark(buttons?.[before.current], buttons?.[at], "::before");
+    before.current = at;
+  }, [at]);
+
   return (
-    <div role="group" aria-label={label} className={cn(FRAME, className)}>
-      {(Object.keys(options) as T[]).map((option) => (
+    <div ref={frame} role="group" aria-label={label} className={cn(FRAME, className)}>
+      {names.map((option) => (
         <button
           key={option}
           type="button"
           aria-pressed={option === chosen}
           onClick={() => onChoose(option)}
-          className={SEGMENT}
+          className={cn(
+            SEGMENT,
+            "aria-pressed:before:absolute aria-pressed:before:inset-0 aria-pressed:before:-z-1 aria-pressed:before:rounded-[7px] aria-pressed:before:bg-film-soft",
+          )}
         >
           {options[option]}
         </button>

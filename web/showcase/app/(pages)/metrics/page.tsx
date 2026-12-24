@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { SecLink, TextLink } from "@/components/text-link";
 import { Panel } from "@/components/ui/panel";
@@ -21,7 +22,7 @@ const HAVE = new Map(COVERAGE);
 /** What each figure means, and how many of the companies have it. */
 export default function MetricsPage() {
   return (
-    <>
+    <Page>
       <PageHead title="Metrics">
         {ALL_METRICS.length} figures for each company, taken from the data that it files with its reports.
       </PageHead>
@@ -80,6 +81,6 @@ export default function MetricsPage() {
           <SecLink href={EVIDENCE.metrics}>The names that each figure can have in a filing</SecLink>
         </p>
       </div>
-    </>
+    </Page>
   );
 }

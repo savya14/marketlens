@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Page } from "@/components/page";
 import { getCompanies } from "@/lib/api/server";
 import { serif } from "@/lib/fonts/serif";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,7 @@ export default async function StartPage() {
   const here = reports.map(({ accession_no }) => accession_no);
   const phases = phasesOf(await examplesOf(told), told.annual);
   return (
-    <main id="content" tabIndex={-1} className={cn(serif.variable, "@container flex-1 outline-none")}>
+    <Page as="main" id="content" tabIndex={-1} className={cn(serif.variable, "@container flex-1 outline-none")}>
       <Hero companies={companies} first={entryOf(await fileOf(told.company.ticker))} />
       <Sentences />
       <FourResults companies={companies} company={told.company} section={told.excerpt?.href} />
@@ -56,6 +57,6 @@ export default async function StartPage() {
       <NotYet />
       <FullApp />
       <ScrollFollower />
-    </main>
+    </Page>
   );
 }

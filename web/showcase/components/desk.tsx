@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { CloseIcon, LargerIcon } from "@/components/icons";
 import { iconButton } from "@/components/ui/button";
+import { closeBack, openFrom } from "@/lib/motion";
 
 export type Paper = {
   name: string;
@@ -29,6 +30,7 @@ export function Desk({ papers }: { papers: Paper[] }) {
   const [front, setFront] = useState(papers[IN_FRONT]?.name);
   const [large, setLarge] = useState<Paper>();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const close = () => dialogRef.current && closeBack(dialogRef.current);
 
   return (
     <>
@@ -54,9 +56,10 @@ export function Desk({ papers }: { papers: Paper[] }) {
               <button
                 type="button"
                 aria-haspopup="dialog"
+                title="Larger"
                 onClick={() => {
                   setLarge(paper);
-                  dialogRef.current?.showModal();
+                  if (dialogRef.current) openFrom(dialogRef.current);
                 }}
                 className={iconButton("relative z-1 order-last -mr-2 noscript:hidden")}
               >
@@ -73,7 +76,11 @@ export function Desk({ papers }: { papers: Paper[] }) {
         ref={dialogRef}
         aria-label={large?.title}
         onClose={() => setLarge(undefined)}
-        onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}
+        onClick={(event) => event.target === event.currentTarget && close()}
         className="paper-large shadow-float backdrop:bg-scrim"
       >
         {large && (
@@ -83,7 +90,8 @@ export function Desk({ papers }: { papers: Paper[] }) {
               <button
                 type="button"
                 aria-label="Close"
-                onClick={() => dialogRef.current?.close()}
+                title="Close"
+                onClick={close}
                 className={iconButton("order-last -mr-2")}
               >
                 <CloseIcon />

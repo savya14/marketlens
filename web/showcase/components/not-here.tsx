@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 import { CompanyPicker, type Listed, PILL } from "@/components/company-picker";
 import { NothingFound } from "@/components/nothing-found";
 import { Notice } from "@/components/notice";
+import { useGo } from "@/components/travel";
 import { buttonStyle } from "@/components/ui/button";
 
 import { askedCompany } from "../lib/asked";
@@ -16,6 +17,7 @@ const never = () => () => {};
 /** What is said for an address that does not exist: about the company in it if it names one, and always a search. */
 export function NotHere({ companies }: { companies: Listed[] }) {
   const router = useRouter();
+  const go = useGo();
   const path = useSyncExternalStore(
     never,
     () => window.location.pathname,
@@ -60,7 +62,7 @@ export function NotHere({ companies }: { companies: Listed[] }) {
         label="Find a company"
         placeholder={`Search ${companies.length} US companies`}
         onNear={(ticker) => router.prefetch(`/companies/${ticker}`)}
-        onChoose={(ticker) => router.push(`/companies/${ticker}`)}
+        onChoose={(ticker) => go(`/companies/${ticker}`)}
         className="max-w-100 pt-3 noscript:hidden"
       />
     </Notice>

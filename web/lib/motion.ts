@@ -54,16 +54,20 @@ export function crossFade(box: HTMLElement, content: HTMLElement, before: Before
   box.append(picture);
   picture.animate([{ opacity }, { opacity: 0 }], { ...LEAVE, fill: "forwards" }).onfinish = () => picture.remove();
   for (const each of arriving) each.animate(how === "rises" ? RISES : [{ opacity: 0 }, { opacity: 1 }], ARRIVE);
+  glideHeight(box, height);
+}
+
+/** A box has another height than `before`: it slides there, and what is below it glides along. */
+export function glideHeight(box: HTMLElement, before: number): void {
   const now = box.offsetHeight;
-  if (now !== height) {
-    box.animate(
-      [
-        { height: `${height}px`, overflow: "clip" },
-        { height: `${now}px`, overflow: "clip" },
-      ],
-      SLIDE,
-    );
-  }
+  if (now === before || wantsStillness()) return;
+  box.animate(
+    [
+      { height: `${before}px`, minHeight: 0, overflow: "clip" },
+      { height: `${now}px`, minHeight: 0, overflow: "clip" },
+    ],
+    SLIDE,
+  );
 }
 
 /**
@@ -120,14 +124,14 @@ export function openFrom(dialog: HTMLDialogElement): void {
 /** The same way back. */
 export const closeBack = (dialog: HTMLDialogElement): void => leave(dialog, [large, small]);
 
-/** A drawer slides in from its side of the screen, and out again. */
+/** A drawer slides in from its side of the screen, and out again. `from` is what `translate()` takes. */
 export function slideIn(dialog: HTMLDialogElement, from: string): void {
   if (wantsStillness()) return;
-  dialog.animate([{ transform: `translateX(${from})` }, { transform: "none" }], SLIDE);
+  dialog.animate([{ transform: `translate(${from})` }, { transform: "none" }], SLIDE);
   dialog.animate([{ opacity: 0 }, { opacity: 1 }], { ...ARRIVE, pseudoElement: "::backdrop" });
 }
 export const slideOut = (dialog: HTMLDialogElement, to: string): void =>
-  leave(dialog, [{ transform: "none" }, { transform: `translateX(${to})` }]);
+  leave(dialog, [{ transform: "none" }, { transform: `translate(${to})` }]);
 
 /** The dialog is closed when it has gone. */
 function leave(dialog: HTMLDialogElement, frames: Keyframe[]): void {

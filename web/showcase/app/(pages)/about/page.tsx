@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { SecLink, TextLink } from "@/components/text-link";
 import { apiGet, getCompanies } from "@/lib/api/server";
@@ -30,7 +31,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 export default async function AboutPage() {
   const [companies, { newest_filing }] = await Promise.all([getCompanies(), apiGet("/v1/status", {})]);
   return (
-    <>
+    <Page>
       <PageHead title="MarketLens shows where every number comes from." className="mb-3" />
       <p className="mb-9 max-w-text text-lead text-ink-2">
         Companies listed in the US report their figures to the SEC. MarketLens collects these reports, takes the
@@ -78,6 +79,6 @@ export default async function AboutPage() {
           which a browser never sends. The site is hosted by GitHub Pages, which keeps its own logs.
         </p>
       </Part>
-    </>
+    </Page>
   );
 }

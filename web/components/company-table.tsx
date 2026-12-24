@@ -170,7 +170,7 @@ function NameCell({ row: { ticker, name, stale }, also }: { row: CompanyRow; als
   return (
     <TableHead scope="row" className="py-1.5 pr-1 pl-4 text-sm font-normal whitespace-normal">
       <span className="flex items-center gap-3">
-        <Ticker className="page-ticker-from h-7">{ticker}</Ticker>
+        <Ticker className="h-7">{ticker}</Ticker>
         <span className="min-w-0">
           <Link
             href={`/companies/${ticker}`}

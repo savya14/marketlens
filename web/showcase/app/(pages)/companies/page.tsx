@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { CompanyBrowser } from "@/components/company-browser";
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { Panel } from "@/components/ui/panel";
 import { getCompanies } from "@/lib/api/server";
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CompaniesPage() {
   const [rows, reports] = await Promise.all([rowsOf(["revenue"]), allReports()]);
   return (
-    <>
+    <Page>
       <PageHead title="Companies">{await sentence()}</PageHead>
       <Panel aria-label="Companies" className="overflow-clip pt-3">
         <CompanyBrowser
@@ -36,6 +37,6 @@ export default async function CompaniesPage() {
           reports={reports.map(({ accession_no }) => accession_no)}
         />
       </Panel>
-    </>
+    </Page>
   );
 }

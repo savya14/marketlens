@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { CompanyDetails, CompanyHeader, CompanyOpening } from "@/components/company-header";
 import { NewestReports, ReportsTable } from "@/components/company-reports";
 import { KeyFinancials } from "@/components/key-financials";
+import { Page } from "@/components/page";
 import { MoreLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
 import {
@@ -48,7 +49,7 @@ export default async function CompanyPage({ params }: Props) {
   const reports = filings.map(({ accession_no }) => accession_no);
   const peers = peersOf(ticker, companies, (peer) => revenues?.[peer]?.value);
   return (
-    <>
+    <Page>
       <CompanyHeader company={company} tabs={companyTabs(ticker, "overview", comparisonWith(ticker, peers))} />
       <CompanyOpening
         company={company}
@@ -74,6 +75,6 @@ export default async function CompanyPage({ params }: Props) {
         </Panel>
         <CompanyDetails company={company} metrics={annual.metrics} />
       </div>
-    </>
+    </Page>
   );
 }

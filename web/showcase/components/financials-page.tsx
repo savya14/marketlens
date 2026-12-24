@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { CompanyHeader } from "@/components/company-header";
 import { Stale } from "@/components/company-table";
 import { FinancialsView } from "@/components/financials-view";
+import { Page } from "@/components/page";
 import { getElsewhere } from "@/lib/api/server";
 import { companyName } from "@/lib/company-names";
 
@@ -21,7 +22,7 @@ export async function FinancialsPage({ ticker, period }: { ticker: string; perio
     staleSince(ticker),
   ]);
   return (
-    <>
+    <Page>
       <CompanyHeader company={data.company} tabs={tabs} note={stale && <Stale since={stale} />} />
       <FinancialsView
         ticker={ticker}
@@ -38,7 +39,7 @@ export async function FinancialsPage({ ticker, period }: { ticker: string; perio
         path={financialsPath(ticker, period)}
         company={companyName(ticker, data.company.name)}
       />
-    </>
+    </Page>
   );
 }
 

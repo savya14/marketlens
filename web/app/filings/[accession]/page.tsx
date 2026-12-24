@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { FilingHeading, FilingReader, NoText } from "@/components/filing-reader";
+import { Page } from "@/components/page";
 import { apiGet, FIRST_WINDOW, getFiling, ONE_DAY } from "@/lib/api/server";
 import { hasPage } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
@@ -32,7 +33,7 @@ export default async function FilingPage({ params, searchParams }: Props) {
   const state = code && statuses[code];
   const withText = new Set(filing.sections.map(({ item_code }) => item_code));
   return (
-    <>
+    <Page>
       <FilingHeading filing={filing} companyHref={`/companies/${filing.ticker}`} />
       <FilingReader
         filing={filing}
@@ -53,7 +54,7 @@ export default async function FilingPage({ params, searchParams }: Props) {
           </NoText>
         }
       />
-    </>
+    </Page>
   );
 }
 

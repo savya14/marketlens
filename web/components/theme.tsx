@@ -4,6 +4,7 @@ import { useLayoutEffect } from "react";
 
 import { MoonIcon, SunIcon } from "@/components/icons";
 import { iconButton } from "@/components/ui/button";
+import { wantsStillness } from "@/lib/motion";
 import {
   choiceAfterSwitch,
   shownTheme,
@@ -17,7 +18,19 @@ export function ThemeScript() {
   return <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
 }
 
+/** All colours change together: the page as it was fades over the new one, so nothing keeps the old ones longer. */
 function switchTheme() {
+  const root = document.documentElement;
+  if (!("startViewTransition" in document) || wantsStillness()) return changeTheme();
+  root.dataset.motion = "theme";
+  const transition = document.startViewTransition(changeTheme);
+  transition.ready.catch(() => undefined); // another click was quicker
+  void transition.finished.finally(() => {
+    if (root.dataset.motion === "theme") delete root.dataset.motion;
+  });
+}
+
+function changeTheme() {
   const root = document.documentElement;
   const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const choice = choiceAfterSwitch(shownTheme(root, systemIsDark), systemIsDark);

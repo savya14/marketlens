@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-panel text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-panel text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,scale] active:scale-97 disabled:pointer-events-none disabled:opacity-50";
 
 /** One primary button per view: the thing most people come for. */
 const VARIANTS = {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { ComparisonView } from "@/components/comparison-view";
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { TextLink } from "@/components/text-link";
 import { getCompanies } from "@/lib/api/server";
@@ -14,7 +15,7 @@ export default async function ComparePage() {
   await connection();
   const companies = await getCompanies();
   return (
-    <>
+    <Page>
       <PageHead title="Compare companies">
         One metric of up to {MAX_COMPARED} companies over the years. Every value links to its filing.
       </PageHead>
@@ -37,6 +38,6 @@ export default async function ComparePage() {
           of each company can be read without it: <TextLink href="/">see all companies</TextLink>.
         </p>
       </noscript>
-    </>
+    </Page>
   );
 }

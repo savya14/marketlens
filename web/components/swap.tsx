@@ -2,7 +2,7 @@
 
 import { Component, createRef, type ReactNode } from "react";
 
-import { type Before, crossFade, type How, remember } from "@/lib/motion";
+import { type Before, crossFade, glideHeight, type How, remember } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -37,6 +37,27 @@ export class Swap extends Component<Props> {
     return (
       <div ref={this.box} className={cn("relative", className)}>
         <div ref={this.content}>{children}</div>
+      </div>
+    );
+  }
+}
+
+/** A row whose parts come and go: when it gets another height, what is below it glides to its new place. */
+export class Grows extends Component<{ children: ReactNode; className?: string }> {
+  private box = createRef<HTMLDivElement>();
+
+  override getSnapshotBeforeUpdate(): number {
+    return this.box.current?.offsetHeight ?? 0;
+  }
+
+  override componentDidUpdate(_: object, __: object, before: number) {
+    if (this.box.current) glideHeight(this.box.current, before);
+  }
+
+  override render() {
+    return (
+      <div ref={this.box} className={this.props.className}>
+        {this.props.children}
       </div>
     );
   }

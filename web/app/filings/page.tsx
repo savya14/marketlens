@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { MoreFilings } from "@/components/more-filings";
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { LinkSegments } from "@/components/ui/segments";
 import { apiGet, getCompanies } from "@/lib/api/server";
@@ -30,7 +31,7 @@ export default async function FilingsPage({ searchParams }: Props) {
   ]);
   const what = form === undefined ? "annual and quarterly report" : FORMS[form].toLowerCase();
   return (
-    <>
+    <Page>
       <PageHead
         title="Filings"
         actions={
@@ -50,6 +51,6 @@ export default async function FilingsPage({ searchParams }: Props) {
       </PageHead>
       {/* The key begins a new list for another form. */}
       <MoreFilings key={form ?? "all"} form={form} first={first} pageSize={PAGE} />
-    </>
+    </Page>
   );
 }

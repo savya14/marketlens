@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import { CompanyHeader } from "@/components/company-header";
 import { FinancialsView } from "@/components/financials-view";
+import { Page } from "@/components/page";
 import {
   apiGet,
   getCompanies,
@@ -45,7 +46,7 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
   ]);
   const peers = peersOf(ticker, companies, (peer) => revenues?.[peer]?.value);
   return (
-    <>
+    <Page>
       <CompanyHeader company={company} tabs={companyTabs(ticker, "financials", comparisonWith(ticker, peers))} />
       <FinancialsView
         ticker={ticker}
@@ -56,6 +57,6 @@ export default async function FinancialsPage({ params, searchParams }: Props) {
         links={{ annual: financialsUrl(ticker, "annual"), quarterly: financialsUrl(ticker, "quarterly") }}
         query={typeof asked.metric === "string" ? `?metric=${encodeURIComponent(asked.metric)}` : undefined}
       />
-    </>
+    </Page>
   );
 }

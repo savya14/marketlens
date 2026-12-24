@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SearchButton } from "@/components/command-palette";
 import { CompanyPicker, type Listed } from "@/components/company-picker";
 import { ArrowIcon } from "@/components/icons";
+import { useGo } from "@/components/travel";
 import { buttonStyle } from "@/components/ui/button";
 import { companyName } from "@/lib/company-names";
 
@@ -19,6 +20,7 @@ const LINK = "underline decoration-current/45 underline-offset-3 transition-colo
 /** The main actions of the start page: find a company, or see all of them side by side. */
 export function HeroSearch({ companies }: { companies: Listed[] }) {
   const router = useRouter();
+  const go = useGo();
   const open = (ticker: string) => `/companies/${ticker}`;
   const placeholder = `Search ${companies.length} US companies`;
   const examples = EXAMPLES.filter((wanted) => companies.some(({ ticker }) => ticker === wanted));
@@ -35,7 +37,7 @@ export function HeroSearch({ companies }: { companies: Listed[] }) {
             </Link>
           }
           onNear={(ticker) => router.prefetch(open(ticker))}
-          onChoose={(ticker) => router.push(open(ticker))}
+          onChoose={(ticker) => go(open(ticker))}
           className="text-left max-sm:hidden"
           inputClassName="h-13 border-transparent bg-transparent pl-11 text-base hover:border-transparent focus-visible:-outline-offset-2 pointer-coarse:h-13"
         />

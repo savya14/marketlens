@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ComparisonView } from "@/components/comparison-view";
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { getCompanies } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
@@ -39,7 +40,7 @@ export default async function ComparePage({ params }: Props) {
     allReports(),
   ]);
   return (
-    <>
+    <Page>
       <PageHead title="Compare companies">
         One metric of up to {MAX_COMPARED} companies over the years. Every value links to its filing.
       </PageHead>
@@ -53,6 +54,6 @@ export default async function ComparePage({ params }: Props) {
         address="path"
         reports={reports.map(({ accession_no }) => accession_no)}
       />
-    </>
+    </Page>
   );
 }

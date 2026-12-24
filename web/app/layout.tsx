@@ -8,6 +8,7 @@ import { ReceiptLayer } from "@/components/receipt-layer";
 import { SidebarScript } from "@/components/sidebar";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { ThemeScript } from "@/components/theme";
+import { BackScript, Travel } from "@/components/travel";
 import { AddressWatcher } from "@/lib/address";
 import { sans } from "@/lib/fonts/sans";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <ThemeScript />
         <SidebarScript />
+        <BackScript />
       </head>
       <body className="text-base lg:flex">
         <SiteHeader places={PLACES} />
@@ -56,6 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ReceiptLayer />
         <Suspense>
           <AddressWatcher />
+          <Travel prepares="pressed" />
         </Suspense>
       </body>
     </html>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { FilingHeading, FilingReader, NoText } from "@/components/filing-reader";
+import { Page } from "@/components/page";
 import { getFiling } from "@/lib/api/server";
 import { companyName } from "@/lib/company-names";
 import { formName } from "@/lib/filings";
@@ -44,7 +45,7 @@ export default async function FilingPage({ params }: Props) {
     ? filing.sections.find(({ section_kind }) => section_kind === section[0])
     : filing.sections[0];
   return (
-    <>
+    <Page>
       <FilingHeading filing={filing} companyHref={`/companies/${filing.ticker}`} />
       <FilingReader
         filing={filing}
@@ -63,6 +64,6 @@ export default async function FilingPage({ params }: Props) {
         path={`/filings/${accession}${section?.[0] ? `/${section[0]}` : ""}`}
         company={companyName(filing.ticker, filing.company_name)}
       />
-    </>
+    </Page>
   );
 }

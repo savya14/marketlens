@@ -6,6 +6,7 @@ import { FourFigures } from "@/components/four-figures";
 import { LatestFilings } from "@/components/latest-filings";
 import { Mistakes } from "@/components/mistakes";
 import { LIST_ID } from "@/components/nav-links";
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { MoreLink, SecLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
   const late = notRefreshed().length;
   const refreshed = process.env.SHOWCASE_REFRESHED;
   return (
-    <>
+    <Page>
       <PageHead title="Dashboard">
         {companies.length} US companies, every number with its filing.
         {newest_filing && ` Reports up to ${formatDate(newest_filing)}`}
@@ -103,6 +104,6 @@ export default async function DashboardPage() {
           </Mistakes>
         </div>
       </div>
-    </>
+    </Page>
   );
 }

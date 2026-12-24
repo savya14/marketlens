@@ -5,6 +5,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { ReceiptLayer } from "@/components/receipt-layer";
 import { SidebarScript } from "@/components/sidebar";
 import { ThemeScript } from "@/components/theme";
+import { BackScript, Travel } from "@/components/travel";
 import { AddressWatcher } from "@/lib/address";
 import { apiGet, getCompanies } from "@/lib/api/server";
 import { sans } from "@/lib/fonts/sans";
@@ -36,6 +37,7 @@ export default async function ShowcaseLayout({ children }: Readonly<{ children: 
       <head>
         <ThemeScript />
         <SidebarScript />
+        <BackScript />
       </head>
       <body className="flex min-h-dvh flex-col text-base">
         <ShowcaseHeader companies={companies} />
@@ -45,6 +47,7 @@ export default async function ShowcaseLayout({ children }: Readonly<{ children: 
         <ReceiptLayer />
         <Suspense>
           <AddressWatcher />
+          <Travel base="/marketlens" prepares="near" />
         </Suspense>
       </body>
     </html>

@@ -12,7 +12,7 @@ import { PERIOD_NAMES } from "@/components/key-financials";
 import { PeriodChart } from "@/components/period-chart";
 import { SectorIcon } from "@/components/sector-icon";
 import { Skeleton } from "@/components/skeleton";
-import { Swap } from "@/components/swap";
+import { Grows, Swap } from "@/components/swap";
 import { MoreLink } from "@/components/text-link";
 import { Button, buttonStyle } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/field";
@@ -204,7 +204,7 @@ export function ComparisonView({
           )}
         </div>
 
-        <div className="mt-3 flex min-h-11 flex-wrap items-center gap-2 px-4">
+        <Grows className="mt-3 flex min-h-11 flex-wrap items-center gap-2 px-4">
           <ul aria-label="Companies compared" className="contents">
             {tickers.map((ticker) => (
               <li key={ticker} className={cn(moved && "arrives")}>
@@ -213,7 +213,8 @@ export function ComparisonView({
                   aria-busy={!here.includes(ticker) && !failed.includes(ticker)}
                   title="Remove it"
                   onClick={() => choose({ tickers: tickers.filter((other) => other !== ticker) })}
-                  onPointerEnter={() => setLit(ticker)}
+                  // Not when it comes under a pointer that rests, as after the one before it was removed.
+                  onPointerMove={() => setLit(ticker)}
                   onPointerLeave={() => setLit(undefined)}
                   onFocus={() => setLit(ticker)}
                   onBlur={() => setLit(undefined)}
@@ -255,7 +256,7 @@ export function ComparisonView({
               className="ml-auto noscript:hidden"
             />
           )}
-        </div>
+        </Grows>
 
         <figure aria-busy={waiting} className="px-4 pt-6 pb-4">
           <Swap name={tickers.length === 0 ? "none" : own ? "own" : "one"} how="flat">
@@ -300,7 +301,8 @@ export function ComparisonView({
             ) : (
               <ComparisonChart
                 comparison={{ ...comparison, series: withValues }}
-                slots={slots}
+                // One that was removed keeps its colour while it fades.
+                slots={{ ...before, ...slots }}
                 reports={reports}
                 lit={lit}
                 onLit={setLit}

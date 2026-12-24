@@ -4,6 +4,7 @@ import { CompanyDetails, CompanyHeader, CompanyOpening } from "@/components/comp
 import { NewestReports } from "@/components/company-reports";
 import { Stale } from "@/components/company-table";
 import { KeyFinancials } from "@/components/key-financials";
+import { Page } from "@/components/page";
 import { MoreLink } from "@/components/text-link";
 import { getCompanies } from "@/lib/api/server";
 import { plainText, yearSentence } from "@/lib/company";
@@ -45,7 +46,7 @@ export default async function CompanyPage({ params }: Props) {
     <MoreLink href={financialsPath(ticker, period)}>All 18 metrics</MoreLink>
   );
   return (
-    <>
+    <Page>
       <CompanyHeader company={company} tabs={tabs} note={stale && <Stale since={stale} />} />
       <CompanyOpening
         company={company}
@@ -65,6 +66,6 @@ export default async function CompanyPage({ params }: Props) {
         <CompanyDetails company={company} metrics={annual} />
       </div>
       <ReportMistake path={`/companies/${ticker}`} company={companyName(ticker, company.name)} />
-    </>
+    </Page>
   );
 }

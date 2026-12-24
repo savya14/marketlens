@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { SecLink } from "@/components/text-link";
 import { apiGet } from "@/lib/api/server";
@@ -34,7 +35,7 @@ const LINKS: [text: string, href: string][] = [
 export default async function HowItIsBuiltPage() {
   const [{ revenue }, { newest_filing }] = await Promise.all([story(), apiGet("/v1/status", {})]);
   return (
-    <>
+    <Page>
       <PageHead title="How it is built">
         For everybody who wants to look behind the pages: the parts, and what was measured.
       </PageHead>
@@ -62,6 +63,6 @@ export default async function HowItIsBuiltPage() {
         </p>
       </section>
       <Evidence example={revenue} newest={newest_filing} refreshed={process.env.SHOWCASE_REFRESHED} />
-    </>
+    </Page>
   );
 }

@@ -8,6 +8,7 @@ import { FourFigures } from "@/components/four-figures";
 import { LatestFilings } from "@/components/latest-filings";
 import { Mistakes } from "@/components/mistakes";
 import { LIST_ID } from "@/components/nav-links";
+import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { MoreLink, SecLink, TextLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
@@ -42,7 +43,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const reports = filings.map(({ accession_no }) => accession_no);
   const newest = filings[0]?.filing_date;
   return (
-    <>
+    <Page>
       <PageHead title="Dashboard">
         {companies.length} US companies, every number with its filing.
         {newest && ` The newest report is from ${formatDate(newest)}.`}
@@ -82,7 +83,7 @@ export default async function DashboardPage({ searchParams }: Props) {
           </Mistakes>
         </div>
       </div>
-    </>
+    </Page>
   );
 }
 
