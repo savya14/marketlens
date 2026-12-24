@@ -35,6 +35,15 @@ test("a company that we do not have is answered by name, also at its own address
   await expect(page).toHaveURL(/\/companies\/$/);
 });
 
+test("an address with a company of ours that does not exist leads to that company", async ({ page }) => {
+  for (const [path, name] of [["companies/AAPL/foo/", "Apple"], ["companies/WELL/news/", "Welltower"], ["companies/google/", "Alphabet"]] as const) {
+    expect((await page.goto(path))?.status()).toBe(404);
+    await expect(page.getByRole("main")).toContainText(`Did you mean: ${name}`);
+  }
+  await page.getByRole("main").getByRole("link", { name: "Alphabet" }).click();
+  await expect(page).toHaveURL(/\/companies\/GOOGL\/$/);
+});
+
 test("the list of companies is searched and filtered in its address, and the typed text stays behind the #", async ({
   page,
 }) => {
@@ -113,7 +122,7 @@ test.describe("on a phone", () => {
   });
 });
 
-test("the rows of every table reach the side of their frame, on a phone too", async ({ page }) => {
+test("no table is cut off on a phone, and its rows reach the side of its frame", async ({ page }) => {
   // A cell over more columns than are visible adds an empty one, and all other rows end before it.
   await page.setViewportSize({ width: 375, height: 812 });
   for (const path of ["dashboard/", "companies/", "companies/BRK-B/financials/", "metrics/"]) {
@@ -129,6 +138,10 @@ test("the rows of every table reach the side of their frame, on a phone too", as
       }),
     );
     expect(early, path).toEqual([]);
+    const hidden = await page.locator("[data-slot=table-container]").evaluateAll((frames) =>
+      frames.map(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight).filter((rest) => rest > 1),
+    );
+    expect(hidden, `${path}: rows that only a scroll inside of the table shows`).toEqual([]);
   }
 });
 

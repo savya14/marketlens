@@ -3,7 +3,7 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { SearchIcon } from "@/components/icons";
-import { NothingFound } from "@/components/nothing-found";
+import { NothingFound, nothingFound } from "@/components/nothing-found";
 import { Input } from "@/components/ui/field";
 import type { Schemas } from "@/lib/api/client";
 import { companyName } from "@/lib/company-names";
@@ -23,6 +23,7 @@ export const PILL =
  */
 export function CompanyPicker({
   companies,
+  without = [],
   label,
   placeholder,
   disabled,
@@ -32,7 +33,10 @@ export function CompanyPicker({
   className,
   inputClassName,
 }: {
+  /** All of them, also those that are chosen already: a message can then say so. */
   companies: Listed[];
+  /** The tickers that are not offered. */
+  without?: string[];
   label: string;
   placeholder: string;
   disabled?: boolean;
@@ -49,7 +53,8 @@ export function CompanyPicker({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
-  const groups = resultsOf(companies, text);
+  const offered = companies.filter(({ ticker }) => !without.includes(ticker));
+  const groups = resultsOf(offered, text);
   const rows = groups.flatMap((group) => group.rows);
   const at = (row: number) => rows[row]?.company.ticker;
 
@@ -179,6 +184,7 @@ export function CompanyPicker({
             <NothingFound
               text={text}
               companies={companies}
+              without={without}
               all={all}
               offer={({ ticker }, name) => (
                 <button type="button" onClick={() => choose(ticker)} className={PILL}>
@@ -189,7 +195,7 @@ export function CompanyPicker({
           </div>
         )}
       </div>
-      <Counted open={open} text={text} found={rows.length} all={companies.length} />
+      <Counted open={open} text={text} found={rows.length} companies={companies} />
     </div>
   );
 }
@@ -199,21 +205,21 @@ export function Counted({
   open,
   text,
   found,
-  all,
+  companies,
 }: {
   open: boolean;
   text: string;
   found: number;
-  all: number;
+  companies: Listed[];
 }) {
   return (
     <p role="status" className="sr-only">
       {open &&
         (text.trim() === ""
-          ? `${all} companies`
+          ? `${found} companies`
           : found > 0
             ? `${found} found`
-            : `Nothing found for “${text.trim()}”.`)}
+            : nothingFound(text, companies))}
     </p>
   );
 }

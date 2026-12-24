@@ -6,7 +6,7 @@ import { PageHead } from "@/components/page-head";
 import { getCompanies } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
 import { companyName } from "@/lib/company-names";
-import { DEFAULT_METRIC, MAX_COMPARED } from "@/lib/compare";
+import { comparisonTitle, DEFAULT_METRIC, MAX_COMPARED } from "@/lib/compare";
 import { shortLabel } from "@/lib/metrics";
 
 import { allReports } from "../../../../lib/demo";
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const names = start.tickers.map((ticker) => companyName(ticker));
   return described({
     path: metric === DEFAULT_METRIC ? "/compare" : `/compare/${metric}`,
-    title: `Compare companies: ${shortLabel(metric).toLowerCase()}`,
+    title: comparisonTitle(metric),
     description: `${shortLabel(metric)} of ${names.join(", ")}, or of the companies you choose, each value with its SEC filing.`,
   });
 }

@@ -1,7 +1,7 @@
 "use client"; // What is compared is the visitor's choice, and the page stays where it is while it changes.
 
 import Link from "next/link";
-import { type MouseEvent, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { coloursOf, ComparisonChart } from "@/components/comparison-chart";
 import { ComparisonTable } from "@/components/comparison-table";
@@ -26,8 +26,10 @@ import {
   compared,
   type Comparison,
   comparisonQuery,
+  comparisonTitle,
   DEFAULT_METRIC,
   differMuch,
+  leftOut,
   MAX_COMPARED,
   readComparison,
   type Slots,
@@ -74,14 +76,14 @@ function useChoice(
   const query = useQuery(asked);
   const part = useLastPart(start.metric);
   const [own, setOwn] = useState(start);
-  if (address === "none") return [own, setOwn] as const;
+  if (address === "none") return [own, setOwn, []] as const;
   const metric = address === "query" ? start.metric : known.metrics.includes(part) ? part : DEFAULT_METRIC;
   const base = { ...start, metric };
   const write = (next: Comparison, path?: string) => {
     const now = path === undefined ? base : { ...base, metric: next.metric };
     setAddress((path ?? window.location.pathname) + queryWith(window.location.search, comparisonQuery(next, now)));
   };
-  return [readComparison(query, known, base), write] as const;
+  return [readComparison(query, known, base), write, leftOut(query, known)] as const;
 }
 
 /**
@@ -105,7 +107,7 @@ export function ComparisonView({
     tickers: companies.map(({ ticker }) => ticker),
     metrics: (whole ? ALL_METRICS : metrics).map(({ metric }) => metric),
   };
-  const [choice, write] = useChoice(start, known, address, query);
+  const [choice, write, dropped] = useChoice(start, known, address, query);
   const { tickers, metric, period, focus } = choice;
   const [before, setBefore] = useState<Slots>({});
   const [moved, setMoved] = useState(false);
@@ -134,6 +136,11 @@ export function ComparisonView({
   const nameOf = (ticker: string) => companyName(ticker, companies.find((each) => each.ticker === ticker)?.name);
   const full = tickers.length >= MAX_COMPARED;
   const near = (ticker: string) => void prepareFigures([ticker], files);
+
+  // Each metric has its own page, and the tab says which one it is, also after a change in place.
+  useEffect(() => {
+    if (address === "path") document.title = document.title.replace(/^[^|]*/, `${comparisonTitle(metric)} `);
+  }, [address, metric]);
 
   function choose(change: Partial<Comparison>, path?: string) {
     setBefore(slots);
@@ -205,7 +212,7 @@ export function ComparisonView({
                 className="min-w-0 flex-1 @xl/main:w-56"
               >
                 <option value="" disabled>
-                  All {ALL_METRICS.length} metrics
+                  All metrics
                 </option>
                 {METRIC_GROUPS.map(({ name, metrics: members }) => (
                   <optgroup key={name} label={name}>
@@ -260,7 +267,8 @@ export function ComparisonView({
             <CompanyPicker
               label="Company"
               placeholder="Add a company"
-              companies={companies.filter(({ ticker }) => !tickers.includes(ticker))}
+              companies={companies}
+              without={tickers}
               onChoose={(ticker) => choose({ tickers: [...tickers, ticker] })}
               onNear={near}
               className="w-52 noscript:hidden"
@@ -315,7 +323,7 @@ export function ComparisonView({
                     className={cn("transition-opacity", lit !== undefined && lit !== ticker && "opacity-40")}
                   >
                     <p className="mb-3 flex items-center gap-2 text-sm font-medium">
-                      <span className={cn("size-2.5 rounded-full", coloursOf(slots, ticker).ground)} />
+                      <span className={cn("size-2.5 shrink-0 rounded-full", coloursOf(slots, ticker).ground)} />
                       <span className="truncate">{nameOf(ticker)}</span>
                     </p>
                     <PeriodChart
@@ -346,10 +354,11 @@ export function ComparisonView({
           </Swap>
           <figcaption className="mt-4 space-y-1 text-caption text-pretty text-ink-2">
             {own && <p>Each company has its own scale: compare the shapes, not the heights.</p>}
-            <p>
-              Fiscal years end on different days, so the same year is not the same twelve months.
-              {missing.length > 0 && ` Not in our data: ${missing.map(({ ticker }) => nameOf(ticker)).join(", ")}.`}
-            </p>
+            {dropped.length > 0 && <p className="text-note">{dropped.join(" ")}</p>}
+            {withValues.length > 1 && (
+              <p>Fiscal years end on different days, so the same year is not the same twelve months.</p>
+            )}
+            {missing.length > 0 && <p>Not in our data: {missing.map(({ ticker }) => nameOf(ticker)).join(", ")}.</p>}
             {page && (
               <MoreLink
                 href={page + queryWith("", comparisonQuery(choice, { tickers: [], metric: DEFAULT_METRIC, period: "annual" }))}

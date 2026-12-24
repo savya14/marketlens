@@ -13,6 +13,8 @@ import {
   firstCompared,
   peersOf,
   readComparison,
+  comparisonTitle,
+  leftOut,
 } from "@/lib/compare";
 import { queryWith } from "@/lib/query";
 
@@ -70,6 +72,35 @@ describe("the comparison in the URL", () => {
     expect(address).toBe("/compare?tickers=COST,NVDA,AAPL&focus=COST");
     expect(read(address.split("?")[1] ?? "")).toMatchObject({ tickers: ["COST", "NVDA", "AAPL"], focus: "COST" });
     expect(read("tickers=NVDA&focus=COST").focus).toBeUndefined();
+  });
+});
+
+describe("what an address asks for and the chart does not show", () => {
+  const known = { tickers: ["AAPL", "AMZN", "GOOGL", "KO", "MSFT", "NVDA", "V"], metrics: ["revenue", "cash"] };
+  const left = (query: string) => leftOut(new URLSearchParams(query), known);
+
+  it("is said, each with its reason", () => {
+    expect(left("tickers=uber,AAPL")).toEqual(["We don't have Uber."]);
+    expect(left("tickers=XX,YY,AAPL")).toEqual(["We don't have XX and YY."]);
+    expect(left("tickers=AAPL,AMZN,GOOGL,KO,MSFT,NVDA")).toEqual(["Five companies at most, so NVIDIA is left out."]);
+    expect(left("tickers=AAPL,AMZN,GOOGL,KO,MSFT,NVDA,V")).toEqual([
+      "Five companies at most, so NVIDIA and Visa are left out.",
+    ]);
+    expect(left("metric=capex")).toEqual(["This chart does not have Capex."]);
+  });
+
+  it("is nothing for an address that the chart follows", () => {
+    for (const query of ["", "tickers=", "tickers=AAPL,aapl,KO&metric=cash&period=quarterly"]) expect(left(query)).toEqual([]);
+  });
+});
+
+describe("the title of a comparison", () => {
+  it("has the metric as it is written in a sentence", () => {
+    expect(["net_income", "rnd_expense", "eps_diluted"].map(comparisonTitle)).toEqual([
+      "Compare companies: net income",
+      "Compare companies: R&D",
+      "Compare companies: EPS (diluted)",
+    ]);
   });
 });
 

@@ -25,6 +25,7 @@ import {
 import { PeriodChart } from "@/components/period-chart";
 import type { Listed } from "@/components/company-picker";
 import { ReceiptBody } from "@/components/receipt-body";
+import { shortLabel } from "@/lib/metrics";
 import { nothingFound } from "@/components/nothing-found";
 import { Swap } from "@/components/swap";
 import { TextLink } from "@/components/text-link";
@@ -372,7 +373,7 @@ function Tree({
         })}
         {found.length === 0 && (
           <li role="status" className="px-2 py-1.5 text-caption text-ink-2">
-            {nothingFound(text, companies.length)}
+            {nothingFound(text, companies)}
           </li>
         )}
       </ul>
@@ -469,7 +470,7 @@ function Figures({ entry: { ticker, name, metrics, annual, newer } }: { entry: E
       <div className="explorer-charts">
         {metrics.slice(0, 3).map(({ metric, label, values }) => (
           <figure key={metric}>
-            <figcaption className="mb-3 text-caption text-ink-2">{label}</figcaption>
+            <figcaption className="mb-3 text-caption text-ink-2">{shortLabel(metric, label)}</figcaption>
             <PeriodChart
               label={label}
               company={{ ticker, name }}

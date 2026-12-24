@@ -51,7 +51,7 @@ export function ComparisonTable({
               <TableHead scope="row" className={cn(FIXED, "align-baseline text-sm text-ink")}>
                 <span className="flex items-center gap-2">
                   {ticker in slots && (
-                    <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
+                    <span className={cn("size-2 shrink-0 rounded-full", coloursOf(slots, ticker).ground)} />
                   )}
                   <TextLink href={`/companies/${ticker}`} className={ROOMY}>{name ?? ticker}</TextLink>
                 </span>

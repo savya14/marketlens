@@ -10,7 +10,8 @@ import { Notice } from "@/components/notice";
 import { useGo } from "@/components/travel";
 import { buttonStyle } from "@/components/ui/button";
 import { askedCompany } from "@/lib/asked";
-
+import { companyName } from "@/lib/company-names";
+import { companiesMeant } from "@/lib/search";
 
 const never = () => () => {};
 
@@ -40,9 +41,15 @@ export function NotHere({
     () => "",
   );
   const asked = askedCompany(path);
+  const meant = asked === undefined ? [] : companiesMeant(companies, asked);
+  const offer = ({ ticker }: Listed, name: string) => (
+    <Link key={ticker} href={`/companies/${ticker}`} prefetch={false} className={PILL}>
+      {name}
+    </Link>
+  );
   return (
     <Notice
-      title={asked === undefined ? "This page does not exist" : "This company is not here"}
+      title={asked === undefined || meant.length > 0 ? "This page does not exist" : "This company is not here"}
       actions={
         <>
           <Link href={all} prefetch={false} className={buttonStyle({ variant: "primary" })}>
@@ -56,16 +63,13 @@ export function NotHere({
     >
       {asked === undefined ? (
         children
+      ) : meant.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-base text-ink">
+          <span>Did you mean: </span>
+          {meant.map((company) => offer(company, companyName(company.ticker, company.name)))}
+        </div>
       ) : (
-        <NothingFound
-          text={asked}
-          companies={companies}
-          offer={({ ticker }, name) => (
-            <Link href={`/companies/${ticker}`} prefetch={false} className={PILL}>
-              {name}
-            </Link>
-          )}
-        />
+        <NothingFound text={asked} companies={companies} offer={offer} />
       )}
       {companies.length > 0 && (
         <CompanyPicker

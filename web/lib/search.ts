@@ -37,8 +37,11 @@ export function oneErrorApart(one: string, other: string): boolean {
   );
 }
 
-/** From here on a word is long enough that one wrong letter does not make it another one. */
+/** From here on a word is long enough that one wrong letter does not make it another one. Typed, one letter can be missing. */
 const LONG_WORD = 5;
+
+const misspelt = (typed: string, word: string) =>
+  typed.length >= LONG_WORD - 1 && word.length >= LONG_WORD && oneErrorApart(typed, word);
 
 const NAME = 2;
 const WORD = 3;
@@ -53,15 +56,9 @@ function rankOf(name: string, typed: string[][]): number {
       const text = together(wanted);
       if (together(words).startsWith(text)) return NAME;
       if (words.some((_, from) => together(words.slice(from)).startsWith(text))) best = WORD;
-      const close = (word: string) =>
-        words.some((each) =>
-          word.length >= LONG_WORD && each.length >= LONG_WORD
-            ? each.startsWith(word) || oneErrorApart(word, each)
-            : each.startsWith(word),
-        );
+      const close = (word: string) => words.some((each) => each.startsWith(word) || misspelt(word, each));
       if (best > TYPING_ERROR) {
-        const whole = text.length >= LONG_WORD && oneErrorApart(text, together(words));
-        if (whole || wanted.every(close)) best = TYPING_ERROR;
+        if (misspelt(text, together(words)) || wanted.every(close)) best = TYPING_ERROR;
       }
     }
   }
@@ -82,7 +79,8 @@ export type Found<C> = {
 export function findCompanies<C extends Company>(companies: C[], text: string): Found<C>[] {
   const typed = variantsOf(wordsOf(text));
   const letters = together(typed[0] ?? []);
-  if (letters === "") return companies.map((company) => ({ company }));
+  // Nothing typed is every company; only signs, as in "-", is none.
+  if (letters === "") return text.trim() === "" ? companies.map((company) => ({ company })) : [];
   const ranked = companies.map((company) => {
     const { ticker, name } = company;
     const symbol = together(wordsOf(ticker));
@@ -124,6 +122,20 @@ export function notCovered(text: string, exactly = false): NotCovered | undefine
   }))
     .filter(({ rank }) => rank < NOT)
     .sort((a, b) => a.rank - b.rank)[0]?.company;
+}
+
+/**
+ * The companies that an address such as /companies/google can mean, up to three. None for a company that we do not have:
+ * that has its own answer.
+ */
+export function companiesMeant<C extends Company>(companies: C[], asked: string): C[] {
+  if (asked.trim() === "") return [];
+  const letters = together(wordsOf(asked));
+  const itself = companies.filter(({ ticker }) => together(wordsOf(ticker)) === letters);
+  if (itself.length > 0 || notCovered(asked, true)) return itself;
+  return findCompanies(companies, asked)
+    .slice(0, 3)
+    .map(({ company }) => company);
 }
 
 /** Up to three companies of a sector: what we have instead of one that we do not. */

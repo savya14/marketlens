@@ -1,15 +1,20 @@
 import type { ReactNode } from "react";
 
 import { companyName } from "@/lib/company-names";
-import { notCovered, ofSector } from "@/lib/search";
+import { findCompanies, notCovered, ofSector } from "@/lib/search";
 
 type Company = { ticker: string; name: string | null; sector: string | null };
 
-/** What a search says when it finds nothing: that we do not have a company that exists, or that there is no such name. */
-export function nothingFound(text: string, companies: number): string {
+/**
+ * What a search says when it finds nothing: that the company is chosen already (then it is in `companies`, and only the
+ * list does not offer it), that we do not have a company that exists, or that there is no such name.
+ */
+export function nothingFound(text: string, companies: Pick<Company, "ticker" | "name">[]): string {
+  const chosen = findCompanies(companies, text)[0]?.company;
+  if (chosen) return `${companyName(chosen.ticker, chosen.name)} is here already.`;
   const missing = notCovered(text);
   return missing
-    ? `We don't have ${missing.name} yet. MarketLens covers ${companies} US companies.`
+    ? `We don't have ${missing.name} yet. MarketLens covers ${companies.length} US companies.`
     : `Nothing found for “${text.trim()}”.`;
 }
 
@@ -20,20 +25,24 @@ export function nothingFound(text: string, companies: number): string {
 export function NothingFound<C extends Company>({
   text,
   companies,
+  without = [],
   all,
   offer,
 }: {
   text: string;
   companies: C[];
+  /** The tickers that cannot be chosen. */
+  without?: string[];
   /** The way to all companies. */
   all?: ReactNode;
   offer: (company: C, name: string) => ReactNode;
 }) {
   const missing = notCovered(text);
-  const near = missing ? ofSector(companies, missing.sector) : [];
+  const free = companies.filter(({ ticker }) => !without.includes(ticker));
+  const near = missing ? ofSector(free, missing.sector) : [];
   return (
     <div className="text-sm text-ink-2">
-      <p className="text-base font-medium text-ink">{nothingFound(text, companies.length)}</p>
+      <p className="text-base font-medium wrap-anywhere text-ink">{nothingFound(text, companies)}</p>
       {near.length > 0 && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <span>In the same sector:</span>

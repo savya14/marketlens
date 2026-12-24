@@ -1,9 +1,9 @@
 import type { Schemas } from "@/lib/api/client";
 import type { Period } from "@/lib/api/server";
 import { companyName } from "@/lib/company-names";
-import { ALL_METRICS } from "@/lib/metrics";
+import { ALL_METRICS, shortLabel } from "@/lib/metrics";
 import { newestOf } from "@/lib/periods";
-import { inSectors } from "@/lib/search";
+import { inSectors, notCovered } from "@/lib/search";
 
 /** The API's limit (FR-4.3). */
 export const MAX_COMPARED = 5;
@@ -44,6 +44,35 @@ export function readComparison(
     period: period === "quarterly" || period === "annual" ? period : start.period,
     focus: focus !== undefined && tickers.includes(focus) ? focus : undefined,
   };
+}
+
+const inWords = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+
+/** What an address asks for and the chart does not show, each as a sentence: a link that was sent must not lose it silently. */
+export function leftOut(params: URLSearchParams, known: { tickers: string[]; metrics: string[] }): string[] {
+  const asked = (params.get("tickers") ?? "").split(",").map((part) => part.trim().toUpperCase());
+  const tickers = [...new Set(asked)].filter(Boolean);
+  const strange = tickers.filter((ticker) => !known.tickers.includes(ticker));
+  const tooMany = tickers.filter((ticker) => known.tickers.includes(ticker)).slice(MAX_COMPARED);
+  const metric = params.get("metric");
+  const lines: string[] = [];
+  if (strange.length > 0) {
+    lines.push(`We don't have ${inWords(strange.map((ticker) => notCovered(ticker, true)?.name ?? ticker))}.`);
+  }
+  if (tooMany.length > 0) {
+    lines.push(`Five companies at most, so ${inWords(tooMany.map((ticker) => companyName(ticker)))} ${tooMany.length > 1 ? "are" : "is"} left out.`);
+  }
+  if (metric !== null && !known.metrics.includes(metric)) {
+    lines.push(`This chart does not have ${shortLabel(metric, metric)}.`);
+  }
+  return lines;
+}
+
+/** "Compare companies: net income", and "R&D" and "EPS (diluted)" as they are. */
+export function comparisonTitle(metric: string): string {
+  const label = shortLabel(metric);
+  return `Compare companies: ${/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label}`;
 }
 
 /** What of a comparison goes into the address: only what differs from the start. */

@@ -358,7 +358,7 @@ function Finder({
             />
           </div>
         )}
-        <Counted open={companies !== undefined} text={text} found={rows.length} all={companies?.length ?? 0} />
+        <Counted open={companies !== undefined} text={text} found={rows.length} companies={companies ?? []} />
       </div>
 
       <Keys views={views.length > 1} />

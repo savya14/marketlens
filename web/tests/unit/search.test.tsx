@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { NothingFound, nothingFound } from "@/components/nothing-found";
 import { COMPANY_NAMES } from "@/lib/company-names";
-import { askedSector, findCompanies, nextRow, oneErrorApart, sectorUrl, sortCompanies } from "@/lib/search";
+import { askedSector, companiesMeant, findCompanies, nextRow, oneErrorApart, sectorUrl, sortCompanies } from "@/lib/search";
 
 const all = Object.keys(COMPANY_NAMES).map((ticker) => ({ ticker, name: null as string | null, sector: null as string | null }));
 const found = (text: string) => findCompanies(all, text);
@@ -13,6 +13,10 @@ describe("the search for a company", () => {
   it("has all of them in their order while nothing is typed", () => {
     expect(tickers("")).toEqual(all.map(({ ticker }) => ticker));
     expect(tickers("  ")).toHaveLength(all.length);
+  });
+
+  it.each(["-", "...", "🍎"])("finds nothing for a text without a letter or a digit: %s", (text) => {
+    expect(tickers(text)).toEqual([]);
   });
 
   it.each(["V", "MA", "GE", "SO"])("has the company with the ticker %s first", (ticker) => {
@@ -40,6 +44,7 @@ describe("the search for a company", () => {
     ["amazn", "AMZN"],
     ["mircosoft", "MSFT"],
     ["wallmart", "WMT"],
+    ["aple", "AAPL"],
   ])("forgives one typing error: %s", (text, ticker) => {
     expect(tickers(text)[0]).toBe(ticker);
   });
@@ -58,6 +63,29 @@ describe("the search for a company", () => {
   });
 });
 
+describe("an address that names a company", () => {
+  const meant = (asked: string) => companiesMeant(all, asked).map(({ ticker }) => ticker);
+
+  it.each([
+    ["AAPL", "AAPL"],
+    ["aapl", "AAPL"],
+    ["WELL", "WELL"], // and not Wells Fargo, which we do not have
+    ["BRK.B", "BRK-B"],
+    ["google", "GOOGL"],
+    ["GOOG", "GOOGL"],
+  ])("means what the search means: %s", (asked, ticker) => {
+    expect(meant(asked)[0]).toBe(ticker);
+  });
+
+  it("means nothing of ours when it names a company that we do not have, or none", () => {
+    for (const asked of ["UBER", "F", "ORCL", "zzz", "", "-"]) expect(meant(asked)).toEqual([]);
+  });
+
+  it("means at most three", () => {
+    expect(meant("m")).toHaveLength(3);
+  });
+});
+
 describe("a search without a result", () => {
   const ours = [
     { ticker: "AMZN", name: null, sector: "Consumer Discretionary" },
@@ -72,12 +100,12 @@ describe("a search without a result", () => {
     );
 
   it.each(["Uber", "uber", "UBER"])("says that we do not have the company: %s", (text) => {
-    expect(nothingFound(text, 50)).toBe("We don't have Uber yet. MarketLens covers 50 US companies.");
+    expect(nothingFound(text, all)).toBe("We don't have Uber yet. MarketLens covers 50 US companies.");
   });
 
   it("knows the ones that people ask for", () => {
     for (const text of ["Disney", "Nike", "Oracle", "ExxonMobil", "Exxon"]) {
-      expect(nothingFound(text, 50)).toMatch(/^We don't have .+ yet\./);
+      expect(nothingFound(text, all)).toMatch(/^We don't have .+ yet\./);
       expect(tickers(text)).toEqual([]);
     }
     expect(tickers("tesla")).toEqual(["TSLA"]); // it is covered
@@ -91,8 +119,19 @@ describe("a search without a result", () => {
     expect(html).toContain("See all 5");
   });
 
+  it("says that a company is chosen already, when only the list does not offer it", () => {
+    expect(nothingFound("gogle", all)).toBe("Alphabet is here already.");
+  });
+
+  it("does not offer one of the same sector that is chosen", () => {
+    const html = renderToStaticMarkup(
+      <NothingFound text="uber" companies={ours} without={["CAT"]} offer={(_, name) => <b>{name}</b>} />,
+    );
+    expect(html).not.toContain("Caterpillar");
+  });
+
   it("says no more than that for anything else", () => {
-    expect(nothingFound(" zzz ", 50)).toBe("Nothing found for “zzz”.");
+    expect(nothingFound(" zzz ", all)).toBe("Nothing found for “zzz”.");
     expect(page("zzz")).not.toContain("In the same sector");
   });
 });

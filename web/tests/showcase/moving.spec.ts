@@ -22,6 +22,7 @@ test("another metric is drawn in place, with its own address", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(chart(page)).toHaveAccessibleName(/^Net income/);
   await expect(page).toHaveURL(/\/compare\/net_income\/$/);
+  await expect(page).toHaveTitle("Compare companies: net income | MarketLens");
   await atRest(page);
   expect(await page.evaluate(() => window.scrollY)).toBe(place);
 });
@@ -34,6 +35,13 @@ test("a metric and companies have an address that can be sent to somebody", asyn
 
   await page.goto("dashboard/?metric=total_assets&tickers=JPM,BAC,GS");
   await expect(chart(page)).toHaveAccessibleName(/^Total assets of JPMorgan Chase, Bank of America, Goldman Sachs/);
+});
+
+test("what an address asks for and the chart cannot show is said", async ({ page }) => {
+  await page.goto("dashboard/?tickers=AAPL,UBER&metric=capex");
+  await expect(page.getByRole("region", { name: "Comparison" })).toContainText("We don't have Uber. This chart does not have Capex.");
+  await metric(page, "Cash").click();
+  await expect(page.getByRole("region", { name: "Comparison" })).not.toContainText("We don't have Uber");
 });
 
 test("five companies at most, and the page says why", async ({ page }) => {
