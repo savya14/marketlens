@@ -51,7 +51,16 @@ async function fromFile(folder: string, ticker: string): Promise<Figures> {
 }
 
 /** `files` is the folder of the showcase's data files; without it the API is asked. A failure is asked for again. */
-export async function loadFigures(tickers: string[], files?: string): Promise<void> {
+export const loadFigures = (tickers: string[], files?: string): Promise<void> => load(tickers, files);
+
+/** The same for a pointer that comes near: it does not ask again for what failed, or the message would go away from under it. */
+export const prepareFigures = (tickers: string[], files?: string): Promise<void> =>
+  load(
+    tickers.filter((ticker) => states.get(ticker)?.error === undefined),
+    files,
+  );
+
+async function load(tickers: string[], files?: string): Promise<void> {
   await Promise.all(
     tickers
       .filter((ticker) => !asked.has(ticker) && states.get(ticker)?.figures === undefined)

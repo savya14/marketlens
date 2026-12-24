@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/field";
 import { setQuery, useQuery, useTypedText } from "@/lib/address";
 import type { CompanyRow } from "@/lib/company-rows";
-import { useEarlyText } from "@/lib/early-text";
+import { useEarlyChoice, useEarlyText } from "@/lib/early-text";
 import { shortLabel } from "@/lib/metrics";
 import { askedSector, findCompanies, inSectors, type Sort, sectorSlug, sortCompanies } from "@/lib/search";
 
@@ -43,6 +43,7 @@ export function CompanyBrowser({
   );
   const [narrow, setNarrow] = useState(metrics?.[0] ?? "revenue");
   const inputRef = useRef<HTMLInputElement>(null);
+  const sectorRef = useRef<HTMLSelectElement>(null);
   const known = new Set(reports);
 
   const sector = askedSector(rows, useQuery(query).get("sector"));
@@ -54,7 +55,11 @@ export function CompanyBrowser({
     rows.find((row) => row.ticker === ticker)?.values[metric]?.value;
   const shown = sortCompanies(members, sort, valueOf);
 
+  const chosen = sector === undefined ? "" : sectorSlug(sector);
+  const choose = (slug: string) => setQuery({ sector: slug || undefined });
+
   useEarlyText(inputRef, type);
+  useEarlyChoice(sectorRef, chosen, choose);
 
   function showAll() {
     type("");
@@ -74,15 +79,19 @@ export function CompanyBrowser({
             placeholder="Ticker or name"
             autoComplete="off"
             spellCheck={false}
+            // The list that comes with the values has a field of its own: what is typed into this one would be lost.
+            disabled={loading}
             value={text}
             onChange={({ target }) => type(target.value)}
             className="pl-9"
           />
         </div>
         <NativeSelect
+          ref={sectorRef}
           aria-label="Sector"
-          value={sector === undefined ? "" : sectorSlug(sector)}
-          onChange={({ target }) => setQuery({ sector: target.value || undefined })}
+          disabled={loading}
+          value={chosen}
+          onChange={({ target }) => choose(target.value)}
           className="w-60 max-w-full @max-lg/main:w-full"
         >
           <option value="">All sectors</option>
@@ -97,6 +106,7 @@ export function CompanyBrowser({
         {metrics && (
           <NativeSelect
             aria-label="Value"
+            disabled={loading}
             value={narrow}
             onChange={({ target }) => {
               setNarrow(target.value);

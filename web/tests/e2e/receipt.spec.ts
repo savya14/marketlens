@@ -2,7 +2,8 @@ import { devices, expect, type Page, test } from "@playwright/test";
 
 /** The receipt of a value: with the mouse, with the keyboard and with a finger. */
 
-const receipt = (page: Page) => page.getByLabel("Where this number comes from");
+/** While it closes, a picture of the last one can be there for a moment; it is `inert`. */
+const receipt = (page: Page) => page.locator('[aria-label="Where this number comes from"]:not([inert])');
 const value = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 
 test("a mouse on a value shows where it comes from", async ({ page }) => {
@@ -37,6 +38,14 @@ test("the keyboard reaches a receipt and the links in it", async ({ page }) => {
   await value(page, "130,497").focus();
   await expect(receipt(page)).toContainText("130,497,000,000 USD");
 
+  // In the order in which they stand there. The words are explained only for who asks.
+  await page.keyboard.press("Tab");
+  await expect(receipt(page).getByRole("button", { name: "Copy the number" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(receipt(page).getByText("What is this?")).toBeFocused();
+  await expect(receipt(page).getByText("Accession number: ")).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(receipt(page).getByText("Accession number: ")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(
     receipt(page).getByRole("link", { name: "Open the filing on sec.gov" }),
@@ -61,7 +70,9 @@ test("Tab goes from a receipt to the next link that can be seen", async ({ page 
     link.after(hidden);
   });
   await value(page, "130,497").focus();
-  for (let step = 0; step < 3; step++) await page.keyboard.press("Tab");
+  await expect(receipt(page)).toBeVisible();
+  // Four stops in the receipt, and then the next value.
+  for (let step = 0; step < 5; step++) await page.keyboard.press("Tab");
 
   await expect(value(page, "60,922")).toBeFocused();
 });
@@ -86,14 +97,20 @@ test.describe("with a finger", () => {
   });
 });
 
+/** In a chart: pointing at a mark, or reaching it with the keyboard, shows only its period and its value. */
+const label = (page: Page) => page.locator("[data-mark-label]");
+
 test("a receipt stays when the mark of another company lies on its own", async ({ page }) => {
   await page.goto("/compare?tickers=NVDA,AAPL");
-  const mark = page.getByRole("link", { name: /^NVIDIA CORP FY2025: / });
+  const mark = page.getByRole("link", { name: /^NVIDIA FY2025: / });
   await mark.evaluate((link) => {
     link.closest("svg")?.append(link.querySelector("rect")?.cloneNode() ?? "");
   });
   await page.evaluate(() => window.scrollTo(0, 120));
   await mark.focus();
+  await expect(label(page)).toContainText("$130.5 billion");
+  await expect(receipt(page)).toHaveCount(0);
+  await page.keyboard.press("Enter");
   await expect(receipt(page)).toContainText("130,497,000,000 USD");
 
   // When the page scrolls, the panel looks whether its value is still there. Upwards: the mark moves away
@@ -109,7 +126,8 @@ test("a receipt fits into a window at 400% zoom", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 256 });
   await page.goto("/companies/NVDA");
   await value(page, "130,497").focus();
-  await page.keyboard.press("Tab");
+  await expect(receipt(page)).toBeVisible();
+  for (let step = 0; step < 3; step++) await page.keyboard.press("Tab");
 
   const link = receipt(page).getByRole("link", { name: "Open the filing on sec.gov" });
   await expect(link).toBeFocused();
@@ -139,14 +157,39 @@ test("the arrow keys go through the years of a chart", async ({ page }) => {
   await page.goto("/companies/NVDA");
   const chart = page.getByRole("group", { name: /^Revenue as a chart/ });
   await chart.getByRole("link", { name: /^Revenue FY2025/ }).focus();
+  await expect(label(page)).toContainText("$130.5 billion");
+  await page.keyboard.press("Enter");
   await expect(receipt(page)).toContainText("130,497,000,000 USD");
+  await page.keyboard.press("Escape");
+  await expect(receipt(page)).toHaveCount(0);
 
   await page.keyboard.press("ArrowLeft");
   await expect(chart.getByRole("link", { name: /^Revenue FY2024/ })).toBeFocused();
-  await expect(receipt(page)).toContainText("60,922,000,000 USD");
+  await expect(label(page)).toContainText("$60.9 billion");
   // The same value in the table is lit as well.
   await expect(value(page, "60,922")).toHaveAttribute("data-twin");
 
   await page.keyboard.press("Home");
   await expect(chart.getByRole("link").first()).toBeFocused();
+});
+
+test("a mouse on a chart shows a small label, and a click the receipt, which covers no sentence", async ({ page }) => {
+  await page.goto("/companies/NVDA");
+  const chart = page.getByRole("group", { name: /^Revenue as a chart/ });
+  const mark = chart.getByRole("link", { name: /^Revenue FY2025/ });
+  await mark.hover();
+  await expect(label(page)).toContainText("$130.5 billion");
+  await page.waitForTimeout(400);
+  await expect(receipt(page)).toHaveCount(0);
+
+  await mark.click();
+  await expect(receipt(page)).toContainText("130,497,000,000 USD");
+  expect(page.context().pages()).toHaveLength(1);
+  const box = await receipt(page).boundingBox();
+  for (const what of [page.getByRole("heading", { level: 1 }), page.getByText(/^NVIDIA reported revenue of/)]) {
+    const under = await what.boundingBox();
+    const apart =
+      !box || !under || box.y >= under.y + under.height || box.y + box.height <= under.y || box.x >= under.x + under.width;
+    expect(apart).toBe(true);
+  }
 });

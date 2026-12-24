@@ -12,3 +12,16 @@ export function useEarlyText(ref: RefObject<HTMLInputElement | null>, read: (tex
     if (text) first.current(text);
   }, [ref]);
 }
+
+/** The same for a list of choices: `shown` is what the page itself had chosen. */
+export function useEarlyChoice(
+  ref: RefObject<HTMLSelectElement | null>,
+  shown: string,
+  read: (choice: string) => void,
+): void {
+  const first = useRef({ shown, read });
+  useEffect(() => {
+    const choice = ref.current?.value;
+    if (choice !== undefined && choice !== first.current.shown) first.current.read(choice);
+  }, [ref]);
+}

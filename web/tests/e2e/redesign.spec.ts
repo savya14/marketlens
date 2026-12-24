@@ -26,7 +26,7 @@ test("the search opens with a key, and leads to a view of a company", async ({ p
   await page.keyboard.press("ArrowRight");
   await expect(field).toBeFocused();
   const chosen = finder(page).locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
-  await expect(chosen.getByRole("link")).toHaveAccessibleName(/^NVDA, NVIDIA.*: Financials$/);
+  await expect(chosen.getByRole("link")).toHaveAccessibleName("NVDA, NVIDIA: Financials");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/companies/NVDA/financials");
   await expect(finder(page)).toBeHidden();
@@ -39,7 +39,7 @@ test("the search says so when no company fits, and / stays a letter in a field",
 
   await page.getByRole("button", { name: /Find a company/ }).click();
   await page.keyboard.type("zzz");
-  await expect(finder(page).getByRole("status")).toContainText("No company matches “zzz”");
+  await expect(finder(page).getByRole("status")).toContainText("Nothing found for “zzz”.");
 });
 
 test("what is typed before the scripts have loaded is not lost", async ({ page }) => {
@@ -65,18 +65,23 @@ test("a sector of the sidebar leaves only its companies, and has its own address
 
   await sector.click();
   await expect(page).toHaveURL("/?sector=information-technology");
-  await expect(sector).toHaveAttribute("aria-current", "page");
+  // The list is further down the page since there is a chart above it, so it comes into view.
+  await expect(page.getByRole("searchbox", { name: "Search companies" })).toBeInViewport();
+  // "true" and no longer "page": the page is the dashboard, and the sector is a filter on it.
+  await expect(sector).toHaveAttribute("aria-current", "true");
   const companies = page.getByRole("region", { name: "Companies" });
   await expect(companies.getByRole("row")).toHaveCount(count + 1);
   await page.reload();
   await expect(companies.getByRole("row")).toHaveCount(count + 1);
 
-  await companies.getByRole("link", { name: "Information Technology: show all sectors again" }).click();
-  await expect(page).toHaveURL("/");
+  // The list has a filter of its own instead of a button that only takes this one back.
+  await companies.getByRole("combobox", { name: "Sector" }).selectOption("All sectors");
+  await expect(page).not.toHaveURL(/sector=/);
+  await expect(companies.getByRole("row")).not.toHaveCount(count + 1);
 
   // Anything else is no filter.
   await page.goto("/?sector=tulips");
-  await expect(companies.getByRole("button", { name: "By sector" })).toBeVisible();
+  await expect(companies.getByRole("combobox", { name: "Sector" })).toHaveValue("");
 });
 
 test("the sidebar stays narrow after a reload", async ({ page }) => {
@@ -152,7 +157,7 @@ test("the chosen theme holds where there is no such company", async ({ page }) =
   await page.goto("/");
   await page.getByRole("button", { name: /dark/i }).click();
   await page.goto("/companies/XXXX");
-  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This company is not here" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
@@ -184,7 +189,7 @@ test("a row of the financials decides what is drawn", async ({ page }) => {
 
   await page.getByRole("link", { name: "Total assets" }).click();
   await expect(page).toHaveURL("/companies/NVDA/financials?metric=total_assets");
-  await expect(page.getByRole("heading", { name: "Total assets" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Total assets", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: /^Total assets as a chart/ })).toBeVisible();
 });
 
@@ -194,7 +199,8 @@ test("the Tab key goes from a search to the next control, and not into its list"
   await field.focus();
   await expect(page.getByRole("listbox", { name: "Company" })).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("combobox", { name: "Metric" })).toBeFocused();
+  await expect(page.getByRole("listbox", { name: "Company" })).toBeHidden();
+  await expect(page.locator("a:focus, button:focus")).toHaveCount(1);
 
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog");

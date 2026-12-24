@@ -32,7 +32,7 @@ import {
   readComparison,
   type Slots,
 } from "@/lib/compare";
-import { type Figures, loadFigures, useFigures } from "@/lib/figures";
+import { type Figures, loadFigures, prepareFigures, useFigures } from "@/lib/figures";
 import { ALL_METRICS, METRIC_GROUPS, shortLabel } from "@/lib/metrics";
 import { columnsOf } from "@/lib/periods";
 import { queryWith } from "@/lib/query";
@@ -132,7 +132,7 @@ export function ComparisonView({
   const own = flat && scales === "own";
   const nameOf = (ticker: string) => companyName(ticker, companies.find((each) => each.ticker === ticker)?.name);
   const full = tickers.length >= MAX_COMPARED;
-  const near = (ticker: string) => void loadFigures([ticker], files);
+  const near = (ticker: string) => void prepareFigures([ticker], files);
 
   function choose(change: Partial<Comparison>, path?: string) {
     setBefore(slots);
@@ -147,12 +147,22 @@ export function ComparisonView({
     choose({ metric: next }, address === "path" ? event.currentTarget.pathname : undefined);
   }
 
+  const failure = failed.length > 0 && (
+    <div className="flex flex-wrap items-center gap-3 border-l-2 border-negative py-1 pl-4 text-sm text-ink">
+      <p role="alert">
+        The figures of {failed.map(nameOf).join(", ")} could not be loaded.
+        <Wait error={loaded.get(failed[0] ?? "")?.error} />
+      </p>
+      <Button onClick={() => void loadFigures(failed, files)}>Try again</Button>
+    </div>
+  );
+
   return (
     <div
       className={cn("space-y-4", className)}
       // What a next choice needs is on its way when the pointer or the focus comes here.
-      onPointerEnter={() => whole && void loadFigures(tickers, files)}
-      onFocus={() => whole && void loadFigures(tickers, files)}
+      onPointerEnter={() => whole && void prepareFigures(tickers, files)}
+      onFocus={() => whole && void prepareFigures(tickers, files)}
     >
       <Panel aria-label="Comparison">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4">
@@ -273,9 +283,12 @@ export function ComparisonView({
                   <Skeleton className="mr-14 mb-8 ml-14 h-64 @xl/main:h-88" />
                 </>
               ) : (
-                <p className="flex h-72 items-center justify-center text-sm text-ink-2 @xl/main:h-96">
-                  {missing.length > 0 && "None of these companies has this metric in our data. Choose another one."}
-                </p>
+                <div className="flex h-72 items-center justify-center text-sm text-ink-2 @xl/main:h-96">
+                  {failure}
+                  {!failure && missing.length > 0 && (
+                    <p>None of these companies has this metric in our data. Choose another one.</p>
+                  )}
+                </div>
               )
             ) : own ? (
               <div className="grid gap-x-10 gap-y-7 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
@@ -331,15 +344,7 @@ export function ComparisonView({
               </MoreLink>
             )}
           </figcaption>
-          {failed.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-3 border-l-2 border-negative py-1 pl-4 text-sm">
-              <p role="alert">
-                The figures of {failed.map(nameOf).join(", ")} could not be loaded.
-                <Wait error={loaded.get(failed[0] ?? "")?.error} />
-              </p>
-              <Button onClick={() => void loadFigures(failed, files)}>Try again</Button>
-            </div>
-          )}
+          {withValues.length > 0 && failure && <div className="mt-3">{failure}</div>}
         </figure>
       </Panel>
       {whole && withValues.length > 0 && (

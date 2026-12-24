@@ -16,7 +16,7 @@ test("search leads to a company, and its key figures to all of them", async ({ p
   const companies = page.getByRole("region", { name: "Companies" });
   await companies.getByRole("searchbox", { name: "Search companies" }).fill("nvid");
   await expect(companies.getByRole("row")).toHaveCount(2);
-  await companies.getByRole("link", { name: "NVDA" }).click();
+  await companies.getByRole("link", { name: "NVIDIA" }).click();
 
   await expect(page).toHaveURL("/companies/NVDA");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("NVIDIA");
@@ -27,36 +27,43 @@ test("search leads to a company, and its key figures to all of them", async ({ p
     /^https:\/\/www\.sec\.gov\//,
   );
 
-  await key.getByRole("link", { name: "All metrics and quarters" }).click();
+  // The same six by quarter, on the same page.
+  await key.getByRole("button", { name: "Quarters" }).click();
+  await expect(key.getByRole("columnheader", { name: /^Q\d FY/ }).first()).toBeVisible();
+  await key.getByRole("button", { name: "Years" }).click();
+
+  await key.getByRole("link", { name: "All 18 metrics" }).click();
   await expect(page.getByRole("rowheader")).toHaveCount(18);
-  await page.getByRole("link", { name: /^Quarterly/ }).click();
+  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Quarters" }).click();
   await expect(page).toHaveURL("/companies/NVDA/financials?period=quarterly");
   await expect(page.getByRole("columnheader", { name: /^Q4 FY/ }).first()).toBeVisible();
 });
 
 test("a comparison is made in the browser and kept in the address", async ({ page }) => {
   await page.goto("/compare?tickers=NVDA");
-  await expect(page.getByRole("link", { name: "NVDA" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /NVIDIA/ })).toBeVisible();
 
   // A search with a list since the redesign: Enter takes the first company that fits.
   await page.getByRole("combobox", { name: "Company" }).fill("apple");
   await expect(page.getByRole("option", { name: "AAPL" })).toBeVisible();
   await page.keyboard.press("Enter");
-  await page.getByRole("combobox", { name: "Metric" }).selectOption("net_income");
+  // A button chooses one of the six key metrics, in place.
+  await page.getByRole("navigation", { name: "Metric" }).getByRole("link", { name: "Net income" }).click();
 
   await expect(page).toHaveURL("/compare?tickers=NVDA,AAPL&metric=net_income");
   await expect(page.getByRole("rowheader")).toHaveCount(2);
-  await expect(page.getByRole("heading", { name: "Net income" })).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Net income.* as a chart/ })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("rowheader")).toHaveCount(2);
-  await page.getByRole("button", { name: "Remove NVDA" }).click();
+  await page.getByRole("button", { name: "Remove NVIDIA" }).click();
   await expect(page.getByRole("rowheader")).toHaveCount(1);
 });
 
 test("a visitor over the limit is told how long to wait, and can try again", async ({ page }) => {
   let refused = true;
-  await page.route("**/v1/financials/compare?*", async (route) => {
+  // The chart asks for each company by itself since the dashboard, so that a second one does not load the first again.
+  await page.route("**/v1/companies/NVDA/financials?*", async (route) => {
     if (!refused) return route.continue();
     await route.fulfill({ status: 429, headers: { "Retry-After": "7" }, json: { detail: "x" } });
   });
@@ -98,8 +105,21 @@ test("what does not exist is a 404 with a way back", async ({ page }) => {
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
-    await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      path.startsWith("/companies/") ? "This company is not here" : "This page does not exist",
+    );
+    await expect(page.getByRole("link", { name: /^See all/ }).first()).toBeVisible();
   }
+});
+
+test("a well-known company that we do not have is answered by name", async ({ page }) => {
+  await page.goto("/companies/UBER");
+  await expect(page.getByText(/^We don't have Uber yet\. MarketLens covers \d+ US companies\.$/)).toBeVisible();
+
+  // The search of the page leads to one that we have.
+  await page.getByRole("main").getByRole("combobox", { name: "Find a company" }).fill("gogle");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/companies/GOOGL");
 });
 
 test("every page says how old its data is, and follows an update to its end", async ({ page }) => {
