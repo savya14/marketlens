@@ -1,0 +1,158 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/** What moves, and that it ends in the right place. */
+
+const metric = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Metric" }).getByRole("link", { name, exact: true });
+const chart = (page: Page) => page.getByRole("group", { name: / as a chart, / }).first();
+
+/** Nothing that a movement needs is left behind. */
+async function atRest(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter(({ playState }) => playState === "running").length)).toBe(0);
+  expect(await page.locator("[data-picture], [style*=view-transition-name]").count()).toBe(0);
+}
+
+test("another metric is drawn in place, with its own address", async ({ page }) => {
+  await page.goto("compare/");
+  await metric(page, "Net income").hover();
+  await page.evaluate(() => window.scrollBy(0, 40));
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  await metric(page, "Net income").focus();
+  await page.keyboard.press("Enter");
+  await expect(chart(page)).toHaveAccessibleName(/^Net income/);
+  await expect(page).toHaveURL(/\/compare\/net_income\/$/);
+  await atRest(page);
+  expect(await page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+test("a metric and companies have an address that can be sent to somebody", async ({ page }) => {
+  await page.goto("compare/cash/?tickers=KO,WMT");
+  await expect(chart(page)).toHaveAccessibleName(/Coca-Cola, Walmart/);
+  await expect(metric(page, "Cash")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("list", { name: "Companies compared" }).getByRole("listitem")).toHaveCount(2);
+
+  await page.goto("dashboard/?metric=total_assets&tickers=JPM,BAC,GS");
+  await expect(chart(page)).toHaveAccessibleName(/^Total assets of JPMorgan Chase, Bank of America, Goldman Sachs/);
+});
+
+test("five companies at most, and the page says why", async ({ page }) => {
+  await page.goto("dashboard/");
+  await expect(page.getByText(/^Five at most/)).toBeVisible();
+  await page.getByRole("button", { name: "Remove Apple" }).click();
+  await page.getByRole("combobox", { name: "Company" }).fill("coke");
+  await page.keyboard.press("Enter");
+  await expect(chart(page)).toHaveAccessibleName(/Coca-Cola/);
+  await expect(chart(page)).not.toHaveAccessibleName(/Apple/);
+  await expect(page).toHaveURL(/tickers=AMZN,GOOGL,MSFT,NVDA,KO/);
+});
+
+test("back leads to the same place of the page", async ({ page }) => {
+  await page.goto("companies/");
+  const row = page.locator("#content th a", { hasText: "Verizon" }).or(page.locator("#content th a", { hasText: "Merck" }));
+  await row.last().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 150));
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(100);
+  await row.last().click();
+  await expect(page).toHaveURL(/\/companies\/[A-Z]+\/$/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/companies\/$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+  await atRest(page);
+});
+
+test("ten quick clicks end where the last one leads", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("companies/NVDA/");
+  const tabs = page.getByRole("navigation", { name: "Company" });
+  // At the places on the screen, as a hand does it: nothing waits until something can be clicked.
+  const places = [];
+  for (const name of ["Financials", "Overview"]) {
+    const box = await tabs.getByRole("link", { name }).boundingBox();
+    if (!box) throw new Error(`${name} cannot be seen`);
+    places.push([box.x + box.width / 2, box.y + box.height / 2] as const);
+  }
+  for (let click = 0; click < 10; click++) {
+    const [x, y] = places[click % 2] ?? [0, 0];
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(40); // six times as quick as a person
+  }
+  await expect(page).toHaveURL(/\/companies\/NVDA\/$/);
+  await expect(tabs.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await atRest(page);
+
+  await page.goto("dashboard/");
+  const names = ["Net income", "Cash", "Equity", "Revenue", "Total assets"];
+  for (let click = 0; click < 10; click++) await metric(page, names[click % 5] ?? "").click({ noWaitAfter: true });
+  await expect(chart(page)).toHaveAccessibleName(/^Total assets/);
+  await atRest(page);
+  expect(errors).toEqual([]);
+});
+
+test("the theme changes at once, and the next page begins in it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("companies/NVDA/");
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await ground();
+  await page.getByRole("button", { name: /dark/i }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const dark = await ground();
+  expect(dark).not.toBe(light);
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      Object.assign(window, { themeAtStart: document.documentElement.dataset.theme });
+    });
+  });
+  await page.goto("dashboard/");
+  expect(await page.evaluate(() => Reflect.get(window, "themeAtStart"))).toBe("dark");
+  expect(await ground()).toBe(dark);
+});
+
+test.describe("with less motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("nothing moves, and everything is where it ends", async ({ page }) => {
+    await page.goto("./");
+    expect(await page.locator("[data-intro]").count()).toBe(0);
+    await expect(page.getByRole("group", { name: "The receipt of this number" })).toBeVisible();
+
+    await page.goto("companies/NVDA/");
+    await page.evaluate(() => {
+      const start = document.startViewTransition?.bind(document);
+      Object.assign(window, { transitions: 0 });
+      if (start)
+        document.startViewTransition = (update) => {
+          Object.assign(window, { transitions: Number(Reflect.get(window, "transitions")) + 1 });
+          return start(update);
+        };
+    });
+    await page.getByRole("navigation", { name: "Company" }).getByRole("link", { name: "Financials" }).click();
+    await expect(page).toHaveURL(/\/financials\/$/);
+    const longest = await page.evaluate(() =>
+      Math.max(0, ...document.getAnimations().map((each) => Number(each.effect?.getComputedTiming().activeDuration ?? 0))),
+    );
+    expect(longest).toBeLessThan(1);
+  });
+});
+
+test("no page asks another site for anything, or writes an error", async ({ page }) => {
+  const others: string[] = [];
+  const errors: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).origin !== new URL(page.url() === "about:blank" ? request.url() : page.url()).origin)
+      others.push(request.url());
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  for (const path of ["./", "dashboard/", "companies/", "companies/BRK-B/", "companies/JPM/financials/quarterly/", "compare/", "metrics/", "about/", "how-it-is-built/"]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+  }
+  expect(others).toEqual([]);
+  expect(errors).toEqual([]);
+});

@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 
 import { followClicks } from "@/lib/motion";
-import { arrived, BACK_SCRIPT, destination, followHistory, leavingFor, ours } from "@/lib/travel";
+import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, leavingFor, ours } from "@/lib/travel";
 
 /** In <head>: see BACK_SCRIPT. */
 export function BackScript() {
@@ -36,6 +36,7 @@ export function Travel({ base = "", prepares }: { base?: string; prepares: "near
   useEffect(() => {
     const end = new AbortController();
     const { signal } = end;
+    clickThrough(signal);
     followClicks(signal);
     followHistory(signal);
 

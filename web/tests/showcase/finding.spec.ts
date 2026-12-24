@@ -1,0 +1,114 @@
+import { devices, expect, test } from "@playwright/test";
+
+/** Finding a company: from the start page, in the lists, and one that is not there. */
+
+test("the list opens on focus, and Enter leads to the company", async ({ page }) => {
+  await page.goto("./");
+  const field = page.locator(".hero").getByRole("combobox").first();
+  await field.focus();
+  const list = page.locator(".hero").getByRole("listbox").first();
+  await expect(list).toBeVisible();
+  expect(await list.getByRole("option").count()).toBeGreaterThanOrEqual(5);
+  await expect(list.getByRole("group", { name: "Energy" })).toBeAttached();
+
+  await field.fill("google");
+  await expect(list.getByRole("option")).toHaveText([/^Alphabet · Google/]);
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await field.fill("gogle");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/companies\/GOOGL\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Alphabet");
+});
+
+test("a company that we do not have is answered by name, also at its own address", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".hero").getByRole("combobox").first().fill("uber");
+  const answer = /^We don't have Uber yet\. MarketLens covers \d+ US companies\.$/;
+  await expect(page.locator(".hero").getByText(answer).first()).toBeVisible();
+
+  const response = await page.goto("companies/UBER/");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText(answer)).toBeVisible();
+  await expect(page.getByText("In the same sector:")).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: /^See all \d+$/ }).click();
+  await expect(page).toHaveURL(/\/companies\/$/);
+});
+
+test("the list of companies is searched and filtered in its address, and the typed text stays behind the #", async ({
+  page,
+}) => {
+  await page.goto("companies/?sector=energy");
+  const names = page.locator("#content th [data-name]");
+  await expect(names).toHaveText([/Chevron/, /ConocoPhillips/, /Marathon Petroleum/]);
+  await page.getByRole("searchbox", { name: "Search companies" }).fill("chev");
+  await expect(names).toHaveCount(1);
+  await expect(page).toHaveURL(/\/companies\/\?sector=energy#q=chev$/);
+  await page.reload();
+  await expect(names).toHaveText([/Chevron/]);
+});
+
+test("the dashboard sorts and filters its table, and a click on a row opens the company", async ({ page }) => {
+  await page.goto("dashboard/");
+  const table = page.getByRole("region", { name: "Companies" });
+  const first = table.locator("tbody tr").first();
+  const cash = table.getByRole("columnheader", { name: "Cash", exact: true });
+  await expect(table.getByRole("columnheader", { name: "Revenue", exact: true })).toHaveAttribute("aria-sort", "descending");
+
+  await cash.getByRole("button").click();
+  await expect(cash).toHaveAttribute("aria-sort", "descending");
+  await expect(first).toContainText("JPMorgan Chase");
+  await cash.getByRole("button").click();
+  await expect(cash).toHaveAttribute("aria-sort", "ascending");
+  await expect(first).not.toContainText("JPMorgan Chase");
+
+  await table.getByRole("combobox", { name: "Sector" }).selectOption({ label: "Utilities (2)" });
+  await expect(page).toHaveURL(/\?sector=utilities$/);
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+
+  await first.locator("td").first().click();
+  await expect(page).toHaveURL(/\/companies\/(NEE|SO)\/$/);
+});
+
+test("the figures of a company are saved as a file, by quarter too", async ({ page }) => {
+  await page.goto("companies/TSLA/financials/quarterly/");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /CSV/ }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("marketlens-TSLA-quarterly.csv");
+  const stream = await download.createReadStream();
+  let text = "";
+  for await (const part of stream) text += part;
+  expect(text.split("\r\n")[0]?.replace("\uFEFF", "")).toBe(
+    "Metric,Period,Start,End,Exact value,Unit,How it was obtained,Accession number,Source",
+  );
+  expect(text).toMatch(/https:\/\/www\.sec\.gov\//);
+});
+
+test.describe("on a phone", () => {
+  const { viewport, userAgent, hasTouch, isMobile } = devices["iPhone 15"];
+  test.use({ viewport, userAgent, hasTouch, isMobile });
+
+  test("the search is a sheet with the field on top, and a tap opens a receipt and not sec.gov", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("./");
+    await page.locator(".hero").getByText(/^Search \d+ US companies$/).or(page.locator(".hero").getByRole("combobox")).first().tap();
+    const sheet = page.getByRole("dialog", { name: "Find a company" });
+    const field = sheet.getByRole("combobox");
+    await expect(field).toBeFocused();
+    expect((await field.boundingBox())?.y).toBeLessThan(40);
+    await field.fill("coke");
+    await sheet.getByRole("link", { name: /Coca-Cola/ }).first().tap();
+    await expect(page).toHaveURL(/\/companies\/KO\/$/);
+
+    await page.locator("main table [data-receipt]").first().tap();
+    const receipt = page.getByRole("dialog", { name: "Where this number comes from" });
+    await expect(receipt.getByRole("link", { name: /^Open the filing/ })).toBeVisible();
+    expect(context.pages()).toHaveLength(1);
+    await receipt.getByRole("button", { name: "Close" }).tap();
+    await expect(receipt).toHaveCount(0);
+  });
+});

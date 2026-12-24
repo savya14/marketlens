@@ -101,6 +101,47 @@ export function leavingFor(path: string, from?: Element | null): void {
   line = setTimeout(() => (document.documentElement.dataset.waits = ""), PATIENCE);
 }
 
+/** The transition that runs now. Not every browser tells of it. */
+const running = () => (document as { activeViewTransition?: ViewTransition | null }).activeViewTransition;
+
+const CONTROLS = "a, button, input, select, label, summary, [role=option]";
+
+/**
+ * While a page changes, the browser gives no click to anything that has a picture in the change: it lands on the page
+ * around it. So a press ends the change, and its click is handed to what lies under the pointer.
+ */
+export function clickThrough(signal: AbortSignal): void {
+  let pressed: ViewTransition | null | undefined;
+  const options = { signal, capture: true };
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      pressed = running();
+      if (!pressed) return;
+      finishTransitions();
+      // Its pictures may not be there yet. Skipping it would be simpler, but React takes that for an error.
+      pressed.ready.then(finishTransitions, () => {});
+    },
+    options,
+  );
+  window.addEventListener(
+    "click",
+    (event) => {
+      const change = pressed;
+      pressed = undefined;
+      const { target, clientX, clientY, metaKey, ctrlKey, shiftKey, altKey } = event;
+      if (!change || !event.isTrusted || !(target instanceof Element) || target.closest(CONTROLS)) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      const same = { bubbles: true, cancelable: true, view: window, clientX, clientY, metaKey, ctrlKey, shiftKey, altKey };
+      void change.finished.then(() =>
+        document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent("click", same)),
+      );
+    },
+    options,
+  );
+}
+
 /** What still moves is at its end at once, so that the next page never waits for it. */
 export function finishTransitions(): void {
   for (const animation of document.getAnimations()) {
@@ -123,6 +164,9 @@ export function arrived(): void {
   window.scrollTo({ top: y, behavior: "instant" });
   // Not to a page of the same company, which has the name in its title.
   if (ticker && document.querySelector(`.${NAME}`) === null) join(ticker);
+  // They are lent until the name has arrived, or until the next page is asked for.
+  const lent = named;
+  void running()?.finished.finally(() => named === lent && takeNamesBack());
 }
 
 type Changed = Event & { navigationType: "push" | "replace" | "traverse"; from: { key: string } };
