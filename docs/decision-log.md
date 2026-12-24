@@ -908,6 +908,6 @@ found only by a rehearsal of the CI job with its small test data; `next dev` wit
 | Longest task after a click | | none over 50 ms | 50 ms |
 | `/` of the app, empty and full cache | | 118 to 420 ms, 24 to 34 ms | |
 | 470 pages in a browser | | no error, no dead link, no request to another site | the same |
-| Tests | 235 unit, 32 browser | 338 unit, 34 browser (app), 24 browser (public site); 2,729 Python | |
+| Tests | 235 unit, 32 browser | 338 unit, 34 browser (app), 25 browser (public site); 2,729 Python | |
 
 The JavaScript has grown by 25 to 29 KB: the search with its names, the chart that changes in place and the page changes are new.

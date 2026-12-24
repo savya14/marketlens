@@ -196,7 +196,7 @@ typing errors; pages about the metrics, how it is built, and who made it.
 | Names that people use, and well-known companies that we do not have | `web/lib/company-names.ts`, `web/lib/companies-not-covered.ts` |
 | The data of all 50, a company that fails, the check of the pages | `scripts/showcase.py`; `launch.md` 7.2 |
 
-**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 338 unit tests of the pages; 58 browser tests: 34 of the app and 24 of the public site (`npm run e2e:showcase`). The 34
+**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 338 unit tests of the pages; 59 browser tests: 34 of the app and 25 of the public site (`npm run e2e:showcase`). The 34
 ran behind Caddy on the production build with the small test data of CI; two of them need Caddy ("every kind of answer carries the security headers" and "one origin serves the site and the API, and never
 the admin routes"). `make showcase ARGS=--no-update` makes 473 pages, 217 MB, in 29 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
 Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild" and "The product".
