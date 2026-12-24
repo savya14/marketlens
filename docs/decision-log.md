@@ -827,7 +827,7 @@ figures at once, see where a number comes from and trust it, within a minute, wi
 **The data of the public site**
 
 - **All 50 companies replace the five (Savya).** With five, the site was a demo of the app; with 50 it is the product, and installing the app is for those who want all reports since 2019. The size is
-  no reason against it: 217 MB of the 1 GB that GitHub Pages allows.
+  no reason against it: 223 MB of the 1 GB that GitHub Pages allows.
 - **A company that fails keeps yesterday's data, and the sixth failure stops the day.** With 50 companies one of them will fail sooner or later, and a site that then stays old for all of them would be worse than one
   line that says "Not refreshed today". What the failed attempt had already stored is taken out again: a new report without its figures would look like a mistake of ours.
 - **A 403 stops everything at once.** It means that the SEC refuses the machine and not the company. Asking 49 more times would be rude and would not help.
@@ -869,6 +869,8 @@ figures at once, see where a number comes from and trust it, within a minute, wi
 **The receipt**
 
 - **It stands beside its value.** Above and below are the rows that people read next.
+- **Where it must cover something, it covers the labels of other values.** At 1280 × 720 every place around a value of a company page has something in it. All of it counted the same, and 42 of 108 receipts lay on
+  the sentences or on their own label, in the app also on the name of the company. Now the name, the sentences and the value's own label come first: 0 of 108 on the site, 0 of 108 in the app, in six window sizes.
 - **In the window of the first screen, on a phone, it has no "What is this?".** With it the buttons were below the edge of the window. The full receipt has it.
 - **Numbers per share keep the digits of their row** (0.30, 0.375): cutting them to two would change them.
 
@@ -883,8 +885,21 @@ figures at once, see where a number comes from and trust it, within a minute, wi
 CI the server runs before the database has data. In a rehearsal it remembered an empty list of companies for five minutes, and 20 of 34 browser tests failed. The address has an answer of its own now (`web/app/healthcheck/route.ts`). It was
 found only by a rehearsal of the CI job with its small test data; `next dev` with all 50 companies never showed it.
 
+**The review.** A separate agent got the prompt, the checklist and the running site, and had not seen the work. It found no wrong value, period, unit or accession number, but 17 other things. All
+are fixed. The most important ones:
+
+- **`/companies/APPLE` said that we do not have Apple.** An address may be a name as well, so the not-found page now asks the same search and says "Did you mean: Apple". "aple" is found too, and "-" or "..." find nothing instead of everything.
+- **On a phone, the table of all 18 metrics had its own frame to scroll in,** and more than half of it was out of sight. It has its full height now. The fixed header is gone there, so each group repeats the periods.
+- **The video showed the old app.** It is filmed again, with a script, on the production build with all 50 companies.
+- **Two of the five colours for lines were too dark on the dark theme.** They have a contrast of 3 to 1 or more now, against the page and against a card, and the test for readers with a colour deficiency still passes.
+- **An address with six companies, or with one that we do not have, lost them without a word.** A line says now what is left out and why.
+- **The lens of the first screen lay over the table without JavaScript,** where nobody can move it away. There it is hidden.
+
+Two wishes of the reviewer as a stranger are built as well: "Newer: Q3 FY2027" beside the switch for years and quarters, and an answer when the CSV file is saved.
+
 **Not done, and why**
 
+- **"apple revenue" and "health care" find nothing.** The search finds companies by ticker and by name. The names of metrics and sectors in it would be a second kind of search; the sectors have their own filter.
 - **The browser tests of the public site do not run in CI yet** (`npm run e2e:showcase`). They expect all 50 companies, and the test data of CI has seven, so their place is `showcase.yml`, between the check of the
   pages and publishing. Left for the next step, because a test that fails there by chance would stop the site from refreshing: first they should pass on GitHub's machine a few times.
 - **The daily run with 50 companies was not measured on GitHub.** Only a real run shows its time.
@@ -893,7 +908,7 @@ found only by a rehearsal of the CI job with its small test data; `next dev` wit
 
 | What | Before | After | Target |
 |---|---|---|---|
-| Pages; files; size | 47; 303; 22 MB | 473; 2,498; 217 MB | under 300 MB |
+| Pages; files; size | 47; 303; 22 MB | 473; 2,498; 223 MB | under 300 MB |
 | Building the pages | 38 s | 42 s; 16 to 24 s with the cache | under 5 minutes |
 | `/`: HTML compressed (and not) | 105 KB (770) | 82 KB (634) | under 150 KB |
 | `/`: JavaScript, fonts, pictures, compressed | 175, 91, 202 KB | 204, 91, 202 KB | |
@@ -908,6 +923,6 @@ found only by a rehearsal of the CI job with its small test data; `next dev` wit
 | Longest task after a click | | none over 50 ms | 50 ms |
 | `/` of the app, empty and full cache | | 118 to 420 ms, 24 to 34 ms | |
 | 470 pages in a browser | | no error, no dead link, no request to another site | the same |
-| Tests | 235 unit, 32 browser | 338 unit, 34 browser (app), 25 browser (public site); 2,729 Python | |
+| Tests | 235 unit, 32 browser | 360 unit, 34 browser (app), 28 browser (public site); 2,729 Python | |
 
 The JavaScript has grown by 25 to 29 KB: the search with its names, the chart that changes in place and the page changes are new.

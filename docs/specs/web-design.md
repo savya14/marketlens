@@ -186,7 +186,7 @@ value says that the filing has another figure.
 - **One element per page.** `ReceiptLayer` is once in each layout and listens on the document. A value is any element with `data-receipt` (its
   subject as short JSON) and `href`: a link in a table or a sentence, or a mark in a chart. The behaviour is in `web/lib/receipt-events.ts`, without React.
 - **Its place** is right of the value, else left, else below, else above, and never outside the window (`placeReceipt`, tested). It never covers the value, its
-  label, the name of the company or its sentences (`data-keep`).
+  label, the name of the company or its sentences (`data-keep`). In a small window it covers something wherever it goes: then the labels of other values (`data-keep="label"`).
 - **In a chart** pointing shows only a small label with the period and the value. A click, a tap or Enter opens the receipt. It is `fixed` and never moves the page. In a low window, such as one at 200% zoom, neither has room: there it stands
   beside the value and is only as wide as that side is free, so that the value with the focus can always be seen (WCAG 2.4.11).
 - **The opening:** the value gets a ring and the soft film colour, and the panel grows out of it. On the way to the next value it glides.
@@ -216,7 +216,7 @@ Drawn by hand as SVG and rendered on the server (`web/components/period-chart.ts
 
 **Several companies** are lines by fiscal year, each with its name at the end (the ticker on a phone), spread so that no two touch. Pointing at a line, its name or its chip
 makes the others pale. Five at most: a sixth cannot be added, and a sentence says why. A line that ends early has a dotted
-lead to its name. `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes) and are never the only
+lead to its name. `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes), have a contrast of 3 to 1 or more against the page and a card, and are never the only
 sign. A company keeps its colour when another one is removed. The chart says that fiscal years end on different days; the table and the receipts have the
 day. When the smallest company is under a tenth of the largest, "Own scale for each" draws one small chart per company, and says that the scales differ.
 

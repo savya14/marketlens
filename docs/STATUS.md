@@ -196,9 +196,10 @@ typing errors; pages about the metrics, how it is built, and who made it.
 | Names that people use, and well-known companies that we do not have | `web/lib/company-names.ts`, `web/lib/companies-not-covered.ts` |
 | The data of all 50, a company that fails, the check of the pages | `scripts/showcase.py`; `launch.md` 7.2 |
 
-**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 338 unit tests of the pages; 59 browser tests: 34 of the app and 25 of the public site (`npm run e2e:showcase`). The 34
+**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 360 unit tests of the pages; 62 browser tests: 34 of the app and 28 of the public site (`npm run e2e:showcase`). The 34
 ran behind Caddy on the production build with the small test data of CI; two of them need Caddy ("every kind of answer carries the security headers" and "one origin serves the site and the API, and never
-the admin routes"). `make showcase ARGS=--no-update` makes 473 pages, 217 MB, in 29 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
+the admin routes"). `make showcase ARGS=--no-update` makes 473 pages, 223 MB, in 29 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
+A separate agent, which had not seen the work, tested the finished site: 17 findings, no wrong number. All are fixed.
 Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild" and "The product".
 
 **Not checked:** a real iPhone, a screen reader, GitHub Pages itself, the daily run with 50 companies on GitHub (its time, and what the SEC says to more questions), and Safari's and Firefox's page changes.
@@ -231,8 +232,8 @@ Read CLAUDE.md, then "The new design and the 50 companies" at the end of docs/ST
 `web-redesign`. The branch is in the worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest
 release and whether the second PR of step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
 If both are done: bring the branch up to date with `main` in the worktree. The start page conflicts: keep the new page, and carry the new numbers and
-their day over to web/showcase/lib/measured.ts. The video ends with the command of the latest release: check that it is the one on the page, and that
-the video still shows the app as it is now (its first page is a dashboard). Then run lint, typecheck, types:check and test in web/, both sets of
+their day over to web/showcase/lib/measured.ts. The video was filmed again on 2026-12-24 with the new app: check that its
+last command is the one on the page. Then run lint, typecheck, types:check and test in web/, both sets of
 end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page, the dashboard and one company at 1440 and 375 px in both themes.
 Then give me the command for one run of showcase.yml by hand on the branch (it publishes nothing). Read its log with me: how long it took with 50
 companies, how many requests the SEC got, and which companies were not refreshed. It must stay well inside its 20 minutes.

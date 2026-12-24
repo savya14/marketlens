@@ -353,7 +353,7 @@ company, has quarters and reports, and has revenue for its newest year; `sitemap
 | What | Five companies | All 50 | Target |
 |---|---|---|---|
 | Pages | 47 | 473 | |
-| Files, and their size | 303, 22 MB | 2,498, 217 MB | under 300 MB |
+| Files, and their size | 303, 22 MB | 2,498, 223 MB | under 300 MB |
 | Building the pages | 38 s | 42 s, 16 to 24 s when Next.js still has its cache | under 5 minutes |
 | `make showcase ARGS=--no-update`, both halves | 13 s (25 pages) | 29 s | |
 | Every page of the sitemap in a browser, at 1,280 and 375 pixels | | 470 pages: no console error, no failed request, none to another site, none wider than the screen | |

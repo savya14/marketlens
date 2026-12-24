@@ -98,8 +98,8 @@ is (`launch.md` 5.1).
 | `/?metric=&tickers=&sector=#q=` | The dashboard: four figures; a chart of one metric for up to five companies; all companies as a table with six metrics and a line of five years of revenue, with a search, a filter by sector and sorting; the 10 newest reports; the known mistakes |
 | `/filings?form=` | Every filing, newest first and by day: 10-K and 10-Q, or one of `10-K`, `10-Q` and `8-K`. 50 at a time |
 | `/companies/[ticker]` | The readable name, the ticker, sector and exchange; one sentence with the newest yearly revenue and one with the newest quarter; six metrics as charts and as a table, by year or by quarter; the newest 10-K and 10-Q with their sections; all its 10-Ks and 10-Qs; "Company details": the SEC's name, industry, SIC code, fiscal year end |
-| `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, and as a CSV file with the exact values and their sources. A metric that the company never has is one quiet row that says so |
-| `/compare?tickers=&metric=&period=` | One metric for up to five companies, as lines and as a table. The choice is in the URL |
+| `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, and as a CSV file with the exact values and their sources. On a phone the table has its full height, and each group repeats the periods. A metric that the company never has is one quiet row that says so |
+| `/compare?tickers=&metric=&period=` | One metric for up to five companies, as lines and as a table. The choice is in the URL. When it names more than five companies, or some that we do not have, a line says which are left out |
 | `/filings/[accession]?item=` | The filing, its sections, the text of one, and a search in it. Without `item`: the first section |
 
 - **Columns are matched by fiscal year and period, never by position**: a metric can lack a year that another has. In a comparison the
@@ -113,7 +113,7 @@ is (`launch.md` 5.1).
 - **Names.** `web/lib/company-names.ts` has the readable name of each company and the other names that people use ("Google", "BofA", "J&J"). A company without an entry
   shows the SEC's name. A new company of `config/universe.yaml` needs an entry there: a test fails without it.
 - **A company that we do not have.** `web/lib/companies-not-covered.ts` has 139 well-known ones, so that the answer is "We don't have Uber yet" and names companies of the same sector. A test fails
-  when one of them joins the universe.
+  when one of them joins the universe. An address is answered like the search: `/companies/APPLE` says "Did you mean: Apple".
 - **Printing** a company page or its financials gives the page without bar, sidebar and buttons, and lists the filings with their addresses.
 - **Errors.** An unknown ticker or accession number is the not-found page with a 404. Next.js builds that page in the browser, so without JavaScript it stays
   empty; any other unknown address is complete without it. In the browser a 429 says how long to wait, and the
