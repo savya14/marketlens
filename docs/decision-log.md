@@ -817,3 +817,97 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 | Places that get the keyboard's focus, at 1440 × 900, 375 × 812 and at 200% zoom | about 3,000, each with a visible outline, and every value in view | all |
 | Sideways scrolling at 320, 375, 768, 1440 px and at 200% zoom | none | none |
 | End-to-end tests | 32 of 32 through Caddy on the production build; 30 of 32 on `next dev`, without the two that need Caddy | |
+
+## The product (2026-12-24)
+
+Savya's third prompt for the branch `web-redesign`: "from a good-looking demo to a real product". Somebody who has never heard of MarketLens should find a company they know, read its newest
+figures at once, see where a number comes from and trust it, within a minute, without anything that jumps, flashes or loads visibly. The rules are in `web-design.md`, `web-pages.md` and
+`launch.md` 7.2; here is what was open, and what we chose.
+
+**The data of the public site**
+
+- **All 50 companies replace the five (Savya).** With five, the site was a demo of the app; with 50 it is the product, and installing the app is for those who want all reports since 2019. The size is
+  no reason against it: 217 MB of the 1 GB that GitHub Pages allows.
+- **A company that fails keeps yesterday's data, and the sixth failure stops the day.** With 50 companies one of them will fail sooner or later, and a site that then stays old for all of them would be worse than one
+  line that says "Not refreshed today". What the failed attempt had already stored is taken out again: a new report without its figures would look like a mistake of ours.
+- **A 403 stops everything at once.** It means that the SEC refuses the machine and not the company. Asking 49 more times would be rude and would not help.
+- **A report that was read in part is no failure.** JPM's quarterly reports are always `partial`; as a failure, JPM would never be refreshed.
+- **The companies are refreshed one after another.** Only so is it clear which one failed. It is slower than all at once; how much, only a real run will show.
+- **One data file for each company, loaded when it is needed.** With all figures in the page, `/` would have several megabytes. The file also has the first lines of each section of the annual report, for the window on
+  the first screen.
+- **`sitemap.xml` is compared with the finished pages** by `scripts/showcase.py`. A list that is made separately is wrong after the first new kind of page.
+
+**Finding a company**
+
+- **`/companies` exists on the public site only.** The app's first page is the same list already.
+- **"xyz" is the ticker of Block,** so the site answers with Block and not with "Nothing found".
+- **ConocoPhillips has no other name.** "Conoco" is the start of its own name and is found anyway.
+- **What is typed stands behind the `#` of the address** and is written there 0.3 s after the last key, or at once when something is clicked. In front of the `#` it would be sent to GitHub with every
+  reload. Next.js throws away a page change that has begun when the address is changed after it, so a quick click after typing was lost at first.
+- **No field has the focus by itself on `/companies`.** On a phone the keyboard would cover the list that the page is about.
+
+**The dashboard**
+
+- **The table is in billions of dollars, sorted by revenue.** So six metrics fit beside the names without sideways scrolling, and all numbers of a column have the same digits after the point.
+- **The metric is a part of the path on `/compare` and a parameter on `/dashboard`.** The first has a finished page for every metric, which the script checks and a search engine finds; the second is one page.
+- **"Remove all" beside the chips** was not in the prompt. As a stranger I wanted to compare Coca-Cola with Walmart, and had to remove five companies one by one.
+- **The pointer does not ask again for a file that failed.** The message with its button would go away from under it. A click asks again.
+- **The sidebar stands below the header there,** so that every page of the site has the same header in the same place.
+
+**Motion**
+
+- **View Transitions through React's `<ViewTransition>`,** which the React inside Next.js 16.5.3 has. Next.js's own switch for it is not needed. Browsers without it change the page at once.
+- **The new page begins 70 ms after the old one begins to leave.** With both at once the texts can be read on top of each other; one after the other takes twice as long.
+- **Back is handled by us.** React animates a page change only when it begins it, and Next.js takes Back from the browser at once. A line of script in the page hears the event first and hands it on inside a transition. The
+  places of the pages are kept in `sessionStorage`, one for each entry of the history.
+- **A click during a page change goes to what lies under the pointer.** The browser shows pictures of the page for that time, and no click reaches anything behind them. So a press ends the change, and its click is sent
+  again to what is there. Ending it with `skipTransition()` would be simpler, but React writes that into the console as an error.
+- **Charts glide by script and not by CSS.** Lines, names and the axis have to arrive together, and the points of a line are no property that CSS can animate.
+- **The theme is kept at the click.** It was written in the first frame of the fade, so somebody who left the page at once lost it. Found by a test on the production build.
+- **Fonts are `optional`.** With `swap` the text changes in front of the reader on every first visit. The price: on a slow first visit the page keeps the fallback, which has the same width.
+
+**The receipt**
+
+- **It stands beside its value.** Above and below are the rows that people read next.
+- **In the window of the first screen, on a phone, it has no "What is this?".** With it the buttons were below the edge of the window. The full receipt has it.
+- **Numbers per share keep the digits of their row** (0.30, 0.375): cutting them to two would change them.
+
+**What people see of us**
+
+- **The pictures for shared links are JPEG,** made with `sharp`, which Next.js brings along. As PNG such a picture has 820 KB; as JPEG the largest of the 50 has 78.
+- **A company that is known by its ticker is named once in titles:** "AMD", not "AMD (AMD)".
+- **A printed page lists its filings with their addresses.** A link cannot be clicked on paper.
+- **"Report a mistake" is a link to a GitHub issue,** because a form would need a server.
+
+**Found late: the app's health check asked the API for data.** Docker asks `/healthcheck` every ten seconds and takes any answer, also a 404. Since the not-found page has a search, that 404 loaded the list of companies. In
+CI the server runs before the database has data. In a rehearsal it remembered an empty list of companies for five minutes, and 20 of 34 browser tests failed. The address has an answer of its own now (`web/app/healthcheck/route.ts`). It was
+found only by a rehearsal of the CI job with its small test data; `next dev` with all 50 companies never showed it.
+
+**Not done, and why**
+
+- **The browser tests of the public site do not run in CI yet** (`npm run e2e:showcase`). They expect all 50 companies, and the test data of CI has seven, so their place is `showcase.yml`, between the check of the
+  pages and publishing. Left for the next step, because a test that fails there by chance would stop the site from refreshing: first they should pass on GitHub's machine a few times.
+- **The daily run with 50 companies was not measured on GitHub.** Only a real run shows its time.
+
+**Measured, 2026-12-24** (MacBook Air M4; before: the rebuild with five companies)
+
+| What | Before | After | Target |
+|---|---|---|---|
+| Pages; files; size | 47; 303; 22 MB | 473; 2,498; 217 MB | under 300 MB |
+| Building the pages | 38 s | 42 s; 16 to 24 s with the cache | under 5 minutes |
+| `/`: HTML compressed (and not) | 105 KB (770) | 82 KB (634) | under 150 KB |
+| `/`: JavaScript, fonts, pictures, compressed | 175, 91, 202 KB | 204, 91, 202 KB | |
+| `/`: height on a phone, 375 × 812 | 24.3 screens | 13.9 screens | 14 |
+| `/companies/NVDA/`: HTML, JavaScript, fonts | 24, 160, 41 KB | 23, 186, 41 KB | |
+| `/compare/`: HTML, JavaScript, fonts | 15, 166, 41 KB | 19, 191, 41 KB | |
+| `/dashboard/`: HTML, JavaScript | | 52, 195 KB | |
+| LCP on a simulated phone (1.6 Mbit/s, 150 ms, processor four times slower): `/`, a company, the dashboard | | 1,040, 692, 784 ms | 2.5 s |
+| CLS, the same three pages | | 0.0000 | 0.05 |
+| First picture after a refresh, the same three pages, also with a processor four times slower | values behind grey boxes for 4 to 5 s | equal to the finished page, to the pixel | all values readable |
+| Layout shift after a click, the largest of all rows of the table in `web-design.md` 5 | | 0.0028 | 0.02 |
+| Longest task after a click | | none over 50 ms | 50 ms |
+| `/` of the app, empty and full cache | | 118 to 420 ms, 24 to 34 ms | |
+| 470 pages in a browser | | no error, no dead link, no request to another site | the same |
+| Tests | 235 unit, 32 browser | 338 unit, 34 browser (app), 24 browser (public site); 2,729 Python | |
+
+The JavaScript has grown by 25 to 29 KB: the search with its names, the chart that changes in place and the page changes are new.

@@ -14,10 +14,10 @@ For a session that knows nothing yet. Details are in the documents named here.
 |---|---|---|
 | Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
 | Public read API and its contract tests | Built | `docs/specs/read-api.md` |
-| Website: companies, all filings, company, financials with charts, compare, filing viewer | Built; new design on the branch `web-redesign` | `docs/specs/web-pages.md`, `web-design.md` |
+| Website: dashboard, all filings, company, financials with charts, compare, filing viewer | Built; new design on the branch `web-redesign` | `docs/specs/web-pages.md`, `web-design.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site and its daily refresh | Built and public since 2026-12-23: <https://savya14.github.io/marketlens/> | `launch.md` 7.2 |
+| Showcase site and its daily refresh | Built and public since 2026-12-23 with five companies: <https://savya14.github.io/marketlens/>; with all 50 on the branch `web-redesign` | `launch.md` 7.2 |
 | Load test | Done: p95 22 ms (pages) and 16 ms (API) at 50 requests a second | `launch.md` 10.1 |
 | Video, licence, a test of every release | Built, first PR of step 9 | `launch.md` 11.1 |
 | First release `v0.2.0` | Not started; the order of work is written down | `launch.md` 11.1 |
@@ -180,42 +180,62 @@ heredocs, no sed -i. Do not build ahead of W8b-1: no Ask, no auth, no chunking, 
 CIK mapping.
 ```
 
-## The new design (branch `web-redesign`, rebuilt 2026-12-24)
+## The new design and the 50 companies (branch `web-redesign`, 2026-12-24)
 
-**Built and checked, not pushed.** On the plans in Savya's two prompts: the redesign of 2026-12-23, and its rebuild with the structure and the motion of
-<https://tessera.atharv.site/>, in our own code and with our own pictures and words. It is merged only after step 9.
+**Built and checked, not pushed.** On Savya's three prompts: the redesign of 2026-12-23, its rebuild with the structure and the motion of <https://tessera.atharv.site/>, and "from a
+good-looking demo to a real product". It is merged only after step 9.
+
+**What the public site is now:** all 50 companies (it had five), each with 18 metrics by year and by quarter and its newest 10-K and 10-Q; a dashboard; a list of all companies; a search that knows "Google", "BofA" and
+typing errors; pages about the metrics, how it is built, and who made it.
 
 | What | Where |
 |---|---|
-| The design: colours, fonts, two themes, the receipt of every number, charts drawn by hand | `web/app/globals.css`, `web/components/`; the rules are in `docs/specs/web-design.md` 1 to 9 |
-| The app: a sidebar with the sectors, every page in panels, the page `/filings`, a search on every page (⌘K) | `web/app/`; `web-design.md` 10, `docs/specs/web-pages.md` 6 |
-| The start page of the showcase: the film with the lens, a window that plays, the numbers and the mistakes, one filing from four sides, and the way of a number, which moves sideways with the scroll | `web/showcase/`; `web-design.md` 11 to 14 |
-| The script that makes the film and the image for shared links | `web/scripts/film.mjs` |
-| The video of the new app (65 s, 2.8 MB) | `web/showcase/public/`; made with `scratch/step9/film4.mjs` in the worktree, which is not in Git |
+| The design and the motion: colours, fonts, the receipt of every number, charts, page changes | `web/app/globals.css`, `web/components/`, `web/lib/`; the rules are in `docs/specs/web-design.md` 1 to 9 |
+| The app: `/` is a dashboard; a company has two sentences, years and quarters, CSV | `web/app/`; `web-design.md` 10, `docs/specs/web-pages.md` 6 |
+| The public site | `web/showcase/`; `web-design.md` 11 to 15, `docs/specs/launch.md` 7.2 |
+| Names that people use, and well-known companies that we do not have | `web/lib/company-names.ts`, `web/lib/companies-not-covered.ts` |
+| The data of all 50, a company that fails, the check of the pages | `scripts/showcase.py`; `launch.md` 7.2 |
 
-**Checked:** 235 unit tests; all 32 browser tests through Caddy on the production build, and 30 on `next dev`, where the two that need Caddy fail;
-`make showcase ARGS=--no-update`, and its 44 pages in a browser. Choices, measured values and what was found: `docs/decision-log.md`, "The redesign" and
-"The rebuild". **Not checked:** a real iPhone, a screen reader, GitHub Pages itself, and how evenly Safari scrolls (its engine was used for pictures and
-behaviour, not for frame times).
+**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 338 unit tests of the pages; 58 browser tests: 34 of the app and 24 of the public site (`npm run e2e:showcase`). The 34
+ran behind Caddy on the production build with the small test data of CI; two of them need Caddy ("every kind of answer carries the security headers" and "one origin serves the site and the API, and never
+the admin routes"). `make showcase ARGS=--no-update` makes 473 pages, 217 MB, in 29 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
+Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild" and "The product".
+
+**Not checked:** a real iPhone, a screen reader, GitHub Pages itself, the daily run with 50 companies on GitHub (its time, and what the SEC says to more questions), and Safari's and Firefox's page changes.
+
+**Companies with gaps in our data,** found by comparing all 50 data files with the lists in the archive. The pages say so in one quiet row for each metric.
+
+| Gap | Companies |
+|---|---|
+| No operating income | BAC, BRK-B, COP, CVX, GE, GS, JNJ, JPM, LLY, MRK, MS, NEM, WELL; ETN and TJX only until 2019 |
+| No capex | BAC, JPM, MS, NEE, WELL; COP only until 2022; LLY only in quarters until 2022 |
+| No management's discussion in the newest 10-Q | JPM: its quarterly reports have no title for it |
+| Many metrics missing | BRK-B (10 of 18), V (7), JPM (6), GS and MS (5) |
+| Quarters end with Q1 2026, although the report of Sep 30, 2026 is there | NEE, SO |
 
 **To know before the merge**
 
 1. **A release with the new design must follow at once.** The start page shows the new app, and its command installs the published release. As long as that is
    `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
-2. **The numbers of the start page have moved** from `web/showcase/app/page.tsx` to `web/showcase/lib/measured.ts`. What row 8 of step 9 changes there must
-   be carried over by hand; git will show a conflict. The number of automated tests is there too (`TESTS`).
-3. The list of mistakes on the start page is `web/showcase/lib/gaps.ts`. When one of them is fixed, it leaves that list too.
+2. **The numbers about the engineering** are in `web/showcase/lib/measured.ts`, the number of tests too (`TESTS`). What row 8 of step 9 changes in `web/showcase/app/page.tsx` must
+   be carried over by hand; git will show a conflict.
+3. **The list of mistakes** is `web/lib/gaps.ts`. When one of them is fixed, it leaves that list too.
+4. **A new company in `config/universe.yaml`** needs its name in `web/lib/company-names.ts`, and must leave `companies-not-covered.ts` if it is there. Tests say so.
+5. **Your own words on `/about`:** the place is marked in `web/showcase/app/(pages)/about/page.tsx` ("SAVYA: YOUR OWN WORDS GO HERE"). Nothing is shown there until you fill it.
+6. **The browser tests of the public site are not in a workflow yet.** Their place is `showcase.yml`, after the check of the pages; the decision log says why they wait.
 
 ### Next prompt for the new design
 
 ```
-Read CLAUDE.md, then "The new design" at the end of docs/STATUS.md and "The rebuild" in docs/decision-log.md on the branch `web-redesign`. The branch is
-in the worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest release and whether the second PR
-of step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
+Read CLAUDE.md, then "The new design and the 50 companies" at the end of docs/STATUS.md and "The product" in docs/decision-log.md on the branch
+`web-redesign`. The branch is in the worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest
+release and whether the second PR of step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
 If both are done: bring the branch up to date with `main` in the worktree. The start page conflicts: keep the new page, and carry the new numbers and
-their day over to web/showcase/lib/measured.ts. The video ends with the command of the latest release: check that it is the one on the page. Then run
-lint, typecheck, types:check and test in web/, the end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page at 1440 and 375 px
-in both themes, by scrolling through all of it.
+their day over to web/showcase/lib/measured.ts. The video ends with the command of the latest release: check that it is the one on the page, and that
+the video still shows the app as it is now (its first page is a dashboard). Then run lint, typecheck, types:check and test in web/, both sets of
+end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page, the dashboard and one company at 1440 and 375 px in both themes.
+Then give me the command for one run of showcase.yml by hand on the branch (it publishes nothing). Read its log with me: how long it took with 50
+companies, how many requests the SEC got, and which companies were not refreshed. It must stay well inside its 20 minutes.
 Then plan the release that brings the new design to the people who install it (v0.2.1): what must happen on the same day, in which order, so that
 the start page never shows a design that its command does not install. Wait for my yes.
 Never push, open a PR or create a tag: give me the commands, one per block. No new npm package. README.md in the main folder is mine: leave it alone.
