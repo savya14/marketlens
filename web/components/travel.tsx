@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 
 import { followClicks } from "@/lib/motion";
-import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, leavingFor, ours } from "@/lib/travel";
+import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, leavingFor, linkOf, ours } from "@/lib/travel";
 
 /** In <head>: see BACK_SCRIPT. */
 export function BackScript() {
@@ -42,7 +42,7 @@ export function Travel({ base = "", prepares }: { base?: string; prepares: "near
 
     let rest: ReturnType<typeof setTimeout>;
     const prepare = ({ target }: Event) => {
-      const link = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
+      const link = linkOf(target);
       const url = link && ours(link, base);
       if (url) router.prefetch(url.href);
     };

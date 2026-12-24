@@ -183,6 +183,7 @@ export function ComparisonView({
                 key={each}
                 href={href}
                 prefetch={false}
+                data-stays=""
                 aria-current={each === metric ? "true" : undefined}
                 onClick={(event) => chooseMetric(event, each)}
                 className={buttonStyle(

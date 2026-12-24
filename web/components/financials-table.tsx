@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
 
 import { ValueLink } from "@/components/receipt";
@@ -253,14 +254,16 @@ function MetricRow({
     <TableRow data-metric={label} data-chosen={chosen || undefined}>
       <TableHead scope="row" className={cn(FIXED, "py-2 text-sm font-normal text-ink", href && "p-0")}>
         {href ? (
-          <a
+          <Link
             href={href}
+            prefetch={false}
+            data-stays=""
             onClick={choose}
             aria-current={chosen || undefined}
             className="block px-4 py-2 transition-colors focus-visible:-outline-offset-2 hover:text-film active:bg-film-soft aria-current:text-film aria-current:shadow-[inset_3px_0_0_var(--film)]"
           >
             {name}
-          </a>
+          </Link>
         ) : (
           name
         )}

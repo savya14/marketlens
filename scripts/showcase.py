@@ -23,12 +23,13 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -79,6 +80,7 @@ STATE = "data.json"  # written last, so it is there only when the data is comple
 BASE_PATH = (
     "/marketlens/"  # https://savya14.github.io/marketlens/, as in web/showcase/next.config.ts
 )
+ORIGIN = "https://savya14.github.io"  # HOST in web/showcase/lib/site.ts
 SITE = WORK / BASE_PATH.strip("/")
 BUILT = ROOT / "web" / "showcase" / "out"
 # On every page (web/showcase/app/layout.tsx).
@@ -467,6 +469,8 @@ SITE_PAGES = (
     "how-it-is-built/index.html",
     "about/index.html",
 )
+# The answers to an address that leads nowhere.
+NOT_LISTED = ("404.html", "404/index.html", "_not-found/index.html")
 COMPANY_PAGES = ("index.html", "financials/index.html", "financials/quarterly/index.html")
 
 
@@ -488,6 +492,7 @@ def problems_of(site: Path, tickers: Sequence[str]) -> list[str]:
             problems.append(f"{name} does not say: {ADVICE}")
         dead = [address for address in sorted(page.addresses) if not leads_somewhere(site, address)]
         problems += [f"{name} links to {address}, which is not there" for address in dead]
+    problems += problems_of_sitemap(site, pages)
     for name, ticker in companies.items():
         if name not in pages:
             continue
@@ -496,6 +501,22 @@ def problems_of(site: Path, tickers: Sequence[str]) -> list[str]:
         if not has_newest_revenue(pages[name]):
             problems.append(f"{ticker} has no revenue for its newest year")
     return problems
+
+
+def problems_of_sitemap(site: Path, pages: Iterable[str]) -> list[str]:
+    """What search engines read has to name every page, and nothing that is not there."""
+    file = site / "sitemap.xml"
+    if not file.is_file():
+        return ["sitemap.xml is missing"]
+    listed = set(re.findall(r"<loc>([^<]*)</loc>", file.read_text()))
+    there = {
+        f"{ORIGIN}{BASE_PATH}{name.removesuffix('index.html')}"
+        for name in pages
+        if name not in NOT_LISTED
+    }
+    return [f"sitemap.xml lacks {address}" for address in sorted(there - listed)] + [
+        f"sitemap.xml names {address}, which is not there" for address in sorted(listed - there)
+    ]
 
 
 def problem_of_data(file: Path, ticker: str) -> str | None:

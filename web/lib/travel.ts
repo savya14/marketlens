@@ -14,9 +14,13 @@ const PLACES_KEY = "marketlens-places";
 /** The part of an address that makes it another page. */
 const pageOf = ({ pathname, search }: { pathname: string; search: string }) => pathname.replace(/\/$/, "") + search;
 
+/** The link that something is part of. One with `data-stays` changes this page in place: its address is to be shared. */
+export const linkOf = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]:not([data-stays])") : null;
+
 /** The page of ours that a click leads to, if it leads to another one in this tab. `base` is where the site begins. */
 export function destination(event: MouseEvent, base: string): URL | null {
-  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+  const link = linkOf(event.target);
   if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   return ours(link, base);
 }

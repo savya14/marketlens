@@ -5,7 +5,7 @@ import hashlib
 import json
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
@@ -265,9 +265,18 @@ def site(tmp_path: Path) -> Path:
         "filings/1/index.html": page(),
         "_next/a.js": "",
     }
+    pages["sitemap.xml"] = sitemap(name for name in pages if name.endswith("index.html"))
     for name, content in pages.items():
         write(tmp_path / "built" / name, content)
     return tmp_path / "built"
+
+
+def sitemap(names: Iterable[str]) -> str:
+    """The addresses of pages, as web/showcase/app/sitemap.ts writes them."""
+    start = "https://savya14.github.io/marketlens/"
+    return "".join(
+        f"<url><loc>{start}{name.removesuffix('index.html')}</loc></url>" for name in names
+    )
 
 
 def write(file: Path, content: str) -> None:
@@ -317,6 +326,13 @@ def test_good_pages_have_no_problems(site: Path) -> None:
         ("companies/NVDA/index.html", company(revenue="—"), "NVDA has no revenue for its newest"),
         ("companies/NVDA/index.html", page(REPORT), "NVDA has no revenue for its newest"),
         ("companies/NVDA/index.html", company(report=""), "NVDA has no report"),
+        ("sitemap.xml", None, "sitemap.xml is missing"),
+        ("sitemap.xml", sitemap(["index.html"]), "sitemap.xml lacks https://savya14.github.io/"),
+        (
+            "sitemap.xml",
+            sitemap(["companies/XOM/index.html"]),
+            "sitemap.xml names https://savya14.github.io/marketlens/companies/XOM/, which is not",
+        ),
     ],
 )
 def test_everything_that_is_wrong_is_named(
