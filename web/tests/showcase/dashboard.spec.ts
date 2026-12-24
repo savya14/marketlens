@@ -198,3 +198,43 @@ test("a narrow sidebar in a low window fades where it goes on", async ({ page })
   await list.evaluate((each) => each.scrollTo(0, each.scrollHeight));
   await expect.poll(fades).toEqual([24, 0]);
 });
+
+for (const [width, path] of [[1440, "dashboard/"], [1440, "sectors/health-care/"], [768, "compare/"], [375, "compare/"], [320, "sectors/information-technology/"]] as const)
+  test(`every line leads to its name without a gap, and nothing runs behind the names: ${path} at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const plot = page.locator(".comparison-plot > svg").first();
+    await plot.scrollIntoViewIfNeeded();
+    const found = await plot.evaluate((svg: SVGSVGElement) => {
+      const box = (element: Element) => element.getBoundingClientRect();
+      const middle = (element: Element) => box(element).top + box(element).height / 2;
+      const names = [...svg.querySelectorAll("text[data-name-of]")].filter((name) => box(name).width > 0);
+      const gridEnds = Math.max(...[...svg.querySelectorAll("line")].filter((line) => line.getAttribute("x1") === null).map((line) => box(line).right));
+      return names.map((name) => {
+        const ticker = (name as SVGElement).dataset.nameOf!;
+        const last = [...svg.querySelectorAll(`[data-line="${ticker}"] circle`)].at(-1)!;
+        const way = box(name.parentElement!.querySelector("path")!);
+        const early = [...name.closest("g")!.parentElement!.querySelectorAll("line[stroke-opacity]")].map(box)[0];
+        const point = box(last).left + box(last).width / 2;
+        return {
+          ticker,
+          startsAtPoint: Math.abs((early ?? way).left - point) < 2,
+          meets: early === undefined || Math.abs(early.right - way.left) < 2,
+          toName: box(name).left - way.right,
+          besideName: Math.min(Math.abs(way.top - middle(name)), Math.abs(way.bottom - middle(name))) < 2.5,
+          overGrid: gridEnds > box(name).left,
+          outside: box(name).right > document.documentElement.clientWidth,
+          top: box(name).top,
+          bottom: box(name).bottom,
+        };
+      });
+    });
+    expect(found.length).toBeGreaterThanOrEqual(2);
+    for (const { ticker, toName, startsAtPoint, meets, besideName, overGrid, outside } of found) {
+      expect({ ticker, startsAtPoint, meets, besideName, overGrid, outside }).toEqual({ ticker, startsAtPoint: true, meets: true, besideName: true, overGrid: false, outside: false });
+      expect(toName).toBeGreaterThan(2);
+      expect(toName).toBeLessThan(8);
+    }
+    const inOrder = found.sort((a, b) => a.top - b.top);
+    for (const [at, name] of inOrder.slice(1).entries()) expect(name.top).toBeGreaterThanOrEqual(inOrder[at]!.bottom - 1.5);
+  });
