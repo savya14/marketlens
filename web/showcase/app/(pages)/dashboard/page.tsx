@@ -14,6 +14,7 @@ import { Overview } from "../../../components/overview";
 import { RowsFiles } from "../../../components/rows-files";
 import { allReports, countValues, notRefreshed, rowsOf } from "../../../lib/demo";
 import { comparedAtFirst, comparisonLinks } from "../../../lib/comparison";
+import { reportPath } from "../../../lib/report";
 import { described, FILES } from "../../../lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -40,7 +41,7 @@ export default async function DashboardPage() {
   const refreshed = process.env.SHOWCASE_REFRESHED;
   return (
     <Page>
-      <PageHead title="Dashboard" actions={<RowsFiles rows={rows} metrics={KEY_METRICS} />}>
+      <PageHead title="Dashboard" actions={<RowsFiles rows={rows} metrics={KEY_METRICS} report={reportPath()} />}>
         {companies.length} US companies, every number with its filing.
         {refreshed && (
           <>

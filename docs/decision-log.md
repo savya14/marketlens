@@ -1117,3 +1117,10 @@ trademarks.
 
 Savya: "remove the colour inside all of the icons". The soft part is gone from all of them, in the site and in the app; the drawings stay. The icon of the
 open place in the sidebar was bright through that part, so now its line takes the colour of the film.
+
+## 2026-12-24: A report to read in place of a CSV file
+
+- **Savya: "How can a user tell what the thing is that is written in the CSV file?"** Nobody can: it was 300 rows without a word about them. "Download report" gives a PDF that says what it shows, how to check a number and what each figure means, and then has the figures by sector. Every number is a link to its filing. Each sector has a report of its own.
+- **It is made with the pages, not in the browser** (`web/showcase/lib/pdf.ts`, `report.ts`, `app/report/`). So it needs no JavaScript, and visitors load nothing for it. We write the PDF ourselves, about 300 lines, because a package for it would be a new dependency.
+- **A value of an older year says so below the number,** as on the dashboard.
+- **"Download JSON" stays** for programs, and "Download as CSV" stays on the financials of a company, where the table beside it says what is in it.

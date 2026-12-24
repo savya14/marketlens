@@ -1,8 +1,6 @@
 import type { Schemas } from "@/lib/api/client";
 import type { Period } from "@/lib/api/server";
-import { companyName } from "@/lib/company-names";
 import type { CompanyRow } from "@/lib/company-rows";
-import { labelOf } from "@/lib/metrics";
 import { periodLabel } from "@/lib/periods";
 import { receiptOf } from "@/lib/receipt";
 
@@ -31,18 +29,7 @@ export function toCsv(metrics: Schemas["MetricSeries"][]): string {
   return textOf([COLUMNS, ...lines]);
 }
 
-/** The newest value of each metric of every company, in the order of the metrics, with whose it is at the front. */
-export function rowsToCsv(rows: CompanyRow[], metrics: string[]): string {
-  const lines = rows.flatMap(({ ticker, name, values }) =>
-    metrics.flatMap((metric) => {
-      const value = values[metric];
-      return value ? [[companyName(ticker, name), ticker, ...lineOf(labelOf(metric), value)]] : [];
-    }),
-  );
-  return textOf([["Company", "Ticker", ...COLUMNS], ...lines]);
-}
-
-/** The same values for a program: every number is a text, so that no digit is lost. */
+/** The newest value of each metric of every company, for a program: every number is a text, so that no digit is lost. */
 export function rowsToJson(rows: CompanyRow[], metrics: string[]): string {
   const companies = rows.map(({ ticker, name, sector, values }) => ({
     ticker,

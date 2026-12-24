@@ -49,20 +49,37 @@ test("the ring says in numbers what it shows, and the parts are the whole", asyn
   expect(counts.map((text) => number(text.split("·")[0]!)).reduce((sum, count) => sum + count, 0)).toBe(total);
 });
 
-test("the newest figures of all companies are saved as two files", async ({ page }) => {
+test("the newest figures of all companies are saved as a report and as a file for programs", async ({ page }) => {
   await page.goto("dashboard/");
-  const save = async (name: string) => {
-    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]);
-    return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8") };
+  const save = async (role: "link" | "button", name: string) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole(role, { name }).click()]);
+    return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "latin1") };
   };
-  const csv = await save("Download CSV");
-  expect(csv.name).toBe("marketlens-companies.csv");
-  expect(csv.text).toMatch(/^NVIDIA,NVDA,Revenue,FY\d{4},.*https:\/\/www\.sec\.gov\//m);
-  const json = await save("Download JSON");
+  const json = await save("button", "Download JSON");
   expect(json.name).toBe("marketlens-companies.json");
-  const { companies } = JSON.parse(json.text);
+  const { companies } = JSON.parse(json.text) as { companies: { ticker: string; figures: Record<string, { source_url: string }> }[] };
   const listed = await page.getByRole("region", { name: "Companies" }).locator("tbody [data-name]").count();
   expect(companies).toHaveLength(listed);
+
+  const report = await save("link", "Download report");
+  expect(report.name).toBe("marketlens-report.pdf");
+  expect(report.text).toMatch(/^%PDF-1\.7/);
+  // Every value of the one file is linked to its filing in the other one.
+  const linked = new Set([...report.text.matchAll(/\/URI\/URI\((.*?)\)>>/g)].map(([, url]) => url));
+  for (const { ticker, figures } of companies) {
+    expect([...linked].some((url) => url!.endsWith(`/companies/${ticker}/`)), ticker).toBe(true);
+    for (const { source_url } of Object.values(figures)) expect(linked.has(source_url), source_url).toBe(true);
+  }
+  expect(page.url()).toMatch(/\/dashboard\/$/);
+});
+
+test("a sector has a report of its own", async ({ page }) => {
+  await page.goto("dashboard/");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Communication Services/ }).click();
+  await expect(page).toHaveURL(/\/sectors\//);
+  const slug = /sectors\/([^/]+)/.exec(page.url())![1];
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download report" }).click()]);
+  expect(file.suggestedFilename()).toBe(`marketlens-report-${slug}.pdf`);
 });
 
 const drawn = (page: import("@playwright/test").Page, at: number) =>

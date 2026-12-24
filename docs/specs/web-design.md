@@ -274,7 +274,12 @@ long word have their first letter. The whole logo stands at the top of the compa
 in a chart there is only the name. The files are our own copies, cleaned (`lib/logos/SOURCES.md`); they are trademarks of their owners and not under our licence, and the about page says so.
 
 **The overview of the public dashboard** (`showcase/components/overview.tsx`) has the arrangement and the measures of Tessera's: five figures in one frame, 34 px in Cal Sans; two cards with a chart, 16 px apart;
-two lists of five rows of 65 px. At the top are two files, made in the browser from the figures of the page (`rowsToCsv`, `rowsToJson`).
+two lists of five rows of 65 px. At the top are two files: a report, and JSON for programs, which is made in the browser from the figures of the page (`rowsToJson`).
+
+**The report** (`/report/marketlens-report.pdf`, and one for each sector) is a PDF on A4, made with the pages by `showcase/lib/report.ts` and our own small writer, `showcase/lib/pdf.ts`. The first
+page says what it shows, how to check a number, what a dash means, who is the largest by revenue, and what each figure is. Then come the figures, one table for each sector, in billions of
+dollars with digits of equal width; a value of an older year has that year below it. Every value is a link to its filing, and every company one to its page. It is always light, in our two fonts,
+and has the sentence about advice at the foot of every page.
 
 **The two charts are made of squares of 2 px** (`lib/dither.ts`, `lib/dots.ts`), drawn on a canvas: the look and the timing are measured on Tessera's dashboard, the code and the colours are ours. Every square is there; the
 order of Bayer for 4 × 4 squares says which are strong. The strength goes from 30% at the top of a bar, and at the hole of the ring, to 100% at the other end, and a square that is not set has 40% of that.

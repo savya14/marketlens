@@ -30,6 +30,7 @@ import { ScrollFollower } from "../../../../components/scroll-follower";
 import { SectorStage } from "../../../../components/sector-stage";
 import { comparisonLinks, figuresAtFirst } from "../../../../lib/comparison";
 import { reportsOf, rowsOf, sectionHref } from "../../../../lib/demo";
+import { reportPath } from "../../../../lib/report";
 import { halvesOf, leadersSentence, olderOf, PARTS, standsOf, yearsOf } from "../../../../lib/sector-page";
 import { ABOUT_SECTORS, WHAT_THEY_DO } from "../../../../lib/sectors";
 import { described, FILES } from "../../../../lib/site";
@@ -103,7 +104,9 @@ export default async function SectorPage(props: Props) {
             {sector}
           </span>
         }
-        actions={<RowsFiles rows={ordered} metrics={KEY_METRICS} name={sectorSlug(sector)} />}
+        actions={
+          <RowsFiles rows={ordered} metrics={KEY_METRICS} report={reportPath(sector)} name={sectorSlug(sector)} />
+        }
       >
         {about?.what}
       </PageHead>
