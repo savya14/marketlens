@@ -383,8 +383,13 @@ can bring each to the front and enlarge it.
 **The video** lasts 45 seconds and has sound, so it plays only when somebody starts it. It loads then too; its first picture has 19 KB. It asks where the
 number 215,938 comes from, goes back from it to one page among 1,593 reports, lets the mark come together, and shows on the site how one gets from the number
 to the same number in the report. Then the comparison, the dashboard, a sector and the install command. Its words are large and part of the picture;
-there is no bar at the bottom. Nobody speaks, and nothing is said by sound alone. The text below says what it shows. It begins and ends dark and is light
-between, so there is one file for both themes.
+there is no bar at the bottom. The text below says what it shows. It begins and ends dark and is light between, so there is one file for both themes.
+
+**A voice speaks over it** (since 2026-12-25), one line for each scene, and the music goes down under it. It says nearly what the picture says; only "open source" and
+"large U.S. companies" are heard and not read. There are no subtitles to switch on. The lines: "Where does this number come from?", "One line, on one page, in one of nearly
+sixteen hundred SEC reports.", "MarketLens takes you straight to it.", "Look up a company.", "Point at any number, and see exactly where it comes from.", "Here is the same
+number, in the company's own report.", "Compare up to five companies.", "Or explore fifty large U.S. companies, across eleven sectors.", "MarketLens is free and open source,
+and it runs on your own computer.", "See the filing behind every number."
 
 **The other pages** have no bar at the top: the brand, the search, the theme and all places are in the sidebar (section 10), and below 1024 px in a bar with a drawer. Their footer is two lines. Only the start page has the large one. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
 the system. `/about` says who made it and what the browser stores. "Report a mistake" there and on every company and filing page opens a GitHub issue with the page already filled in.

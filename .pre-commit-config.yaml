@@ -14,7 +14,7 @@ repos:
         files: ^docker-compose\.prod\.yml$
       - id: check-added-large-files
         # The compressed filing fixtures are up to about 770 KB each; a test caps each one at
-        # 1 MB and the whole set at 10 MB. The video of the showcase has 7.5 MB; git keeps every
+        # 1 MB and the whole set at 10 MB. The video of the showcase has 7.7 MB; git keeps every
         # version of it, so replace it rarely. Everything else keeps the 500 KB default.
         exclude: ^(tests/fixtures/filings/|web/showcase/public/tour\.mp4$)
 

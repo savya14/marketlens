@@ -1144,3 +1144,10 @@ open place in the sidebar was bright through that part, so now its line takes th
 - **The sound is made by a script,** music and effects, from sine waves and noise. Nothing is borrowed, so there is no licence to keep. It has -16 LUFS and a true peak of -1.5 dB. It was checked by measuring only.
 - **7.5 MB instead of 2.8.** It has 60 pictures a second, and hundreds of small pages move in it. It loads only when somebody plays it.
 - The scripts stay in `scratch/video/` as before, so they are not in the repository.
+
+## 2026-12-25: A voice for the video
+
+- **Savya chose the version with the voice.** The picture is the same; only the sound changed. The file has 7.7 MB.
+- **The voice is made on the laptop** with Kokoro-82M (Apache-2.0, so it may be used in public), voice `af_heart`: American, because most visitors are expected from the US, and the one with the best grade in the model's own list. Nobody had to record anything.
+- **Each line ends before its scene does.** The voice is at least 12 dB above the music while it speaks; together they have -16 LUFS. It was checked by measuring only.
+- **The tools are not in the repository** and the app does not need them. They are on Savya's laptop in `~/Desktop/marketlens-video`: `voice/narrate.py` speaks the lines, `mix.sh` puts them into the film.
