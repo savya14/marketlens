@@ -1,6 +1,6 @@
 "use client"; // It finds while the visitor types.
 
-import { type ReactNode, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { SearchIcon } from "@/components/icons";
 import { NothingFound, nothingFound } from "@/components/nothing-found";
@@ -27,11 +27,9 @@ export function CompanyPicker({
   label,
   placeholder,
   disabled,
-  all,
   onChoose,
   onNear,
   className,
-  inputClassName,
 }: {
   /** All of them, also those that are chosen already: a message can then say so. */
   companies: Listed[];
@@ -40,13 +38,10 @@ export function CompanyPicker({
   label: string;
   placeholder: string;
   disabled?: boolean;
-  /** The way to all companies, for a text that finds nothing. */
-  all?: ReactNode;
   onChoose: (ticker: string) => void;
   /** The pointer or the arrow keys are at a company: what comes next can be prepared. */
   onNear?: (ticker: string) => void;
   className?: string;
-  inputClassName?: string;
 }) {
   const id = useId();
   const [text, setText] = useState("");
@@ -123,7 +118,7 @@ export function CompanyPicker({
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className={cn("pl-9", inputClassName)}
+        className="pl-9"
       />
       <div
         hidden={!open}
@@ -186,7 +181,6 @@ export function CompanyPicker({
               text={text}
               companies={companies}
               without={without}
-              all={all}
               offer={({ ticker }, name) => (
                 <button type="button" onClick={() => choose(ticker)} className={PILL}>
                   {name}

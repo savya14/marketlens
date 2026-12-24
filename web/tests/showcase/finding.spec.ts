@@ -3,10 +3,10 @@ import { devices, expect, test } from "@playwright/test";
 /** Finding a company: from the start page, in the lists, and one that is not there. */
 
 test("the list opens on focus, and Enter leads to the company", async ({ page }) => {
-  await page.goto("./");
-  const field = page.locator(".hero").getByRole("combobox").first();
+  await page.goto("companies/nothing/");
+  const field = page.getByRole("main").getByRole("combobox");
   await field.focus();
-  const list = page.locator(".hero").getByRole("listbox").first();
+  const list = page.getByRole("main").getByRole("listbox");
   await expect(list).toBeVisible();
   expect(await list.getByRole("option").count()).toBeGreaterThanOrEqual(5);
   await expect(list.getByRole("group", { name: "Energy" })).toBeAttached();
@@ -22,10 +22,10 @@ test("the list opens on focus, and Enter leads to the company", async ({ page })
 });
 
 test("a company that we do not have is answered by name, also at its own address", async ({ page }) => {
-  await page.goto("./");
-  await page.locator(".hero").getByRole("combobox").first().fill("uber");
+  await page.goto("companies/nothing/");
+  await page.getByRole("main").getByRole("combobox").fill("uber");
   const answer = /^We don't have Uber yet\. MarketLens covers \d+ US companies\.$/;
-  await expect(page.locator(".hero").getByText(answer).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText(answer).filter({ visible: true }).first()).toBeVisible();
 
   const response = await page.goto("companies/UBER/");
   expect(response?.status()).toBe(404);
@@ -104,7 +104,7 @@ test.describe("on a phone", () => {
     context,
   }) => {
     await page.goto("./");
-    await page.locator(".hero").getByText(/^Search \d+ US companies$/).or(page.locator(".hero").getByRole("combobox")).first().tap();
+    await page.getByRole("banner").getByRole("button", { name: "Find a company" }).filter({ visible: true }).tap();
     const sheet = page.getByRole("dialog", { name: "Find a company" });
     const field = sheet.getByRole("combobox");
     await expect(field).toBeFocused();
@@ -154,4 +154,17 @@ test("a company that is clicked right after typing opens, and Back shows what wa
   await page.goBack();
   await expect(page).toHaveURL(/#q=nvid$/);
   await expect(page.getByRole("searchbox", { name: "Search companies" })).toHaveValue("nvid");
+});
+
+test("the first screen has the command that installs the app, and one click copies all of it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("./");
+  const words = page.locator(".hero-words");
+  // One search is enough, and it is in the header.
+  await expect(words.getByRole("combobox")).toHaveCount(0);
+  await words.getByRole("button", { name: "Copy the command" }).click();
+  await expect(words.getByRole("status")).toHaveText("Copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toMatch(/^curl -fsSL https:\/\/github\.com\/savya14\/marketlens\/releases\/.+ bash$/);
+  expect(copied).toBe(await page.locator("#install pre").textContent());
 });

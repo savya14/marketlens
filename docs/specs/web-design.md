@@ -291,7 +291,7 @@ in `web/showcase/`. What both frontends share gets its links and its data as pro
 
 | Section | Its one job | What moves |
 |---|---|---|
-| First screen | what this is, a search, and a real table whose numbers open their receipts | the headline types itself once in a session; the reader comes up behind the window |
+| First screen | what this is, the command that installs it, and a real table whose numbers open their receipts | the headline types itself once in a session; the reader comes up behind the window |
 | Two sentences | why it exists | each lights up in its half of the scroll |
 | Four results | how much is in it, each with a link to the place | four strips open from the lens to the cards |
 | Computed from filings, not typed by hand | how much and how well, in five measured numbers of `/how-it-is-built` | the drawings (section 14) |
@@ -306,6 +306,7 @@ A part whose data is missing is left out, and the page still builds: the test da
 **The first screen**
 
 - **The headline types itself once in a session** (`lib/intro.ts`, about a second); any click, key, touch or scroll ends it. **It is CSS only, over the last state,** so the page is complete without a script.
+- **One command and one button** (`components/hero-start.tsx`): the line that installs the app, with its end faded out and a button that copies all of it, and the dashboard. There is no large search: the one in the header finds the same companies.
 - **The table is plain.** Nothing in it is marked or opened before the visitor points at a value.
 - **Nothing lies over the window.** It is sharp down to the end of the first screen. Only the film goes over into the page, behind the window and beside it (`.hero-fade`).
 - **The reader** (`components/reader.tsx`) is a small figure of dots, like the film of the dark theme: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
@@ -314,7 +315,8 @@ A part whose data is missing is left out, and the page still builds: the test da
 - An entry of the tree opens in the window; an arrow marks the ones that lead to a page of their own. The figures of the other 49 companies come from their data files when a
   pointer or the focus comes near, so the page stays small.
 - **On a phone** the page is at most 14 screens high: the four results, the steps of the pipeline and the four papers lie side by side.
-- **The search in the header is the same frosted glass in both themes:** its own blue at 74%, a blur of 14 px, a white key. The words on it have 5.0:1 at least. An element with a
+- **The buttons and the search in the header are frosted glass** (`.on-glass`). It has no colour of its own: a blur of 18 px and 13% white, 9% in the dark theme. So it is blue on the light film and dark on the dark
+  one. The words on it have 4.6:1 at least. An element with a
   `view-transition-name` cuts `backdrop-filter` inside it off from the page, so the header has its name only while a page changes (`:active-view-transition`).
 
 **What we refuse to show** is in `showcase/lib/refused.ts`: 62 + 28 + 148 + 2 = 240 values, one case for each rule of `xbrl-facts.md` 6.6 and 6.7. Every figure of a case was read in

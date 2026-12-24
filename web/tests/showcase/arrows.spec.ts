@@ -12,12 +12,12 @@ const chosen = (page: Page) =>
     return covered ? `covered: ${row.textContent}` : "seen";
   });
 
-for (const [name, open] of [
-  ["the search of the header", async (page: Page) => page.keyboard.press("ControlOrMeta+k")],
-  ["the search of the first screen", async (page: Page) => page.locator(".hero-words").getByRole("combobox").click()],
+for (const [name, path, open] of [
+  ["the search of the header", "./", async (page: Page) => page.keyboard.press("ControlOrMeta+k")],
+  ["the search in a page", "companies/nothing/", async (page: Page) => page.getByRole("main").getByRole("combobox").click()],
 ] as const) {
   test(`${name}: the chosen company is never behind the title of its sector`, async ({ page }) => {
-    await page.goto("./");
+    await page.goto(path);
     await open(page);
     const rows = page.locator("[role=grid] [role=row], [role=listbox] [role=option]").filter({ visible: true });
     await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(5);

@@ -988,3 +988,11 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
   a free fall is a cubic Bézier exactly, and the rest is a way along an edge of the room.
 - **What is hidden is cut off by the outline of the part's own block.** That is exact for a part that goes along one of its edges, and needs no second drawing.
 - **The comparison lost its small form** (`small`, `address="none"`), which only the start page used.
+
+## 2026-12-24: One search on the first screen, the command, and real glass
+
+- **The large search is gone from the first screen, and the command that installs the app is in its place.** The search in the header finds the same 50 companies. Savya asked for the command as Tessera shows it: one
+  line, its end faded out, a button that copies it. The search inside the window stays, because it filters the tree there.
+- **It says for whom it is:** macOS and Linux, with Docker. "What it installs" leads to the whole command, the script and the needs. Windows has no command, because it is not supported (`launch.md`).
+- **"The same frosted look in both themes" meant the same material and not the same colour.** Claude had painted one blue over the film in both. The glass now takes its colour from the film.
+- The soft dark patches behind the small words on the film are gone too; the letters have a dark edge instead.

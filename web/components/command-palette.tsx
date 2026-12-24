@@ -36,7 +36,7 @@ export function SearchButton({
   className,
   children = "Find a company",
 }: {
-  look: "row" | "field" | "icon" | "large";
+  look: "row" | "field" | "icon";
   className?: string;
   children?: string;
 }) {
@@ -52,7 +52,7 @@ export function SearchButton({
     >
       <SearchIcon />
       <span className={cn("truncate narrow:sr-only", look === "icon" && "sr-only")}>{children}</span>
-      {look !== "icon" && look !== "large" && (
+      {look !== "icon" && (
         <kbd
           aria-hidden
           className="ml-auto rounded-[5px] border border-line bg-card px-1.5 font-sans text-micro/5 whitespace-nowrap text-ink-2 narrow:hidden pointer-coarse:hidden"
@@ -68,8 +68,6 @@ const BUTTON = {
   row: "flex h-8.5 w-full items-center gap-2.5 rounded-control px-2 text-left text-sm transition-colors hover:bg-well active:bg-well-deep narrow:justify-center pointer-coarse:h-11",
   field:
     "flex h-9 w-full max-w-72 min-w-0 items-center gap-2 rounded-panel border border-control bg-card pr-1.5 pl-3 text-left text-sm text-ink-2 transition-colors hover:border-ink-2 hover:text-ink active:bg-well pointer-coarse:h-11 pointer-coarse:pr-3",
-  /** The search of the start page on a phone: it looks like the field that it opens. */
-  large: "flex h-13 w-full items-center gap-3 rounded-panel bg-card px-4 text-left text-base text-ink-3",
 };
 
 /**

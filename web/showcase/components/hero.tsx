@@ -3,7 +3,7 @@ import type { Listed } from "@/components/company-picker";
 import type { Entry } from "../lib/entry";
 import { INTRO_SCRIPT } from "../lib/intro";
 import { Explorer } from "./explorer";
-import { HeroSearch } from "./hero-search";
+import { HeroStart } from "./hero-start";
 import { Typed } from "./typed";
 
 /**
@@ -28,7 +28,7 @@ export function Hero({
           <Typed lines={["See the filing", "behind every number."]} />
         </h1>
         <div className="mt-7 sm:mt-8">
-          <HeroSearch companies={companies} />
+          <HeroStart companies={companies.length} />
         </div>
       </div>
       <Explorer companies={companies} first={first} />
