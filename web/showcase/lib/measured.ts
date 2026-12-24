@@ -103,7 +103,7 @@ export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
  * Tests that passed in the last full run (docs/STATUS.md): those of the data and the API, one more is a known failure
  * and not counted; the units of the pages; and the pages in a browser, of the app and of this site.
  */
-export const TESTS = { python: 2_728, unit: 395, browser: 85 };
+export const TESTS = { python: 2_728, unit: 404, browser: 91 };
 
 const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
 

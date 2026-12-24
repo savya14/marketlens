@@ -64,3 +64,137 @@ test("the newest figures of all companies are saved as two files", async ({ page
   const listed = await page.getByRole("region", { name: "Companies" }).locator("tbody [data-name]").count();
   expect(companies).toHaveLength(listed);
 });
+
+const drawn = (page: import("@playwright/test").Page, at: number) =>
+  page.locator("canvas").nth(at).evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    for (let each = 3; each < data.length; each += 4) sum += data[each]!;
+    return sum;
+  });
+
+test("the bars rise and the ring fills once, and then they answer the pointer", async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const canvas = document.querySelector("canvas");
+      if (canvas?.width) {
+        const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+        seen.push(data.reduce((sum, value, at) => (at % 4 === 3 && value > 0 ? sum + 1 : sum), 0));
+      }
+      if (seen.length < 80) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto("dashboard/");
+  await page.waitForFunction(() => (window as unknown as { seen: number[] }).seen.length === 80);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(seen).toEqual([...seen].sort((a, b) => a - b));
+  expect(new Set(seen).size).toBeGreaterThan(10);
+  expect(seen.at(-1)).toBe(seen.at(-2));
+
+  const chart = page.getByRole("region", { name: "Largest by revenue" });
+  const still = await drawn(page, 0);
+  await chart.locator("[data-mark]").nth(1).hover();
+  await expect.poll(() => drawn(page, 0)).toBeLessThan(still * 0.9);
+  const label = page.locator("[data-mark-label]");
+  await expect(label).toContainText(/FY\d{4}.*Revenue.*billion/);
+  const [bar, tip] = [await chart.locator("[data-spot]").nth(1).boundingBox(), await label.boundingBox()];
+  expect(tip!.y + tip!.height).toBeLessThanOrEqual(bar!.y);
+
+  const ring = page.getByRole("region", { name: "Where the figures come from" });
+  const whole = await drawn(page, 1);
+  const box = (await ring.locator("canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+  await expect(ring.locator("[data-ring-label]")).toHaveText(/^Figures\s*Reported\s*[\d,]+$/);
+  const [note, number] = [(await ring.locator("[data-ring-label]").boundingBox())!, (await ring.locator("p").boundingBox())!];
+  expect(note.x).toBeGreaterThan(number.x + number.width);
+  await expect.poll(() => drawn(page, 1)).toBeGreaterThan(whole * 1.1);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(ring.locator("[data-ring-label]")).toHaveCount(0);
+  await expect.poll(() => drawn(page, 1)).toBe(whole);
+  await expect.poll(() => drawn(page, 0)).toBe(still);
+});
+
+test("the charts take the colours of another theme at once", async ({ page }) => {
+  await page.goto("dashboard/");
+  const colour = () =>
+    page.locator("canvas").first().evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext("2d")!.getImageData(0, canvas.height - 1, canvas.width, 1);
+      const at = data.findIndex((value, each) => each % 4 === 3 && value > 250);
+      return at < 0 ? "" : [...data.slice(at - 3, at)].join();
+    });
+  await expect.poll(colour).not.toBe("");
+  const before = await colour();
+  await page.getByRole("banner").getByRole("button", { name: /theme/ }).click();
+  await expect.poll(colour).not.toBe(before);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the bars and the ring are in the page", async ({ page }) => {
+    await page.goto("dashboard/");
+    for (const name of ["Largest by revenue", "Where the figures come from"])
+      await expect(page.getByRole("region", { name }).locator("svg.dotted-still").first()).toBeVisible();
+  });
+});
+
+test("the narrow sidebar shows every icon whole, and gets there without a jump", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 781 });
+  await page.goto("dashboard/");
+  const side = page.getByRole("banner");
+  const film = (name: string) => {
+    const button = side.getByRole("button", { name });
+    return button.evaluate(async (element) => {
+      const header = element.closest("header")!;
+      const icons = [...header.querySelectorAll("nav a svg")];
+      const frames: { width: number; lefts: number[] }[] = [];
+      const start = performance.now();
+      (element as HTMLElement).click();
+      while (performance.now() - start < 450) {
+        await new Promise(requestAnimationFrame);
+        frames.push({
+          width: header.getBoundingClientRect().width,
+          lefts: icons.map((icon) => Math.round(icon.getBoundingClientRect().left)),
+        });
+      }
+      return frames;
+    });
+  };
+  for (const [name, end] of [["Make the sidebar narrow", 49], ["Show the whole sidebar", 256]] as const) {
+    const frames = await film(name);
+    const widths = frames.map(({ width }) => width);
+    const steps = widths.slice(1).map((width, at) => Math.abs(width - widths[at]!));
+    expect(widths.at(-1)).toBe(end);
+    expect(widths.filter((width) => width > 60 && width < 245).length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...steps)).toBeLessThan(120);
+    // No icon leaves its column on the way.
+    expect(new Set(frames.flatMap(({ lefts }) => lefts)).size).toBe(1);
+  }
+
+  await film("Make the sidebar narrow");
+  const cut = await side.getByRole("navigation").evaluate((list) => {
+    const { top, bottom } = list.getBoundingClientRect();
+    return [...list.querySelectorAll("a")].filter((link) => {
+      const box = link.getBoundingClientRect();
+      return box.top < top || box.bottom > bottom;
+    }).length;
+  });
+  expect(cut).toBe(0);
+  await side.getByRole("link", { name: "Metrics" }).hover();
+  await expect(page.locator("[data-side-name]")).toHaveText("Metrics");
+  await page.mouse.move(700, 400);
+  await expect(page.locator("[data-side-name]")).toHaveCount(0);
+});
+
+test("a narrow sidebar in a low window fades where it goes on", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto("dashboard/");
+  await page.getByRole("button", { name: "Make the sidebar narrow" }).click();
+  const list = page.getByRole("banner").getByRole("navigation");
+  const fades = () => list.evaluate((each) => ["--above", "--below"].map((name) => parseFloat(getComputedStyle(each).getPropertyValue(name))));
+  await expect.poll(fades).toEqual([0, 24]);
+  await list.evaluate((each) => each.scrollTo(0, each.scrollHeight));
+  await expect.poll(fades).toEqual([24, 0]);
+});
