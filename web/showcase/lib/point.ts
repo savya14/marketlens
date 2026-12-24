@@ -30,23 +30,16 @@ export function namePieces(page: HTMLElement): () => void {
     const named = marked.find((each) => each.matches("[data-name]"));
     if (name) name.textContent = named?.getAttribute("data-name") ?? "";
     drawing.setAttribute("data-pointed", "");
-    if (piece.querySelector(".again")) piece.setAttribute("data-again", "");
   };
 
   const over = ({ target }: Event) => point(target instanceof Element ? target.closest(".drawing [data-name], [data-stage] [data-points]") : null);
   const leave = ({ pointerType }: PointerEvent) => {
     if (pointerType === "mouse") point(null);
   };
-  // What runs once more may end, also if the pointer has left it.
-  const ended = ({ target }: Event) => {
-    if (target instanceof Element && target.matches(".again")) target.closest("[data-again]")?.removeAttribute("data-again");
-  };
   page.addEventListener("pointerover", over);
-  page.addEventListener("animationend", ended);
   page.addEventListener("pointerleave", leave);
   return () => {
     page.removeEventListener("pointerover", over);
-    page.removeEventListener("animationend", ended);
     page.removeEventListener("pointerleave", leave);
     point(null);
   };

@@ -99,7 +99,8 @@
     }
   }
 
-  .drawing-name {
+  .drawing-name,
+  .drawing-hint {
     position: absolute;
     inset: auto 0 0.125rem;
     overflow: hidden;
@@ -111,12 +112,28 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    opacity: 0;
     pointer-events: none;
+  }
+  .drawing-name {
+    opacity: 0;
 
     [data-pointed] > & {
       opacity: 1;
     }
+  }
+
+  /* The track that a pointer or a finger can go along. A finger that goes up or down still scrolls the page. */
+  .drawing > svg:has(.runway) {
+    touch-action: pan-y;
+  }
+  .runway > .hit {
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .runway-time:focus-visible + .drawing {
+    outline: 2px solid var(--focus);
+    outline-offset: -6px;
+    border-radius: var(--radius-panel);
   }
 }
 
@@ -192,11 +209,6 @@
     }
     & [data-on] .drawer {
       transition-delay: 0s;
-    }
-
-    /* The mark of the runway goes its way once more, also if the pointer has left it. */
-    & [data-again] .again {
-      animation: part-slides 900ms var(--ease-lens);
     }
 
     & .march {

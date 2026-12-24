@@ -1082,3 +1082,10 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **The still moment after the click went from 117 to 50 ms** (with a processor four times slower from 433 to 200 ms). For a change of pages the browser styles every element again, and most of the 10,000 of the start page are far below the screen: they are left out while the page goes. The place of the window is written only for the pictures of the change, because on the root of the page it cost another 35 ms.
 - **The graphs of the dashboard begin when the page has arrived.** Before, the first bars had risen before anyone could see them.
 - **Two tests changed.** "Each page goes before the next one comes" begins far below the window now, where that still holds, and the name of the sidebar is checked between two pages that both have it. A new test measures the way out and back.
+
+## 2026-12-24: The track of the response times can be explored
+
+- **Savya, with a picture of the track: "make this more interactive".** Before, pointing at it only played its beginning again.
+- **It answers with what was measured.** The load test wrote down three times for the pages: half had answered after 8 ms, 95 of 100 after 22 ms, 99 of 100 after 41 ms. Between them only "at least" is known, so it says that and does not estimate. A test compares the three with `launch.md` 10.1.
+- **The mark follows from left to right only.** With the exact place under the pointer it ran away from a pointer that rested on it.
+- **It is a slider for the keyboard and a screen reader,** because the two other times are not in the words of the card.

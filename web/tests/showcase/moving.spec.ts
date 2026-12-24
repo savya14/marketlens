@@ -365,7 +365,7 @@ test("a touched piece stays out until something else is touched, together with w
   await context.close();
 });
 
-test("each drawer runs out under the pointer, and the mark runs its way once more", async ({ page }) => {
+test("each drawer runs out under the pointer", async ({ page }) => {
   await page.goto("./");
   const cards = page.locator("#proof .result");
   await cards.nth(2).scrollIntoViewIfNeeded();
@@ -374,12 +374,44 @@ test("each drawer runs out under the pointer, and the mark runs its way once mor
   await drawer.locator(".hit").hover();
   await expect(drawer.locator(".drawer")).toHaveCSS("opacity", "1");
   await expect(drawer.locator(".drawer")).toHaveCSS("translate", "none");
+});
 
-  const runway = cards.nth(1).locator("[data-name]");
-  await cards.nth(1).scrollIntoViewIfNeeded();
-  await runway.locator(".hit").hover();
-  await expect(runway).toHaveAttribute("data-again", "");
-  await expect(runway).not.toHaveAttribute("data-again");
+test("the mark of the track follows the pointer and the arrow keys, says what was there by then, and returns", async ({ page }) => {
+  await page.goto("./");
+  const card = page.locator("#proof .result").nth(1);
+  const label = card.locator("text.strong");
+  const pages = card.locator("text.strong + text");
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator(".placed").last()).toHaveCSS("opacity", "1");
+  await expect(label).toHaveText("22 ms");
+  /** The middle of the track after so many milliseconds, on the screen. */
+  const placeOf = (time: number) =>
+    card.locator(".runway").evaluate((track, time) => {
+      const y = 280 - (time / 200) * 280;
+      const { x, y: down } = new DOMPoint(((23 - y) * Math.sqrt(3)) / 2, (23 + y) / 2).matrixTransform((track as SVGGElement).getScreenCTM()!);
+      return [x, down] as const;
+    }, time);
+  const inside = async () => {
+    const callout = (await card.locator(".runway rect").last().boundingBox())!;
+    const around = (await card.boundingBox())!;
+    return callout.y > around.y && callout.x > around.x && callout.x + callout.width < around.x + around.width;
+  };
+  for (const [time, says] of [[0, "under 50 of 100"], [8, "50 of 100 pages"], [41, "99 of 100 pages"], [120, "at least 99 of 100"], [200, "the target"]] as const) {
+    await page.mouse.move(...(await placeOf(time)));
+    await expect(label).toHaveText(`${time} ms`);
+    await expect(pages).toHaveText(says);
+    expect(await inside(), `the callout at ${time} ms`).toBe(true);
+  }
+  await page.mouse.move(2, 2);
+  await expect(label).toHaveText("22 ms");
+
+  const slider = card.getByRole("slider");
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(label).toHaveText("23 ms");
+  await expect(slider).toHaveAttribute("aria-valuetext", "23 ms: at least 95 of 100");
+  await slider.blur();
+  await expect(label).toHaveText("22 ms");
 });
 
 test("nothing lies over the window of the first screen, down to its end", async ({ page }) => {

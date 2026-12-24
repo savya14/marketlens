@@ -16,11 +16,11 @@ import {
   CalendarDrawing,
   DoorsDrawing,
   FIGURES_IN_SHEET,
-  RunwayDrawing,
   SlabsDrawing,
   TESTS_IN_SLAB,
   TowerDrawing,
 } from "./drawings/evidence";
+import { RunwayDrawing } from "./drawings/runway";
 import { ResultCard } from "./result-card";
 import { Section, SectionHead } from "./section";
 import { SquareLink } from "./square-link";
@@ -73,7 +73,7 @@ function SpeedCard({ className }: Card) {
   return (
     <ResultCard
       className={className}
-      drawing={<RunwayDrawing value={SPEED.milliseconds} target={SPEED.target} />}
+      drawing={<RunwayDrawing value={SPEED.milliseconds} target={SPEED.target} stops={SPEED.stops} />}
       number={`${SPEED.milliseconds} ms`}
       unit="or less"
       label="For 95 of 100 pages"

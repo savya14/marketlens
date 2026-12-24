@@ -395,7 +395,7 @@ tower has a sheet for every 10,000 figures, the block has a drawer for every rep
 | Drawing | How it is built | The piece under the pointer |
 |---|---|---|
 | Tower of figures | bundle on bundle from below; then one sheet slides out, and then its callout appears | a bundle slides out of the stack; the blue sheet comes out further, with its callout |
-| Runway | the mark runs from 0 to 22 ms and brakes; then the time appears | the mark runs its way once more |
+| Runway | the mark runs from 0 to 22 ms and brakes; then the time appears | the mark follows a pointer, a finger or the arrow keys along the track, and the callout says how many of 100 pages had answered by then (p50, p95 and p99 of the load test; between them "at least"). Let go, it returns to 22 ms |
 | Cabinets | the drawers are filled column by column; then the empty ones run out on their rails | every drawer runs out |
 | Slabs of tests | three stacks grow slab by slab; then each gets its mark | a slab slides out of its stack |
 | Doors | they open one row after the other | the door falls to, and opens again |

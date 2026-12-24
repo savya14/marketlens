@@ -94,7 +94,17 @@ export const COVERAGE: [metric: string, companies: number][] = [
 export const FOUND = { annual: 394, quarterly: 1_171 };
 
 /** 95 of 100 pages answer in this time or less: docs/specs/launch.md 10.1. */
-export const SPEED = { milliseconds: 22, target: 200, requests: 50 };
+export const SPEED = {
+  milliseconds: 22,
+  target: 200,
+  requests: 50,
+  /** After so many milliseconds, so many of a hundred pages were there: p50, p95 and p99 of the same round. */
+  stops: [
+    [8, 50],
+    [22, 95],
+    [41, 99],
+  ],
+} as const;
 
 /** Pages of a fresh install that were opened: every company, its financials and its newest report. */
 export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
@@ -103,7 +113,7 @@ export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
  * Tests that passed in the last full run (docs/STATUS.md): those of the data and the API, one more is a known failure
  * and not counted; the units of the pages; and the pages in a browser, of the app and of this site.
  */
-export const TESTS = { python: 2_728, unit: 413, browser: 98 };
+export const TESTS = { python: 2_728, unit: 418, browser: 99 };
 
 const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
 

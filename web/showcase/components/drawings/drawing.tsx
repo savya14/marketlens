@@ -16,6 +16,7 @@ export function Drawing({
   origin: [x, y],
   className,
   fades,
+  hint,
   children,
 }: {
   size: [width: number, height: number];
@@ -24,6 +25,8 @@ export function Drawing({
   className?: string;
   /** Whether the other pieces step back while one is pointed at: only if none of them hides a part of another. */
   fades?: boolean;
+  /** What a visitor can do with it, below it. */
+  hint?: string;
   children: ReactNode;
 }) {
   return (
@@ -36,6 +39,7 @@ export function Drawing({
       <svg viewBox={`${-x} ${-y} ${width} ${height}`}>{children}</svg>
       {/* The name of the piece under the pointer (lib/point.ts). */}
       <p className="drawing-name" />
+      {hint && <p className="drawing-hint noscript:hidden">{hint}</p>}
     </div>
   );
 }
