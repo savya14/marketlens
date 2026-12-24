@@ -52,6 +52,8 @@ type Props = {
   files?: string;
   /** Every other metric, the quarters and the table: for a page that has nothing else. */
   whole?: boolean;
+  /** Only the chart and its metrics: the companies are the ones of `start`. */
+  small?: boolean;
   /**
    * How the address says what is shown: behind the "?", also with the metric as the last part of the path, or not at
    * all.
@@ -97,6 +99,7 @@ export function ComparisonView({
   metrics,
   files,
   whole = false,
+  small = false,
   address,
   query,
   page,
@@ -234,66 +237,68 @@ export function ComparisonView({
           )}
         </div>
 
-        <Grows className="mt-3 flex min-h-11 flex-wrap items-center gap-2 px-4">
-          <ul aria-label="Companies compared" className="contents">
-            {tickers.map((ticker) => (
-              <li key={ticker} className={cn(moved && "arrives")}>
-                <Button
-                  aria-label={`Remove ${nameOf(ticker)}`}
-                  aria-busy={!here.includes(ticker) && !failed.includes(ticker)}
-                  title="Remove it"
-                  onClick={() => keep(tickers.filter((other) => other !== ticker))}
-                  // Not when it comes under a pointer that rests, as after the one before it was removed.
-                  onPointerMove={() => setLit(ticker)}
-                  onPointerLeave={() => setLit(undefined)}
-                  onFocus={() => setLit(ticker)}
-                  onBlur={() => setLit(undefined)}
-                  className={cn("gap-2 rounded-full pr-2.5", focus === ticker && "border-ink-2 font-semibold")}
-                >
-                  <span
-                    className={cn(
-                      "size-2.5 rounded-full transition-opacity",
-                      coloursOf(slots, ticker).ground,
-                      !here.includes(ticker) && "opacity-30",
-                    )}
-                  />
-                  {nameOf(ticker)}
-                  <CloseIcon className="size-3.5 text-ink-3" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {!full && (
-            <CompanyPicker
-              label="Company"
-              placeholder="Add a company"
-              companies={companies}
-              without={tickers}
-              onChoose={(ticker) => choose({ tickers: [...tickers, ticker] })}
-              onNear={near}
-              className="w-52 noscript:hidden"
-            />
-          )}
-          {tickers.length > 1 && (
-            <Button variant="quiet" onClick={() => keep([])} className="noscript:hidden">
-              Remove all
-            </Button>
-          )}
-          {full && (
-            <p className="text-caption text-ink-2 noscript:hidden">
-              Five at most, so that each line can be read. Remove one to add another.
-            </p>
-          )}
-          {flat && (
-            <ButtonSegments
-              label="Scale"
-              options={{ one: "One scale", own: "Own scale for each" }}
-              chosen={scales}
-              onChoose={setScales}
-              className="ml-auto noscript:hidden"
-            />
-          )}
-        </Grows>
+        {!small && (
+          <Grows className="mt-3 flex min-h-11 flex-wrap items-center gap-2 px-4">
+            <ul aria-label="Companies compared" className="contents">
+              {tickers.map((ticker) => (
+                <li key={ticker} className={cn(moved && "arrives")}>
+                  <Button
+                    aria-label={`Remove ${nameOf(ticker)}`}
+                    aria-busy={!here.includes(ticker) && !failed.includes(ticker)}
+                    title="Remove it"
+                    onClick={() => keep(tickers.filter((other) => other !== ticker))}
+                    // Not when it comes under a pointer that rests, as after the one before it was removed.
+                    onPointerMove={() => setLit(ticker)}
+                    onPointerLeave={() => setLit(undefined)}
+                    onFocus={() => setLit(ticker)}
+                    onBlur={() => setLit(undefined)}
+                    className={cn("gap-2 rounded-full pr-2.5", focus === ticker && "border-ink-2 font-semibold")}
+                  >
+                    <span
+                      className={cn(
+                        "size-2.5 rounded-full transition-opacity",
+                        coloursOf(slots, ticker).ground,
+                        !here.includes(ticker) && "opacity-30",
+                      )}
+                    />
+                    {nameOf(ticker)}
+                    <CloseIcon className="size-3.5 text-ink-3" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {!full && (
+              <CompanyPicker
+                label="Company"
+                placeholder="Add a company"
+                companies={companies}
+                without={tickers}
+                onChoose={(ticker) => choose({ tickers: [...tickers, ticker] })}
+                onNear={near}
+                className="w-52 noscript:hidden"
+              />
+            )}
+            {tickers.length > 1 && (
+              <Button variant="quiet" onClick={() => keep([])} className="noscript:hidden">
+                Remove all
+              </Button>
+            )}
+            {full && (
+              <p className="text-caption text-ink-2 noscript:hidden">
+                Five at most, so that each line can be read. Remove one to add another.
+              </p>
+            )}
+            {flat && (
+              <ButtonSegments
+                label="Scale"
+                options={{ one: "One scale", own: "Own scale for each" }}
+                chosen={scales}
+                onChoose={setScales}
+                className="ml-auto noscript:hidden"
+              />
+            )}
+          </Grows>
+        )}
 
         <figure aria-busy={waiting} className="px-4 pt-6 pb-4">
           <Swap name={tickers.length === 0 ? "none" : own ? "own" : "one"} how="flat">
@@ -348,7 +353,7 @@ export function ComparisonView({
                 onLit={setLit}
                 focus={focus}
                 moved={moved}
-                className="@xl/plot:h-88"
+                className={small ? "@xl/plot:h-72" : "@xl/plot:h-88"}
               />
             )}
           </Swap>
