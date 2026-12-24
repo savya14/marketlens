@@ -288,28 +288,20 @@ test("the search on the film is glass in the colour of each theme, and the sideb
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("bar"))).toBe("true");
 });
 
-test("a drawing is built once when its card is seen, and the pointer changes nothing in it", async ({ page }) => {
+test("a drawing is built when its card is seen", async ({ page }) => {
   await page.goto("./");
   const card = page.locator("#proof .result").first();
-  const pieces = card.locator(".placed");
-  const shown = () => pieces.evaluateAll((all) => all.map((piece) => Number(getComputedStyle(piece).opacity)));
+  const shown = () =>
+    card.locator(".placed").evaluateAll((all) => all.map((piece) => Number(getComputedStyle(piece).opacity)));
   // Nothing of it is there before, but its number is.
   expect(new Set(await shown())).toEqual(new Set([0]));
   await expect(card.getByRole("heading")).toContainText("figures");
 
   await card.scrollIntoViewIfNeeded();
   await expect.poll(async () => new Set(await shown())).toEqual(new Set([1]));
-  const running = () => card.evaluate((part) => part.getAnimations({ subtree: true }).filter(({ playState }) => playState === "running").length);
-  await expect.poll(running).toBe(0);
-
-  const before = await card.locator(".drawing").screenshot();
-  await card.locator(".drawing").hover();
-  await page.waitForTimeout(700);
-  expect((await card.locator(".drawing").screenshot()).equals(before)).toBe(true);
-  expect(await running()).toBe(0);
 });
 
-test("every drawing of both pages is finished once it was seen", async ({ page }) => {
+test("every drawing of both pages is finished once it was seen, and only its callouts go on", async ({ page }) => {
   for (const [path, count] of [["./", 9], ["how-it-is-built/", 7]] as const) {
     await page.goto(path);
     const cards = page.locator(".result");
@@ -318,11 +310,72 @@ test("every drawing of both pages is finished once it was seen", async ({ page }
       await card.scrollIntoViewIfNeeded();
       await expect(card).toHaveAttribute("data-seen", "");
     }
-    const open = () =>
-      cards.evaluateAll((all) => all.flatMap((card) => card.getAnimations({ subtree: true })).filter(({ playState }) => playState !== "finished").length);
+    const left = () =>
+      cards.evaluateAll((all) => {
+        const open = all
+          .flatMap((card) => card.getAnimations({ subtree: true }))
+          .filter(({ playState }) => playState !== "finished");
+        return [...new Set(open.map((each) => (each as CSSAnimation).animationName))].sort();
+      });
     // Also those that are out of view again.
-    await expect.poll(open).toBe(0);
+    await expect.poll(left).toEqual(["dashes-run", "ring-goes-out"]);
   }
+});
+
+test("a piece comes out of its place while it is pointed at, says what it is, and goes back", async ({ page }) => {
+  await page.goto("./");
+  const drawing = page.locator("#proof .drawing").first();
+  await drawing.scrollIntoViewIfNeeded();
+  await expect(drawing.locator(".placed").last()).toHaveCSS("opacity", "1");
+  const piece = drawing.locator("[data-name]").nth(1);
+  const name = drawing.locator(".drawing-name");
+  const box = (await piece.locator(".hit").boundingBox())!;
+  await expect(name).toHaveCSS("opacity", "0");
+
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.75);
+  await expect(name).toHaveText("Figures 60,001 to 120,000");
+  await expect(name).toHaveCSS("opacity", "1");
+  // Along the edge of the tower: to the right and half as far down.
+  await expect(piece.locator(".moves")).toHaveCSS("translate", "13.9px 8px");
+  await expect(drawing.locator("[data-on]")).toHaveCount(1);
+
+  await page.mouse.move(2, 2);
+  await expect(name).toHaveCSS("opacity", "0");
+  await expect(piece.locator(".moves")).toHaveCSS("translate", "none");
+});
+
+test("a touched piece stays out until something else is touched, together with what belongs to it", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 812 } });
+  const page = await context.newPage();
+  await page.goto("./");
+  const drawing = page.locator("#proof .drawing").first();
+  await drawing.scrollIntoViewIfNeeded();
+  await expect(drawing.locator(".placed").last()).toHaveCSS("opacity", "1");
+  // The blue sheet, the bundle that it lies in, and its callout.
+  const sheet = (await drawing.locator("[data-with] > .hit").nth(1).boundingBox())!;
+  await page.touchscreen.tap(sheet.x + sheet.width / 2, sheet.y + sheet.height / 2);
+  await expect(drawing.locator("[data-on]")).toHaveCount(3);
+  await expect(drawing.locator(".drawing-name")).toHaveText("One of 721,276 figures");
+  await page.locator("#proof-title").tap();
+  await expect(drawing.locator("[data-on]")).toHaveCount(0);
+  await context.close();
+});
+
+test("each drawer runs out under the pointer, and the mark runs its way once more", async ({ page }) => {
+  await page.goto("./");
+  const cards = page.locator("#proof .result");
+  await cards.nth(2).scrollIntoViewIfNeeded();
+  const drawer = cards.nth(2).locator("[data-name]").filter({ has: page.locator(".drawer") }).first();
+  await expect(drawer.locator(".drawer")).toHaveCSS("opacity", "0");
+  await drawer.locator(".hit").hover();
+  await expect(drawer.locator(".drawer")).toHaveCSS("opacity", "1");
+  await expect(drawer.locator(".drawer")).toHaveCSS("translate", "none");
+
+  const runway = cards.nth(1).locator("[data-name]");
+  await cards.nth(1).scrollIntoViewIfNeeded();
+  await runway.locator(".hit").hover();
+  await expect(runway).toHaveAttribute("data-again", "");
+  await expect(runway).not.toHaveAttribute("data-again");
 });
 
 test("nothing lies over the window of the first screen, down to its end", async ({ page }) => {

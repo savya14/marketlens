@@ -24,6 +24,7 @@ export function FourResults({
   section?: string;
 }) {
   const sectors = SECTORS.map(([name, count]) => ({
+    name,
     companies: count,
     here: companies.filter(({ sector }) => sector === name).length,
   }));

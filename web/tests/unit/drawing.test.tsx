@@ -24,6 +24,13 @@ describe("a piece that is set down", () => {
     expect(sheet).toBeLessThan(all.at(-1)!);
   });
 
+  it("says which figures lie in it, up to the last one", () => {
+    const html = renderToStaticMarkup(<TowerDrawing figures={721_276} words={[]} />);
+    const names = [...html.matchAll(/data-name="Figures ([\d,]+) to ([\d,]+)"/g)].map(([, first, last]) => [first, last]);
+    expect(names[0]).toEqual(["1", "60,000"]);
+    expect(names.at(-1)).toEqual(["660,001", "721,276"]);
+  });
+
   it("is ready within two seconds", () => {
     for (const html of [
       renderToStaticMarkup(<TowerDrawing figures={721_276} words={[]} />),

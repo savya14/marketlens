@@ -15,21 +15,27 @@ export function Drawing({
   size: [width, height],
   origin: [x, y],
   className,
+  fades,
   children,
 }: {
   size: [width: number, height: number];
   /** Where the point 0, 0, 0 lies in it, from its upper left corner. */
   origin: [x: number, y: number];
   className?: string;
+  /** Whether the other pieces step back while one is pointed at: only if none of them hides a part of another. */
+  fades?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       aria-hidden
+      data-fades={fades ? "" : undefined}
       className={cn("drawing", className)}
       style={{ "--wide": `${width * LARGEST}px`, "--high": `${height * LARGEST}px` } as CSSProperties}
     >
       <svg viewBox={`${-x} ${-y} ${width} ${height}`}>{children}</svg>
+      {/* The name of the piece under the pointer (lib/point.ts). */}
+      <p className="drawing-name" />
     </div>
   );
 }
@@ -84,6 +90,47 @@ export function Place({ after, drop = 18, children }: { after: number; drop?: nu
       {children}
     </g>
   );
+}
+
+/** What goes along an edge while its piece is pointed at, and back afterwards. */
+export function Move({ way, children }: { way: Point; children: ReactNode }) {
+  return (
+    <g className="moves" style={{ "--way": shift(way) } as CSSProperties}>
+      {children}
+    </g>
+  );
+}
+
+/**
+ * A piece that says what it is when it is pointed at, and comes out of its place along an edge, as far as `way`. The
+ * pointer meets the place itself, which stays where it is, so a piece never runs away from under it.
+ */
+export function Piece({
+  name,
+  hit,
+  way = [0, 0],
+  group,
+  children,
+}: {
+  name: string;
+  /** The outline of its place. */
+  hit: string;
+  way?: Point;
+  /** Pieces of the same group come out together. */
+  group?: string;
+  children: ReactNode;
+}) {
+  return (
+    <g data-name={name} data-with={group}>
+      <path className="hit" d={hit} />
+      <Move way={way}>{children}</Move>
+    </g>
+  );
+}
+
+/** A ring that goes out from a point, again and again: this is the one to look at. */
+export function Pulse({ at: [x, y], className }: { at: [x: number, y: number]; className: string }) {
+  return <circle cx={x} cy={y} r="4" className={cn("pulse", className)} />;
 }
 
 /** A block with a light top and a shaded side; `top` is the class of another colour for its top. */

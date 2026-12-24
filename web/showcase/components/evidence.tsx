@@ -54,7 +54,15 @@ function AnnualCard({ className }: Card) {
   return (
     <ResultCard
       className={className}
-      drawing={<CabinetDrawing columns={10} open={[[6, 3]]} facing="right" />}
+      drawing={
+        <CabinetDrawing
+          columns={10}
+          open={[[6, 3]]}
+          facing="right"
+          found={`Both found · ${FOUND.annual} of ${TOTALS.annual} reports`}
+          missing={`In another document · ${TOTALS.annual - FOUND.annual} of ${TOTALS.annual}`}
+        />
+      }
       number={percent(FOUND.annual, TOTALS.annual)}
       label="Annual reports with both main sections"
       link={{ href: EVIDENCE.counted, text: "How it was counted" }}
@@ -94,6 +102,8 @@ function QuarterlyCard({ className }: Card) {
             [13, 2],
           ]}
           facing="left"
+          found={`Found · ${formatCount(FOUND.quarterly)} of ${formatCount(TOTALS.quarterly)} reports`}
+          missing={`Of one company · ${TOTALS.quarterly - FOUND.quarterly} of ${formatCount(TOTALS.quarterly)}`}
         />
       }
       number={percent(FOUND.quarterly, TOTALS.quarterly)}
