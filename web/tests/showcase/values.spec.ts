@@ -174,3 +174,24 @@ test("a receipt covers neither its value and its label, nor the name of the comp
     await expect(receipt).toHaveCount(0);
   }
 });
+
+test("the logos are there without JavaScript, from our own site, and lists load one picture for all of them", async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  const pictures: string[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "image") pictures.push(`${response.status()} ${response.url()}`);
+  });
+  await page.goto("companies/", { waitUntil: "networkidle" });
+  await expect(page.locator("main tbody [data-logo]")).toHaveCount(50);
+  expect(pictures.filter((url) => /symbols/.test(url))).toHaveLength(1);
+  expect(pictures.filter((url) => /\.svg/.test(url) && !/icon/.test(url))).toEqual([]);
+  for (const ticker of ["NVDA", "BRK-B", "LIN"]) {
+    await page.goto(`companies/${ticker}/`, { waitUntil: "networkidle" });
+    const logo = page.locator("main header [data-logo] img");
+    await expect(logo).toBeVisible();
+    const box = (await logo.boundingBox())!;
+    expect(box.height).toBeGreaterThan(8);
+    expect(box.width).toBeLessThanOrEqual(150);
+  }
+  expect(pictures.filter((line) => !line.startsWith("200 http://localhost"))).toEqual([]);
+});
