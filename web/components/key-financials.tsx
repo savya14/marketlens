@@ -89,7 +89,7 @@ function MetricFigure({
   return (
     // On the smallest phone the chart gives way, not the number.
     <figure className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,7.5rem)] items-end gap-x-4 bg-card px-4 pt-3.5 pb-3 @xl/main:block">
-      <figcaption data-keep="">
+      <figcaption data-keep="label">
         <span className="flex justify-between gap-3 text-sm text-ink-2">
           {shortLabel(metric, label)}
           <span className="text-ink-3 tabular-nums @max-xl/main:sr-only">

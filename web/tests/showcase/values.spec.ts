@@ -126,3 +126,35 @@ test.describe("without JavaScript", () => {
     await expect(page.getByRole("combobox")).toHaveCount(0);
   });
 });
+
+test("a receipt covers neither its value and its label, nor the name of the company, nor a sentence", async ({ page }) => {
+  // In a small window it covers something wherever it goes: then the labels of other values.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("companies/NVDA/");
+  const values = page.getByRole("main").locator("a[data-receipt]");
+  const receipt = page.locator('[aria-label="Where this number comes from"]:not([inert])');
+  for (const at of [0, 1, 2, 3, 4, 10]) {
+    await values.nth(at).hover({ force: true });
+    await expect(receipt).toBeVisible();
+    // It grows out of its value; what counts is where it stays.
+    await receipt.evaluate((panel) => Promise.all(panel.getAnimations().map(({ finished }) => finished)));
+    const covered = await values.nth(at).evaluate((value) => {
+      const panel = document.querySelector('[aria-label="Where this number comes from"]:not([inert])')!.getBoundingClientRect();
+      const kept = [value, value.closest("figcaption"), document.querySelector("h1"), document.querySelector("p[data-keep]")];
+      return kept.flatMap((each) => {
+        if (each === null) return [];
+        const range = document.createRange();
+        range.selectNodeContents(each);
+        const isOver = [...range.getClientRects()].some(
+          ({ left, right, top, bottom }) =>
+            Math.min(right, panel.right) - Math.max(left, panel.left) > 1 &&
+            Math.min(bottom, panel.bottom) - Math.max(top, panel.top) > 1,
+        );
+        return isOver ? [each.textContent] : [];
+      });
+    });
+    expect(covered, `value ${at}`).toEqual([]);
+    await page.mouse.move(2, 2);
+    await expect(receipt).toHaveCount(0);
+  }
+});

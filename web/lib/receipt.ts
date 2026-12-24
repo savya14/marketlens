@@ -190,10 +190,11 @@ export function roomBeside(value: Box, screen: Size): number {
  * Where the panel goes: right of the value, left of it, below it, above it: the first of these that is on the screen
  * and covers nothing of `keep`, which is the name of the value, the company's name and the sentences. A sentence is
  * left as a whole, so the panel can also stand beside or below all of it. Where no place is free, it takes the one
- * that covers least, and the value itself only as the last way out.
+ * that covers least: first the labels of other values (`spare`), then what is in `keep`, and the value itself only as
+ * the last way out.
  * `origin` is the middle of the value, seen from the panel: it grows out of there.
  */
-export function placeReceipt(value: Box, panel: Size, screen: Size, keep: Box[] = []) {
+export function placeReceipt(value: Box, panel: Size, screen: Size, keep: Box[] = [], spare: Box[] = []) {
   const lowest = Math.max(EDGE, screen.height - EDGE - panel.height);
   const farthest = Math.max(EDGE, screen.width - EDGE - panel.width);
   const middle = { x: value.left + value.width / 2, y: value.top + value.height / 2 };
@@ -213,8 +214,8 @@ export function placeReceipt(value: Box, panel: Size, screen: Size, keep: Box[] 
     const at = { left: clamp(place.left, EDGE, farthest), top: clamp(place.top, EDGE, lowest) };
     const box = { ...at, ...panel };
     const moved = Math.abs(at.left - place.left) + Math.abs(at.top - place.top);
-    const others = keep.reduce((sum, each) => sum + overlap(box, each), 0);
-    return { at, cost: overlap(box, value) * 1_000 + others, moved };
+    const over = (boxes: Box[]) => boxes.reduce((sum, each) => sum + overlap(box, each), 0);
+    return { at, cost: overlap(box, value) * 1e9 + over(keep) * 1e6 + over(spare), moved };
   });
   const free = covered.find(({ cost, moved }) => cost === 0 && moved === 0) ?? covered.find(({ cost }) => cost === 0);
   const { at } = free ?? covered.reduce((best, each) => (each.cost < best.cost ? each : best));

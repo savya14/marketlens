@@ -170,6 +170,20 @@ describe("the place of a receipt", () => {
     for (const box of [value, ...keep]) expect(free(place, box)).toBe(true);
   });
 
+  it("rather covers the labels of other values than the name of the company or a sentence", () => {
+    // The page of a company in a window of 1280 by 720: something is everywhere.
+    const value = { left: 590, top: 168, width: 150, height: 30 };
+    const name = { left: 284, top: 26, width: 150, height: 40 };
+    const sentence = { left: 284, top: 165, width: 780, height: 92 };
+    const labels = [284, 604, 924].map((left) => ({ left, top: 390, width: 300, height: 60 }));
+    const small = { width: 1280, height: 720 };
+
+    const place = placeReceipt(value, panel, small, [name, sentence], labels);
+
+    for (const box of [value, name, sentence]) expect(free(place, box)).toBe(true);
+    expect(labels.some((box) => !free(place, box))).toBe(true);
+  });
+
   it("never covers its value, wherever that is", () => {
     for (const left of [0, 300, 700, 1380]) {
       for (const top of [0, 200, 450, 880]) {

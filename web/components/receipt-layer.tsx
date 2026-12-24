@@ -186,11 +186,23 @@ const screenNow = () => ({ width: document.documentElement.clientWidth, height: 
 /** The value itself. In a chart that is a point or a bar in the mark. */
 const boxOf = (anchor: Anchor): Box => (anchor.querySelector("[data-spot]") ?? anchor).getBoundingClientRect();
 
-/** What must stay readable: names and sentences, and what the row of the value is called. */
-const keptFor = (anchor: Anchor): Box[] =>
-  [...document.querySelectorAll("[data-keep]"), anchor.closest("tr")?.querySelector("th")]
+const seenBoxes = (elements: (Element | null | undefined)[]): Box[] =>
+  elements
     .flatMap((each) => each?.getBoundingClientRect() ?? [])
     .filter(({ width, top, bottom }) => width > 0 && bottom > 0 && top < window.innerHeight);
+
+/**
+ * What must stay readable: the name of the company, the sentences, and what the value itself is called. After that,
+ * where there is room for it, the labels of the other values.
+ */
+function keptFor(anchor: Anchor): [keep: Box[], spare: Box[]] {
+  const all = [...document.querySelectorAll("[data-keep]")];
+  const isSpare = (each: Element) => each.getAttribute("data-keep") === "label" && !each.contains(anchor);
+  return [
+    seenBoxes([...all.filter((each) => !isSpare(each)), anchor.closest("tr")?.querySelector("th")]),
+    seenBoxes(all.filter(isSpare)),
+  ];
+}
 
 /** Puts the panel beside its value. */
 function place(panel: HTMLElement, anchor: Anchor) {
@@ -199,7 +211,7 @@ function place(panel: HTMLElement, anchor: Anchor) {
   // In a low window it stands beside the value, so there it is only as wide as that side.
   panel.style.setProperty("--beside", `${roomBeside(value, screen)}px`);
   const size = { width: panel.offsetWidth, height: panel.offsetHeight };
-  const at = placeReceipt(value, size, screen, keptFor(anchor));
+  const at = placeReceipt(value, size, screen, ...keptFor(anchor));
   panel.style.left = `${at.left}px`;
   panel.style.top = `${at.top}px`;
   return at;
@@ -226,7 +238,7 @@ function placeLabel(label: HTMLElement, anchor: Anchor) {
   const { left, top, width, height } = boxOf(anchor);
   const bar = height > 12;
   const size = { width: label.offsetWidth, height: label.offsetHeight };
-  const at = placeReceipt({ left, top, width, height: bar ? 1 : height }, size, screenNow(), keptFor(anchor));
+  const at = placeReceipt({ left, top, width, height: bar ? 1 : height }, size, screenNow(), ...keptFor(anchor));
   label.style.left = `${at.left}px`;
   label.style.top = `${at.top}px`;
 }
