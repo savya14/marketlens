@@ -78,6 +78,9 @@
   --arrive: 220ms;
   --slide: 280ms;
   --touch: 120ms;
+  /* From page to page more changes than anywhere else, so it takes a little longer: the old one goes, then the new one comes. */
+  --turn-out: 140ms;
+  --turn-in: 360ms;
 
   /* The microfilm of the hero and the share image. */
   --film-deep: light-dark(#1a2578, #080a14);
@@ -288,8 +291,39 @@
  * The bar has its name only while a page changes: a named element cuts the glass in it (`backdrop-filter`) off from
  * what lies behind, and the glass would blur nothing. A browser that cannot ask for that keeps the name.
  */
-:root:active-view-transition .site-bar {
-  view-transition-name: site-bar;
+:root:active-view-transition:not([data-bar-away]) {
+  & .site-bar {
+    view-transition-name: site-bar;
+  }
+  /* The bar has two heights, on the film and on white. Each part glides to its place, else all would be seen twice. */
+  & .bar-brand {
+    view-transition-name: bar-brand;
+  }
+  & .bar-pages {
+    view-transition-name: bar-pages;
+  }
+  & .bar-find {
+    view-transition-name: bar-find;
+  }
+  & .bar-theme {
+    view-transition-name: bar-theme;
+  }
+  & .bar-menu {
+    view-transition-name: bar-menu;
+  }
+}
+/* What two pages have in common, such as the title of a report over each of its sections: `--stays` is its name. */
+:root:active-view-transition .stays {
+  view-transition-name: var(--stays);
+  view-transition-class: stays;
+}
+
+/* The end of the page stands somewhere else on every page: it goes in one place and comes in the other. */
+:root:active-view-transition .site-foot {
+  view-transition-name: foot-before;
+}
+:root:active-view-transition[data-turned] .site-foot {
+  view-transition-name: foot-after;
 }
 @supports not selector(:active-view-transition) {
   .site-bar {
@@ -318,18 +352,28 @@
   view-transition-name: none !important;
 }
 
+/* Between the two pages lies the ground of the site. */
 ::view-transition {
+  background: var(--bg);
   pointer-events: none;
 }
 ::view-transition-group(*) {
-  animation-duration: var(--slide);
+  animation-duration: var(--turn-in);
   animation-timing-function: var(--ease-lens);
 }
+/* What is on both pages: two pictures that fade in the same time add up to one that never turns pale. */
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: var(--arrive);
+  animation-duration: var(--turn-in);
+}
+[data-motion="theme"] {
+  &::view-transition-old(*),
+  &::view-transition-new(*) {
+    animation-duration: var(--arrive);
+  }
 }
 /* What is only on the new page is painted last, and would lie over what stays. */
+::view-transition-group(.stays),
 ::view-transition-group(page-name),
 ::view-transition-group(page-ticker),
 ::view-transition-group(page-line),
@@ -342,24 +386,28 @@
 ::view-transition-group(site-bar) {
   z-index: 3;
 }
+::view-transition-group(bar-brand),
+::view-transition-group(bar-pages),
+::view-transition-group(bar-find),
+::view-transition-group(bar-theme),
+::view-transition-group(bar-menu) {
+  z-index: 4;
+}
 ::view-transition-old(.page),
 ::view-transition-old(*):only-child {
-  animation: leave var(--leave) var(--ease-leave) both;
+  animation: leave var(--turn-out) var(--ease-leave) both;
 }
+/* The old page cannot be read any more when the new one begins. */
 ::view-transition-new(.page),
 ::view-transition-new(*):only-child {
-  animation: arrive var(--arrive) 70ms var(--ease-lens) both;
-}
-/* On the film and on white the bar has two heights: the old one is gone before both can be read. */
-::view-transition-old(site-bar) {
-  animation-duration: var(--leave);
+  animation: arrive var(--turn-in) var(--turn-out) var(--ease-lens) both;
 }
 :root:not([data-motion="theme"]) {
   &::view-transition-old(root) {
-    animation: leave var(--leave) var(--ease-leave) both;
+    animation: leave var(--turn-out) var(--ease-leave) both;
   }
   &::view-transition-new(root) {
-    animation: none;
+    animation: arrive var(--turn-in) var(--turn-out) var(--ease-lens) both;
   }
 }
 

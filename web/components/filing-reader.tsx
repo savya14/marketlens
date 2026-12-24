@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { OutIcon } from "@/components/icons";
 import { PageHead } from "@/components/page-head";
@@ -17,6 +17,9 @@ import { cutShort, itemName, itemNumber } from "@/lib/items";
 import { cn } from "@/lib/utils";
 
 type Report = Schemas["FilingDetail"];
+
+/** A part that does not change from section to section of a report stays where it is (`.stays` in globals.css). */
+const staying = (part: string, { accession_no }: Report) => ({ "--stays": `${part}-${accession_no}` }) as CSSProperties;
 type Window = Schemas["SectionWindow"];
 
 /** A section in the list: where it is, and whether we have its text. */
@@ -65,7 +68,10 @@ export function FilingReader({
             aria-label="Sections"
             className="border-line bg-band @max-2xl/main:hidden @2xl/main:border-r noscript:block"
           >
-            <div className="sticky top-(--below-bar) max-h-[calc(100dvh-var(--below-bar))] overflow-y-auto py-2 low:static low:max-h-none">
+            <div
+              style={staying("sections", filing)}
+              className="stays sticky top-(--below-bar) max-h-[calc(100dvh-var(--below-bar))] overflow-y-auto py-2 low:static low:max-h-none"
+            >
               {list}
             </div>
           </nav>
@@ -111,27 +117,29 @@ export function FilingReader({
 export function FilingHeading({ filing, companyHref }: { filing: Report; companyHref: string }) {
   const { ticker, company_name, form_type, fiscal_year } = filing;
   return (
-    <PageHead
-      above={
-        <Link
-          href={companyHref}
-          prefetch={false}
-          className="group mb-2 inline-flex min-h-8 items-center gap-2.5 text-sm font-medium text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11"
-        >
-          <Ticker className="h-7 bg-card">{ticker}</Ticker>
-          <span className="underline decoration-line underline-offset-3 transition-colors group-hover:decoration-current">
-            {companyName(ticker, company_name)}
-          </span>
-        </Link>
-      }
-      title={
-        <>
-          {formName(form_type)}
-          {fiscal_year !== null && `, ${filingPeriod(filing)}`}
-        </>
-      }
-      className="mb-4"
-    />
+    <div className="stays" style={staying("title", filing)}>
+      <PageHead
+        above={
+          <Link
+            href={companyHref}
+            prefetch={false}
+            className="group mb-2 inline-flex min-h-8 items-center gap-2.5 text-sm font-medium text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11"
+          >
+            <Ticker className="h-7 bg-card">{ticker}</Ticker>
+            <span className="underline decoration-line underline-offset-3 transition-colors group-hover:decoration-current">
+              {companyName(ticker, company_name)}
+            </span>
+          </Link>
+        }
+        title={
+          <>
+            {formName(form_type)}
+            {fiscal_year !== null && `, ${filingPeriod(filing)}`}
+          </>
+        }
+        className="mb-4"
+      />
+    </div>
   );
 }
 
@@ -145,8 +153,9 @@ function Details({ filing, className }: { filing: Report; className?: string }) 
   return (
     <aside
       aria-label="Details of the filing"
+      style={staying("details", filing)}
       className={cn(
-        "panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 @min-[66rem]/main:block @min-[66rem]/main:p-0",
+        "stays panel flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 @min-[66rem]/main:block @min-[66rem]/main:p-0",
         className,
       )}
     >

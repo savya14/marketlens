@@ -1,4 +1,5 @@
 import { NavLinks } from "@/components/nav-links";
+import { Page } from "@/components/page";
 import { SidebarSwitch } from "@/components/sidebar";
 import { getCompanies } from "@/lib/api/server";
 
@@ -8,7 +9,7 @@ import { PLACES } from "../../components/places";
 export default async function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const companies = (await getCompanies()).map(({ ticker, name, sector }) => ({ ticker, name, sector }));
   return (
-    <div className="flex-1 lg:flex">
+    <Page className="flex-1 lg:flex">
       <aside
         aria-label="Sidebar"
         className="sticky top-(--bar) flex h-[calc(100dvh-var(--bar))] w-64 shrink-0 flex-col border-r border-line bg-band max-lg:hidden low:static narrow:w-14 print:hidden"
@@ -25,6 +26,6 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
       <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-7 pb-20 outline-none sm:px-6 lg:px-8">
         <div className="@container/main mx-auto max-w-app">{children}</div>
       </main>
-    </div>
+    </Page>
   );
 }

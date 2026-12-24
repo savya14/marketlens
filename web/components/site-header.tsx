@@ -10,6 +10,7 @@ export function SkipLink() {
   return (
     <a
       href="#content"
+      data-stays="" // the browser takes the focus there
       className="sr-only z-50 rounded-control bg-film px-4 py-2 text-sm font-medium text-on-film focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
     >
       Skip to the content
@@ -49,7 +50,7 @@ export function SiteHeader({ places }: { places: Places }) {
 
 export function SiteFooter() {
   return (
-    <footer className="px-4 sm:px-6 lg:px-8 print:hidden">
+    <footer className="site-foot px-4 sm:px-6 lg:px-8 print:hidden">
       <div className="mx-auto mt-10 flex max-w-app flex-wrap justify-between gap-x-8 gap-y-1 border-t border-line py-5 text-caption text-ink-3">
         <p>Research only, not investment advice. Data from SEC EDGAR filings.</p>
         <DataStatus />

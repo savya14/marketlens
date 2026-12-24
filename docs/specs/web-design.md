@@ -109,12 +109,14 @@ No small capitals above headlines and no numbered sections; only the phases of t
 | `--arrive` | 220 ms, `ease-lens`: `cubic-bezier(0.22, 1, 0.36, 1)` | what comes; opacity and 8 px upwards |
 | `--slide` | 280 ms, `ease-lens` | what moves or changes its size |
 | `--touch` | 120 ms | hover, press, a change of colour |
+| `--turn-out`, `--turn-in` | 140 ms, then 360 ms | from page to page: the old one goes, then the new one comes |
 
-There are no others, except in the drawings, the pipeline and the opening of the start page. New content begins 70 ms after the old one begins to leave.
+There are no others, except in the drawings, the pipeline and the opening of the start page. **Two pages are never readable at once:** the new one begins when the old one is gone, and between them lies the ground of the site.
 
 | Click | What happens | Where |
 |---|---|---|
-| A link to a page | The content leaves and arrives. The name and the ticker of the company move from the place of the click to the title, when both can be seen. The bar changes from film to white. After 150 ms of waiting a thin line at the top says that the click was heard | `components/page.tsx` (React's `<ViewTransition>`), `lib/travel.ts` |
+| A link to a page | The content leaves and arrives. The name of the company moves from the place of the click to the title, when both can be seen. In the bar the mark, the links, the search and the theme button each glide to their new place, and what does not change does not blink. From section to section of a report only its text changes. A frame such as the sidebar of the dashboard and the end of the page leave and arrive too. After 150 ms of waiting a thin line at the top says that the click was heard | `components/page.tsx` (React's `<ViewTransition>`), `lib/travel.ts` |
+| A link to a place on the same page | A near place, up to one and a half windows away: the page glides there. A far one comes like another page, because nobody can follow 13 screens that rush past | `followPlace` in `lib/travel.ts` |
 | Back | The same the other way round. The place of the page is restored before anything is painted | `lib/travel.ts` |
 | A click while a page still changes | It ends the change and goes to what lies under the pointer. A browser would give it to nobody | `clickThrough` in `lib/travel.ts` |
 | Another metric or company in a chart | Lines, points, names and axis glide to their new values; a new line draws itself, a removed one fades. The address changes, the page does not move | `lib/glide.ts`, `components/comparison-chart.tsx` |

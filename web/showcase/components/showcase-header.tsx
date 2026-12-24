@@ -37,8 +37,8 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
         )}
       >
         <div className={cn("flex items-center gap-2 px-(--gutter)", onFilm ? "h-18 sm:h-22" : "h-(--bar)")}>
-          <Brand inverted={onFilm} className="mr-auto text-[1.625rem] sm:text-[1.875rem]" markClassName="size-8" />
-          <nav aria-label="Pages" className="mr-1 flex gap-1 max-md:hidden">
+          <Brand inverted={onFilm} className="bar-brand mr-auto text-[1.625rem] sm:text-[1.875rem]" markClassName="size-8" />
+          <nav aria-label="Pages" className="bar-pages mr-1 flex gap-1 max-md:hidden">
             {PLACES.main.map((place) => (
               <Link
                 key={place.href}
@@ -56,20 +56,20 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
               </Link>
             ))}
           </nav>
-          <SearchButton look="icon" className={cn("lg:hidden", icon)} />
+          <SearchButton look="icon" className={cn("bar-find lg:hidden", icon)} />
           <SearchButton
             look="field"
             className={cn(
-              "max-w-56 max-lg:hidden",
+              "bar-find max-w-56 max-lg:hidden",
               onFilm ? cn(GLASS, "h-11 border-0") : "h-10",
             )}
           />
-          <ThemeSwitch className={cn("max-md:hidden noscript:hidden", icon)} />
+          <ThemeSwitch className={cn("bar-theme max-md:hidden noscript:hidden", icon)} />
           <Drawer
             places={PLACES}
             companies={companies}
             side="right"
-            className={cn("md:hidden noscript:hidden", icon, !onFilm && "-mr-2")}
+            className={cn("bar-menu md:hidden noscript:hidden", icon, !onFilm && "-mr-2")}
           />
         </div>
       </header>

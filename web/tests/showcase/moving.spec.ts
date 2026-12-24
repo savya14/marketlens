@@ -322,3 +322,86 @@ test("nothing lies over the window of the first screen, down to its end", async 
   });
   expect(over.every((name) => name?.includes("explorer"))).toBe(true);
 });
+
+/** Writes down for each change of a page what goes, what comes, and when. */
+const watchChanges = (page: Page) =>
+  page.addInitScript(() => {
+    const start = document.startViewTransition.bind(document);
+    const changes: unknown[] = [];
+    Object.assign(window, { changes });
+    document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
+      const transition = start(change);
+      void transition.ready.then(() =>
+        changes.push(
+          document.getAnimations().flatMap((each) => {
+            const { pseudoElement } = each.effect as KeyframeEffect;
+            const { delay, duration } = each.effect!.getTiming();
+            const name = (each as CSSAnimation).animationName;
+            return pseudoElement ? [{ part: pseudoElement, name, delay, duration: Number(duration) }] : [];
+          }),
+        ),
+      );
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+type Part = { part: string; name: string; delay: number; duration: number };
+const changesOf = (page: Page) => page.evaluate(() => Reflect.get(window, "changes") as Part[][]);
+
+test("each page goes before the next one comes, also between two frames", async ({ page }) => {
+  await watchChanges(page);
+  await page.goto("./");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  const ways = [
+    ["Dashboard", () => pages.getByRole("link", { name: "Dashboard" }).click()],
+    ["Companies", () => pages.getByRole("link", { name: "Companies" }).click()],
+    ["MarketLens shows", () => page.getByRole("contentinfo").getByRole("link", { name: "About" }).click()],
+    ["See the filing", () => page.getByRole("banner").getByRole("link", { name: "marketlens" }).click()],
+  ] as const;
+  for (const [at, [title, go]] of ways.entries()) {
+    await go();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
+    await expect.poll(async () => (await changesOf(page)).length, title).toBe(at + 1);
+    const content = (await changesOf(page))[at]!.filter(({ part }) => !/\((root|site-|bar-|foot-|page-)/.test(part));
+    const goes = content.find(({ name }) => name === "leave");
+    const comes = content.find(({ name }) => name === "arrive");
+    expect(goes, `${title}: the old page`).toBeDefined();
+    expect(comes?.delay, `${title}: the new page`).toBeGreaterThanOrEqual(goes!.duration);
+    await atRest(page);
+  }
+});
+
+test("a far place on the page comes like another page, and Back leads up again", async ({ page }) => {
+  await watchChanges(page);
+  await page.goto("./");
+  await page.locator(".hero-words").getByRole("link", { name: "What it installs" }).click();
+  await expect(page).toHaveURL(/\/#install$/);
+  await expect(page.locator("#install")).toBeInViewport();
+  await expect.poll(async () => (await changesOf(page)).length).toBe(1);
+  await atRest(page);
+  expect(Math.abs(await page.locator("#install").evaluate((part) => part.getBoundingClientRect().top))).toBeLessThan(40);
+
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect.poll(async () => (await changesOf(page)).length).toBe(2);
+  await atRest(page);
+});
+
+test("in a report only the text changes from section to section", async ({ page }) => {
+  await watchChanges(page);
+  await page.goto("companies/NVDA/");
+  await page.locator("#content a[href*='/filings/']").first().click();
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  await expect(sections).toBeVisible();
+  await atRest(page);
+  const before = (await changesOf(page)).length;
+  await sections.getByRole("link").first().click();
+  await expect.poll(async () => (await changesOf(page)).length).toBe(before + 1);
+  const parts = (await changesOf(page))[before]!;
+  for (const part of ["title", "sections", "details"]) {
+    const names = parts.filter((each) => each.part.includes(`(${part}-`)).map(({ name }) => name);
+    expect(names.length, part).toBeGreaterThan(0);
+    expect(names, part).not.toContain("leave");
+    expect(names, part).not.toContain("arrive");
+  }
+  await atRest(page);
+});

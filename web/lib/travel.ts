@@ -6,7 +6,6 @@ import { wantsStillness } from "@/lib/motion";
  * travel with the click, shows a line when a page takes long, and lets Back be animated too.
  */
 const NAME = "page-name";
-const PLATE = "page-ticker";
 /** A wait that is shorter is not worth a sign. */
 const PATIENCE = 150;
 const PLACES_KEY = "marketlens-places";
@@ -14,7 +13,7 @@ const PLACES_KEY = "marketlens-places";
 /** The part of an address that makes it another page. */
 const pageOf = ({ pathname, search }: { pathname: string; search: string }) => pathname.replace(/\/$/, "") + search;
 
-/** The link that something is part of. One with `data-stays` changes this page in place: its address is to be shared. */
+/** The link that something is part of. One with `data-stays` changes this page in place, in its own way. */
 export const linkOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]:not([data-stays])") : null;
 
@@ -35,6 +34,57 @@ export function ours(
   const url = new URL(href);
   if (url.origin !== here.origin || !`${url.pathname}/`.startsWith(`${base}/`)) return null;
   return pageOf(url) === pageOf(here) ? null : url;
+}
+
+/** The address of a link to a place on this page, such as #install. */
+export function placeOn(
+  { href, target }: Pick<HTMLAnchorElement, "href" | "target">,
+  here: Pick<Location, "origin" | "pathname" | "search"> = window.location,
+): URL | null {
+  const url = new URL(href);
+  return target === "" && url.hash.length > 1 && url.origin === here.origin && pageOf(url) === pageOf(here) ? url : null;
+}
+
+/** Further than this many windows the page would rush past and nobody could follow it. */
+const NEAR = 1.5;
+
+/**
+ * Goes `distance` pixels along this page. To a near place the page glides. A far one comes like another page: what is
+ * here leaves, what is there arrives.
+ */
+function moveBy(distance: number, move: (behavior: ScrollBehavior) => void): void {
+  if (wantsStillness()) return move("instant");
+  if (Math.abs(distance) <= NEAR * window.innerHeight) return move("smooth");
+  if (!("startViewTransition" in document)) return move("instant");
+  finishTransitions();
+  note("before");
+  const transition = document.startViewTransition(() => {
+    move("instant");
+    note("after");
+  });
+  transition.ready.catch(() => undefined); // another click was quicker
+}
+
+/** A click on a link to a place on this page, which gets the address too. */
+export function followPlace(event: MouseEvent): void {
+  const link = linkOf(event.target);
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const url = placeOn(link);
+  const place = url && document.getElementById(decodeURIComponent(url.hash.slice(1)));
+  if (!place) return;
+  event.preventDefault();
+  if (url.hash !== window.location.hash) window.history.pushState(null, "", url.href);
+  moveBy(place.getBoundingClientRect().top, (behavior) => place.scrollIntoView({ block: "start", behavior }));
+}
+
+/**
+ * For globals.css: which of the two pages is shown, and whether the bar can be seen. On the start page it scrolls
+ * away, and then it must not fly in or out.
+ */
+function note(page: "before" | "after"): void {
+  const bar = document.querySelector(".site-bar")?.getBoundingClientRect();
+  document.documentElement.toggleAttribute("data-bar-away", !bar || bar.bottom <= 0);
+  document.documentElement.toggleAttribute("data-turned", page === "after");
 }
 
 /** Whether all of it can be seen, in one piece: a name on two lines cannot fly. */
@@ -79,19 +129,14 @@ const titleOf = () => document.querySelector<HTMLElement>(`.${NAME}`)?.dataset.o
 const nameIn = (within: ParentNode | null | undefined, ticker: string) =>
   [...(within?.querySelectorAll(`[data-name="${CSS.escape(ticker)}"]`) ?? [])].find(isSeen);
 
-/** The ticker on its plate stands beside the name, in the same cell. */
-const plateOf = (name: Element) => name.closest("th, td, [role=row]")?.querySelector("[data-plate]");
-
 let line: ReturnType<typeof setTimeout> | undefined;
 /** On the way back: the position on the page that comes, and the company whose page is left. */
 let back: { y: number; ticker?: string } | undefined;
 
-/** The name of this company and its ticker are what the title of the other page has: they fly there, or come from there. */
+/** The name of this company is in the title of the other page: it flies there, or comes from there. */
 function join(ticker: string, from?: Element | null): void {
   const name = nameIn(from?.closest("a, tr, [role=row]"), ticker) ?? nameIn(document.getElementById("content"), ticker);
-  if (!name) return;
-  call(name, NAME);
-  call(plateOf(name), PLATE);
+  if (name) call(name, NAME);
 }
 
 /** A page was asked for, with a click on `from` if there was one. */
@@ -99,6 +144,7 @@ export function leavingFor(path: string, from?: Element | null): void {
   back = undefined;
   finishTransitions();
   takeNamesBack();
+  note("before");
   const ticker = companyOf(path);
   if (ticker && ticker !== titleOf()) join(ticker, from);
   clearTimeout(line);
@@ -162,10 +208,11 @@ export function arrived(): void {
   clearTimeout(line);
   delete document.documentElement.dataset.waits;
   takeNamesBack();
-  if (!back) return;
+  if (!back) return note("after");
   const { y, ticker } = back;
   back = undefined;
   window.scrollTo({ top: y, behavior: "instant" });
+  note("after");
   // Not to a page of the same company, which has the name in its title.
   if (ticker && document.querySelector(`.${NAME}`) === null) join(ticker);
   // They are lent until the name has arrived, or until the next page is asked for.
@@ -229,7 +276,7 @@ export function followHistory(signal: AbortSignal): void {
     const y = places[history.currentEntry?.key ?? ""] ?? 0;
     const same = pageOf(window.location) === here;
     here = pageOf(window.location);
-    if (same) return window.scrollTo({ top: y, behavior: "instant" });
+    if (same) return moveBy(y - window.scrollY, (behavior) => window.scrollTo({ top: y, behavior }));
     event.stopImmediatePropagation();
     leavingFor(window.location.pathname);
     back = { y, ticker: titleOf() };

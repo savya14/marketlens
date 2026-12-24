@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 
 import { followClicks } from "@/lib/motion";
-import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, leavingFor, linkOf, ours } from "@/lib/travel";
+import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, followPlace, leavingFor, linkOf, ours } from "@/lib/travel";
 
 /** In <head>: see BACK_SCRIPT. */
 export function BackScript() {
@@ -63,6 +63,7 @@ export function Travel({ base = "", prepares }: { base?: string; prepares: "near
       (event) => {
         const url = destination(event, base);
         if (url) leavingFor(url.pathname, event.target as Element);
+        else followPlace(event);
       },
       { signal, capture: true },
     );

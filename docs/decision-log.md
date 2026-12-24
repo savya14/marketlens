@@ -996,3 +996,13 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **It says for whom it is:** macOS and Linux, with Docker. "What it installs" leads to the whole command, the script and the needs. Windows has no command, because it is not supported (`launch.md`).
 - **"The same frosted look in both themes" meant the same material and not the same colour.** Claude had painted one blue over the film in both. The glass now takes its colour from the film.
 - The soft dark patches behind the small words on the film are gone too; the letters have a dark edge instead.
+
+## 2026-12-24: No double exposure between two pages
+
+- **Filmed frame by frame, the page changes had four faults:** both pages could be read at once, the mark in the bar was seen twice, a page with another frame (the dashboard) and the footer cut without any fade, and a link to a
+  far place jumped 13 screens in one frame.
+- **Now the old page is gone before the new one begins** (140 ms, then 360 ms). It takes 0.5 s and not 0.3 s, but the new page can be used from the first moment.
+- **React animates only the outermost of what comes or goes.** So `(pages)/layout.tsx` and `dashboard/layout.tsx` are a `<Page>` too.
+- **The ticker does not fly any more:** it stands before the name in a table and behind it in a title, so the two crossed on the way.
+- **A far place on the same page is shown like another page.** Scrolling there would run through the pipeline and all drawings.
+- **The list of a search slides open and does not grow.** While it grew from 97%, an arrow key measured a smaller list and scrolled a few pixels short: 1 of 12 runs of the test for the arrow keys showed it.

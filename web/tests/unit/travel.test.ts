@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { companyOf, ours } from "@/lib/travel";
+import { companyOf, ours, placeOn } from "@/lib/travel";
 
 const here = new URL("https://savya14.github.io/marketlens/companies/?sector=energy");
 const link = (href: string, more: { target?: string; download?: string } = {}) =>
@@ -32,6 +32,22 @@ describe("a link to another page of this site", () => {
 
   it("is another page when only the question behind it is another one", () => {
     expect(link("/marketlens/companies/?sector=materials")?.search).toBe("?sector=materials");
+  });
+});
+
+describe("a link to a place on this page", () => {
+  const place = (href: string, target = "") => placeOn({ href: new URL(href, here).href, target }, here)?.hash;
+
+  it("has a name behind the address of this page", () => {
+    expect(place("#install")).toBe("#install");
+    expect(place("/marketlens/companies?sector=energy#install")).toBe("#install");
+  });
+
+  it("is not one without a name, on another page, or for another tab", () => {
+    expect(place("#")).toBeUndefined();
+    expect(place("?sector=energy")).toBeUndefined();
+    expect(place("/marketlens/#install")).toBeUndefined();
+    expect(place("#install", "_blank")).toBeUndefined();
   });
 });
 

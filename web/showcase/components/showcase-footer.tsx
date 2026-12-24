@@ -47,7 +47,7 @@ export async function ShowcaseFooter({ data }: { data: string }) {
     },
   ];
   return (
-    <footer className="site-end print:hidden">
+    <footer className="site-end site-foot print:hidden">
       <div className="mx-auto max-w-show px-(--gutter)">
         <div className="grid gap-x-10 gap-y-9 border-t border-line pt-10 lg:grid-cols-[5fr_8fr] lg:pt-16">
           <div className="max-w-80">

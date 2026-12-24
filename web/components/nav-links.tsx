@@ -105,6 +105,7 @@ export function NavLinks({
             count={members.length}
             current={sector === chosen ? "true" : undefined}
             onClick={(event) => filter(event, sector ?? "")}
+            stays={here}
           />
         ))}
         {companies === undefined && error === undefined && (
@@ -153,16 +154,20 @@ function Row({
   count,
   current,
   onClick,
+  stays,
 }: Pick<Place, "href" | "icon" | "label"> & {
   count?: number;
   current: "page" | "true" | undefined;
   onClick?: (event: MouseEvent) => void;
+  /** It changes this page in place. */
+  stays?: boolean;
 }) {
   return (
     <li>
       <Link
         href={href}
         prefetch={false}
+        data-stays={stays ? "" : undefined}
         aria-current={current}
         title={label} // the only name to see while the sidebar is narrow
         onClick={onClick}
