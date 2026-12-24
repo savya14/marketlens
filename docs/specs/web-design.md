@@ -216,8 +216,9 @@ Drawn by hand as SVG and rendered on the server (`web/components/period-chart.ts
 - **No growth and no margins.** That is arithmetic for the API, where it is exact.
 
 **Several companies** are lines by fiscal year, each with its name at the end (the ticker on a phone), spread so that no two touch. Pointing at a line, its name or its chip
-makes the others pale. Five at most: a sixth cannot be added, and a sentence says why. A line that ends early has a dotted
-lead to its name. `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes), have a contrast of 3 to 1 or more against the page and a card, and are never the only
+makes the others pale. Five at most: a sixth cannot be added, and a sentence says why. A thin way in the colour of the line
+leads from its last point to its name, also when that point is of an earlier year: always one unbroken line, bent softly where names make room for each other. A crowd of names opens to both sides
+of its middle. The grid ends at the last period, so nothing runs behind a name. The points lie on the line without an edge, and the last one is larger. `series-1` to `series-5` are chosen by a script for readers with a colour deficiency (all pairs, both themes), have a contrast of 3 to 1 or more against the page and a card, and are never the only
 sign. A company keeps its colour when another one is removed. The chart says that fiscal years end on different days; the table and the receipts have the
 day. When the smallest company is under a tenth of the largest, "Own scale for each" draws one small chart per company, and says that the scales differ.
 

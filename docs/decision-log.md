@@ -1057,3 +1057,10 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **The graphs are drawn on a canvas, square by square.** His were measured: 60 frames of the start, and the strength of the squares in each row. The SVG of before could only be moved as a whole or uncovered; his bars are shaded anew at every height.
 - **Not taken over:** his blue, because indigo is our colour in every chart and drawing; and that his bars start again when the sidebar is folded, which looks like a mistake.
 - **Two tests changed:** "nothing moves" counts only what moves in time, because the soft edges of the sidebar follow the scroll position; and the test of the app's sidebar waits until it has arrived.
+
+## 2026-12-24: The ends of the lines in the comparison
+
+- **Savya, with a picture of the names beside the lines: "fix these issues properly, make the website look poorly build".** The way from a line to its name was made of pieces that did not meet: dots, a gap, and a short dash that could be bent. The points cut their own line with an edge in the colour of the card. The grid ran on behind the names.
+- **Now one unbroken thin way from the last point to the name.** It is pale and has no point at the end, so it does not look like a value. The plot is wider too: half of the last period counts as room for the names.
+- **Names in a crowd move as little as possible together** (`spread` in `lib/chart.ts`): before, all of them were pushed down and the last one lay on the line of zero. The test of that function has the new places.
+- **New colours for the five lines,** green instead of olive. Every pair is still far enough apart for the common kinds of colour blindness (9.1 dark, 9.6 light; 8 is the aim), a little less than before (12.4 and 13.5). The names at the lines say it without colour.
