@@ -23,6 +23,7 @@ export function CompanyBrowser({
   rows,
   metrics,
   list,
+  sectorPages,
   reports = [],
   loading = false,
   query,
@@ -31,6 +32,8 @@ export function CompanyBrowser({
   metrics?: string[];
   /** The address of the page with this list. */
   list: string;
+  /** Each sector has a page of its own, and its name leads there. */
+  sectorPages?: boolean;
   reports?: string[];
   loading?: boolean;
   /** What the server knows of the address. */
@@ -157,7 +160,7 @@ export function CompanyBrowser({
               loading={loading}
             />
           ) : (
-            <CompaniesBySector rows={shown} all={rows} list={list} also={also} reports={known} />
+            <CompaniesBySector rows={shown} all={rows} list={list} sectorPages={sectorPages} also={also} reports={known} />
           )}
         </Swap>
       )}

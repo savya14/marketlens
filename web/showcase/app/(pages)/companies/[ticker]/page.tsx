@@ -9,6 +9,7 @@ import { MoreLink } from "@/components/text-link";
 import { getCompanies } from "@/lib/api/server";
 import { plainText, yearSentence } from "@/lib/company";
 import { companyName, nameAndTicker } from "@/lib/company-names";
+import { sectorPage } from "@/lib/search";
 
 import { ReportMistake } from "../../../../components/report-mistake";
 import { dataOf, financialsPath, sectionHref, staleSince, tabsOf } from "../../../../lib/demo";
@@ -47,7 +48,7 @@ export default async function CompanyPage({ params }: Props) {
   );
   return (
     <Page>
-      <CompanyHeader company={company} tabs={tabs} note={stale && <Stale since={stale} />} />
+      <CompanyHeader company={company} tabs={tabs} note={stale && <Stale since={stale} />} sectorHref={company.sector ? sectorPage(company.sector) : undefined} />
       <CompanyOpening
         company={company}
         annual={annual}

@@ -15,7 +15,7 @@ import type { CompanyRow } from "@/lib/company-rows";
 import { formatBillions, formatRounded } from "@/lib/format";
 import { ALL_METRICS, shortLabel } from "@/lib/metrics";
 import { periodLabel } from "@/lib/periods";
-import { inSectors, type Sort, sectorUrl } from "@/lib/search";
+import { inSectors, type Sort, sectorPage, sectorUrl } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 type Value = Schemas["MetricValue"];
@@ -295,13 +295,16 @@ export function CompaniesBySector({
   reports,
   all,
   list,
+  sectorPages = false,
 }: Props & {
   /** Every company, for the size of the bars. */
   all: CompanyRow[];
-  /** The address of this list: the name of a sector leads to only its companies. */
+  /** The address of this list: the name of a sector leads to only its companies, or to its own page. */
   list: string;
+  sectorPages?: boolean;
 }) {
   const largest = all.flatMap(({ values }) => values.revenue?.value ?? []);
+  const hrefOf = (sector: string | null) => (sectorPages ? sectorPage(sector ?? "") : sectorUrl(sector ?? "", list));
   return (
     <Table className="table-fixed" frameClassName="overflow-visible">
       <TableHeader className="sticky top-(--below-bar) z-20 bg-bg low:static">
@@ -330,7 +333,7 @@ export function CompaniesBySector({
         <TableBody key={sector} onClick={openRow} className="last:[&>tr:last-child>*]:border-b-0">
           <TableRow className={NARROW}>
             <TableHead scope="rowgroup" colSpan={2} className="bg-band py-1.5">
-              <SectorName sector={sector} list={list} />
+              <SectorName sector={sector} href={hrefOf(sector)} />
             </TableHead>
           </TableRow>
           {companies.map((row, at) => (
@@ -343,7 +346,7 @@ export function CompaniesBySector({
                 >
                   {/* It stays beside its companies while they go by. */}
                   <span className="sticky top-[calc(var(--below-bar)+3.5rem)] block">
-                    <SectorName sector={sector} list={list} />
+                    <SectorName sector={sector} href={hrefOf(sector)} />
                   </span>
                 </TableHead>
               )}
@@ -357,12 +360,12 @@ export function CompaniesBySector({
   );
 }
 
-/** The sector as the way to a list of only its companies. */
-function SectorName({ sector, list }: { sector: string | null; list: string }) {
+/** The sector as the way to its companies. */
+function SectorName({ sector, href }: { sector: string | null; href: string }) {
   if (sector === null) return <span>No sector known</span>;
   return (
     <Link
-      href={sectorUrl(sector, list)}
+      href={href}
       prefetch={false}
       className="inline-flex min-h-6 items-center gap-2 font-medium text-ink transition-colors hover:text-film"
     >

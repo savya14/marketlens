@@ -6,6 +6,7 @@ import { FinancialsView } from "@/components/financials-view";
 import { Page } from "@/components/page";
 import { getElsewhere } from "@/lib/api/server";
 import { companyName, nameAndTicker } from "@/lib/company-names";
+import { sectorPage } from "@/lib/search";
 
 import { dataOf, financialsPath, staleSince, tabsOf } from "../lib/demo";
 import { described } from "../lib/site";
@@ -23,7 +24,7 @@ export async function FinancialsPage({ ticker, period }: { ticker: string; perio
   ]);
   return (
     <Page>
-      <CompanyHeader company={data.company} tabs={tabs} note={stale && <Stale since={stale} />} />
+      <CompanyHeader company={data.company} tabs={tabs} note={stale && <Stale since={stale} />} sectorHref={data.company.sector ? sectorPage(data.company.sector) : undefined} />
       <FinancialsView
         ticker={ticker}
         period={period}

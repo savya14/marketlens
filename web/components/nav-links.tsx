@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { setQuery, useQuery } from "@/lib/address";
 import { loadCompanies, useCompanies } from "@/lib/companies";
 import { wantsStillness } from "@/lib/motion";
-import { askedSector, inSectors, sectorSlug, sectorUrl } from "@/lib/search";
+import { askedSector, inSectors, sectorPage, sectorSlug, sectorUrl } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 export type Place = {
@@ -33,6 +33,8 @@ export type Places = {
   groups: { name: string; places: Place[] }[];
   /** The page with the table of companies, which a sector filters. */
   list: string;
+  /** Each sector has a page of its own; without them it filters that table. */
+  sectorPages?: boolean;
 };
 
 /** The table of companies on that page. */
@@ -54,7 +56,7 @@ export function currentAt(
 
 /** The places of a site, and the sectors of its companies, each with the number of them. */
 export function NavLinks({
-  places: { home, groups, list },
+  places: { home, groups, list, sectorPages = false },
   companies: given,
   className,
 }: {
@@ -69,7 +71,7 @@ export function NavLinks({
   const error = given ? undefined : shared.error;
   const asked = useQuery().get("sector");
   const sectors = inSectors(companies ?? []).filter(({ sector }) => sector !== null);
-  const here = plain(path) === list;
+  const here = !sectorPages && plain(path) === list;
   const chosen = here ? askedSector(companies ?? [], asked) : undefined;
 
   useEffect(() => {
@@ -107,12 +109,14 @@ export function NavLinks({
         {sectors.map(({ sector, companies: members }) => (
           <Row
             key={sector}
-            href={`${sectorUrl(sector ?? "", list)}#${LIST_ID}`}
+            href={sectorPages ? sectorPage(sector ?? "") : `${sectorUrl(sector ?? "", list)}#${LIST_ID}`}
             icon={<SectorIcon sector={sector} />}
             label={sector ?? ""}
             count={members.length}
             of={members.length === 1 ? "company" : "companies"}
-            current={sector === chosen ? "true" : undefined}
+            current={
+              sectorPages ? currentAt({ href: sectorPage(sector ?? "") }, path) : sector === chosen ? "true" : undefined
+            }
             onClick={(event) => filter(event, sector ?? "")}
             stays={here}
           />

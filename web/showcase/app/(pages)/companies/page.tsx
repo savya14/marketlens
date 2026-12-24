@@ -34,6 +34,7 @@ export default async function CompaniesPage() {
         <CompanyBrowser
           rows={rows}
           list="/companies"
+          sectorPages
           reports={reports.map(({ accession_no }) => accession_no)}
         />
       </Panel>

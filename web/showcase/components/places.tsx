@@ -34,4 +34,5 @@ export const PLACES: Places = {
     },
   ],
   list: "/dashboard",
+  sectorPages: true,
 };

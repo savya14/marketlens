@@ -19,11 +19,14 @@ export function CompanyHeader({
   company: { ticker, name, sector, exchange },
   tabs,
   note,
+  sectorHref,
 }: {
   company: Company;
   tabs: Tab[];
   /** Something that a reader must know about its data. */
   note?: ReactNode;
+  /** The page of its sector, if there is one. */
+  sectorHref?: string;
 }) {
   return (
     <>
@@ -37,7 +40,15 @@ export function CompanyHeader({
         className="mb-1.5"
       />
       <p className="page-line w-fit text-sm text-ink-2 @2xl/main:text-base print:mb-5">
-        {[sector, exchange].filter(Boolean).join(" · ")}
+        {sector && sectorHref ? (
+          <Link href={sectorHref} prefetch={false} className="underline decoration-line underline-offset-4 transition-colors hover:text-film hover:decoration-film">
+            {sector}
+          </Link>
+        ) : (
+          sector
+        )}
+        {sector && exchange && " · "}
+        {exchange}
       </p>
       {note}
       <CompanyTabs tabs={tabs} className="sticky top-(--below-bar) z-25 mt-2.5 low:static print:hidden" />
