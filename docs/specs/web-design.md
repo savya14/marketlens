@@ -374,27 +374,24 @@ the system. `/about` says who made it and what the browser stores. "Report a mis
 Thin lines, white faces and one blue, in isometric projection (`lib/iso.ts`), on a faint ground of lines at 30 degrees. **Each is made of its number:** the
 tower has a sheet for every 10,000 figures, the block has a drawer for every report in a hundred, the field has a door for every page that was opened.
 
-**Every part moves as the thing would** (`Slide` and `Fall` in `drawings/drawing.tsx`, `drawings.css`). There is no general lift and nothing grows from a point.
-While the pointer is on the card, what came out goes in again.
+**A drawing is built once, in order, and then it stands still** (`Place` and `Slide` in `drawings/drawing.tsx`, `drawings.css`). It begins when half of its card is in view (`lib/enter.ts`) and is ready in less than two seconds. Nothing in it
+answers to the pointer, bounces, blinks or runs for ever. What was built is not taken apart again.
 
-| Drawing | When it comes into view | Under the pointer |
-|---|---|---|
-| Tower of figures | the bundles fall on each other, the lowest first; then one sheet is pulled out, and its line comes down | the sheet goes back into the tower |
-| Runway | the mark runs from 0 to 22 ms and brakes | it goes back to the start; the time stays where it was measured |
-| Cabinets | the empty drawers run out on their rails | they are pushed in |
-| Slabs of tests | the slabs fall on three stacks, then each stack gets its mark | the mark is taken back |
-| Doors | they turn on their hinges, one row after the other | they close |
-| Calendar | the mark of the day slides along its week | one day back |
-| Companies | the blocks fall on their strips and bounce once | the strips move apart |
-| Reports | the stacks fall on the plate, year by year | the annual ones go to the others of their year |
-| Sections, metrics | the columns come up out of the plate | the blue column is pulled out of the row; the metrics that not every company has go back into the plate |
+| Drawing | How it is built |
+|---|---|
+| Tower of figures | bundle on bundle from below; then one sheet slides out, and then its callout appears |
+| Runway | the mark runs from 0 to 22 ms and brakes; then the time appears |
+| Cabinets | the drawers are filled column by column; then the empty ones run out on their rails |
+| Slabs of tests | three stacks grow slab by slab; then each gets its mark |
+| Doors | they open one row after the other |
+| Calendar | the mark of the day slides along its week to today |
+| Companies | block by block, sector by sector |
+| Reports | stack by stack, year by year |
+| Sections, metrics | column after column grows out of the plate |
 
-- **A slide** goes along an edge of the room. What it slides out of hides it: only what lies within its block is drawn. 0.7 s, 1 s for a long way, with `--ease-lens`; under the pointer 0.55 s.
-- **A fall** has the curve of a free fall, and its time is the root of its height. So the sheets of a stack begin at the same moment and none goes through another.
-- **A door** is the projection of its angle, so it is right at every moment of its turn.
-- `march` (dashes along a line, 1.6 s) and `pulse` (one point breathes, 2.4 s) go on for ever.
-
-They start when the card comes into view, once, and what repeats stops outside the window (`data-seen`, `data-away`).
+- **A piece that is set down** comes from 18 px above in 420 ms with `--ease-lens` and is there after 180 ms. All need the same time, so a later piece is always above the one before it.
+- **A slide** goes along an edge of the room. What it slides out of hides it: only what lies within its block is drawn.
+- With less motion, and without a script, the drawings are complete from the beginning. The numbers and words of a card never wait for its drawing.
 
 ## 15. States
 

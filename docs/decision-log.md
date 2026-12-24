@@ -1022,3 +1022,12 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
   values, which have their own part on the start page.
 - **The comparison and the table of all companies stay below the overview,** so nothing that the dashboard could do is lost.
 - **The companies stand in the script of the layout and not in every page:** the sidebar on 470 pages had made the site 32 MB larger.
+
+## 2026-12-24: The drawings are built once and then stand still
+
+- **Savya: "the motion graphics are really weird. Can't you just do a simple thing?"** Filmed beside Tessera's, ours had two faults. They were complete from the start and then squashed or wobbled, while his begin with an empty ground and are filled piece by
+  piece. And the pointer undid them: with the mouse on the first card the sheet went back into the tower, and its callout pointed at nothing.
+- **Now one rule for all nine:** piece by piece, in order, once. The falls, the bounce, the dashes that ran for ever, the blinking dot and all answers to the pointer are gone, about half of the code with them.
+- **A callout appears with the thing that it names.** The rule "labels are there from the start" holds for the number and the words of the card; the callouts are part of the drawing.
+- **They wait for half of the card and not for a fifth of it:** before, most of the motion was over when the drawing came into view.
+- **On `/how-it-is-built` no drawing had ever started,** because the script that watches for them was on the start page only. It is on both now, and a test looks at every drawing of both pages.
