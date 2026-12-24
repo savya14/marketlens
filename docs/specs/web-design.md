@@ -106,7 +106,7 @@ No small capitals above headlines and no numbered sections; only the phases of t
 |---|---|---|
 | `--leave` | 120 ms, `ease-leave`: `cubic-bezier(0.4, 0, 1, 1)` | what goes away; only its opacity |
 | `--arrive` | 220 ms, `ease-lens`: `cubic-bezier(0.22, 1, 0.36, 1)` | what comes; opacity and 8 px upwards |
-| `--slide` | 280 ms, `ease-lens` | what moves or changes its size |
+| `--slide` | 280 ms, `ease-lens` | what moves or changes its size. The sidebar takes `ease-side`, `cubic-bezier(0.4, 0, 0.2, 1)`: the whole page beside it moves too, so it starts gently |
 | `--touch` | 120 ms | hover, press, a change of colour |
 | `--turn-out`, `--turn-in` | 140 ms, then 360 ms | from page to page: the old one goes, then the new one comes |
 
@@ -229,8 +229,10 @@ A tool, not a show: dense, calm, without anything that moves by itself. The fram
 with Dashboard, Filings and Compare; "Sectors" with every sector and its number of companies. Rows are 32 px high with 2 px between them, the open one has a soft ground, and the names of the groups are small capitals.
 **The public site has the same sidebar on every page but its start page** (`showcase/components/frame.tsx`): Search and Home, "Start here" (Dashboard, Compare, Companies, Metrics), "Behind it" (How it is built, About, Install) and "Sectors". It stays while the pages beside it change.
 
-- **Narrow** it is 56 px wide and keeps the icons, also those of the sectors; the name of a row is then its `title`. The choice stays in this browser and
-  is set before the first paint, like the theme.
+- **Narrow** it is 48 px wide and keeps the icons, also those of the sectors. All of them fit into a window of 734 px. The name of the one that is pointed at, or has the focus, stands
+  beside it (`side-names.tsx`). The choice stays in this browser and is set before the first paint, like the theme.
+- **Between whole and narrow** only the edge moves: every icon stays in its column, the words fade, the rows close up, and the theme and the switch go below the mark. All in 280 ms, and a click on the way
+  turns it round. Where the list goes on above or below, it fades out over 24 px, so no icon is ever cut; a scroll timeline does that without a script.
 - **Below 1024 px** it is a bar at the top with a drawer: 256 px would take a third of a tablet. Without JavaScript the links stand below the bar.
 - **The companies are asked for once, by the browser** (`web/lib/companies.ts`), for the sidebar and the palette together. The layout is rendered without
   an API, so until then the sectors are grey lines.
@@ -255,15 +257,21 @@ other sites have a logo. Column heads have an icon where it helps to tell them a
 **The overview of the public dashboard** (`showcase/components/overview.tsx`) has the arrangement and the measures of Tessera's: five figures in one frame, 34 px in Cal Sans; two cards with a chart, 16 px apart;
 two lists of five rows of 65 px. At the top are two files, made in the browser from the figures of the page (`rowsToCsv`, `rowsToJson`).
 
-**The two charts are made of squares of 2 px** (`lib/dither.ts`): the order of Bayer for 4 × 4 squares, dense at the foot of a bar and at the edge of the ring, sparse at the other end, where the squares are paler too. They are SVG
-paths made during the build, so they are in the page without a script. Each bar is a link to the filing of its value and has a receipt. The ring shows how the figures of this site were obtained: reported by the company, or derived from two
-longer periods. The bars come up out of their line one after the other, and the ring is uncovered clockwise; their numbers and names are there from the start. Under the pointer the others step back to 45%.
+**The two charts are made of squares of 2 px** (`lib/dither.ts`, `lib/dots.ts`), drawn on a canvas: the look and the timing are measured on Tessera's dashboard, the code and the colours are ours. Every square is there; the
+order of Bayer for 4 × 4 squares says which are strong. The strength goes from 30% at the top of a bar, and at the hole of the ring, to 100% at the other end, and a square that is not set has 40% of that.
+- **They come once, when they are in view:** a bar rises in 400 ms (cubic, slow at the end), the next one starts 100 ms later; the ring fills clockwise in 900 ms, slow at both ends. The axis, names and numbers are there from the start.
+- **Under the pointer** a bar gets stronger and fuller while the others go to 61%; a part of the ring comes out by 6 px. A small label says the name and the number, over its bar or beside the ring, never on the number in the middle.
+- **Each bar is a link** to the filing of its value and has a receipt. The highest bar goes to the top of the plot, and the lines are the round numbers below it.
+- **The same shapes are in the page as SVG:** they are seen without JavaScript, and after 3 s if the script has not come. The canvas takes the colours of another theme at once.
+
+The ring shows how the figures of this site were obtained: reported by the company, or derived from two longer periods.
 
 **One search** (`lib/search.ts`) for the first screen, the palette, the dashboard, `/companies` and the window of the start page. It finds a ticker, the readable name, the SEC's name and other
 names that people use, without regard to case, spaces, dots, hyphens and apostrophes, and forgives one typing error in words of five letters or more. When another name matched, it says so:
 "Alphabet · Google". Before anything is typed it shows all companies by sector. On a phone it is a sheet with the field on top.
 
-**The palette** (⌘K or Ctrl K, `/`, or the button) finds a company and offers its views: a combobox with a grid. Up and Down go through the companies, Left
+**The palette** (⌘K or Ctrl K, `/`, or the button) finds a company and offers its views: a combobox with a grid. A row has the drawing of its sector, the name, and the ticker below it. The title of a sector
+scrolls with its companies: when it stayed at the top, the next one pushed it half out of the list. The page behind is blurred. Up and Down go through the companies, Left
 and Right through the views, Enter opens, Escape closes, and the focus returns to where it was. The key `/` can be switched off in it (WCAG 2.1.4). A list
 that a search opens is never a stop for the Tab key.
 

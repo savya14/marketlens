@@ -1048,3 +1048,12 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **Texts about the companies are new here.** They say what a company does and how to read figures, never how a company is doing. Each product was looked up in the newest annual report.
 - **A value from an earlier year is not compared.** It is one of 300: Broadcom's net income ends with FY2024 in our data, while its other figures are from FY2026. The cause is in the data code and is not looked into yet.
 - **The app keeps its filter:** it has the same sidebar, but its dashboard is made on request, and 11 more pages would ask the API for more.
+
+## 2026-12-24: The sidebar glides, the search has no remnant, and the graphs move as on Tessera
+
+- **Savya: "solve this properly, the transition too", "the search bar leaves a shadow behind", "the graphs should exactly replicate tessera website, the motion graphics and everything".**
+- **The narrow sidebar was 80 px too short for its icons,** so one was cut in half, and it changed its width in one frame. It is 48 px wide now, because then an icon stands at the same place as in the whole one: nothing but the edge has to move. A name appears beside an icon at once; before, only the slow `title` of the browser had it.
+- **The remnant in the search was the title of the sector before,** pushed half out by the next one. That happens with every title that stays at the top, so they scroll with their companies now, also in the field of a page.
+- **The graphs are drawn on a canvas, square by square.** His were measured: 60 frames of the start, and the strength of the squares in each row. The SVG of before could only be moved as a whole or uncovered; his bars are shaded anew at every height.
+- **Not taken over:** his blue, because indigo is our colour in every chart and drawing; and that his bars start again when the sidebar is folded, which looks like a mistake.
+- **Two tests changed:** "nothing moves" counts only what moves in time, because the soft edges of the sidebar follow the scroll position; and the test of the app's sidebar waits until it has arrived.
