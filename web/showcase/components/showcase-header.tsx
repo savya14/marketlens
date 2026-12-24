@@ -1,77 +1,33 @@
-"use client"; // It stays while the pages change, and knows whether it lies on the film.
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { Brand } from "@/components/brand";
 import { SearchButton } from "@/components/command-palette";
-import type { Listed } from "@/components/company-picker";
-import { currentAt } from "@/components/nav-links";
-import { Drawer } from "@/components/sidebar";
+import { DashboardIcon } from "@/components/icons";
 import { SkipLink } from "@/components/site-header";
 import { ThemeSwitch } from "@/components/theme";
-import { iconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { PLACES } from "./places";
-
 /** Frosted glass (app/hero.css): brighter under the pointer. */
-const GLASS =
-  "on-glass bg-(--glass) text-on-film-deep hover:bg-(--glass-lit) hover:text-on-film-deep active:bg-(--glass-lit)";
+const KEY =
+  "on-glass film-key inline-flex size-(--key) items-center justify-center gap-[0.45em] rounded-window text-(length:--key-text) font-semibold tracking-[-0.01em] transition-colors [&>svg]:size-[1.09em] pointer-coarse:size-(--key) bg-(--glass) text-on-film-deep hover:bg-(--glass-lit) hover:text-on-film-deep active:bg-(--glass-lit)";
 
-/** The bar of the showcase, the same on every page. On the start page it lies on the film. */
-export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
-  const path = usePathname() ?? "";
-  const onFilm = path === "/";
-  const icon = cn("size-11 [&>svg]:size-5.5", onFilm && GLASS);
+/** The bar of the start page, on the film. All other pages have the sidebar, with the same brand. */
+export function ShowcaseHeader() {
   return (
     <>
       <SkipLink />
-      <header
-        data-film={onFilm || undefined}
-        className={cn(
-          "site-bar z-30 print:hidden",
-          onFilm
-            ? "absolute inset-x-0 top-0 text-on-film-deep [--focus:var(--on-film-deep)]"
-            : "sticky top-0 border-b border-line bg-bg low:static",
-        )}
-      >
-        <div className={cn("flex items-center gap-2 px-(--gutter)", onFilm ? "h-18 sm:h-22" : "h-(--bar)")}>
-          <Brand inverted={onFilm} className="bar-brand mr-auto text-[1.625rem] sm:text-[1.875rem]" markClassName="size-8" />
-          <nav aria-label="Pages" className="bar-pages mr-1 flex gap-1 max-md:hidden">
-            {PLACES.main.map((place) => (
-              <Link
-                key={place.href}
-                href={place.href}
-                prefetch={false}
-                aria-current={currentAt(place, path)}
-                className={iconButton(
-                  cn(
-                    "h-11 w-auto px-3.5 text-lead aria-[current]:bg-well aria-[current]:text-ink pointer-coarse:w-auto",
-                    onFilm && "text-on-film-deep hover:bg-on-film-deep/18 hover:text-on-film-deep",
-                  ),
-                )}
-              >
-                {place.label}
-              </Link>
-            ))}
-          </nav>
-          <SearchButton look="icon" className={cn("bar-find lg:hidden", icon)} />
-          <SearchButton
-            look="field"
-            className={cn(
-              "bar-find max-w-56 max-lg:hidden",
-              onFilm ? cn(GLASS, "h-11 border-0") : "h-10",
-            )}
-          />
-          <ThemeSwitch className={cn("bar-theme max-md:hidden noscript:hidden", icon)} />
-          <Drawer
-            places={PLACES}
-            companies={companies}
-            side="right"
-            className={cn("bar-menu md:hidden noscript:hidden", icon, !onFilm && "-mr-2")}
-          />
-        </div>
+      <header className="site-bar film-bar text-on-film-deep [--focus:var(--on-film-deep)] print:hidden">
+        <Brand inverted className="bar-brand h-(--brand) gap-[0.28em] text-(length:--brand) leading-none"
+          markClassName="size-[0.75em]"
+        />
+        <nav aria-label="Pages" className="ml-auto">
+          <Link href="/dashboard" prefetch={false} className={cn(KEY, "w-auto px-[0.85em] pointer-coarse:w-auto max-[26rem]:[&>svg]:hidden")}>
+            <DashboardIcon />
+            Dashboard
+          </Link>
+        </nav>
+        <SearchButton look="icon" className={KEY} />
+        <ThemeSwitch className={cn(KEY, "bar-theme noscript:hidden")} />
       </header>
     </>
   );

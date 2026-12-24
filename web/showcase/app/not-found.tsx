@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 
 import { NotHere } from "@/components/not-here";
-import { Page } from "@/components/page";
 import { getCompanies } from "@/lib/api/server";
+
+import { Frame } from "../components/frame";
 
 export const metadata: Metadata = { title: "Not found" };
 
@@ -10,12 +11,7 @@ export const metadata: Metadata = { title: "Not found" };
 export default async function NotFound() {
   const companies = (await getCompanies()).map(({ ticker, name, sector }) => ({ ticker, name, sector }));
   return (
-    <Page
-      as="main"
-      id="content"
-      tabIndex={-1}
-      className="mx-auto w-full max-w-app flex-1 px-(--gutter) pt-7 pb-20 outline-none"
-    >
+    <Frame>
       <NotHere
         companies={companies}
         all="/companies"
@@ -27,6 +23,6 @@ export default async function NotFound() {
           to an older report can end here too.
         </p>
       </NotHere>
-    </Page>
+    </Frame>
   );
 }

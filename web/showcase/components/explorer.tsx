@@ -98,8 +98,8 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
           onChoose={choose}
         />
         {/* A layer of its own: on a phone the list lies over it, also over the fixed column of its table. */}
-        <div className="isolate flex min-w-0 flex-col bg-card [--bg:var(--card)]">
-          <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-band/70 px-2">
+        <div className="explorer-pane isolate flex min-w-0 flex-col">
+          <div className="flex h-12 shrink-0 items-center gap-1 px-2">
             <button
               type="button"
               aria-expanded={treeOpen}
@@ -121,7 +121,7 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
                   ? [{ name: "text" as const, content: <><FilingsIcon /> {section.number}</> }]
                   : []),
               ]}
-              className="flex h-full min-w-0 items-end gap-0.5"
+              className="flex min-w-0 items-center gap-1"
               tabClassName="explorer-tab"
             />
             <span className="ml-auto truncate px-2 text-micro text-ink-2 max-sm:hidden">
@@ -403,7 +403,7 @@ function Beginning({ entry, section }: { entry: Entry; section: EntrySection }) 
         {entry.name}, {entry.annual?.label}. {formatCount(section.characters)} characters.{" "}
         <TextLink href={section.href}>Read all of it</TextLink>
       </p>
-      <div className="mt-5 space-y-3 font-serif text-[1.0625rem]/[1.65]">
+      <div className="mt-5 space-y-3 text-[1.0625rem]/[1.65]">
         {section.lines.map((line, at) => (
           <p key={at}>{line}</p>
         ))}

@@ -99,7 +99,7 @@ export function Inside({
 function Text({ excerpt: { lines, href, characters } }: { excerpt: Excerpt }) {
   const kinds = linesOf(lines);
   return (
-    <div className="space-y-3.5 font-serif text-lead/7">
+    <div className="space-y-3.5 text-lead/7">
       {lines.map((line, at) => (
         <p key={at} className={cn(kinds[at] === "title" && "font-semibold")}>
           {line}

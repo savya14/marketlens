@@ -11,7 +11,6 @@ import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { companyName } from "@/lib/company-names";
 import { FORMS, type Form, filingPeriod, formName, hasPage } from "@/lib/filings";
-import { serif } from "@/lib/fonts/serif";
 import { formatDate } from "@/lib/format";
 import { cutShort, itemName, itemNumber } from "@/lib/items";
 import { cn } from "@/lib/utils";
@@ -52,10 +51,7 @@ export function FilingReader({
   return (
     <div
       data-reader
-      className={cn(
-        serif.variable,
-        "grid grid-cols-1 gap-4 @2xl/main:gap-6 @min-[66rem]/main:grid-cols-[minmax(0,1fr)_17.5rem]",
-      )}
+      className="grid grid-cols-1 gap-4 @2xl/main:gap-6 @min-[66rem]/main:grid-cols-[minmax(0,1fr)_17.5rem]"
     >
       <Details
         filing={filing}

@@ -20,13 +20,13 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <header className={cn("mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3", className)}>
+    <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3", className)}>
       <div className="min-w-0">
         {above}
         <h1 id={id} className="font-display text-title">
           {title}
         </h1>
-        {children && <p className="mt-1 max-w-text text-ink-2">{children}</p>}
+        {children && <p className="mt-1.5 max-w-text text-[0.9375rem]/[1.5] text-ink-2">{children}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

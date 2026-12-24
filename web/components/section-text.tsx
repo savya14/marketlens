@@ -104,7 +104,7 @@ export function SectionText({
       </div>
       <div className="mx-auto max-w-reading pt-7 pb-10 @2xl/main:box-content @2xl/main:px-8">
         {children}
-        <div ref={textRef} className="space-y-4 font-serif text-filing break-words">
+        <div ref={textRef} className="space-y-4 text-filing break-words">
           {paragraphs.map((paragraph, index) => {
             const line = lines[index] ?? "text";
             return (

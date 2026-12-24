@@ -37,7 +37,7 @@ test("the search says so when no company fits, and / stays a letter in a field",
   await page.getByRole("searchbox", { name: "Search companies" }).pressSequentially("a/b");
   await expect(finder(page)).toBeHidden();
 
-  await page.getByRole("button", { name: /Find a company/ }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Search", exact: true }).click();
   await page.keyboard.type("zzz");
   await expect(finder(page).getByRole("status")).toContainText("Nothing found for “zzz”.");
 });

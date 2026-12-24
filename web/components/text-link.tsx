@@ -27,7 +27,7 @@ export function MoreLink({ className, children, ...props }: ComponentProps<typeo
     <Link
       prefetch={false}
       className={cn(
-        "group inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink",
+        "group inline-flex items-center gap-1.5 text-caption text-ink-2 transition-colors hover:text-ink",
         ALONE,
         className,
       )}

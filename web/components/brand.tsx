@@ -24,7 +24,7 @@ export function Brand({
     <Link
       href="/"
       prefetch={false}
-      className={cn("flex h-11 items-center gap-2.5 font-display text-[1.375rem]", className)}
+      className={cn("flex h-11 items-center gap-2.5 text-heading font-semibold tracking-[-0.01em]", className)}
     >
       <Mark inverted={inverted} className={markClassName} />
       {children}

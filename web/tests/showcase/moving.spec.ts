@@ -245,7 +245,7 @@ test("the refused values go on by themselves, and wait for a reader", async ({ p
   await expect.poll(() => mark(page)).toBe("none");
 });
 
-test("the search on the film is glass in the colour of each theme, and the bar has a name only while a page changes", async ({
+test("the search on the film is glass in the colour of each theme, and the sidebar has a name only while a page changes", async ({
   page,
 }) => {
   const looks = [];
@@ -253,7 +253,7 @@ test("the search on the film is glass in the colour of each theme, and the bar h
     await page.emulateMedia({ colorScheme });
     await page.goto("./");
     looks.push(
-      await page.locator("header .on-glass:has(kbd)").evaluate((field) => {
+      await page.getByRole("banner").getByRole("button", { name: "Find a company" }).evaluate((field) => {
         const glass = getComputedStyle(field);
         // A named element around it would leave the blur without effect.
         const names = [];
@@ -278,7 +278,7 @@ test("the search on the film is glass in the colour of each theme, and the bar h
       const transition = start(change);
       void transition.ready.then(() => {
         const parts = document.getAnimations().map((each) => (each.effect as KeyframeEffect).pseudoElement ?? "");
-        sessionStorage.setItem("bar", String(parts.some((part) => part.includes("(site-bar)"))));
+        sessionStorage.setItem("bar", String(parts.some((part) => part.includes("(site-side)"))));
       });
       return transition;
     }) as typeof document.startViewTransition;
@@ -351,10 +351,11 @@ test("each page goes before the next one comes, also between two frames", async 
   await watchChanges(page);
   await page.goto("./");
   const pages = page.getByRole("navigation", { name: "Pages" });
+  const places = page.getByRole("navigation", { name: "Main" });
   const ways = [
     ["Dashboard", () => pages.getByRole("link", { name: "Dashboard" }).click()],
-    ["Companies", () => pages.getByRole("link", { name: "Companies" }).click()],
-    ["MarketLens shows", () => page.getByRole("contentinfo").getByRole("link", { name: "About" }).click()],
+    ["Companies", () => places.getByRole("list", { name: "Start here" }).getByRole("link", { name: "Companies" }).click()],
+    ["MarketLens shows", () => places.getByRole("link", { name: "About" }).click()],
     ["See the filing", () => page.getByRole("banner").getByRole("link", { name: "marketlens" }).click()],
   ] as const;
   for (const [at, [title, go]] of ways.entries()) {

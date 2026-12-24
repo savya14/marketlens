@@ -21,10 +21,15 @@ export const metadata: Metadata = {
 };
 
 const PLACES: Places = {
-  main: [
+  groups: [
+    {
+      name: "Research",
+      places: [
     { href: "/", label: "Dashboard", icon: <DashboardIcon />, within: ["/companies"], counts: true },
     { href: "/filings", label: "Filings", icon: <FilingsIcon /> },
     { href: "/compare", label: "Compare", icon: <CompareIcon /> },
+      ],
+    },
   ],
   list: "/",
 };

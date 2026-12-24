@@ -65,7 +65,7 @@ export function SearchButton({
 }
 
 const BUTTON = {
-  row: "flex h-8.5 w-full items-center gap-2.5 rounded-control px-2 text-left text-sm transition-colors hover:bg-well active:bg-well-deep narrow:justify-center pointer-coarse:h-11",
+  row: "flex h-8 w-full items-center gap-2 rounded-row px-2 text-left text-sm transition-colors hover:bg-well active:bg-well-deep narrow:justify-center pointer-coarse:h-11",
   field:
     "flex h-9 w-full max-w-72 min-w-0 items-center gap-2 rounded-panel border border-control bg-card pr-1.5 pl-3 text-left text-sm text-ink-2 transition-colors hover:border-ink-2 hover:text-ink active:bg-well pointer-coarse:h-11 pointer-coarse:pr-3",
 };

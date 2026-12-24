@@ -7,12 +7,10 @@ import { SidebarScript } from "@/components/sidebar";
 import { ThemeScript } from "@/components/theme";
 import { BackScript, Travel } from "@/components/travel";
 import { AddressWatcher } from "@/lib/address";
-import { apiGet, getCompanies } from "@/lib/api/server";
+import { getCompanies } from "@/lib/api/server";
 import { sans } from "@/lib/fonts/sans";
 
-import { ShowcaseFooter } from "../components/showcase-footer";
-import { ShowcaseHeader } from "../components/showcase-header";
-import { dataLine } from "../lib/demo";
+import { WithCompanies } from "../components/side-header";
 import { HOST } from "../lib/site";
 
 import "./showcase.css";
@@ -30,8 +28,7 @@ const VIEWS = [
 ];
 
 export default async function ShowcaseLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [{ newest_filing }, all] = await Promise.all([apiGet("/v1/status", {}), getCompanies()]);
-  const companies = all.map(({ ticker, name, sector }) => ({ ticker, name, sector }));
+  const companies = (await getCompanies()).map(({ ticker, name, sector }) => ({ ticker, name, sector }));
   return (
     <html lang="en" className={sans.variable} suppressHydrationWarning>
       <head>
@@ -40,9 +37,7 @@ export default async function ShowcaseLayout({ children }: Readonly<{ children: 
         <BackScript />
       </head>
       <body className="flex min-h-dvh flex-col text-base">
-        <ShowcaseHeader companies={companies} />
-        {children}
-        <ShowcaseFooter data={dataLine(newest_filing, process.env.SHOWCASE_REFRESHED)} />
+        <WithCompanies companies={companies}>{children}</WithCompanies>
         <CommandPalette views={VIEWS} companies={companies} all="/companies" />
         <ReceiptLayer />
         <Suspense>

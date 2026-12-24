@@ -3,8 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * The few icons the pages use, drawn for them: 16 by 16, lines of 1.5, square ends like the pages of a
- * film. They are decoration: the control that shows one has its own name.
+ * The few icons the pages use, drawn for them: 16 by 16, thin lines with round ends. They are decoration: the control that shows one has its own name.
  */
 export function Icon({ className, ...props }: ComponentProps<"svg">) {
   return (
@@ -16,7 +15,9 @@ export function Icon({ className, ...props }: ComponentProps<"svg">) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className={cn("size-4 shrink-0", className)}
       {...props}
     />
@@ -67,6 +68,19 @@ export const OutIcon = (props: Props) => (
 export const DashboardIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v4h-11zM2.5 10v2.5a1 1 0 0 0 1 1h3V10zM9 10v3.5h3.5a1 1 0 0 0 1-1V10z" />
+  </Icon>
+);
+
+export const HomeIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M2.75 6.75 8 2.5l5.25 4.25v6a.75.75 0 0 1-.75.75h-9a.75.75 0 0 1-.75-.75zM6.25 13.5V9h3.5v4.5" />
+  </Icon>
+);
+
+/** Two braces: a file with data. */
+export const BracesIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M6 2.75H5.25a1.5 1.5 0 0 0-1.5 1.5v2c0 1-.5 1.75-1.5 1.75 1 0 1.5.75 1.5 1.75v2a1.5 1.5 0 0 0 1.5 1.5H6M10 2.75h.75a1.5 1.5 0 0 1 1.5 1.5v2c0 1 .5 1.75 1.5 1.75-1 0-1.5.75-1.5 1.75v2a1.5 1.5 0 0 1-1.5 1.5H10" />
   </Icon>
 );
 

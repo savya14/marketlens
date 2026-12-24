@@ -3,23 +3,18 @@ import type { Metadata } from "next";
 import { CompanyBrowser } from "@/components/company-browser";
 import { ComparisonView } from "@/components/comparison-view";
 import { Day } from "@/components/day";
-import { FourFigures } from "@/components/four-figures";
-import { LatestFilings } from "@/components/latest-filings";
 import { LIST_ID } from "@/components/nav-links";
 import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
-import { MoreLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
-import { apiGet, getCompanies } from "@/lib/api/server";
+import { getCompanies } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
-import { formatCount, formatDate } from "@/lib/format";
 
-import { allReports, countValues, notRefreshed, rowsOf } from "../../lib/demo";
-import { comparedAtFirst, comparisonLinks } from "../../lib/comparison";
-import { TOTALS } from "../../lib/measured";
-import { described, FILES } from "../../lib/site";
-
-const SHOWN_REPORTS = 10;
+import { Overview } from "../../../components/overview";
+import { RowsFiles } from "../../../components/rows-files";
+import { allReports, countValues, notRefreshed, rowsOf } from "../../../lib/demo";
+import { comparedAtFirst, comparisonLinks } from "../../../lib/comparison";
+import { described, FILES } from "../../../lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { length } = await getCompanies();
@@ -30,14 +25,13 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-/** All companies on one page: how much there is, a comparison, the table, and what is new. */
+/** All companies on one page: what there is at a glance, a comparison, and the table. */
 export default async function DashboardPage() {
-  const [companies, rows, reports, values, { newest_filing }, first] = await Promise.all([
+  const [companies, rows, reports, values, first] = await Promise.all([
     getCompanies(),
     rowsOf(KEY_METRICS),
     allReports(),
     countValues(),
-    apiGet("/v1/status", {}),
     comparedAtFirst(KEY_METRICS),
   ]);
   const here = reports.map(({ accession_no }) => accession_no);
@@ -46,43 +40,18 @@ export default async function DashboardPage() {
   const refreshed = process.env.SHOWCASE_REFRESHED;
   return (
     <Page>
-      <PageHead title="Dashboard">
+      <PageHead title="Dashboard" actions={<RowsFiles rows={rows} metrics={KEY_METRICS} />}>
         {companies.length} US companies, every number with its filing.
-        {newest_filing && (
+        {refreshed && (
           <>
             {" "}
-            Reports up to <Day>{newest_filing}</Day>
-            {refreshed && (
-              <>
-                , last checked with the SEC on <Day>{refreshed}</Day>
-              </>
-            )}
-            .
+            Checked with the SEC on <Day>{refreshed}</Day>.
           </>
         )}
         {late > 0 && ` ${late} ${late === 1 ? "company was" : "companies were"} not refreshed today.`}
       </PageHead>
-      <div className="space-y-4">
-        <FourFigures
-          figures={[
-            { name: "Companies", value: String(companies.length), note: "from the S&P 500, in every sector" },
-            {
-              name: "Reports",
-              value: formatCount(reports.length),
-              note: `the newest of each; ${formatCount(TOTALS.reports)} in the full app`,
-            },
-            {
-              name: "Figures",
-              value: formatCount(values),
-              note: `five years, eight quarters; ${formatCount(TOTALS.values)} in the full app`,
-            },
-            {
-              name: "Newest filing",
-              value: newest_filing ? formatDate(newest_filing) : "—",
-              note: "the day it was filed with the SEC",
-            },
-          ]}
-        />
+      <div className="space-y-6">
+        <Overview rows={rows} filings={newest} values={values} />
         <ComparisonView
           companies={companies.map(({ ticker, name, sector }) => ({ ticker, name, sector }))}
           start={first.start}
@@ -98,12 +67,6 @@ export default async function DashboardPage() {
             <span className="text-caption text-ink-2">Newest fiscal year, in billions of dollars</span>
           </PanelHead>
           <CompanyBrowser rows={rows} metrics={KEY_METRICS} list="/dashboard" reports={here} />
-        </Panel>
-        <Panel aria-labelledby="latest-filings" className="overflow-clip">
-          <PanelHead id="latest-filings" title="Newest reports">
-            <MoreLink href="/companies">All companies</MoreLink>
-          </PanelHead>
-          <LatestFilings filings={newest.slice(0, SHOWN_REPORTS)} />
         </Panel>
       </div>
     </Page>

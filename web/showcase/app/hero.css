@@ -38,16 +38,42 @@
     }
   }
 
+  /*
+   * The bar on the film. The brand grows with the window, and everything else in the bar is measured by it, so that all
+   * of it is one drawing in several sizes.
+   */
+  .film-bar {
+    --brand: min(1.14rem + 1.8vw, 2.75rem);
+    --key: max(2rem, calc(1.07 * var(--brand)));
+    --key-text: max(0.875rem, calc(0.46 * var(--brand)));
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: calc(0.2 * var(--brand));
+    padding: clamp(1.25rem, 2.85vw, 2.875rem) min(4vw, 4rem);
+  }
+  .film-key {
+    position: relative;
+
+    /* A finger needs more room than a small screen has for the keys. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((var(--key) - 2.75rem) / 2)) 0;
+    }
+  }
+
   .hero-words {
     position: relative;
     z-index: 3;
     padding-top: clamp(7.5rem, 22svh, 14.375rem);
-    padding-bottom: 2.75rem;
-
-    /* Room for the reader, which comes up below the words there and not beside them. */
-    @media (width < 64rem) {
-      padding-bottom: 4.75rem;
-    }
+    /* On a small screen the reader comes up below the words and not beside them. */
+    padding-bottom: max(3.625rem, 7svh);
+  }
+  .hero-command-place {
+    margin-top: max(1.5rem, 5svh);
   }
 
   /* One shadow for all of it: the letters are elements of their own, and would throw theirs on each other. */
@@ -107,7 +133,7 @@
     --rim: light-dark(rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.1));
     position: relative;
     z-index: 1;
-    width: calc(100% - 2 * min(var(--gutter), 2.5rem));
+    width: 92%;
     max-width: 73.75rem;
     height: clamp(560px, 78svh, 780px);
     margin-inline: auto;
@@ -120,21 +146,33 @@
     grid-template-rows: minmax(0, 1fr);
     height: 100%;
     overflow: clip;
-    border-radius: var(--radius-window) var(--radius-window) 0 0;
+    border-radius: 18px 18px 0 0;
     background: light-dark(rgb(247 248 255 / 0.9), rgb(14 17 30 / 0.86));
     box-shadow:
       0 0 0 6px var(--rim),
       0 40px 80px -24px rgb(6 9 40 / 0.7);
 
     @media (width >= 64rem) {
-      grid-template-columns: 17rem minmax(0, 1fr);
+      grid-template-columns: 17.875rem minmax(0, 1fr);
       background: light-dark(rgb(247 248 255 / 0.84), rgb(14 17 30 / 0.74));
       backdrop-filter: blur(24px);
     }
   }
 
+  /* The figures and the text: as pale as the glass around them, so that all of the window is one piece. */
+  .explorer-pane {
+    --bg: light-dark(#f2f4fe, #12162a);
+    --card: var(--bg);
+    background: var(--bg);
+  }
+
   .explorer-tree {
-    border-right: 1px solid var(--line);
+    /* A pane of its own in the glass. */
+    @media (width >= 64rem) {
+      margin: 6px 0 0 6px;
+      border-radius: 14px 14px 0 0;
+      background: light-dark(rgb(26 37 120 / 0.07), rgb(255 255 255 / 0.04));
+    }
     /* With the high rows for a finger it is longer than the window. */
     overflow: hidden auto;
     scroll-padding-block-end: 1.5rem;
@@ -200,15 +238,14 @@
 
   .explorer-tab {
     position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    height: 2.25rem;
-    border: 1px solid transparent;
-    border-bottom: 0;
-    border-radius: var(--radius-control) var(--radius-control) 0 0;
-    padding-inline: 0.75rem;
-    font-size: var(--text-caption);
+    height: 1.75rem;
+    border-radius: var(--radius-row);
+    padding-inline: 0.625rem;
+    font-size: var(--text-micro);
     font-weight: 500;
     white-space: nowrap;
     color: var(--ink-2);
@@ -227,26 +264,22 @@
     &::before {
       content: "";
       position: absolute;
-      inset: -0.75rem 0 0;
+      inset: -0.625rem 0;
     }
     /* The mark of the open one slides over from the other (tab-list.tsx). */
     &[aria-selected="true"]::after {
       content: "";
       position: absolute;
-      inset: -1px 0.5rem auto;
-      height: 2px;
-      border-radius: 1px;
-      background: var(--film);
+      inset: 0;
+      z-index: -1;
+      border-radius: var(--radius-row);
+      background: light-dark(rgb(26 37 120 / 0.09), rgb(255 255 255 / 0.09));
     }
     &:hover {
       color: var(--ink);
     }
     &[aria-selected="true"] {
-      border-color: var(--line);
-      background: var(--card);
       color: var(--ink);
-      /* It lies over the line below the bar. */
-      margin-bottom: -1px;
     }
     &[aria-selected="false"] {
       @media (scripting: none) {
@@ -282,12 +315,15 @@
     overflow: clip;
     pointer-events: none;
 
-    @media (width < 48rem) {
-      --dot: 0.375rem;
+    @media (width < 64rem) {
+      --dot: 0.4375rem;
     }
-    /* In the middle of the list of companies, which is 17rem wide. */
+    @media (width < 48rem) {
+      --dot: 0.3125rem;
+    }
+    /* In the middle of the list of companies: 17.5rem wide, 6px from the edge. */
     @media (width >= 64rem) {
-      left: calc((17rem - 11 * var(--dot)) / 2);
+      left: calc(6px + (17.5rem - 11 * var(--dot)) / 2);
     }
   }
 

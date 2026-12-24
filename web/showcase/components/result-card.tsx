@@ -52,7 +52,7 @@ export function ResultCard({
       {drawing}
       <div className="result-words">
         <h3 className="text-title tracking-[-0.02em]">
-          <span className="text-number font-medium">{number}</span>
+          <span className="text-number font-semibold tracking-[-0.035em]">{number}</span>
           {unit && ` ${unit}`}
           <span className="mt-2.5 block text-base font-medium tracking-normal">{label}</span>
         </h3>

@@ -26,7 +26,7 @@ export function PanelHead({
 }) {
   return (
     <div className={cn("flex min-h-13 flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-2", className)}>
-      <Heading id={id} className="text-lead font-medium">
+      <Heading id={id} className="text-[0.9375rem]/[1.5] font-medium">
         {title}
       </Heading>
       {count !== undefined && (

@@ -114,18 +114,22 @@ export async function dataOf(ticker: string) {
   return { company: profile, annual: annual.metrics, quarterly: quarterly.metrics, reports, elsewhere };
 }
 
-/** How many values this site shows, over all companies. */
-export async function countValues(): Promise<number> {
+/** How many values this site shows, over all companies, and how many of them are the difference of longer periods. */
+export async function countValues(): Promise<{ all: number; derived: number }> {
   const counts = await Promise.all(
     (await getCompanies()).map(async ({ ticker }) => {
       const [annual, quarterly] = await Promise.all([
         getFinancials(ticker, "annual"),
         getFinancials(ticker, "quarterly"),
       ]);
-      return [...annual.metrics, ...quarterly.metrics].reduce((sum, { values }) => sum + values.length, 0);
+      const values = [...annual.metrics, ...quarterly.metrics].flatMap((metric) => metric.values);
+      return { all: values.length, derived: values.filter(({ derivation }) => derivation !== "reported").length };
     }),
   );
-  return counts.reduce((sum, count) => sum + count, 0);
+  return counts.reduce((sum, { all, derived }) => ({ all: sum.all + all, derived: sum.derived + derived }), {
+    all: 0,
+    derived: 0,
+  });
 }
 
 /** A setting of the build. Missing is an error: a page must not say that its data is of "undefined". */

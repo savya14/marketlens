@@ -9,6 +9,8 @@ const BASE =
 const VARIANTS = {
   primary: "border border-film bg-film text-on-film hover:bg-film/88",
   outline: "border border-control bg-card text-ink hover:border-ink-2 hover:bg-well",
+  /** For the file that a page offers: as dark as its text, so that it does not compete with what is blue. */
+  dark: "border border-ink bg-ink text-bg hover:bg-ink/85",
   /** For a link that looks like a button: its words are enough to know it by. */
   soft: "border border-line bg-card text-ink hover:border-control hover:bg-well",
   quiet: "text-ink-2 hover:bg-well hover:text-ink",
@@ -16,6 +18,7 @@ const VARIANTS = {
 /** On a touch screen the main targets are 44 px high, whatever the size here. */
 const SIZES = {
   default: "h-9 px-3 pointer-coarse:h-11 pointer-coarse:px-4",
+  small: "h-8 gap-1.5 rounded-control px-2.5 text-caption pointer-coarse:h-11 pointer-coarse:px-4 [&_svg]:size-3.5",
   large: "h-11 px-5",
 };
 

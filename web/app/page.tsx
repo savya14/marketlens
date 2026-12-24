@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { CompanyBrowser } from "@/components/company-browser";
 import { ComparisonView } from "@/components/comparison-view";
 import { Day } from "@/components/day";
-import { FourFigures } from "@/components/four-figures";
+import { FigureStrip } from "@/components/figure-strip";
 import { LatestFilings } from "@/components/latest-filings";
 import { LIST_ID } from "@/components/nav-links";
 import { Page } from "@/components/page";
@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         )}
       </PageHead>
       <div className="space-y-4">
-        <FourFigures
+        <FigureStrip
           figures={[
             { name: "Companies", value: String(companies.length), note: "from the S&P 500" },
             {

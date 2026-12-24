@@ -27,7 +27,7 @@ export function Hero({
         <h1 id="headline" className="hero-headline font-display text-hero">
           <Typed lines={["See the filing", "behind every number."]} />
         </h1>
-        <div className="mt-7 sm:mt-8">
+        <div className="hero-command-place">
           <HeroStart />
         </div>
       </div>

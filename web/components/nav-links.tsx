@@ -22,13 +22,15 @@ export type Place = {
   within?: string[];
   /** It is the list of all companies, so their number stands beside it. */
   counts?: boolean;
+  /** How many things there are, if they are something else. */
+  count?: number;
 };
 
 /** Where one can go. The two sites have different places, so they come from the layout. */
 export type Places = {
-  main: Place[];
-  /** Below the sectors: what is about the site itself. */
-  more?: Place[];
+  /** The way out of the sidebar, above everything else. */
+  home?: Place;
+  groups: { name: string; places: Place[] }[];
   /** The page with the table of companies, which a sector filters. */
   list: string;
 };
@@ -52,7 +54,7 @@ export function currentAt(
 
 /** The places of a site, and the sectors of its companies, each with the number of them. */
 export function NavLinks({
-  places: { main, more, list },
+  places: { home, groups, list },
   companies: given,
   className,
 }: {
@@ -88,13 +90,19 @@ export function NavLinks({
     <Row
       key={place.href}
       {...place}
-      count={place.counts ? companies?.length : undefined}
+      count={place.counts ? companies?.length : place.count}
+      of={place.counts ? "companies" : undefined}
       current={currentAt(place, path)}
     />
   );
   return (
     <nav aria-label="Main" className={className}>
-      <Group name="Research">{main.map(row)}</Group>
+      {home && <ul>{row(home)}</ul>}
+      {groups.map(({ name, places }) => (
+        <Group key={name} name={name}>
+          {places.map(row)}
+        </Group>
+      ))}
       <Group name="Sectors" className="noscript:hidden">
         {sectors.map(({ sector, companies: members }) => (
           <Row
@@ -103,6 +111,7 @@ export function NavLinks({
             icon={<SectorIcon sector={sector} />}
             label={sector ?? ""}
             count={members.length}
+            of={members.length === 1 ? "company" : "companies"}
             current={sector === chosen ? "true" : undefined}
             onClick={(event) => filter(event, sector ?? "")}
             stays={here}
@@ -112,7 +121,7 @@ export function NavLinks({
           <li>
             <span className="sr-only">Loading the sectors…</span>
             {[24, 27, 25, 14, 18, 20, 18, 30, 17, 19, 14].map((width, at) => (
-              <span key={at} className="flex h-8.5 items-center gap-2.5 px-2 pointer-coarse:h-11">
+              <span key={at} className="flex h-8.5 items-center gap-2 px-2 pointer-coarse:h-11">
                 <Skeleton className="size-4" />
                 <Skeleton className="h-3 narrow:hidden" style={{ width: `${width / 4}rem` }} />
               </span>
@@ -128,7 +137,6 @@ export function NavLinks({
           </li>
         )}
       </Group>
-      {more && <Group name="About this site">{more.map(row)}</Group>}
     </nav>
   );
 }
@@ -137,12 +145,14 @@ function Group({ name, className, children }: { name: string; className?: string
   const id = useId();
   return (
     <div
-      className={cn("mt-5 first:mt-0 narrow:mt-2 narrow:border-t narrow:border-line narrow:pt-2", className)}
+      className={cn("mt-4.5 first:mt-0 narrow:mt-2 narrow:border-t narrow:border-line narrow:pt-2", className)}
     >
-      <p id={id} className="mb-1 px-2 text-micro text-ink-3 narrow:sr-only">
+      <p id={id} className="flex h-6 items-center px-2 text-micro font-medium tracking-[0.025em] text-ink-2 uppercase narrow:sr-only">
         {name}
       </p>
-      <ul aria-labelledby={id}>{children}</ul>
+      <ul aria-labelledby={id} className="space-y-0.5">
+        {children}
+      </ul>
     </div>
   );
 }
@@ -152,11 +162,14 @@ function Row({
   icon,
   label,
   count,
+  of,
   current,
   onClick,
   stays,
 }: Pick<Place, "href" | "icon" | "label"> & {
   count?: number;
+  /** What is counted, for a screen reader. */
+  of?: string;
   current: "page" | "true" | undefined;
   onClick?: (event: MouseEvent) => void;
   /** It changes this page in place. */
@@ -171,15 +184,15 @@ function Row({
         aria-current={current}
         title={label} // the only name to see while the sidebar is narrow
         onClick={onClick}
-        className="flex h-8.5 items-center gap-2.5 rounded-control px-2 text-sm transition-colors hover:bg-well active:bg-film-soft aria-[current]:bg-well-deep/70 aria-[current]:font-medium narrow:justify-center pointer-coarse:h-11 pointer-coarse:text-base [&_svg]:text-ink-2 aria-[current]:[&_svg]:text-film"
+        className="flex h-8 items-center gap-2 rounded-row px-2 text-sm transition-colors hover:bg-well active:bg-well-deep aria-[current]:bg-well aria-[current]:font-medium narrow:justify-center pointer-coarse:h-11 pointer-coarse:text-base"
       >
         {icon}
         <span className="truncate narrow:sr-only">{label}</span>
         {count !== undefined && (
-          <span className="ml-auto text-micro text-ink-2 narrow:hidden">
+          <span className="ml-auto px-1 text-micro font-medium tabular-nums narrow:hidden">
             <span className="sr-only">, </span>
             {count}
-            <span className="sr-only"> {count === 1 ? "company" : "companies"}</span>
+            {of && <span className="sr-only"> {of}</span>}
           </span>
         )}
       </Link>

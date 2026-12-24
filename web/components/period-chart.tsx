@@ -232,7 +232,7 @@ export function GridLines({
               y={y}
               textAnchor="end"
               dominantBaseline="central"
-              className={cn("fill-ink-3 text-micro tabular-nums", moved && "arrives")}
+              className={cn("fill-ink-3 font-mono text-axis", moved && "arrives")}
             >
               {label}
             </text>
@@ -249,7 +249,7 @@ export function Places({ places, newest }: { places: Column[]; newest?: Value })
   return (
     <div
       aria-hidden
-      className="mt-1.5 grid auto-cols-fr grid-flow-col text-center text-micro text-ink-3"
+      className="mt-1.5 grid auto-cols-fr grid-flow-col text-center font-mono text-axis text-ink-3"
     >
       {places.map(({ key, label, period, year }, at) => (
         <span
