@@ -91,9 +91,9 @@ export function Refused() {
             </button>
           </div>
         </div>
-        <div className="refused-slips">
+        <div className="refused-windows">
           {REFUSED.map((each) => (
-            <Slip key={each.id} of={each} open={each.id === open} />
+            <Window key={each.id} of={each} open={each.id === open} />
           ))}
         </div>
       </div>
@@ -101,14 +101,23 @@ export function Refused() {
   );
 }
 
-/** The sum on a slip of paper: what was filed, what came out, and what the page shows. */
-function Slip({ of: { id, title, where, why, unit, rows, refused }, open }: { of: Case; open: boolean }) {
+/** The sum in a window: what was filed, what came out, and what the page shows. */
+function Window({ of: { id, title, where, why, unit, rows, refused }, open }: { of: Case; open: boolean }) {
+  const [company, value] = where.split(" · ");
   return (
-    <div {...panelOf("refused", id)} className="refused-slip" data-open={open || undefined}>
-      <h3 className="text-title font-medium tracking-[-0.02em]">{title}</h3>
-      <p className="mt-1.5 max-w-[52ch] text-pretty text-ink-2">{why}</p>
-      <table className="mt-6 border-t border-line tabular-nums sm:mt-8">
-        <caption className="caption-top pb-2 text-left text-caption text-ink-2">
+    <div {...panelOf("refused", id)} className="refused-window" data-open={open || undefined}>
+      <p className="refused-path text-caption text-ink-3">
+        {company} / <span className="text-ink">{value}</span>
+      </p>
+      <div>
+        <h3 className="text-lead font-medium text-ink">{title}</h3>
+        <p className="mt-1 text-caption text-note">
+          Not shown <span className="text-ink-3">/ {unit}</span>
+        </p>
+        <p className="mt-2.5 max-w-[56ch] text-pretty text-ink-2">{why}</p>
+      </div>
+      <table>
+        <caption className="sr-only">
           {where}, {unit}
         </caption>
         <tbody>
@@ -122,32 +131,37 @@ function Slip({ of: { id, title, where, why, unit, rows, refused }, open }: { of
           </Line>
         </tbody>
         <tfoot>
-          <tr>
-            <th scope="row" className="py-3 text-left font-medium">
-              What you see here
-            </th>
-            <td className="py-3 text-right text-title font-medium">—</td>
-          </tr>
+          <Line row={{ label: "What you see here" }} className="font-medium">
+            —
+          </Line>
         </tfoot>
       </table>
     </div>
   );
 }
 
-function Line({ row: { label, from }, children, className }: { row: CaseRow; children: React.ReactNode; className?: string }) {
+function Line({
+  row: { label, from },
+  children,
+  className,
+}: {
+  row: Pick<CaseRow, "label" | "from">;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <tr className={className}>
-      <th scope="row" className="py-2.5 text-left font-normal">
-        {label}
+      <td>{children}</td>
+      <th scope="row">
+        <span className="mr-3">{label}</span>
         {from && (
-          <span className="block text-caption">
+          <span className="inline-block text-caption">
             <SecLink href={from.href}>
               {from.form}, {formatDate(from.filed)}
             </SecLink>
           </span>
         )}
       </th>
-      <td className="py-2.5 text-right align-top whitespace-nowrap">{children}</td>
     </tr>
   );
 }

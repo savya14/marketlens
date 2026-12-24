@@ -119,15 +119,14 @@
     }
   }
 
-  /* A list beside a ruler, and a slip of paper for the open entry. */
+  /* A list beside a ruler, and a window that runs out of the page to the right and to the bottom. */
   .refused {
     display: grid;
     gap: 2rem;
 
     @media (width >= 64rem) {
-      grid-template-columns: 5fr 7fr;
-      gap: 5rem;
-      align-items: center;
+      grid-template-columns: 5fr 8fr;
+      gap: 3rem;
     }
   }
 
@@ -231,12 +230,30 @@
     }
   }
 
-  /* All slips lie in the same place, so the page is as high as the largest and never jumps. */
-  .refused-slips {
+  /*
+   * All windows lie in the same place, so the page is as high as the largest and never jumps. This box fades and not the
+   * windows, because it has room for their shadow. The words end before the fade begins.
+   */
+  .refused-windows {
+    --fade: 94%;
+    --words: 2.25rem;
+    --shade: 1rem;
     display: grid;
     min-width: 0;
+    margin: calc(-1 * var(--shade)) calc(-1 * var(--gutter)) 0 calc(-1 * var(--shade));
+    padding: var(--shade) 0 0 var(--shade);
 
+    @media (width >= 48rem) {
+      --fade: 74%;
+      --words: 26%;
+      --shade: 3rem;
+    }
     @media (scripting: enabled) {
+      mask-image:
+        linear-gradient(to right, #000 var(--fade), transparent),
+        linear-gradient(to top, transparent, #000 8rem);
+      mask-composite: intersect;
+
       > * {
         grid-area: 1 / 1;
 
@@ -250,31 +267,49 @@
     }
   }
 
-  .refused-slip {
+  .refused-window {
+    --values: 6.25rem;
     min-width: 0;
-    border-radius: var(--radius-window);
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: var(--radius-window) 0 0 0;
     background: var(--card);
-    box-shadow: var(--shadow-card);
-    padding: 1.25rem;
+    box-shadow: 0 1.5rem 3.5rem -0.75rem light-dark(rgb(16 20 50 / 0.2), rgb(0 0 0 / 0.7));
 
-    @media (width >= 40rem) {
-      padding: 2rem 2.25rem 1.25rem;
+    @media (scripting: enabled) {
+      padding-bottom: 7rem;
     }
-    /* The rows go a little further than the words, so that a marked one has room at both sides. */
+    @media (width >= 48rem) {
+      --values: 8.25rem;
+    }
+
+    > :not(table) {
+      border-bottom: 1px solid var(--line);
+      padding: 1.25rem var(--words) 1.25rem 1.5rem;
+    }
+    > .refused-path {
+      padding-block: 0.875rem;
+    }
+
+    /* The values stand at the left, as the numbers of lines, where nothing fades. */
     table {
-      width: calc(100% + 1.5rem);
-      margin-inline: -0.75rem;
+      width: 100%;
+      margin-top: 0.75rem;
+      font-variant-numeric: tabular-nums;
     }
-    caption,
-    th,
     td {
-      padding-inline: 0.75rem;
+      width: var(--values);
+      border-right: 1px solid var(--line);
+      padding: 0.4375rem 1rem 0.4375rem 0;
+      text-align: right;
+      vertical-align: top;
+      white-space: nowrap;
     }
-    tr {
-      border-top: 1px solid var(--line);
-    }
-    tbody > :first-child {
-      border-top: 0;
+    th {
+      padding: 0.4375rem var(--words) 0.4375rem 1rem;
+      text-align: left;
+      font-weight: 400;
     }
   }
 
@@ -285,6 +320,9 @@
 
     a {
       color: inherit;
+    }
+    td {
+      border-color: var(--note);
     }
     /* Crossed out from corner to corner: a level line would hide the minus. */
     s {
@@ -638,7 +676,7 @@
       translate 250ms var(--ease-lens);
   }
 
-  /* It fills while the list goes on by itself, and waits while someone reads the slip or is here with the keys. */
+  /* It fills while the list goes on by itself, and waits while someone reads the window or is here with the keys. */
   .refused[data-playing] .refused-fill {
     animation: mark-fills 5s linear;
   }
@@ -646,11 +684,11 @@
     animation-duration: 10s;
   }
 
-  .refused:is(:not([data-seen]), [data-away], :has(.refused-slips:hover), :has(:focus-visible)) .refused-fill {
+  .refused:is(:not([data-seen]), [data-away], :has(.refused-window:hover), :has(:focus-visible)) .refused-fill {
     animation-play-state: paused;
   }
 
-  .refused-slip[data-open] {
+  .refused-window[data-open] {
     animation: window-opens var(--arrive) var(--ease-lens);
   }
 
