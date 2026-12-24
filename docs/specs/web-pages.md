@@ -1,7 +1,8 @@
 # Spec: W8a the data site's pages
 
 Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a". Changed by the redesign and its rebuild, 2026-12-23
-and 24: a page for all filings, charts, a sidebar with the sectors, and the search on every page. How it looks and behaves is in `docs/specs/web-design.md`; this file says what each page has and who asks for it.
+and 24: a page for all filings, charts, a sidebar with the sectors, and the search on every page. Changed again on 2026-12-24: `/` is a dashboard, a company
+page has two sentences and quarters, and one search finds a company by the names that people use. How it looks and behaves is in `docs/specs/web-design.md`; this file says what each page has and who asks for it.
 Source: PRD F4 and "Screens", TRD sections 7 ("UI"), 8 and 12, `docs/specs/read-api.md` sections 4 and 5, `docs/specs/web-setup.md`.
 
 ## 1. Scope
@@ -27,21 +28,25 @@ The server fetches from a fixed set of URLs. What is built from a visitor's inpu
 | Fetched by | What | Distinct URLs |
 |---|---|---|
 | Server | the company list, the latest filings, and the first page of `/filings` for each of its four filters | 6 |
-| Server | the newest revenue of every company, for the list on `/`: comparisons of five companies, always the same | 10 |
-| Server | a company's profile, its filings, its annual and quarterly financials | 4 x 50 |
+| Server | the newest revenue of every company, to choose the four large companies of the same sector for the tab "Compare": comparisons of five companies, always the same | 10 |
+| Server | a company's profile, its filings, its annual and quarterly financials. The annual ones of all 50 are also what `/` shows | 4 x 50 |
+| Server | a company's financials of up to ten years, by year and by quarter: an empty row says whether the company has the metric elsewhere | 2 x 50 |
 | Server | a filing, and the first window of each of its sections | 1,593 + 3,915 |
-| Browser | the later windows of a section; a comparison; further pages of `/filings` | unbounded |
+| Browser | the later windows of a section; the financials of a company that is added to a chart; further pages of `/filings` | unbounded |
 | Browser | the company list, once, for the sidebar and the search; how old the data is | 2 |
-| Nobody | the search on `/` and in a comparison: it filters the 50 companies already on the page | 0 |
+| Nobody | every search for a company, the sorting and the filter by sector: they work on the 50 companies already on the page | 0 |
+| Nobody | `/healthcheck`: Docker asks it every ten seconds, and it must not depend on the API | 0 |
 
 - **The bucket of `web`.** A request whose **socket** address is in `WEB_SERVER_IPS` is counted under `WEB_RATE_LIMIT_PER_MINUTE` (1,200)
   and not `PUBLIC_RATE_LIMIT_PER_MINUTE` (120). Compose gives `web` the fixed address 172.30.50.11. No header takes part: a visitor behind
   Caddy who claims that address is still a visitor. 1,200 a minute is 40% of TRD 10's 50 requests a second; reading every URL above once
   takes about five minutes. The load test of W8b-1 ran with a raised limit, so it says nothing about it; one person who opens all 152 pages of
   a freshly started app causes 252 of these requests (2026-12-23, before `/` had its ten comparisons).
-- **When one of the ten comparisons fails, the list on `/` has no revenues at all.** A dash would say that a company has none.
-- **The filter of `/filings`** is one of three words or nothing. Whatever else is in the address is ignored and never reaches the API. The filter by sector
-  on `/` asks the API nothing: the server applies it to the list it has, and ignores a sector that does not exist.
+- **When the figures of one company cannot be loaded, the table on `/` has no figures at all,** and says so with a button to try again. A dash would say that a company has none.
+- **`/` shows itself while the figures load:** the names of all companies are there at once. With an empty cache it takes 118 to 420 ms, with a full one 24 to 34 ms (production build, 2026-12-24).
+- **The filter of `/filings`** is one of three words or nothing. Whatever else is in the address is ignored and never reaches the API. A sector or a company in the address that does not exist is ignored too.
+- **What people type** into a search is never sent. In the address it stands behind the `#`, which browsers do not send.
+- **The app prepares a page when its link is pressed,** not when the pointer comes near, because a browser has 120 requests a minute. The public site has files and no limit, so there the pointer or the focus is enough.
 - **The sidebar never asks for the companies while a page is rendered:** the image is built without an API, and the "not found" page is built with the
   sidebar.
 - **Made-up accession numbers** cost nothing from that bucket: a 404 answered to `web` is not counted (since W8b-1, `launch.md` section 8,
@@ -84,16 +89,16 @@ parser is frozen, so the text stays and the positions are stored beside it.
 
 ## 6. Pages
 
-Every page has the same sidebar (the search with ⌘K or Ctrl K; Companies, Filings, Compare; every sector with its number of companies; the theme), which
+Every page has the same sidebar (the search with ⌘K or Ctrl K; Dashboard, Filings, Compare; every sector with its number of companies; the theme), which
 is a bar with a drawer below 1024 px, and the same footer: "Research only, not investment advice.", and since W8b-1 a line that says how old the data
 is (`launch.md` 5.1).
 
 | Path | Shows |
 |---|---|
-| `/?sector=` | Search by the start of a ticker or any part of a name; the companies with their newest revenue, by sector or as a sortable list, all or those of one sector; the 20 latest 10-K and 10-Q filings by day |
+| `/?metric=&tickers=&sector=#q=` | The dashboard: four figures; a chart of one metric for up to five companies; all companies as a table with six metrics and a line of five years of revenue, with a search, a filter by sector and sorting; the 10 newest reports; the known mistakes |
 | `/filings?form=` | Every filing, newest first and by day: 10-K and 10-Q, or one of `10-K`, `10-Q` and `8-K`. 50 at a time |
-| `/companies/[ticker]` | One sentence with the newest revenue; sector, SEC industry, exchange, fiscal year end; six metrics that every company has, for five years, as charts and as a table; the newest report with its sections; all its 10-Ks and 10-Qs |
-| `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, with its sources |
+| `/companies/[ticker]` | The readable name, the ticker, sector and exchange; one sentence with the newest yearly revenue and one with the newest quarter; six metrics as charts and as a table, by year or by quarter; the newest 10-K and 10-Q with their sections; all its 10-Ks and 10-Qs; "Company details": the SEC's name, industry, SIC code, fiscal year end |
+| `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, and as a CSV file with the exact values and their sources. A metric that the company never has is one quiet row that says so |
 | `/compare?tickers=&metric=&period=` | One metric for up to five companies, as lines and as a table. The choice is in the URL |
 | `/filings/[accession]?item=` | The filing, its sections, the text of one, and a search in it. Without `item`: the first section |
 
@@ -105,6 +110,11 @@ is (`launch.md` 5.1).
   shares are shown in millions, per-share values with 2 to 4 decimals.
 - **The viewer** gets the first 20,000 characters with the page; "Load more" asks for 50,000 at a time with the API's `next_offset`. An Item
   without text says why, from `item_statuses`.
+- **Names.** `web/lib/company-names.ts` has the readable name of each company and the other names that people use ("Google", "BofA", "J&J"). A company without an entry
+  shows the SEC's name. A new company of `config/universe.yaml` needs an entry there: a test fails without it.
+- **A company that we do not have.** `web/lib/companies-not-covered.ts` has 139 well-known ones, so that the answer is "We don't have Uber yet" and names companies of the same sector. A test fails
+  when one of them joins the universe.
+- **Printing** a company page or its financials gives the page without bar, sidebar and buttons, and lists the filings with their addresses.
 - **Errors.** An unknown ticker or accession number is the not-found page with a 404. Next.js builds that page in the browser, so without JavaScript it stays
   empty; any other unknown address is complete without it. In the browser a 429 says how long to wait, and the
   request can be repeated.

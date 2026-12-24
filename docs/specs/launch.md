@@ -312,16 +312,54 @@ public repositories. No database, no pages and no publishing yet (step 7).
 
 **Status: built 2026-12-23 on the plan Savya approved that day; merged and public the same day (PR #18): <https://savya14.github.io/marketlens/>.** Open: three days in a row by itself (section 12).
 
+**All 50 companies since 2026-12-24 (Savya; branch `web-redesign`, not merged yet).** The first version had five: AAPL, AMZN, GOOGL, MSFT and NVDA. The
+site is now the product and no longer a demo of it. What is written below about five companies and 25 pages is the record of the first version.
+
 **The pages.** They have the addresses of the app, so the links inside its components work unchanged.
 
 | Page | Shows |
 |---|---|
-| `/` | What MarketLens is, the three demos, the measured numbers with their dates, the install command, what it does not do. Since the redesign of 2026-12-23 and its rebuild in eleven parts: `web-design.md` 12 |
-| `/companies/AAPL`, and AMZN, GOOGL, MSFT, NVDA | Six key figures over five years, each linked to its filing, and the newest report |
-| `/compare`, and one page for each other metric | The five companies side by side, for one of six metrics |
-| `/filings/{accession}`, and one page for each other section | The newest report of each company, whole sections, with a link to the original |
+| `/` | What MarketLens is, in ten parts: `web-design.md` 12 |
+| `/dashboard` | A comparison of up to five companies, a table of all 50 with six metrics, the 10 newest reports, the known mistakes |
+| `/companies` | All 50 by sector, each with its newest yearly revenue; a search and a filter by sector |
+| `/companies/{ticker}` | Two sentences, six metrics by year and by quarter, the newest reports, the details |
+| `/companies/{ticker}/financials` and `…/financials/quarterly` | All 18 metrics, a chart of one of them, a CSV file |
+| `/compare`, and one page for each other metric | The same comparison as on the dashboard, for one of six metrics |
+| `/filings/{accession}`, and one page for each other section | The newest 10-K and 10-Q of each company, whole sections, with a link to the original |
+| `/metrics`, `/how-it-is-built`, `/about` | The 18 metrics in plain words; the parts and what was measured; who made it, and what the browser stores |
+| `/data/{ticker}.json` | Not a page: the profile, 18 metrics by year and by quarter with everything a receipt needs, and the reports of one company. A page loads it from this site when it is needed |
+| `/share/{ticker}.jpg`, `sitemap.xml` | The picture for shared links, and the list of all pages |
 
-Every page says "Filings up to …, refreshed …" and "Research only, not investment advice". The video gets its place in step 9.
+Every page says "Filings up to …, refreshed …" and "Research only, not investment advice".
+
+**One company that fails does not stop the day.** `scripts/showcase.py` takes its companies from `config/universe.yaml` (or from `--only AAPL,JPM`), and refreshes them one after another.
+
+| What happens | What the script does |
+|---|---|
+| The SEC refuses one company, or its report cannot be downloaded or parsed, or its figures are refused | It keeps the data that the release file has for this company, takes out what the failed attempt had added, notes the company, and goes on |
+| A sixth company fails | It stops at once and asks about no further company; yesterday's site stays |
+| One of the three questions at the start is refused, or the SEC answers 403 at any time | It stops at once; yesterday's site stays |
+| A page is missing or broken, a link leads nowhere, a data file cannot be read | It stops; yesterday's site stays |
+| A report was read only in part (`partial`, `unsupported`) | Nothing: that is a known state of our data and not a failure |
+
+`data.json` keeps `refreshed`, which the job `due` reads, and has two new lists: `not_refreshed` and `companies`. A company that was not refreshed says "Not refreshed today" with
+the date of its newest data, on its page and in the dashboard.
+
+**The check of the finished pages** has everything from before, and in addition: every company has its four pages and its data file; every data file can be read, is about that
+company, has quarters and reports, and has revenue for its newest year; `sitemap.xml` names every page and nothing that is not there.
+
+**Measured on the laptop, 2026-12-24** (MacBook Air M4, data of `v0.2.0-rc.2`, no request to the SEC)
+
+| What | Five companies | All 50 | Target |
+|---|---|---|---|
+| Pages | 47 | 473 | |
+| Files, and their size | 303, 22 MB | 2,498, 217 MB | under 300 MB |
+| Building the pages | 38 s | 42 s, 16 to 24 s when Next.js still has its cache | under 5 minutes |
+| `make showcase ARGS=--no-update`, both halves | 13 s (25 pages) | 29 s | |
+| Every page of the sitemap in a browser, at 1,280 and 375 pixels | | 470 pages: no console error, no failed request, none to another site, none wider than the screen | |
+
+**Not measured:** the daily run on GitHub with all 50. The first version took 1 min 39 s there. Fifty companies need about ten times as many questions to the SEC, through the same
+client with the same limit, and the pages take longer on a small machine. We expect a few minutes; the job may take 20. The first run by hand on the branch will show it.
 
 **Found first** [Measured on the laptop, 2026-12-23, no request to the SEC; `scratch/step7/`]
 
@@ -346,7 +384,7 @@ Every page says "Filings up to …, refreshed …" and "Research only, not inves
   and the second is never given the address. **This is not a wall:** both steps run on one machine, where a package made for it could search the memory of
   GitHub's own program for the secret. Stricter would be a job of its own, with the database handed over as a file. Not done, because the secret is
   a contact address and opens nothing.
-- **One company that fails stops everything**, and yesterday's pages stay.
+- **One company that failed stopped everything** in the first version. The rule of today is above.
 - **The check of the pages:** every expected page is there, every link inside the site leads somewhere, every company has its newest revenue, and the
   advice line is on every page. Only then are they copied, so a failed build cannot leave old pages that look new.
 - `make showcase ARGS=--no-update` skips the SEC and shows the release file as it is, and the pages say so. This is for work on the pages.
@@ -424,7 +462,7 @@ The 30 links to sec.gov were not opened.
   database file too, and step 9 changes it.
 - The page invites people to install, so the licence (section 13) is needed before the site is shown to anyone.
 
-**Not in it:** search, a choice of companies or periods, charts, the p95 (step 8), and publishing from the laptop, which 10 of 10 answers make unnecessary.
+**Not in the first version:** search, a choice of companies or periods, charts, the p95 (step 8). They are in it since the redesign. Publishing from the laptop is still not there, which 10 of 10 answers make unnecessary.
 
 ## 8. The rate limit of `web` (built)
 
