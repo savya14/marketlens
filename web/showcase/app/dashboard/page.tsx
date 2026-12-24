@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CompanyBrowser } from "@/components/company-browser";
 import { ComparisonView } from "@/components/comparison-view";
+import { Day } from "@/components/day";
 import { FourFigures } from "@/components/four-figures";
 import { LatestFilings } from "@/components/latest-filings";
 import { Mistakes } from "@/components/mistakes";
@@ -49,8 +50,18 @@ export default async function DashboardPage() {
     <Page>
       <PageHead title="Dashboard">
         {companies.length} US companies, every number with its filing.
-        {newest_filing && ` Reports up to ${formatDate(newest_filing)}`}
-        {newest_filing && (refreshed ? `, last checked with the SEC on ${formatDate(refreshed)}.` : ".")}
+        {newest_filing && (
+          <>
+            {" "}
+            Reports up to <Day>{newest_filing}</Day>
+            {refreshed && (
+              <>
+                , last checked with the SEC on <Day>{refreshed}</Day>
+              </>
+            )}
+            .
+          </>
+        )}
         {late > 0 && ` ${late} ${late === 1 ? "company was" : "companies were"} not refreshed today.`}
       </PageHead>
       <div className="space-y-4">

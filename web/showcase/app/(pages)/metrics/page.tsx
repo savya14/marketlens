@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
+import { Day } from "@/components/day";
 import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { SecLink, TextLink } from "@/components/text-link";
 import { Panel } from "@/components/ui/panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDate } from "@/lib/format";
 import { ALL_METRICS, METRIC_GROUPS } from "@/lib/metrics";
 
 import { COVERAGE, EVIDENCE, MEASURED_ON, TOTALS } from "../../../lib/measured";
@@ -73,7 +73,7 @@ export default function MetricsPage() {
       </Panel>
       <div className="mt-4 max-w-text space-y-2 text-sm text-ink-2">
         <p>
-          Counted on {formatDate(MEASURED_ON)}, over all reports since 2019. A company that does not report a figure,
+          Counted on <Day>{MEASURED_ON}</Day>, over all reports since 2019. A company that does not report a figure,
           or gives it a name that we do not know yet, has a gap here and never an estimate. So fewer companies can
           have it in the <TextLink href="/dashboard">newest year</TextLink>.
         </p>

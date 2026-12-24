@@ -303,10 +303,6 @@
 .tab-line {
   view-transition-name: tab-line;
 }
-/* A page has one row of such links. */
-.segment-mark {
-  view-transition-name: segment-mark;
-}
 
 /* The theme changes the page as one picture. */
 [data-motion="theme"] * {
@@ -324,13 +320,26 @@
 ::view-transition-new(*) {
   animation-duration: var(--arrive);
 }
+/* What is only on the new page is painted last, and would lie over what stays. */
+::view-transition-group(page-name),
+::view-transition-group(page-ticker),
+::view-transition-group(page-line),
+::view-transition-group(page-tabs) {
+  z-index: 1;
+}
+::view-transition-group(tab-line) {
+  z-index: 2;
+}
+::view-transition-group(site-bar) {
+  z-index: 3;
+}
 ::view-transition-old(.page),
 ::view-transition-old(*):only-child {
   animation: leave var(--leave) var(--ease-leave) both;
 }
 ::view-transition-new(.page),
 ::view-transition-new(*):only-child {
-  animation: arrive var(--arrive) 90ms var(--ease-lens) both;
+  animation: arrive var(--arrive) 70ms var(--ease-lens) both;
 }
 /* On the film and on white the bar has two heights: the old one is gone before both can be read. */
 ::view-transition-old(site-bar) {

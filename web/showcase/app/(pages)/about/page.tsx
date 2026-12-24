@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { Day } from "@/components/day";
 import { Page } from "@/components/page";
 import { PageHead } from "@/components/page-head";
 import { SecLink, TextLink } from "@/components/text-link";
 import { apiGet, getCompanies } from "@/lib/api/server";
-import { formatDate } from "@/lib/format";
 import { ALL_METRICS } from "@/lib/metrics";
 
 import { described, reportUrl } from "../../../lib/site";
@@ -46,7 +46,12 @@ export default async function AboutPage() {
       <Part id="fresh" title="How fresh it is">
         <p>
           The site asks the SEC for new reports once a day.
-          {newest_filing && ` The newest report here is from ${formatDate(newest_filing)}.`}
+          {newest_filing && (
+            <>
+              {" "}
+              The newest report here is from <Day>{newest_filing}</Day>.
+            </>
+          )}
         </p>
       </Part>
       <Part id="not" title="What it is not">
@@ -73,6 +78,7 @@ export default async function AboutPage() {
           <li>whether the sidebar is narrow</li>
           <li>whether the key “/” opens the search, if you switched that off</li>
           <li>until you close the tab: that you have seen the opening of the start page</li>
+          <li>until you close the tab: how far you had scrolled, so that the way back leads to the same place</li>
         </ul>
         <p>
           What you type into a search stays in your browser too. On the lists it stands behind the “#” of the address,

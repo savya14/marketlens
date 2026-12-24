@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { CompanyBrowser } from "@/components/company-browser";
 import { ComparisonView } from "@/components/comparison-view";
+import { Day } from "@/components/day";
 import { FourFigures } from "@/components/four-figures";
 import { LatestFilings } from "@/components/latest-filings";
 import { Mistakes } from "@/components/mistakes";
@@ -46,7 +47,12 @@ export default async function DashboardPage({ searchParams }: Props) {
     <Page>
       <PageHead title="Dashboard">
         {companies.length} US companies, every number with its filing.
-        {newest && ` The newest report is from ${formatDate(newest)}.`}
+        {newest && (
+          <>
+            {" "}
+            The newest report is from <Day>{newest}</Day>.
+          </>
+        )}
       </PageHead>
       <div className="space-y-4">
         <FourFigures

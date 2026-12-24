@@ -179,11 +179,15 @@ export function ComparisonView({
           {whole && (
             <div className="ml-auto flex items-center gap-2 noscript:hidden @max-xl/main:w-full">
               <NativeSelect
-                aria-label="Metric"
-                value={metric}
+                aria-label="Another metric"
+                // The one that a button beside it names already is not said twice.
+                value={metrics.some((each) => each.metric === metric) ? "" : metric}
                 onChange={({ target }) => choose({ metric: target.value })}
                 className="min-w-0 flex-1 @xl/main:w-56"
               >
+                <option value="" disabled>
+                  All {ALL_METRICS.length} metrics
+                </option>
                 {METRIC_GROUPS.map(({ name, metrics: members }) => (
                   <optgroup key={name} label={name}>
                     {members.map((option) => (

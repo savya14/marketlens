@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Day } from "@/components/day";
 import { ChevronIcon, OutIcon } from "@/components/icons";
 import { ROOMY, TextLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
@@ -39,8 +40,12 @@ export function ReportCard({
       />
       <p className="px-4 pb-3.5 text-caption text-ink-2">
         {filingPeriod(report)}
-        {report.period_of_report && `, for the period to ${formatDate(report.period_of_report)}`}. Filed{" "}
-        {formatDate(report.filing_date)}.
+        {report.period_of_report && (
+          <>
+            , for the period to <Day>{report.period_of_report}</Day>
+          </>
+        )}
+        . Filed <Day>{report.filing_date}</Day>.
       </p>
       <ul className="divide-y divide-line border-y border-line text-sm">
         {report.sections.map((section) => (

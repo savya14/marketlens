@@ -71,12 +71,17 @@ export function glideHeight(box: HTMLElement, before: number): void {
 }
 
 /**
- * The mark of the chosen one of several tabs, which is a pseudo-element of it, slides over from the one before. Only a
- * picture moves: the tabs are chosen already.
+ * The mark of the chosen one of several tabs, which is a pseudo-element of it or `to` itself, slides over from the one
+ * before, or from the place where that was. Only a picture moves: the tabs are chosen already.
  */
-export function slideMark(from: Element | null | undefined, to: Element | null | undefined, pseudoElement = "::after"): void {
+export function slideMark(
+  from: Element | DOMRect | null | undefined,
+  to: Element | null | undefined,
+  pseudoElement: string | null = "::after",
+): void {
   if (!from || !to || from === to || wantsStillness()) return;
-  const [before, now] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
+  const before = from instanceof Element ? from.getBoundingClientRect() : from;
+  const now = to.getBoundingClientRect();
   if (before.width === 0 || now.width === 0) return;
   const start = `translate(${before.left - now.left}px, ${before.top - now.top}px) scaleX(${before.width / now.width})`;
   to.animate(

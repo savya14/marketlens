@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
+import { Day } from "@/components/day";
 import { PauseIcon, PlayIcon } from "@/components/icons";
 import { SecLink } from "@/components/text-link";
 import { iconButton } from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
 import { ALL_GAPS, type Gap, GAPS, GAPS_ON, isNear } from "@/lib/gaps";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ export function Wrong() {
       <div data-enters data-playing={playing || undefined} className="wrong">
         <div>
           <SectionHead id="gaps" lines={["What it", "gets wrong"]}>
-            Mistakes that are in the data on {formatDate(GAPS_ON)}. Each stays here until it is
+            Mistakes that are in the data on <Day>{GAPS_ON}</Day>. Each stays here until it is
             corrected. <SecLink href={ALL_GAPS}>The full list</SecLink> is longer.
           </SectionHead>
           <TabList

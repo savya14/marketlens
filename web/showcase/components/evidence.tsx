@@ -1,3 +1,4 @@
+import { Day } from "@/components/day";
 import type { Schemas } from "@/lib/api/client";
 import { formatCount, formatDate, formatExact } from "@/lib/format";
 
@@ -40,7 +41,7 @@ export function Evidence({
   return (
     <section id="measured" aria-labelledby="measured-title" className="mt-14">
       <SectionHead id="measured" lines={["Measured,", "not promised"]}>
-        Counted in the database and timed on the full app, on {formatDate(MEASURED_ON)}. Each drawing
+        Counted in the database and timed on the full app, on <Day>{MEASURED_ON}</Day>. Each drawing
         is made of its number, and each card links to where that is written down.
       </SectionHead>
       <div className="evidence">

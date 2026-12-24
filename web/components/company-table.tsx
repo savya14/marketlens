@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
 
+import { Day } from "@/components/day";
 import { CompaniesIcon, ChevronIcon, FiguresIcon } from "@/components/icons";
 import { ValueLink } from "@/components/receipt";
 import { SectorIcon } from "@/components/sector-icon";
@@ -11,7 +12,7 @@ import type { Schemas } from "@/lib/api/client";
 import { lengthOf, scaleOf, depthOf, middleOf } from "@/lib/chart";
 import { companyName } from "@/lib/company-names";
 import type { CompanyRow } from "@/lib/company-rows";
-import { formatBillions, formatDate, formatRounded } from "@/lib/format";
+import { formatBillions, formatRounded } from "@/lib/format";
 import { ALL_METRICS, shortLabel } from "@/lib/metrics";
 import { periodLabel } from "@/lib/periods";
 import { inSectors, type Sort, sectorUrl } from "@/lib/search";
@@ -28,8 +29,8 @@ type Props = {
 };
 
 /** A narrow page has the names and one value. */
-const WIDE = "@max-3xl/main:hidden";
-const NARROW = "@3xl/main:hidden";
+const WIDE = "@max-[43rem]/main:hidden";
+const NARROW = "@[43rem]/main:hidden";
 /** The sector and the small line come where there is room for them. */
 const WIDER = "@max-[60rem]/main:hidden";
 const WIDEST = "@max-[70rem]/main:hidden";
@@ -75,19 +76,19 @@ export function CompanyTable({
     <Table className="table-fixed" frameClassName="overflow-visible">
       <TableHeader className="sticky top-(--below-bar) z-20 bg-bg low:static">
         <TableRow className="*:border-t">
-          <SortHead by="name" {...column} className="@3xl/main:w-54">
+          <SortHead by="name" {...column} className="@[43rem]/main:w-46 @[60rem]/main:w-54">
             Company
           </SortHead>
-          <SortHead by="sector" {...column} className={cn(WIDER, "w-44")}>
+          <SortHead by="sector" {...column} className={cn(WIDER, "w-38")}>
             Sector
           </SortHead>
-          <TableHead className={cn(WIDE, "w-17 px-2")}>Year</TableHead>
+          <TableHead className={cn(WIDE, "w-16 px-2")}>Year</TableHead>
           {metrics.map((metric) => (
-            <SortHead key={metric} by={metric} {...column} numeric className={cn(only(metric), "w-32 @3xl/main:w-auto")}>
+            <SortHead key={metric} by={metric} {...column} numeric className={cn(only(metric), "w-32 @[43rem]/main:w-auto")}>
               {shortLabel(metric)}
             </SortHead>
           ))}
-          <TableHead className={cn(WIDEST, "w-30 pr-4 text-right")}>Revenue, 5 years</TableHead>
+          <TableHead className={cn(WIDEST, "w-36 pr-4 text-right whitespace-nowrap")}>Revenue, 5 years</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody onClick={openRow} className="last:[&>tr:last-child>*]:border-b-0">
@@ -96,7 +97,7 @@ export function CompanyTable({
           return (
             <TableRow key={row.ticker} className={ROW}>
               <NameCell row={row} also={also?.get(row.ticker)} />
-              <TableCell className={cn(WIDER, "truncate align-middle text-ink-2")}>{row.sector ?? "—"}</TableCell>
+              <TableCell className={cn(WIDER, "py-1.5 align-middle text-caption leading-tight whitespace-normal text-ink-2")}>{row.sector ?? "—"}</TableCell>
               <TableCell className={cn(WIDE, "px-2 align-middle text-ink-2")}>
                 {year === undefined ? (loading ? <Skeleton className="h-3.5" /> : "—") : `FY${year}`}
               </TableCell>
@@ -191,7 +192,7 @@ function NameCell({ row: { ticker, name, stale }, also }: { row: CompanyRow; als
 export function Stale({ since, className }: { since: string; className?: string }) {
   return (
     <span className={cn("block text-caption text-note", className)}>
-      Not refreshed today. Newest data: {formatDate(since)}.
+      Not refreshed today. Newest data: <Day>{since}</Day>.
     </span>
   );
 }

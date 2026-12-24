@@ -350,7 +350,7 @@
     --opened: 2200ms;
 
     .typed {
-      animation: arrive 1ms calc(80ms + var(--at) * 27ms) backwards;
+      animation: shows 1ms calc(80ms + var(--at) * 27ms) backwards;
     }
   }
 
@@ -368,7 +368,7 @@
 
       /* While it rises it shows no number yet. */
       > * {
-        animation: arrive 160ms calc(var(--gliding) + 560ms) backwards;
+        animation: shows 160ms calc(var(--gliding) + 560ms) backwards;
       }
     }
 
@@ -380,7 +380,7 @@
   }
 }
 
-@keyframes arrive {
+@keyframes shows {
   from {
     opacity: 0;
   }

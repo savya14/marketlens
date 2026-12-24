@@ -102,7 +102,7 @@ export function CompanyBrowser({
               setNarrow(target.value);
               if (metrics.includes(sort.by)) setSort({ by: target.value, down: sort.down });
             }}
-            className="w-full @3xl/main:hidden"
+            className="w-full @[43rem]/main:hidden"
           >
             {metrics.map((metric) => (
               <option key={metric} value={metric}>

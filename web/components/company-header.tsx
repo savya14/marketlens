@@ -40,7 +40,7 @@ export function CompanyHeader({
         {[sector, exchange].filter(Boolean).join(" · ")}
       </p>
       {note}
-      <CompanyTabs tabs={tabs} className="page-tabs sticky top-(--below-bar) z-25 mt-2.5 low:static print:hidden" />
+      <CompanyTabs tabs={tabs} className="sticky top-(--below-bar) z-25 mt-2.5 low:static print:hidden" />
     </>
   );
 }
@@ -48,7 +48,7 @@ export function CompanyHeader({
 export function CompanyTabs({ tabs, className }: { tabs: Tab[]; className?: string }) {
   return (
     <nav aria-label="Company" className={cn("border-b border-line bg-bg", className)}>
-      <ul className="-mx-3 flex h-(--tabs)">
+      <ul className="page-tabs -mx-3 flex h-(--tabs) w-fit">
         {tabs.map(({ href, label, current }) => (
           <li key={label}>
             <Link

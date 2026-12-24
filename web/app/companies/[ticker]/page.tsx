@@ -45,7 +45,9 @@ export default async function CompanyPage({ params }: Props) {
     getCompanies(),
     getRevenues(),
   ]);
-  const newest = ["10-K", "10-Q"].flatMap((form) => filings.find(({ form_type }) => form_type === form) ?? []);
+  const newest = ["10-K", "10-Q"]
+    .flatMap((form) => filings.find(({ form_type }) => form_type === form) ?? [])
+    .sort((one, other) => other.filing_date.localeCompare(one.filing_date));
   const reports = filings.map(({ accession_no }) => accession_no);
   const peers = peersOf(ticker, companies, (peer) => revenues?.[peer]?.value);
   return (
