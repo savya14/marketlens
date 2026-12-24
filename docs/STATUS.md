@@ -196,11 +196,11 @@ typing errors; pages about the metrics, how it is built, and who made it.
 | Names that people use, and well-known companies that we do not have | `web/lib/company-names.ts`, `web/lib/companies-not-covered.ts` |
 | The data of all 50, a company that fails, the check of the pages | `scripts/showcase.py`; `launch.md` 7.2 |
 
-**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 360 unit tests of the pages; 62 browser tests: 34 of the app and 28 of the public site (`npm run e2e:showcase`). The 34
+**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 363 unit tests of the pages; 64 browser tests: 34 of the app and 30 of the public site (`npm run e2e:showcase`). The 34
 ran behind Caddy on the production build with the small test data of CI; two of them need Caddy ("every kind of answer carries the security headers" and "one origin serves the site and the API, and never
-the admin routes"). `make showcase ARGS=--no-update` makes 473 pages, 223 MB, in 29 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
+the admin routes"). `make showcase ARGS=--no-update` makes 473 pages, 222 MB, in 35 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
 A separate agent, which had not seen the work, tested the finished site: 17 findings, no wrong number. All are fixed.
-Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild" and "The product".
+Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild", "The product" and "What the site says about itself".
 
 **Not checked:** a real iPhone, a screen reader, GitHub Pages itself, the daily run with 50 companies on GitHub (its time, and what the SEC says to more questions), and Safari's and Firefox's page changes.
 
@@ -220,7 +220,8 @@ Choices, measured values and what was found: `docs/decision-log.md`, "The redesi
    `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
 2. **The numbers about the engineering** are in `web/showcase/lib/measured.ts`, the number of tests too (`TESTS`). What row 8 of step 9 changes in `web/showcase/app/page.tsx` must
    be carried over by hand; git will show a conflict.
-3. **The list of mistakes** is `web/lib/gaps.ts`. When one of them is fixed, it leaves that list too.
+3. **What is known to be wrong is said at its place:** `DOUBTFUL` in `web/lib/receipt.ts` (Visa's dividend of fiscal 2021), `cutShort` in `web/lib/items.ts` (Deere's Item 7) and
+   `KNOWN` there (JPMorgan's quarterly reports). When one of them is fixed, its note goes too. The four cases of "What we refuse to show" and their counts are in `web/showcase/lib/refused.ts`.
 4. **A new company in `config/universe.yaml`** needs its name in `web/lib/company-names.ts`, and must leave `companies-not-covered.ts` if it is there. Tests say so.
 5. **Your own words on `/about`:** the place is marked in `web/showcase/app/(pages)/about/page.tsx` ("SAVYA: YOUR OWN WORDS GO HERE"). Nothing is shown there until you fill it.
 6. **The browser tests of the public site are not in a workflow yet.** Their place is `showcase.yml`, after the check of the pages; the decision log says why they wait.

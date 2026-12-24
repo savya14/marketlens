@@ -239,7 +239,7 @@ because beside the sidebar the two differ.
 
 | Page | What it is about |
 |---|---|
-| Dashboard | Four figures in one frame; the chart of up to five companies, 420 px high, with metric and companies in the address; all companies as a table in billions of dollars, with six metrics and a line of five years of revenue, sorted by revenue at first and missing values always last; the 10 newest reports beside the known mistakes. A click anywhere on a row opens the company, and the values stay links. On a phone a row has the name and one metric, chosen above. The public site has it at `/dashboard/` |
+| Dashboard | Four figures in one frame; the chart of up to five companies, 420 px high, with metric and companies in the address; all companies as a table in billions of dollars, with six metrics and a line of five years of revenue, sorted by revenue at first and missing values always last; the 10 newest reports. A click anywhere on a row opens the company, and the values stay links. On a phone a row has the name and one metric, chosen above. The public site has it at `/dashboard/` |
 | A company | The readable name, ticker, sector and exchange. Two sentences from stored values and without a judgement (`yearSentence`, `quarterSentence`). Six metrics in one frame, by year or by quarter, each with its newest value in large type, and the same numbers as a table. The newest 10-K and 10-Q with their sections. "Company details" at the end has the SEC's name, the industry, the SIC code and the end of the fiscal year |
 | Financials | The table. The chart above it belongs to one of its rows and is low (17% of the window, 112 to 176 px), so that a laptop shows nine rows at 1440 × 900 without scrolling, and seven at 1440 × 790. The name of a row is a link that draws the metric (`?metric=`), so the choice has an address and works without JavaScript. The first column and the header stay. The pointer lights its row and its column (`cross-hair`). "Copy the table" gives every digit, and the addresses of the filings after them; "Download as CSV" makes a file with one line for each value. A metric that a company never has is one quiet row, "Not in our data for this company", and not a row of dashes |
 | Comparison | Companies as chips with the colour of their line, a search, a metric, a period; the lines; the table |
@@ -294,11 +294,11 @@ in `web/showcase/`. What both frontends share gets its links and its data as pro
 | First screen | what this is, a search, and a number with its receipt | once in a session: the headline types itself, the lens rises and glides to the revenue, its receipt opens |
 | Two sentences | why it exists | each lights up in its half of the scroll |
 | Four results | how much is in it, each with a link to the place | four strips open from the lens to the cards |
-| Compare them all | the dashboard in small: the chart with three metrics, five rows of the table | the chart |
+| Compare them all | one chart of the dashboard with three metrics; companies are chosen and sorted there, not here | the chart |
 | Inside one filing | one report as text, as a figure, as a check, as a page | a paper comes to the front |
 | How a number gets here | the ten steps from the SEC to the page | the track (section 13) |
-| What it gets wrong | four mistakes, each with the lines that show it | the open entry changes every 5 seconds |
-| What it does not do yet | the limits, and two stages marked "Not built" | |
+| What we refuse to show | the four rules that leave out a value, each with its count and one real case as a sum | the lens slides to the next frame every 8 seconds |
+| Measured, not promised | three of the numbers of `/how-it-is-built` | the drawings |
 | The full app | why to install it, the command, the video, what it needs | |
 | Footer | links with their counts, the advice line, the age of the data, the name | the name rises once |
 
@@ -313,11 +313,16 @@ A part whose data is missing is left out, and the page still builds: the test da
 - An entry of the tree opens in the window; an arrow marks the ones that lead to a page of their own. The figures of the other 49 companies come from their data files when a
   pointer or the focus comes near, so the page stays small.
 - **On a phone** the page is at most 14 screens high: the four results, the steps of the pipeline and the four papers lie side by side.
-- The glass is less white than in the original (17% to 10%), because the film is darker than a sky, and the words on it need 4.5:1.
+- **The search in the header is the same frosted glass in both themes:** its own blue at 74%, a blur of 14 px, a white key. The words on it have 5.0:1 at least. An element with a
+  `view-transition-name` cuts `backdrop-filter` inside it off from the page, so the header has its name only while a page changes (`:active-view-transition`).
 
-**The mistakes** are in one dated file, `lib/gaps.ts`; their lines are copied word for word from the stored text, because this site has only the
-newest reports. There is no timer: the bar of the open entry is an animation, and its end opens the next one. So pointing at the list, the focus or the pause
-button stops both. After a click it stays with that entry. With less motion it never starts.
+**What we refuse to show** is in `showcase/lib/refused.ts`: 62 + 28 + 148 + 2 = 240 values, one case for each rule of `xbrl-facts.md` 6.6 and 6.7. Every figure of a case was read in
+the stored facts and links to its filing; a test does the sums again. A strip of film has a frame for each rule. The lens lies on the open one and fills with light; its end opens the next
+one, so there is no timer, and whatever stops the light stops the list. It waits while the pointer is on the slip or the focus is in the section, stays 10 seconds after a click, and has a
+pause button. With less motion it never starts. This is the only part of the page that goes on by itself.
+
+**The start page has no list of weaknesses.** What is wrong or missing in our data is said where somebody would rely on it: in the receipt of the value (`lib/receipt.ts`), above the section
+of the report (`lib/items.ts`), or as a quiet row of the company. The full list is in `docs/STATUS.md`.
 
 **One filing.** Four papers on a desk, opaque and not of glass: text through glass is hard to read. Below 1024 px they lie in a row to swipe. The keyboard
 can bring each to the front and enlarge it.
@@ -328,7 +333,7 @@ can bring each to the front and enlarge it.
 58 KB. It exists in the light theme only, because the check before a commit lets one file be larger than 500 KB.
 
 **The other pages** have one header (mark, Dashboard, Companies, search, theme; on a phone mark, search and a menu) and one footer. The dashboard has the sidebar of the app below that
-header, with the places that exist here. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), and the five parts of
+header, with the places that exist here. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
 the system. `/about` says who made it and what the browser stores. "Report a mistake" there and on every company and filing page opens a GitHub issue with the page already filled in.
 
 ## 13. The pipeline
@@ -346,7 +351,7 @@ the system. `/about` says who made it and what the browser stores. "Report a mis
   decides (`--moves`), and the script reads it. There the line fills downwards to 60% of the window.
 - The stage cuts off what is outside, and a browser cannot scroll it to the element that has the focus. The script moves the page to it.
 - **The content is checked against `xbrl-facts.md`, `item-parser.md` and the code.** An example is shown only as long as the stored value belongs to it. Each card asks
-  a question in plain words and has its rule to unfold; "Known miss here" and "Left out here" are real.
+  a question in plain words and has its rule to unfold; "Left out here" is counted in the data.
 
 ## 14. The drawings
 

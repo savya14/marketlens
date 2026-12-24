@@ -320,7 +320,7 @@ site is now the product and no longer a demo of it. What is written below about 
 | Page | Shows |
 |---|---|
 | `/` | What MarketLens is, in ten parts: `web-design.md` 12 |
-| `/dashboard` | A comparison of up to five companies, a table of all 50 with six metrics, the 10 newest reports, the known mistakes |
+| `/dashboard` | A comparison of up to five companies, a table of all 50 with six metrics, the 10 newest reports |
 | `/companies` | All 50 by sector, each with its newest yearly revenue; a search and a filter by sector |
 | `/companies/{ticker}` | Two sentences, six metrics by year and by quarter, the newest reports, the details |
 | `/companies/{ticker}/financials` and `…/financials/quarterly` | All 18 metrics, a chart of one of them, a CSV file |
@@ -353,7 +353,7 @@ company, has quarters and reports, and has revenue for its newest year; `sitemap
 | What | Five companies | All 50 | Target |
 |---|---|---|---|
 | Pages | 47 | 473 | |
-| Files, and their size | 303, 22 MB | 2,498, 223 MB | under 300 MB |
+| Files, and their size | 303, 22 MB | 2,498, 222 MB | under 300 MB |
 | Building the pages | 38 s | 42 s, 16 to 24 s when Next.js still has its cache | under 5 minutes |
 | `make showcase ARGS=--no-update`, both halves | 13 s (25 pages) | 29 s | |
 | Every page of the sitemap in a browser, at 1,280 and 375 pixels | | 470 pages: no console error, no failed request, none to another site, none wider than the screen | |

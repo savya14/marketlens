@@ -926,3 +926,24 @@ Two wishes of the reviewer as a stranger are built as well: "Newer: Q3 FY2027" b
 | Tests | 235 unit, 32 browser | 360 unit, 34 browser (app), 28 browser (public site); 2,729 Python | |
 
 The JavaScript has grown by 26 to 31 KB: the search with its names, the chart that changes in place and the page changes are new.
+
+## 2026-12-24: What the site says about itself
+
+Savya looked at the finished start page and asked for these changes.
+
+- **"What it does not do yet" is gone, and nothing takes its place.** It spoke of things that nobody had asked for, and made a finished product look unfinished. The advice line stays in the footer.
+- **"What it gets wrong" became "What we refuse to show".** The old section listed four errors that are still in our data. A visitor who reads that first doubts every number. The new one shows what the checks
+  stop. It covers all 240 values that are left out, by rule: 62 differences of two figures that do not fit, 28 below their own quarters, 148 with a tag that means something else, 2 below zero.
+- **The cases were read in the data and not in our notes.** The resolver ran over the stored facts of all 50 companies, read-only, and gave the same 26,345 values and the same 240. GE's fourth quarter of 2022 at
+  minus 12.1 billion, which `xbrl-facts.md` names, is no longer such a case: a later filing has that quarter. Its research spending is one (808 for the year, 1,269 for nine months, in millions).
+- **Known errors are not hidden, they moved.** They stand where somebody would rely on the value: in the receipt of Visa's dividend of fiscal 2021, above Deere's Item 7, at JPMorgan's quarterly reports.
+  "Known mistakes" is gone from both dashboards, the sidebar, the footer, the about page and the pipeline.
+- **"Compare them all" is one chart.** Choosing companies and sorting is the work of the dashboard. The table beside the chart also showed other companies than the chart did.
+- **Three measurements are on the start page,** because nobody found the page with all seven.
+- **The seventh card was missing in builds that do not ask the SEC:** their `SHOWCASE_REFRESHED` is an empty text, and `??` lets that through.
+- **The test count is the number that passed,** 2,728, without the one that is known to fail.
+- **The frosted search blurred nothing, in either theme.** The name of the header for page changes switched it off. The film of the light theme is out of focus anyway, so only the dark one showed it.
+- **One test of the app pressed Tab before the page was there.** The chart below the field arrives 70 to 100 ms after it, and on a fast run there was nothing to go to. The test waits for the chart now.
+
+**Measured again:** the start page has 13.2 phone screens (13.9 before), 86 KB of HTML (82) and 202 KB of JavaScript (206), compressed; LCP on a simulated phone 1,080 ms, the dashboard 772, a company 700; CLS 0.
+13,619 values on 473 pages equal the API's answers, 0 wrong; 470 pages opened in a browser without a problem; 108 receipts, none covers what it must not.

@@ -95,7 +95,7 @@ is (`launch.md` 5.1).
 
 | Path | Shows |
 |---|---|
-| `/?metric=&tickers=&sector=#q=` | The dashboard: four figures; a chart of one metric for up to five companies; all companies as a table with six metrics and a line of five years of revenue, with a search, a filter by sector and sorting; the 10 newest reports; the known mistakes |
+| `/?metric=&tickers=&sector=#q=` | The dashboard: four figures; a chart of one metric for up to five companies; all companies as a table with six metrics and a line of five years of revenue, with a search, a filter by sector and sorting; the 10 newest reports |
 | `/filings?form=` | Every filing, newest first and by day: 10-K and 10-Q, or one of `10-K`, `10-Q` and `8-K`. 50 at a time |
 | `/companies/[ticker]` | The readable name, the ticker, sector and exchange; one sentence with the newest yearly revenue and one with the newest quarter; six metrics as charts and as a table, by year or by quarter; the newest 10-K and 10-Q with their sections; all its 10-Ks and 10-Qs; "Company details": the SEC's name, industry, SIC code, fiscal year end |
 | `/companies/[ticker]/financials?period=&metric=` | The 18 metrics in four groups for five years, or `quarterly` for two; a chart of one of them, revenue without `metric`; the table to copy, and as a CSV file with the exact values and their sources. On a phone the table has its full height, and each group repeats the periods. A metric that the company never has is one quiet row that says so |
