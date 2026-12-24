@@ -5,7 +5,6 @@ import { getCompanies } from "@/lib/api/server";
 import { serif } from "@/lib/fonts/serif";
 import { cn } from "@/lib/utils";
 
-import { CompareThem } from "../components/compare-them";
 import { FourResults } from "../components/four-results";
 import { FullApp } from "../components/full-app";
 import { Hero } from "../components/hero";
@@ -34,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** One job for each part: what it is, the thing itself, how it is made, what the checks stop, and how to get it. */
+/** One job for each part: what it is, how well it works, one filing, how it is made, what the checks stop, and how to get it. */
 export default async function StartPage() {
   const [all, told, reports] = await Promise.all([getCompanies(), story(), allReports()]);
   const companies = all.map(({ ticker, name, sector }) => ({ ticker, name, sector }));
@@ -45,11 +44,10 @@ export default async function StartPage() {
       <Hero companies={companies} first={entryOf(await fileOf(told.company.ticker))} />
       <Sentences />
       <FourResults companies={companies} company={told.company} section={told.excerpt?.href} />
-      <CompareThem companies={companies} reports={here} />
+      <Proof example={told.revenue} />
       <Inside story={told} reports={new Set(here)} />
       <Pipeline phases={phases} />
       <Refused />
-      <Proof example={told.revenue} />
       <FullApp />
       <ScrollFollower />
     </Page>

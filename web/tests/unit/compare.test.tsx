@@ -220,7 +220,7 @@ describe("ComparisonTable", () => {
         start={{ tickers: ["JPM"], metric: "gross_profit", period: "annual" }}
         inPage={{ JPM: { annual: [{ metric: "gross_profit", label: "Gross profit", unit: "USD", values: [] }], quarterly: [] } }}
         metrics={[{ metric: "gross_profit", href: "/compare/gross_profit" }]}
-        address="none"
+        address="query"
       />,
     );
 

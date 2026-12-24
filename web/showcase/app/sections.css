@@ -108,22 +108,14 @@
     }
   }
 
-  /* Three of them on the start page; on a phone side by side. */
-  .proof {
-    display: grid;
-    gap: 0.875rem;
-    margin-top: 2.25rem;
-
-    @media (width < 48rem) {
+  /* On the start page they lie side by side on a phone. */
+  .evidence-aside {
+    @media (width < 40rem) {
       @apply side-by-side;
       grid-auto-flow: column;
       grid-auto-columns: min(18.5rem, 84%);
       margin-inline: calc(-1 * var(--gutter));
       padding-inline: var(--gutter);
-    }
-    @media (width >= 48rem) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin-top: 3rem;
     }
   }
 

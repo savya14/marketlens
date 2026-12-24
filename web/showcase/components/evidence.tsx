@@ -81,15 +81,70 @@ function SpeedCard({ className }: Card) {
   );
 }
 
-/** Three of the measurements on the start page, and the way to the others. */
+/** The drawers of a hundred reports; two of them are empty. */
+function QuarterlyCard({ className }: Card) {
+  return (
+    <ResultCard
+      className={className}
+      drawing={
+        <CabinetDrawing
+          columns={20}
+          open={[
+            [12, 2],
+            [13, 2],
+          ]}
+          facing="left"
+        />
+      }
+      number={percent(FOUND.quarterly, TOTALS.quarterly)}
+      label="Quarterly reports with the discussion"
+      link={{ href: EVIDENCE.counted, text: "How it was counted" }}
+    >
+      Management&apos;s discussion was found in {formatCount(FOUND.quarterly)} of{" "}
+      {formatCount(TOTALS.quarterly)}. The others are all of one company.
+    </ResultCard>
+  );
+}
+
+function TestsCard({ className }: Card) {
+  return (
+    <ResultCard
+      className={className}
+      drawing={<SlabsDrawing tests={TESTS.python} />}
+      number={formatCount(TESTS.python)}
+      unit="tests"
+      label="For the data and the API, all passed"
+      link={{ href: EVIDENCE.tests, text: "The last runs" }}
+    >
+      A slab is {TESTS_IN_SLAB} of them. The pages have {TESTS.unit + TESTS.browser} more, {TESTS.browser} of them in a
+      real browser.
+    </ResultCard>
+  );
+}
+
+/** The first five cards, on both pages. */
+function Cards({ example }: { example?: Schemas["MetricValue"] }) {
+  return (
+    <>
+      <FiguresCard example={example} className="evidence-wide" />
+      <SpeedCard />
+      <AnnualCard />
+      <QuarterlyCard />
+      <TestsCard />
+    </>
+  );
+}
+
+/** What the start page shows of the measurements, and the way to the others. */
 export function Proof({ example }: { example?: Schemas["MetricValue"] }) {
   return (
     <Section id="proof">
-      <SectionHead id="proof" lines={["Measured,", "not promised"]} />
-      <div className="proof">
-        <FiguresCard example={example} />
-        <AnnualCard />
-        <SpeedCard />
+      <SectionHead id="proof" lines={["Computed from filings,", "not typed by hand"]}>
+        A program takes every figure from the data that companies file with their reports. How well it does that was
+        counted and timed on <Day>{MEASURED_ON}</Day>, and each card links to the record.
+      </SectionHead>
+      <div className="evidence evidence-aside">
+        <Cards example={example} />
       </div>
       <SquareLink href="/how-it-is-built" className="mt-7">
         See how it is built
@@ -122,37 +177,7 @@ export function Evidence({
         drawing is made of its number, and each card links to where that is written down.
       </p>
       <div className="evidence">
-        <FiguresCard example={example} className="evidence-wide" />
-        <SpeedCard />
-        <AnnualCard />
-        <ResultCard
-          drawing={
-            <CabinetDrawing
-              columns={20}
-              open={[
-                [12, 2],
-                [13, 2],
-              ]}
-              facing="left"
-            />
-          }
-          number={percent(FOUND.quarterly, TOTALS.quarterly)}
-          label="Quarterly reports with the discussion"
-          link={{ href: EVIDENCE.counted, text: "How it was counted" }}
-        >
-          Management&apos;s discussion was found in {formatCount(FOUND.quarterly)} of{" "}
-          {formatCount(TOTALS.quarterly)}. The others are all of one company.
-        </ResultCard>
-        <ResultCard
-          drawing={<SlabsDrawing tests={TESTS.python} />}
-          number={formatCount(TESTS.python)}
-          unit="tests"
-          label="For the data and the API, all passed"
-          link={{ href: EVIDENCE.tests, text: "The last runs" }}
-        >
-          A slab is {TESTS_IN_SLAB} of them. The pages have {TESTS.unit + TESTS.browser} more, {TESTS.browser} of them in
-          a real browser.
-        </ResultCard>
+        <Cards example={example} />
         <ResultCard
           className="evidence-half"
           drawing={<DoorsDrawing pages={OPENED.pages} />}
