@@ -63,6 +63,25 @@ export const OutIcon = (props: Props) => (
   </Icon>
 );
 
+/** A large part over two small ones. */
+export const DashboardIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v4h-11zM2.5 10v2.5a1 1 0 0 0 1 1h3V10zM9 10v3.5h3.5a1 1 0 0 0 1-1V10z" />
+  </Icon>
+);
+
+export const InfoIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M8 13.75a5.75 5.75 0 1 0 0-11.5 5.75 5.75 0 0 0 0 11.5ZM8 7.25V11M8 5v.25" />
+  </Icon>
+);
+
+export const DownloadIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M8 2v8M4.75 7 8 10.25 11.25 7M2.5 13.25h11" />
+  </Icon>
+);
+
 export const CopyIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M5.75 5.75h7.5v7.5h-7.5z" />

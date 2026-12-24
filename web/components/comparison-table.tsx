@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/table";
 import type { Schemas } from "@/lib/api/client";
 import type { Slots } from "@/lib/compare";
-import { formatDate, unitLabel } from "@/lib/format";
+import { digitsOf, formatDate, formatValue, unitLabel } from "@/lib/format";
 import { columnsOf, valueAt } from "@/lib/periods";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +31,7 @@ export function ComparisonTable({
 }) {
   const values = series.map((company) => company.values);
   const columns = columnsOf(values);
+  const digits = digitsOf(values.flat());
   return (
     <>
       <Table className="cross-hair">
@@ -52,15 +53,17 @@ export function ComparisonTable({
                   {ticker in slots && (
                     <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
                   )}
-                  <TextLink href={`/companies/${ticker}`}>{ticker}</TextLink>
+                  <TextLink href={`/companies/${ticker}`}>{name ?? ticker}</TextLink>
                 </span>
-                <span className="block text-caption font-normal text-ink-3">{name}</span>
+                <span className="block text-caption font-normal text-ink-3">{ticker}</span>
               </TableHead>
               {columns.map((column) => {
                 const value = valueAt(own, column);
                 return (
                   <TableCell key={column.key} numeric>
-                    <ValueCell value={value} label={label} company={name ?? ticker} reports={reports} />
+                    <ValueCell value={value} label={label} company={name ?? ticker} reports={reports}>
+                      {value && formatValue(value.value, value.unit, digits)}
+                    </ValueCell>
                     {value && (
                       <span className="block text-caption text-ink-2">{formatDate(value.period_end)}</span>
                     )}

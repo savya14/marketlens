@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { CommandPalette, type View } from "@/components/command-palette";
-import { CompaniesIcon, CompareIcon, FilingsIcon } from "@/components/icons";
-import type { Place } from "@/components/nav-links";
+import { CompareIcon, DashboardIcon, FilingsIcon } from "@/components/icons";
+import { LIST_ID, type Places } from "@/components/nav-links";
 import { ReceiptLayer } from "@/components/receipt-layer";
 import { SidebarScript } from "@/components/sidebar";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { ThemeScript } from "@/components/theme";
+import { AddressWatcher } from "@/lib/address";
 import { sans } from "@/lib/fonts/sans";
 import { cn } from "@/lib/utils";
 
@@ -17,11 +19,14 @@ export const metadata: Metadata = {
   description: "SEC filings and financials of 50 US companies",
 };
 
-const PLACES: Place[] = [
-  { href: "/", label: "Companies", icon: <CompaniesIcon />, within: ["/companies"] },
-  { href: "/filings", label: "Filings", icon: <FilingsIcon />, within: [] },
-  { href: "/compare", label: "Compare", icon: <CompareIcon />, within: [] },
-];
+const PLACES: Places = {
+  main: [
+    { href: "/", label: "Dashboard", icon: <DashboardIcon />, within: ["/companies"], counts: true },
+    { href: "/filings", label: "Filings", icon: <FilingsIcon /> },
+    { href: "/compare", label: "Compare", icon: <CompareIcon /> },
+  ],
+  list: "/",
+};
 
 /** What the search offers for a company. */
 const VIEWS: View[] = [
@@ -47,8 +52,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </main>
           <SiteFooter />
         </div>
-        <CommandPalette views={VIEWS} />
+        <CommandPalette views={VIEWS} all={`/#${LIST_ID}`} />
         <ReceiptLayer />
+        <Suspense>
+          <AddressWatcher />
+        </Suspense>
       </body>
     </html>
   );

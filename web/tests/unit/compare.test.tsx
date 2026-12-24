@@ -2,9 +2,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { ComparisonChart } from "@/components/comparison-chart";
-import { ComparisonFigure } from "@/components/comparison-figure";
 import { ComparisonTable } from "@/components/comparison-table";
-import { assignSlots, bySector, comparisonUrl, differMuch, readComparison } from "@/lib/compare";
+import { ComparisonView } from "@/components/comparison-view";
+import {
+  assignSlots,
+  bySector,
+  comparisonQuery,
+  comparisonWith,
+  differMuch,
+  firstCompared,
+  peersOf,
+  readComparison,
+} from "@/lib/compare";
+import { queryWith } from "@/lib/query";
 
 import { metricValue } from "./values";
 
@@ -38,11 +48,50 @@ describe("the comparison in the URL", () => {
 
   it("writes it back, without the defaults", () => {
     const choice = { tickers: ["NVDA", "BRK-B"], metric: "net_income", period: "quarterly" as const };
-    const url = comparisonUrl(choice);
+    const query = queryWith("?sector=energy", comparisonQuery(choice));
 
-    expect(url).toBe("/compare?tickers=NVDA,BRK-B&metric=net_income&period=quarterly");
-    expect(read(url.split("?")[1] ?? "")).toEqual(choice);
-    expect(comparisonUrl({ tickers: [], metric: "revenue", period: "annual" })).toBe("/compare");
+    expect(query).toBe("?sector=energy&tickers=NVDA,BRK-B&metric=net_income&period=quarterly");
+    expect(read(query)).toEqual(choice);
+    expect(queryWith("", comparisonQuery({ tickers: [], metric: "revenue", period: "annual" }))).toBe("");
+  });
+
+  it("keeps what the page begins with when the address says nothing, also in the address", () => {
+    const start = { tickers: ["AAPL", "NVDA"], metric: "net_income", period: "annual" as const };
+
+    expect(readComparison(new URLSearchParams(), known, start)).toEqual({ ...start, focus: undefined });
+    expect(queryWith("", comparisonQuery(start, start))).toBe("");
+    expect(queryWith("", comparisonQuery({ ...start, tickers: [] }, start))).toBe("?tickers=");
+    expect(readComparison(new URLSearchParams("tickers="), known, start).tickers).toEqual([]);
+  });
+
+  it("stands out the company that the visitor came from", () => {
+    const address = comparisonWith("COST", ["NVDA", "AAPL"]);
+
+    expect(address).toBe("/compare?tickers=COST,NVDA,AAPL&focus=COST");
+    expect(read(address.split("?")[1] ?? "")).toMatchObject({ tickers: ["COST", "NVDA", "AAPL"], focus: "COST" });
+    expect(read("tickers=NVDA&focus=COST").focus).toBeUndefined();
+  });
+});
+
+describe("the companies of a comparison at first", () => {
+  it("are five that everybody knows, as far as they are there", () => {
+    const listed = ["AAPL", "AMZN", "COST", "GOOGL", "MSFT", "NVDA"].map((ticker) => ({ ticker }));
+    expect(firstCompared(listed)).toEqual(["AAPL", "AMZN", "GOOGL", "MSFT", "NVDA"]);
+    expect(firstCompared([{ ticker: "COST" }, { ticker: "DE" }])).toEqual(["COST", "DE"]);
+  });
+
+  it("are the largest others of the same sector on the page of a company", () => {
+    const listed = [
+      { ticker: "A", sector: "Tech" },
+      { ticker: "B", sector: "Tech" },
+      { ticker: "C", sector: "Tech" },
+      { ticker: "D", sector: "Energy" },
+      { ticker: "E", sector: null },
+    ];
+    const revenue: Record<string, string> = { A: "9000000000", B: "10000000000", C: "2" };
+    expect(peersOf("C", listed, (ticker) => revenue[ticker])).toEqual(["B", "A"]);
+    expect(peersOf("D", listed, () => undefined)).toEqual([]);
+    expect(peersOf("E", listed, () => undefined)).toEqual([]);
   });
 });
 
@@ -134,13 +183,17 @@ describe("ComparisonTable", () => {
   });
 
   it("is not there when no company reports the metric, and the page says so", () => {
-    const series = [{ ticker: "JPM", name: null, values: [] }];
-
     const html = renderToStaticMarkup(
-      <ComparisonFigure comparison={{ ...comparison, series }} slots={{ JPM: 0 }} />,
+      <ComparisonView
+        companies={[{ ticker: "JPM", name: null, sector: "Financials" }]}
+        start={{ tickers: ["JPM"], metric: "gross_profit", period: "annual" }}
+        inPage={{ JPM: { annual: [{ metric: "gross_profit", label: "Gross profit", unit: "USD", values: [] }], quarterly: [] } }}
+        metrics={[{ metric: "gross_profit", href: "/compare/gross_profit" }]}
+        address="none"
+      />,
     );
 
-    expect(html).toContain("None of these companies reports gross profit");
+    expect(html).toMatch(/None of these companies/);
     expect(html).not.toContain("<table");
   });
 });

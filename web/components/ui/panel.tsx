@@ -11,21 +11,24 @@ export function Panel({ className, ...props }: ComponentProps<"section">) {
 export function PanelHead({
   id,
   title,
+  level: Heading = "h2",
   count,
   className,
   children,
 }: {
-  id: string;
+  id?: string;
   title: ReactNode;
+  /** Its place among the headings of the page. */
+  level?: "h2" | "h3";
   count?: number;
   className?: string;
   children?: ReactNode;
 }) {
   return (
     <div className={cn("flex min-h-13 flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-2", className)}>
-      <h2 id={id} className="text-lead font-medium">
+      <Heading id={id} className="text-lead font-medium">
         {title}
-      </h2>
+      </Heading>
       {count !== undefined && (
         <span className="rounded-full bg-well px-2 text-micro/5 text-ink-2 tabular-nums">{count}</span>
       )}

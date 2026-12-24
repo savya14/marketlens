@@ -1,121 +1,120 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { CompanySearch } from "@/components/company-search";
+import { CompanyBrowser } from "@/components/company-browser";
 import { CompaniesBySector, CompanyTable } from "@/components/company-table";
+import { rowOf } from "@/lib/company-rows";
 
 import { metricValue } from "./values";
 
-const nvidia = {
-  ticker: "NVDA",
-  name: "NVIDIA CORP",
-  cik: "0001045810",
-  sector: "Information Technology",
-  industry: "Semiconductors",
-  exchange: null,
-};
+const nvidia = { ticker: "NVDA", name: "NVIDIA CORP", sector: "Information Technology" };
+const unnamed = { ticker: "AAA", name: "<script>x</script>", sector: null };
+const revenue = (...values: ReturnType<typeof metricValue>[]) => [
+  { metric: "revenue", label: "Revenue", unit: "USD", values },
+];
+const reports = new Set(["0001045810-25-000023"]);
+const METRICS = ["revenue", "cash"];
+const text = (html: string) => html.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
 
-/** The text of the parts of each body row, one for every link and line. */
-function rows(html: string): string[][] {
-  const body = html.split("<tbody")[1] ?? "";
-  return [...body.matchAll(/<tr.*?<\/tr>/g)].map(([row]) =>
-    row
-      .split(/<[^>]*>/)
-      .map((text) => text.trim())
-      .filter(Boolean),
-  );
-}
+describe("a company in a list", () => {
+  it("has the newest value of each metric, and its revenue from the oldest year on", () => {
+    const row = rowOf(nvidia, revenue(metricValue(), metricValue({ fiscal_year: 2024, value: "60922000000" })), METRICS);
 
-describe("CompanyTable", () => {
-  const unnamed = { ...nvidia, ticker: "AAA", name: null, sector: null, industry: null };
-
-  it("shows a row per company, in the order given, and a dash for what is missing", () => {
-    const html = renderToStaticMarkup(<CompanyTable companies={[nvidia, unnamed]} />);
-
-    expect(rows(html)).toEqual([
-      ["NVDA", "NVIDIA CORP", "Semiconductors", "Information Technology"],
-      ["AAA", "—", "—", "—"],
+    expect(row.values.revenue?.fiscal_year).toBe(2025);
+    expect(row.values.cash).toBeUndefined();
+    expect(row.years).toEqual([
+      { year: 2024, value: "60922000000" },
+      { year: 2025, value: "130497000000" },
     ]);
-    expect(html).toContain('href="/companies/NVDA"');
-    expect(html).not.toContain("Revenue"); // it could not be had, which is not the same as none
-  });
-
-  it("has the newest revenue with its year and its receipt", () => {
-    const html = renderToStaticMarkup(
-      <CompanyTable
-        companies={[nvidia, unnamed]}
-        revenues={{ NVDA: metricValue() }}
-        reports={new Set(["0001045810-25-000023"])}
-        oneSector
-      />,
-    );
-
-    expect(rows(html)).toEqual([
-      ["NVDA", "NVIDIA CORP", "Semiconductors", "$130.5 billion", "FY2025"],
-      ["AAA", "—", "—", "—"],
-    ]);
-    expect(html).toContain('href="https://www.sec.gov/source"');
-    expect(html).toContain("/filings/0001045810-25-000023"); // "Read it here", in the receipt
-    expect(html).not.toContain(">Sector<");
-  });
-
-  it("escapes a name, which comes from outside", () => {
-    const html = renderToStaticMarkup(
-      <CompanyTable companies={[{ ...nvidia, name: "<script>x</script>" }]} />,
-    );
-
-    expect(html).not.toContain("<script>");
-  });
-
-  it("names the direction of the column it is sorted by", () => {
-    const html = renderToStaticMarkup(
-      <CompanyTable companies={[nvidia]} sort={{ by: "name", down: true }} onSort={() => {}} />,
-    );
-
-    expect(html.match(/aria-sort/g)).toHaveLength(1);
-    expect(html).toMatch(/aria-sort="descending".*?Company.*?<\/button>/);
+    expect("stale" in row).toBe(false);
   });
 });
 
-describe("CompaniesBySector", () => {
-  it("has a heading over the rows of each sector, which leads to only those", () => {
+describe("the table of all companies", () => {
+  const table = (rows = [rowOf(nvidia, revenue(metricValue()), METRICS), rowOf(unnamed, [], METRICS)], more = {}) =>
+    renderToStaticMarkup(
+      <CompanyTable
+        rows={rows}
+        metrics={METRICS}
+        narrow="revenue"
+        sort={{ by: "revenue", down: true }}
+        onSort={() => {}}
+        reports={reports}
+        {...more}
+      />,
+    );
+
+  it("has a row for each company, the value with its receipt, and a dash for what is missing", () => {
+    const html = table();
+
+    expect(html.match(/<tr/g)).toHaveLength(3);
+    expect(text(html)).toContain("NVIDIA");
+    expect(html).toContain('href="/companies/NVDA"');
+    expect(html).toContain('href="https://www.sec.gov/source"');
+    expect(html).toContain("/filings/0001045810-25-000023"); // "Read it here", in the receipt
+    expect(html).toContain("—");
+  });
+
+  it("escapes a name, which comes from outside", () => {
+    expect(table()).not.toContain("<script>");
+  });
+
+  it("names the direction of the one column that it is sorted by", () => {
+    const html = table();
+
+    expect(html.match(/aria-sort="(ascending|descending)"/g)).toEqual(['aria-sort="descending"']);
+  });
+
+  it("says when a company was not refreshed today, and how old its data is", () => {
+    const stale = rowOf(nvidia, revenue(metricValue()), METRICS, "2026-11-19");
+
+    expect(text(table([stale]))).toMatch(/Not refreshed today.*Nov 19, 2026/);
+  });
+
+  it("shows no dashes while the values are on their way", () => {
+    const html = table([rowOf(nvidia, [], METRICS)], { loading: true });
+
+    expect(html).not.toContain("—");
+  });
+});
+
+describe("the companies under their sectors", () => {
+  it("have a heading for each sector, which leads to only those", () => {
     const companies = [
       nvidia,
-      { ...nvidia, ticker: "ABBV", sector: "Health Care" },
-      { ...nvidia, ticker: "AAPL" },
-      { ...nvidia, ticker: "GEV", sector: null },
-    ];
+      { ...nvidia, ticker: "ABBV", name: null, sector: "Health Care" },
+      { ...nvidia, ticker: "AAPL", name: null },
+      { ...nvidia, ticker: "ZZZ", name: null, sector: null },
+    ].map((company) => rowOf(company, [], METRICS));
 
-    const html = renderToStaticMarkup(<CompaniesBySector companies={companies} />);
+    const html = renderToStaticMarkup(<CompaniesBySector rows={companies} all={companies} list="/companies" reports={reports} />);
 
-    expect(html.match(/<th[^>]* scope="row"/g)).toHaveLength(companies.length);
     expect(
-      [...html.matchAll(/scope="rowgroup" rowSpan="(\d)"[^>]*>(.*?)<\/th>/g)].map(
-        ([, members, sector = ""]) => [sector.replace(/<[^>]*>/g, ""), members],
-      ),
+      [...html.matchAll(/scope="rowgroup" rowSpan="(\d)"[^>]*>(.*?)<\/th>/g)].map(([, members, sector = ""]) => [
+        sector.replace(/<[^>]*>/g, ""),
+        members,
+      ]),
     ).toEqual([
       ["Health Care", "1"],
       ["Information Technology", "2"],
       ["No sector known", "1"],
     ]);
-    expect(html).toContain('href="/?sector=health-care"');
+    expect(html).toContain('href="/companies?sector=health-care"');
   });
 });
 
-describe("CompanySearch", () => {
-  it("has the companies under their sectors, or the list of one sector and a way back", () => {
-    const all = renderToStaticMarkup(<CompanySearch companies={[nvidia]} />);
-    expect(all).toContain('scope="rowgroup"');
-    expect(all).toContain('aria-pressed="true"');
+describe("the list with its search", () => {
+  it("has the companies in the page itself, also without JavaScript", () => {
+    const html = renderToStaticMarkup(
+      <CompanyBrowser rows={[rowOf(nvidia, revenue(metricValue()), METRICS)]} metrics={METRICS} list="/" />,
+    );
 
-    const one = renderToStaticMarkup(<CompanySearch companies={[nvidia]} sector={nvidia.sector} />);
-    expect(one).not.toContain('scope="rowgroup"');
-    expect(one).toContain("One company in");
-    expect(one).toMatch(/href="\/"[^>]*>Information Technology</);
+    expect(html).toContain("NVIDIA");
+    expect(html).toContain("https://www.sec.gov/source");
   });
 
   it("says so when there are none yet", () => {
-    const html = renderToStaticMarkup(<CompanySearch companies={[]} />);
+    const html = renderToStaticMarkup(<CompanyBrowser rows={[]} list="/" />);
 
     expect(html).toContain("No companies yet.");
     expect(html).not.toContain("<table");

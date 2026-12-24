@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-import { ArrowIcon } from "@/components/icons";
+import { ArrowIcon, OutIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const STYLE =
@@ -39,7 +39,15 @@ export function MoreLink({ className, children, ...props }: ComponentProps<typeo
   );
 }
 
-/** A link to another site, mostly sec.gov, in a new tab. */
-export function SecLink({ className, ...props }: ComponentProps<"a">) {
-  return <a target="_blank" rel="noreferrer" className={cn(STYLE, className)} {...props} />;
+/** A link to another site, mostly sec.gov, in a new tab. The arrow stays with the last word. */
+export function SecLink({ className, children, ...props }: ComponentProps<"a">) {
+  return (
+    <a target="_blank" rel="noreferrer" className={cn(STYLE, className)} {...props}>
+      {children}
+      <span className="whitespace-nowrap">
+        {"\u2060"}
+        <OutIcon className="ml-0.5 inline-block size-[0.85em] align-[-0.08em]" />
+      </span>
+    </a>
+  );
 }

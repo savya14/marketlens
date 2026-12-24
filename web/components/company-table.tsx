@@ -1,160 +1,353 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
-import { COMPANY_CELL, CompanyLink } from "@/components/company-link";
+import { CompaniesIcon, ChevronIcon, FiguresIcon } from "@/components/icons";
 import { ValueLink } from "@/components/receipt";
-import { ChevronIcon, CompaniesIcon, FiguresIcon } from "@/components/icons";
 import { SectorIcon } from "@/components/sector-icon";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Skeleton } from "@/components/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
-import { lengthOf } from "@/lib/chart";
-import { formatRounded } from "@/lib/format";
+import { lengthOf, scaleOf, depthOf, middleOf } from "@/lib/chart";
+import { companyName } from "@/lib/company-names";
+import type { CompanyRow } from "@/lib/company-rows";
+import { formatBillions, formatDate, formatRounded } from "@/lib/format";
+import { ALL_METRICS, shortLabel } from "@/lib/metrics";
 import { periodLabel } from "@/lib/periods";
 import { inSectors, type Sort, sectorUrl } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-type Company = Schemas["CompanyItem"];
-/** The newest annual revenue of each company, by ticker. Missing altogether when it could not be had. */
-export type Revenues = Record<string, Schemas["MetricValue"]>;
+type Value = Schemas["MetricValue"];
 
 type Props = {
-  companies: Company[];
-  revenues?: Revenues;
-  /** The accession numbers of the reports that this page knows, for the receipts. */
+  rows: CompanyRow[];
+  /** The other name that a search found a company by, by ticker. */
+  also?: ReadonlyMap<string, string>;
+  /** The accession numbers of the reports that have a page here, for the receipts. */
   reports?: ReadonlySet<string>;
 };
 
-const COLUMNS: Record<Sort["by"], { label: string; icon: ReactNode }> = {
-  name: { label: "Company", icon: <CompaniesIcon /> },
-  sector: { label: "Sector", icon: <SectorIcon sector={null} /> },
-  revenue: { label: "Revenue, newest year", icon: <FiguresIcon /> },
-};
-
-/** On a narrow page a sector stands above its companies, and not beside them. */
-const BESIDE = "@max-xl/main:hidden";
+/** A narrow page has the names and one value. */
+const WIDE = "@max-3xl/main:hidden";
+const NARROW = "@3xl/main:hidden";
+/** The sector and the small line come where there is room for them. */
+const WIDER = "@max-[60rem]/main:hidden";
+const WIDEST = "@max-[70rem]/main:hidden";
 
 /**
- * The companies as a list, in the order given. With `onSort`, the names of the columns sort it. A list of one sector
- * does not repeat which one (`oneSector`).
+ * A click anywhere on a row opens its company. The values are links of their own, a text that was marked is no click,
+ * and a key held down opens the page elsewhere, as on any link.
  */
+export function openRow(event: MouseEvent<HTMLElement>) {
+  const target = event.target as HTMLElement;
+  if (target.closest("a, button") || !getSelection()?.isCollapsed) return;
+  const { metaKey, ctrlKey, shiftKey } = event;
+  target
+    .closest("tr")
+    ?.querySelector("th a")
+    ?.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true, cancelable: true, metaKey, ctrlKey, shiftKey }));
+}
+
+const ROW = "cursor-pointer transition-colors hover:bg-band active:bg-film-soft";
+
+/** Every company with its newest yearly values, in the order given. The names of the columns sort it. */
 export function CompanyTable({
-  companies,
-  revenues,
-  reports,
+  rows,
+  metrics,
+  narrow,
   sort,
   onSort,
-  oneSector = false,
-}: Props & { sort?: Sort; onSort?: (by: Sort["by"]) => void; oneSector?: boolean }) {
-  const shown: Sort["by"][] = [
-    "name",
-    ...(oneSector ? [] : ["sector" as const]),
-    ...(revenues ? ["revenue" as const] : []),
-  ];
+  also,
+  reports,
+  loading = false,
+}: Props & {
+  metrics: string[];
+  /** The metric that a narrow page shows. */
+  narrow: string;
+  sort: Sort;
+  onSort: (by: string) => void;
+  /** The values are on their way. */
+  loading?: boolean;
+}) {
+  const column = { sort, onSort };
+  const only = (metric: string) => (metric === narrow ? undefined : WIDE);
   return (
     <Table className="table-fixed" frameClassName="overflow-visible">
-      <TableHeader>
-        <TableRow>
-          {shown.map((by) => {
-            const chosen = sort?.by === by;
-            return (
-              <TableHead
-                key={by}
-                aria-sort={chosen ? (sort.down ? "descending" : "ascending") : undefined}
-                className={cn(WIDTHS[by], by === "sector" && BESIDE, onSort && "p-0 @xl/main:p-0")}
-              >
-                {onSort ? (
-                  <button
-                    type="button"
-                    onClick={() => onSort(by)}
-                    className={cn(
-                      "group flex h-11 w-full items-center gap-2 px-4 hover:text-ink focus-visible:-outline-offset-2",
-                      by === "revenue" && "justify-end @max-xl/main:pl-0",
-                    )}
-                  >
-                    <ColumnName by={by} />
-                    <ChevronIcon
-                      className={cn(
-                        "size-3.5 text-film transition-opacity",
-                        by === "revenue" && "-order-1", // so that the name ends where the numbers do
-                        !chosen && "text-ink-3 opacity-0 group-hover:opacity-100",
-                        chosen && !sort.down && "rotate-180",
-                      )}
-                    />
-                  </button>
-                ) : (
-                  <ColumnHead by={by} />
-                )}
-              </TableHead>
-            );
-          })}
+      <TableHeader className="sticky top-(--below-bar) z-20 bg-bg low:static">
+        <TableRow className="*:border-t">
+          <SortHead by="name" {...column} className="@3xl/main:w-54">
+            Company
+          </SortHead>
+          <SortHead by="sector" {...column} className={cn(WIDER, "w-44")}>
+            Sector
+          </SortHead>
+          <TableHead className={cn(WIDE, "w-17 px-2")}>Year</TableHead>
+          {metrics.map((metric) => (
+            <SortHead key={metric} by={metric} {...column} numeric className={cn(only(metric), "w-32 @3xl/main:w-auto")}>
+              {shortLabel(metric)}
+            </SortHead>
+          ))}
+          <TableHead className={cn(WIDEST, "w-30 pr-4 text-right")}>Revenue, 5 years</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {companies.map((company) => (
-          <TableRow key={company.ticker} className="transition-colors last:*:border-b-0 hover:bg-band">
-            <CompanyCell company={company} />
-            {!oneSector && (
-              <TableCell className={cn(BESIDE, "px-4 align-middle text-ink-2")}>
-                {company.sector ?? "—"}
+      <TableBody onClick={openRow} className="last:[&>tr:last-child>*]:border-b-0">
+        {rows.map((row) => {
+          const year = row.values.revenue?.fiscal_year;
+          return (
+            <TableRow key={row.ticker} className={ROW}>
+              <NameCell row={row} also={also?.get(row.ticker)} />
+              <TableCell className={cn(WIDER, "truncate align-middle text-ink-2")}>{row.sector ?? "—"}</TableCell>
+              <TableCell className={cn(WIDE, "px-2 align-middle text-ink-2")}>
+                {year === undefined ? (loading ? <Skeleton className="h-3.5" /> : "—") : `FY${year}`}
               </TableCell>
-            )}
-            {revenues && <RevenueCell revenues={revenues} company={company} reports={reports} />}
-          </TableRow>
-        ))}
+              {metrics.map((metric) => (
+                <TableCell key={metric} numeric className={cn(only(metric), "py-1.5 pr-4 pl-1 align-middle")}>
+                  {loading ? (
+                    <Skeleton className="ml-auto h-3.5 w-12" />
+                  ) : (
+                    <Newest row={row} metric={metric} year={year} reports={reports} />
+                  )}
+                </TableCell>
+              ))}
+              <TableCell className={cn(WIDEST, "pr-4 pl-2 align-middle")}>
+                <SmallLine years={row.years} />
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
 }
 
-/** The same companies under their sectors. A sector spans its rows, so each row is still one company. */
-export function CompaniesBySector({ companies, revenues, reports }: Props) {
+/** The name of a column as the button that sorts by it. */
+function SortHead({
+  by,
+  sort,
+  onSort,
+  numeric = false,
+  className,
+  children,
+}: {
+  by: string;
+  sort: Sort;
+  onSort: (by: string) => void;
+  numeric?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const chosen = sort.by === by;
+  return (
+    <TableHead
+      aria-sort={chosen ? (sort.down ? "descending" : "ascending") : undefined}
+      className={cn("p-0", className)}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(by)}
+        className={cn(
+          "group flex min-h-11 w-full items-center gap-1 px-4 py-1.5 text-left leading-tight whitespace-normal transition-colors hover:text-ink focus-visible:-outline-offset-2 active:text-film",
+          numeric && "justify-end pl-0 text-right",
+          chosen && "text-ink",
+        )}
+      >
+        <ChevronIcon
+          className={cn(
+            "size-3 shrink-0 text-film transition-[opacity,rotate]",
+            !numeric && "order-1",
+            !chosen && "text-ink-3 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+            chosen && !sort.down && "rotate-180",
+          )}
+        />
+        {children}
+      </button>
+    </TableHead>
+  );
+}
+
+/** Who it is. Another name that led here stands beside it; what a reader must know of its data, below. */
+function NameCell({ row: { ticker, name, stale }, also }: { row: CompanyRow; also?: string }) {
+  return (
+    <TableHead scope="row" className="py-1.5 pr-1 pl-4 text-sm font-normal whitespace-normal">
+      <span className="flex items-center gap-3">
+        <Ticker className="page-ticker-from h-7">{ticker}</Ticker>
+        <span className="min-w-0">
+          <Link
+            href={`/companies/${ticker}`}
+            prefetch={false}
+            className="rounded-[3px] font-medium text-ink transition-colors hover:text-film"
+          >
+            <span data-name={ticker}>{companyName(ticker, name)}</span>
+          </Link>
+          {also && <span className="text-ink-2"> · {also}</span>}
+          {stale && <Stale since={stale} />}
+        </span>
+      </span>
+    </TableHead>
+  );
+}
+
+/** The SEC could not be asked about this company, so its data is as old as its newest report. */
+export function Stale({ since, className }: { since: string; className?: string }) {
+  return (
+    <span className={cn("block text-caption text-note", className)}>
+      Not refreshed today. Newest data: {formatDate(since)}.
+    </span>
+  );
+}
+
+/** A value in billions. When it is of another year than the rest of its row, it says so. */
+function Newest({
+  row: { ticker, name, values },
+  metric,
+  year,
+  reports,
+}: {
+  row: CompanyRow;
+  metric: string;
+  year?: number;
+  reports?: ReadonlySet<string>;
+}) {
+  const value = values[metric];
+  if (value === undefined) return <span className="text-ink-3">—</span>;
+  return (
+    <>
+      <CompanyValue ticker={ticker} name={name} metric={metric} value={value} reports={reports}>
+        {formatBillions(value.value)}
+      </CompanyValue>
+      <span className={cn("block text-micro text-ink-3", value.fiscal_year === year && NARROW)}>
+        FY{value.fiscal_year}
+      </span>
+    </>
+  );
+}
+
+function CompanyValue({
+  ticker,
+  name,
+  metric,
+  value,
+  reports,
+  children,
+}: Pick<CompanyRow, "ticker" | "name"> & {
+  metric: string;
+  value: Value;
+  reports?: ReadonlySet<string>;
+  children: ReactNode;
+}) {
+  const { source_accession } = value;
+  return (
+    <ValueLink
+      label={ALL_METRICS.find((about) => about.metric === metric)?.label ?? metric}
+      value={value}
+      company={companyName(ticker, name)}
+      here={reports?.has(source_accession) ? `/filings/${source_accession}` : undefined}
+    >
+      {children}
+    </ValueLink>
+  );
+}
+
+/** Revenue over the years, from zero up, so that the line of one that hardly changes is flat. */
+export function SmallLine({ years, className }: { years: CompanyRow["years"]; className?: string }) {
+  const [first, last] = [years[0], years.at(-1)];
+  if (first === undefined || last === undefined || years.length < 2) return null;
+  const scale = scaleOf(years as unknown as Value[]);
+  const span = last.year - first.year + 1;
+  const points = years.map(({ year, value }) => ({
+    year,
+    x: middleOf(year - first.year, span),
+    y: 8 + depthOf(Number(value), scale) * 0.84,
+  }));
+  const end = points.at(-1);
+  return (
+    <svg
+      role="img"
+      aria-label={`Revenue from FY${first.year} to FY${last.year}: ${years.map(({ value }) => formatBillions(value)).join(", ")}`}
+      className={cn("ml-auto block h-7 w-24 overflow-visible", className)}
+    >
+      {points.slice(1).map((point, at) => {
+        const from = points[at];
+        // A year that is missing stays a gap.
+        return from && point.year === from.year + 1 ? (
+          <line
+            key={point.year}
+            x1={`${from.x}%`}
+            y1={`${from.y}%`}
+            x2={`${point.x}%`}
+            y2={`${point.y}%`}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            className="stroke-mute"
+          />
+        ) : null;
+      })}
+      {end && <circle cx={`${end.x}%`} cy={`${end.y}%`} r={2.5} className="fill-film" />}
+    </svg>
+  );
+}
+
+/** The same companies under their sectors, each with its newest yearly revenue. A row is still one company. */
+export function CompaniesBySector({
+  rows,
+  also,
+  reports,
+  all,
+  list,
+}: Props & {
+  /** Every company, for the size of the bars. */
+  all: CompanyRow[];
+  /** The address of this list: the name of a sector leads to only its companies. */
+  list: string;
+}) {
+  const largest = all.flatMap(({ values }) => values.revenue?.value ?? []);
   return (
     <Table className="table-fixed" frameClassName="overflow-visible">
-      <TableHeader>
-        <TableRow>
-          <TableHead className={cn(BESIDE, "w-40 px-4 @min-[68rem]/main:w-46")}>
-            <ColumnHead by="sector" />
+      <TableHeader className="sticky top-(--below-bar) z-20 bg-bg low:static">
+        <TableRow className="*:border-t">
+          <TableHead className={cn(WIDE, "w-56")}>
+            <span className="flex items-center gap-2">
+              <SectorIcon sector={null} className="text-ink-3" />
+              Sector
+            </span>
           </TableHead>
-          <TableHead className="px-4">
-            <ColumnHead by="name" />
+          <TableHead>
+            <span className="flex items-center gap-2">
+              <CompaniesIcon className="text-ink-3" />
+              Company
+            </span>
           </TableHead>
-          {revenues && (
-            <TableHead className={WIDTHS.revenue}>
-              <ColumnHead by="revenue" />
-            </TableHead>
-          )}
+          <TableHead className="w-36 pr-4 pl-1 text-right @3xl/main:w-90">
+            <span className="inline-flex items-center gap-2">
+              <FiguresIcon className="text-ink-3 @max-3xl/main:hidden" />
+              Revenue, newest year
+            </span>
+          </TableHead>
         </TableRow>
       </TableHeader>
-      {inSectors(companies).map(({ sector, companies: members }) => (
-        <TableBody key={sector} className="last:[&>tr:last-child>*]:border-b-0">
-          <TableRow className="@xl/main:hidden">
-            <TableHead scope="rowgroup" colSpan={2} className="bg-band px-4 py-1.5 text-caption">
-              <SectorName sector={sector} />
+      {inSectors(rows).map(({ sector, companies }) => (
+        <TableBody key={sector} onClick={openRow} className="last:[&>tr:last-child>*]:border-b-0">
+          <TableRow className={NARROW}>
+            <TableHead scope="rowgroup" colSpan={2} className="bg-band py-1.5">
+              <SectorName sector={sector} list={list} />
             </TableHead>
           </TableRow>
-          {members.map((company, at) => (
-            <TableRow key={company.ticker}>
+          {companies.map((row, at) => (
+            <TableRow key={row.ticker} className="group cursor-pointer">
               {at === 0 && (
                 <TableHead
                   scope="rowgroup"
-                  rowSpan={members.length}
-                  className={cn(BESIDE, "border-r px-4 pt-3.5 align-top whitespace-normal")}
+                  rowSpan={companies.length}
+                  className={cn(WIDE, "cursor-auto border-r pt-3.5 align-top whitespace-normal")}
                 >
                   {/* It stays beside its companies while they go by. */}
-                  <span className="sticky top-[calc(var(--below-bar)+0.875rem)] block">
-                    <SectorName sector={sector} />
+                  <span className="sticky top-[calc(var(--below-bar)+3.5rem)] block">
+                    <SectorName sector={sector} list={list} />
                   </span>
                 </TableHead>
               )}
-              <CompanyCell company={company} />
-              {revenues && <RevenueCell revenues={revenues} company={company} reports={reports} />}
+              <NameCell row={row} also={also?.get(row.ticker)} />
+              <RevenueCell row={row} all={largest} reports={reports} />
             </TableRow>
           ))}
         </TableBody>
@@ -163,93 +356,45 @@ export function CompaniesBySector({ companies, revenues, reports }: Props) {
   );
 }
 
-const WIDTHS: Record<Sort["by"], string> = {
-  name: "",
-  sector: "w-52",
-  revenue: "w-27 pl-1 @xl/main:w-46 @xl/main:pl-4 @min-[68rem]/main:w-64",
-};
-
-function ColumnName({ by }: { by: Sort["by"] }) {
-  const { label, icon } = COLUMNS[by];
-  const [short, more] = label.split(",");
-  return (
-    <>
-      <span className="@max-xl/main:hidden [&_svg]:text-ink-3">{icon}</span>
-      <span>
-        {short}
-        {more && <span className="@max-xl/main:sr-only">,{more}</span>}
-      </span>
-    </>
-  );
-}
-
-function ColumnHead({ by }: { by: Sort["by"] }) {
-  return (
-    <span className={cn("flex items-center gap-2", by === "revenue" && "justify-end")}>
-      <ColumnName by={by} />
-    </span>
-  );
-}
-
 /** The sector as the way to a list of only its companies. */
-function SectorName({ sector }: { sector: string | null }) {
+function SectorName({ sector, list }: { sector: string | null; list: string }) {
   if (sector === null) return <span>No sector known</span>;
   return (
     <Link
-      href={sectorUrl(sector)}
+      href={sectorUrl(sector, list)}
       prefetch={false}
-      className="font-medium text-ink underline decoration-transparent underline-offset-3 transition-colors hover:text-film hover:decoration-film"
+      className="inline-flex min-h-6 items-center gap-2 font-medium text-ink transition-colors hover:text-film"
     >
+      <SectorIcon sector={sector} className="text-ink-2" />
       {sector}
     </Link>
   );
 }
 
-/** Who it is, and as what the SEC lists it, which its own page also says to somebody with a phone. */
-function CompanyCell({ company: { ticker, name, industry } }: { company: Company }) {
-  return (
-    <TableHead scope="row" className={COMPANY_CELL}>
-      <CompanyLink ticker={ticker} name={name} secondLine="@max-xl/main:hidden">
-        {industry ?? "—"}
-      </CompanyLink>
-    </TableHead>
-  );
-}
-
-/** The number, and where there is room a bar for its size beside the largest of all companies, whatever is shown. */
+/** The number and its year, and where there is room a bar for its size beside the largest of all companies. */
 function RevenueCell({
-  revenues,
-  company: { ticker, name },
+  row: { ticker, name, values },
+  all,
   reports,
 }: {
-  revenues: Revenues;
-  company: Company;
+  row: CompanyRow;
+  all: string[];
   reports?: ReadonlySet<string>;
 }) {
-  const value = revenues[ticker];
+  const value = values.revenue;
   if (value === undefined) {
     return <TableCell className="text-right align-middle text-ink-3">—</TableCell>;
   }
-  const { source_accession } = value;
-  const length = lengthOf(
-    value.value,
-    Object.values(revenues).map((each) => each.value),
-  );
   return (
-    <TableCell className="pl-1 align-middle">
+    <TableCell className="py-1.5 pl-1 align-middle">
       <span className="flex items-center gap-4">
-        <span aria-hidden className="flex-1 @max-[68rem]/main:hidden">
-          <span className="sheets block h-3" style={{ width: `${length}%` }} />
+        <span aria-hidden className={cn(WIDE, "flex-1")}>
+          <span className="sheets block h-3" style={{ width: `${lengthOf(value.value, all)}%` }} />
         </span>
-        <span className="ml-auto text-right tabular-nums">
-          <ValueLink
-            label="Revenue"
-            value={value}
-            company={name ?? ticker}
-            here={reports?.has(source_accession) ? `/filings/${source_accession}` : undefined}
-          >
+        <span className="ml-auto text-right">
+          <CompanyValue ticker={ticker} name={name} metric="revenue" value={value} reports={reports}>
             {formatRounded(value.value, value.unit)}
-          </ValueLink>
+          </CompanyValue>
           <span className="block text-caption text-ink-3">
             {periodLabel(value.fiscal_year, value.fiscal_period)}
           </span>

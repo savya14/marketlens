@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { FormTag, Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
+import { companyName } from "@/lib/company-names";
 import { filingName, filingPeriod, groupByDay } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
 
@@ -24,12 +25,17 @@ export function LatestFilings({ filings }: { filings: Schemas["FilingItem"][] })
               href={`/filings/${filing.accession_no}`}
               prefetch={false}
               aria-label={filingName(filing)}
-              className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-band"
+              className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-band active:bg-film-soft focus-visible:-outline-offset-2"
             >
               <Ticker>{filing.ticker}</Ticker>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{filing.company_name ?? filing.ticker}</span>
-                <span className="block text-caption text-ink-3 tabular-nums">{filingPeriod(filing)}</span>
+                <span className="block truncate font-medium">
+                  {companyName(filing.ticker, filing.company_name)}
+                </span>
+                <span className="block text-caption text-ink-3">
+                  {filingPeriod(filing)}
+                  {filing.period_of_report && `, to ${formatDate(filing.period_of_report)}`}
+                </span>
               </span>
               <FormTag form={filing.form_type} />
             </Link>

@@ -9,7 +9,8 @@ import { SecLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
 import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
-import { FORMS, type Form, filingPeriod, hasPage } from "@/lib/filings";
+import { companyName } from "@/lib/company-names";
+import { FORMS, type Form, filingPeriod, formName, hasPage } from "@/lib/filings";
 import { serif } from "@/lib/fonts/serif";
 import { formatDate } from "@/lib/format";
 import { itemName, itemNumber } from "@/lib/items";
@@ -112,13 +113,13 @@ export function FilingHeading({ filing, companyHref }: { filing: Report; company
         >
           <Ticker className="h-7 bg-card">{ticker}</Ticker>
           <span className="underline decoration-line underline-offset-3 transition-colors group-hover:decoration-current">
-            {company_name ?? ticker}
+            {companyName(ticker, company_name)}
           </span>
         </Link>
       }
       title={
         <>
-          {form_type}
+          {formName(form_type)}
           {fiscal_year !== null && `, ${filingPeriod(filing)}`}
         </>
       }

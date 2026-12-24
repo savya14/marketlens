@@ -1,14 +1,17 @@
-"use client"; // It marks the place the visitor is at, and asks for the companies to count them.
+"use client"; // It marks the place the visitor is at, and filters the list of companies in place.
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, Suspense, useEffect, useId } from "react";
+import { usePathname } from "next/navigation";
+import { type MouseEvent, type ReactNode, useEffect, useId } from "react";
 
+import type { Listed } from "@/components/company-picker";
 import { SectorIcon } from "@/components/sector-icon";
 import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
+import { setQuery, useQuery } from "@/lib/address";
 import { loadCompanies, useCompanies } from "@/lib/companies";
-import { askedSector, inSectors, sectorUrl } from "@/lib/search";
+import { wantsStillness } from "@/lib/motion";
+import { askedSector, inSectors, sectorSlug, sectorUrl } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 export type Place = {
@@ -16,72 +19,99 @@ export type Place = {
   label: string;
   icon: ReactNode;
   /** Other addresses that belong to this place, by their first part: "/companies" to the list at "/". */
-  within: string[];
+  within?: string[];
+  /** It is the list of all companies, so their number stands beside it. */
+  counts?: boolean;
 };
 
+/** Where one can go. The two sites have different places, so they come from the layout. */
+export type Places = {
+  main: Place[];
+  /** Below the sectors: what is about the site itself. */
+  more?: Place[];
+  /** The page with the table of companies, which a sector filters. */
+  list: string;
+};
+
+/** The table of companies on that page. */
+export const LIST_ID = "companies";
+
+/** An address without the slash that a static file server wants at its end. */
+const plain = (path: string) => (path.length > 1 ? path.replace(/\/$/, "") : path);
+
 /** `page` for the place itself, `true` for a page inside it, nothing otherwise (ARIA `aria-current`). */
-export function currentAt(place: Pick<Place, "href" | "within">, path: string): "page" | "true" | undefined {
-  if (path === place.href) return "page";
-  const inside = [place.href, ...place.within].some(
-    (start) => start !== "/" && path.startsWith(`${start}/`),
-  );
+export function currentAt(
+  { href, within = [] }: Pick<Place, "href" | "within">,
+  path: string,
+): "page" | "true" | undefined {
+  const at = plain(path);
+  if (at === href) return "page";
+  const inside = [href, ...within].some((start) => start !== "/" && at.startsWith(`${start}/`));
   return inside ? "true" : undefined;
 }
 
-type Props = { places: Place[]; className?: string };
-
-/** The places of the app, and the sectors of its companies, each with the number of them. */
-export function NavLinks(props: Props) {
-  return (
-    // The page for what does not exist is built before anybody asks for it, so it has no address to read.
-    <Suspense fallback={<Lists {...props} />}>
-      <ListsAtAddress {...props} />
-    </Suspense>
-  );
-}
-
-function ListsAtAddress(props: Props) {
-  return <Lists {...props} asked={useSearchParams().get("sector")} />;
-}
-
-function Lists({ places, className, asked }: Props & { asked?: string | null }) {
-  const path = usePathname();
-  const { companies, error } = useCompanies();
+/** The places of a site, and the sectors of its companies, each with the number of them. */
+export function NavLinks({
+  places: { main, more, list },
+  companies: given,
+  className,
+}: {
+  places: Places;
+  /** The companies, where there is no API to ask for them. */
+  companies?: Listed[];
+  className?: string;
+}) {
+  const path = usePathname() ?? "";
+  const shared = useCompanies();
+  const companies = given ?? shared.companies;
+  const error = given ? undefined : shared.error;
+  const asked = useQuery().get("sector");
   const sectors = inSectors(companies ?? []).filter(({ sector }) => sector !== null);
-  const chosen = path === "/" ? askedSector(companies ?? [], asked) : undefined;
+  const here = plain(path) === list;
+  const chosen = here ? askedSector(companies ?? [], asked) : undefined;
 
-  useEffect(() => void loadCompanies(), []);
+  useEffect(() => {
+    if (given === undefined) void loadCompanies();
+  }, [given]);
 
+  /** On the page with the table a sector filters it at once, and the table comes into view. */
+  function filter(event: MouseEvent, sector: string) {
+    if (!here || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    setQuery({ sector: sector === chosen ? undefined : sectorSlug(sector) });
+    document
+      .getElementById(LIST_ID)
+      ?.scrollIntoView({ block: "start", behavior: wantsStillness() ? "instant" : "smooth" });
+  }
+
+  const row = (place: Place) => (
+    <Row
+      key={place.href}
+      {...place}
+      count={place.counts ? companies?.length : undefined}
+      current={currentAt(place, path)}
+    />
+  );
   return (
     <nav aria-label="Main" className={className}>
-      <Group name="Research">
-        {places.map((place) => (
-          <Row
-            key={place.href}
-            href={place.href}
-            icon={place.icon}
-            label={place.label}
-            count={place.href === "/" ? companies?.length : undefined}
-            current={chosen === undefined ? currentAt(place, path) : undefined}
-          />
-        ))}
-      </Group>
+      <Group name="Research">{main.map(row)}</Group>
       <Group name="Sectors" className="noscript:hidden">
         {sectors.map(({ sector, companies: members }) => (
           <Row
             key={sector}
-            href={sectorUrl(sector ?? "")}
+            href={`${sectorUrl(sector ?? "", list)}#${LIST_ID}`}
             icon={<SectorIcon sector={sector} />}
             label={sector ?? ""}
             count={members.length}
-            current={sector === chosen ? "page" : undefined}
+            current={sector === chosen ? "true" : undefined}
+            onClick={(event) => filter(event, sector ?? "")}
           />
         ))}
         {companies === undefined && error === undefined && (
           <li>
             <span className="sr-only">Loading the sectors…</span>
-            {[24, 27, 25, 14, 18, 20, 18, 30, 17, 19, 14].map((width, row) => (
-              <span key={row} className="flex h-8.5 items-center gap-2.5 px-2 pointer-coarse:h-11">
+            {[24, 27, 25, 14, 18, 20, 18, 30, 17, 19, 14].map((width, at) => (
+              <span key={at} className="flex h-8.5 items-center gap-2.5 px-2 pointer-coarse:h-11">
                 <Skeleton className="size-4" />
                 <Skeleton className="h-3 narrow:hidden" style={{ width: `${width / 4}rem` }} />
               </span>
@@ -97,22 +127,17 @@ function Lists({ places, className, asked }: Props & { asked?: string | null }) 
           </li>
         )}
       </Group>
+      {more && <Group name="About this site">{more.map(row)}</Group>}
     </nav>
   );
 }
 
-function Group({
-  name,
-  className,
-  children,
-}: {
-  name: string;
-  className?: string;
-  children: ReactNode;
-}) {
+function Group({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <div className={cn("mt-5 first:mt-0 narrow:mt-2 narrow:border-t narrow:border-line narrow:pt-2", className)}>
+    <div
+      className={cn("mt-5 first:mt-0 narrow:mt-2 narrow:border-t narrow:border-line narrow:pt-2", className)}
+    >
       <p id={id} className="mb-1 px-2 text-micro text-ink-3 narrow:sr-only">
         {name}
       </p>
@@ -127,12 +152,11 @@ function Row({
   label,
   count,
   current,
-}: {
-  href: string;
-  icon: ReactNode;
-  label: string;
+  onClick,
+}: Pick<Place, "href" | "icon" | "label"> & {
   count?: number;
   current: "page" | "true" | undefined;
+  onClick?: (event: MouseEvent) => void;
 }) {
   return (
     <li>
@@ -141,12 +165,13 @@ function Row({
         prefetch={false}
         aria-current={current}
         title={label} // the only name to see while the sidebar is narrow
-        className="flex h-8.5 items-center gap-2.5 rounded-control px-2 text-sm transition-colors hover:bg-well aria-[current]:bg-well-deep/70 aria-[current]:font-medium narrow:justify-center pointer-coarse:h-11 pointer-coarse:text-base [&_svg]:text-ink-2 aria-[current]:[&_svg]:text-film"
+        onClick={onClick}
+        className="flex h-8.5 items-center gap-2.5 rounded-control px-2 text-sm transition-colors hover:bg-well active:bg-film-soft aria-[current]:bg-well-deep/70 aria-[current]:font-medium narrow:justify-center pointer-coarse:h-11 pointer-coarse:text-base [&_svg]:text-ink-2 aria-[current]:[&_svg]:text-film"
       >
         {icon}
         <span className="truncate narrow:sr-only">{label}</span>
         {count !== undefined && (
-          <span className="ml-auto text-micro text-ink-2 tabular-nums narrow:hidden">
+          <span className="ml-auto text-micro text-ink-2 narrow:hidden">
             <span className="sr-only">, </span>
             {count}
             <span className="sr-only"> companies</span>

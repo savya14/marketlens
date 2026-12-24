@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { COMPANY_CELL, CompanyLink } from "@/components/company-link";
 import { CompaniesIcon, FilingsIcon } from "@/components/icons";
 import { ROOMY, SecLink } from "@/components/text-link";
 import {
@@ -12,8 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FormTag } from "@/components/ui/tag";
+import { FormTag, Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
+import { companyName } from "@/lib/company-names";
 import { filingName, filingPeriod, groupByDay, hasPage } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -69,14 +69,22 @@ export function FilingsTable({ filings }: { filings: Schemas["FilingItem"][] }) 
                     <span className="sticky top-[calc(var(--below-bar)+1rem)]">{formatDate(day)}</span>
                   </TableHead>
                 )}
-                <TableCell className={COMPANY_CELL}>
-                  <CompanyLink
-                    ticker={filing.ticker}
-                    name={filing.company_name}
-                    secondLine={stored ? "@2xl/main:hidden" : "hidden"}
+                <TableCell className="relative py-2.5 pr-1 pl-4 align-middle whitespace-normal transition-colors hover:bg-band @xl/main:pr-4">
+                  <Link
+                    href={`/companies/${filing.ticker}`}
+                    prefetch={false}
+                    className="flex items-center gap-3 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-film"
                   >
-                    {filingPeriod(filing)}
-                  </CompanyLink>
+                    <Ticker>{filing.ticker}</Ticker>
+                    <span className="min-w-0">
+                      <span data-name={filing.ticker} className="block truncate font-medium">
+                        {companyName(filing.ticker, filing.company_name)}
+                      </span>
+                      <span className={cn("block text-caption text-ink-3", stored ? "@2xl/main:hidden" : "hidden")}>
+                        {filingPeriod(filing)}
+                      </span>
+                    </span>
+                  </Link>
                 </TableCell>
                 <TableCell className={cn("relative px-3 align-middle", !stored && WIDE)}>
                   {hasPage(filing) ? (

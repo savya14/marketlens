@@ -26,7 +26,7 @@ describe("FilingsTable", () => {
     expect(html).toContain('href="/companies/NVDA"');
     expect(html).toContain('href="/filings/0001045810-25-000023"');
     expect(html).toContain('href="https://www.sec.gov/original"');
-    for (const text of ["NVIDIA CORP", "Feb 26, 2025", "FY2025", "Jan 26, 2025"]) {
+    for (const text of ["NVIDIA", "Feb 26, 2025", "FY2025", "Jan 26, 2025"]) {
       expect(html).toContain(text);
     }
   });
