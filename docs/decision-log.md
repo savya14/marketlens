@@ -956,3 +956,7 @@ Savya looked at the finished start page and asked for these changes.
 - **At the right end of the window,** so it looks across the table at the number that it shows.
 - **It moves only when the visitor does.** An endless movement would need a pause button.
 - **Found by its test:** the empty places of the text above lay over it and took its clicks.
+
+**Later the same day: the first reader was wrong, and the lens is gone.** With a smile, paws and a magnifying glass it was a cartoon, and it did too much. Savya wants it to appear from behind the
+window and nothing else, and no number marked. So the lens, the receipt that opened by itself and the button "Play it again" are removed. The new figure was chosen from twelve drawings on the real film:
+lines looked like a beehive, flat shapes like a ghost of an old game, dots lost their eyes on the dark film. Frosted glass belongs to the window it stands behind. Only its eyes still move, with the pointer.
