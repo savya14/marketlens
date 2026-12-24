@@ -462,21 +462,22 @@ export function CalendarDrawing({ date }: { date: string }) {
               d={placed(cell, ...here.filter(({ day }) => day < today).map(({ column, row }) => corner(column, row)))}
               className="fill-film-soft stroke-card"
             />
-            {here.map(({ day, column, row }) => (
-              <g key={day} data-name={formatDate(`${date.slice(0, 8)}${String(day).padStart(2, "0")}`)}>
-                <path className="hit day" d={placed(cell, corner(column, row))} />
-                <text
-                  transform={onPlane("downhill", [column * wide + wide / 2, head + row * high])}
-                  y="14"
-                  textAnchor="middle"
-                >
-                  {day}
-                </text>
-              </g>
-            ))}
           </g>
         );
       })}
+      {/* After all weeks, or the next one would cover the frame of a day. */}
+      {days.map(({ day, column, row }) => (
+        <g key={day} data-name={formatDate(`${date.slice(0, 8)}${String(day).padStart(2, "0")}`)}>
+          <path className="hit day" d={placed(cell, corner(column, row))} />
+          <text
+            transform={onPlane("downhill", [column * wide + wide / 2, head + row * high])}
+            y="14"
+            textAnchor="middle"
+          >
+            {day}
+          </text>
+        </g>
+      ))}
       {chosen && (
         <Slide from={[-chosen.column * wide, 0]} after={300} time={900}>
           <g>
