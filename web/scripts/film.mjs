@@ -6,7 +6,7 @@
  *
  *     API_BASE_URL=http://localhost:8000 node scripts/film.mjs
  *
- * It writes showcase/film/*.avif and showcase/app/opengraph-image.jpg.
+ * It writes showcase/film/*.avif and showcase/app/opengraph-image.jpg; with `share` at the end only the second one.
  */
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -515,7 +515,7 @@ async function take(shot, reports, browser) {
 const imageOf = (rgb, { width, height }) => sharp(rgb, { raw: { width, height, channels: 3 } });
 
 /** What a link to the site looks like in a chat: the film, the headline, and the lens with one row. */
-function shareHtml({ film, colour, report: { filing, lines } }) {
+function shareHtml({ film, mark, colour, report: { filing, lines } }) {
   const section = lines["7"];
   const at = section.findIndex((line) => /^Revenue \$ [\d,]+ \$ [\d,]+ (Up|Down)/.test(line));
   const [before, row, after] = [-1, 0, 1].map((step) => escaped(section[at + step]));
@@ -525,7 +525,7 @@ function shareHtml({ film, colour, report: { filing, lines } }) {
     * { box-sizing: border-box; margin: 0; }
     body { width: 1200px; height: 630px; overflow: hidden; padding: 50px 64px; background: url(data:image/png;base64,${film.toString("base64")}); font-family: FilmSans; color: #fff; }
     .name { display: flex; align-items: center; gap: 15px; font: 34px/44px FilmHead; }
-    .name svg { width: 42px; height: 42px; }
+    .name svg { width: 38px; height: 38px; }
     h1 { margin-top: 24px; font: 106px/0.93 FilmHead; letter-spacing: -0.01em; text-shadow: 0 2px 4px rgb(8 12 60 / 0.25), 0 10px 40px rgb(8 12 60 / 0.35); }
     .lens { position: absolute; left: 64px; right: 64px; bottom: 46px; height: 222px; border-radius: 18px; overflow: hidden; background: ${ink("bg")}; box-shadow: 0 0 0 10px rgb(255 255 255 / 0.24), 0 36px 70px -16px rgb(4 7 30 / 0.65); }
     .lines { position: absolute; inset: 0 40px 52px; display: grid; align-content: center; font: 50px/78px FilmSerif; white-space: nowrap; color: ${ink("ink-3")}; }
@@ -533,7 +533,7 @@ function shareHtml({ film, colour, report: { filing, lines } }) {
     mark { margin: 0 0.06em; padding: 0.02em 0.12em; border-radius: 6px; color: ${ink("film")}; background: ${ink("film-soft")}; box-shadow: 0 0 0 3px ${ink("film")}; font-weight: 650; }
     .source { position: absolute; inset: auto 0 0; height: 52px; padding: 0 40px; border-top: 2px solid ${ink("line")}; background: ${ink("bg")}; font-size: 24px; line-height: 50px; color: ${ink("ink-2")}; }
   </style>
-  <div class="name"><svg viewBox="0 0 16 16"><path fill="#fff" d="M4 0h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z"/><path fill="${ink("film-lit")}" d="M3 7h10v2H3z"/><path fill="${ink("film-lit")}" opacity=".5" d="M0 4h10v1H0zM6 11h10v1H6z"/></svg>marketlens</div>
+  <div class="name"><svg viewBox="0 0 94 94" fill="#fff">${mark}</svg>marketlens</div>
   <h1>See the filing<br>behind every number.</h1>
   <div class="lens">
     <div class="lines"><p>${before}</p><p>${row.replace(/[\d,]+/, "<mark>$&</mark>")}</p><p>${after}</p></div>
@@ -547,7 +547,7 @@ const reports = Object.fromEntries(
   await Promise.all(tickers.map(async (ticker) => [ticker, await reportOf(ticker)])),
 );
 const browser = await chromium.launch();
-for (const [name, shot] of Object.entries(SHOTS)) {
+for (const [name, shot] of process.argv[2] === "share" ? [] : Object.entries(SHOTS)) {
   const { camera, picture } = await take(shot, reports, browser);
   for (const [theme, lit] of Object.entries({ light: byDay, dark: byNight })) {
     const file = await imageOf(await lit(picture, camera, shot, colour), camera)
@@ -561,7 +561,8 @@ for (const [name, shot] of Object.entries(SHOTS)) {
   const { camera, picture } = await take(SHARE, reports, browser);
   const film = await imageOf(await byDay(picture, camera, SHARE, colour), camera).png().toBuffer();
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-  await page.setContent(shareHtml({ film, colour, report: reports.NVDA }));
+  const mark = (await readFile(new URL("app/icon.svg", WEB), "utf8")).match(/<path .*\/>/g).join("");
+  await page.setContent(shareHtml({ film, mark, colour, report: reports.NVDA }));
   await page.evaluate(() => document.fonts.ready);
   // JPEG: not every chat shows a newer format.
   const file = await sharp(await page.screenshot()).jpeg({ quality: 84, mozjpeg: true }).toBuffer();

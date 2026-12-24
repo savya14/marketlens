@@ -41,7 +41,7 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 | `mute` | `#8A90A5` | `#5F6680` | the older periods of a chart: 3:1 or more on `bg` |
 | `film-fill`, `draw` | `#2A3FB8`, `#343A50` | `#4567E1`, `#A0A7C0` | the one filled part of a drawing, and its thin lines |
 | `film-deep`, `film-lit` | `#1A2578`, `#2A3FB8` | `#080A14`, `#141B45` | the microfilm; text on it is white and `#C3CBFF` |
-| `mark` | `#2A3FB8` | the same | the tile of the mark |
+| `mark` | `#2A3FB8` | `#AAB6FF` | the mark on a page |
 
 - A test calculates the contrast of every pair of text and ground in both themes (`web/tests/unit/design.test.ts`): 4.5:1 for text, 3:1 for
   the edge of a control and for bars.
@@ -145,9 +145,10 @@ Next.js builds some pages in the browser, such as the one for an unknown company
 
 ## 7. The mark
 
-An aperture over a few lines of text, one of them bright; the two dim ones run out of the frame. Drawn on a grid of 16, so its lines are sharp in
-a browser tab. The tile keeps its blue in both themes, because the one bright line must be the white one. `web/components/mark.tsx`, and the same
-drawing as `icon.svg` in both apps.
+Three pages make room for one round lens. Four pieces in one colour, with soft corners and the same gap between all of them; no tile around them, so
+the mark stands beside the name like another letter. It is `mark` on a page and white on the film. Drawn on a grid of 94:
+`web/components/mark.tsx`, and the same drawing as `icon.svg` in both apps, which follows the theme of the system. The share images show it too;
+`node scripts/film.mjs share` makes the one of the site again.
 
 ### The icons
 

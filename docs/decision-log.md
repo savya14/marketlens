@@ -1105,3 +1105,10 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **They keep their sizes.** The empty edge of the grid is cut off, so the drawings are larger without moving a word.
 - **Places and figures have different icons now:** bars for the metrics, a table for the figures of a company.
 - **The test of the sidebar's button** looks at the direction of its arrow, because the new icon has no pane that changes its width.
+
+## 2026-12-24: A new mark, the lens among the pages
+
+The old mark, three lines in a blue tile, looked like a menu button and showed neither a lens nor a report. Savya chose the new one from eighteen
+drawings: three pages that make room for a round lens. It has one colour and no tile, like the name beside it, and four pieces, so it is still clear
+at 16 px. The colour is lighter in dark mode, because without a tile the old blue could not be seen there. Nobody has checked it against registered
+trademarks.

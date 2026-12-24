@@ -1,30 +1,27 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The mark: an aperture over a few lines of text, one of them bright. The two dim lines run out of
- * the frame. Drawn on a grid of 16, so its lines are sharp at the size of a browser tab. app/icon.svg
- * is the same drawing (a test compares them).
+ * The mark: three pages that make room for one round lens. One colour and no tile, on a grid of 94. app/icon.svg is
+ * the same drawing (a test compares them).
  */
 export const MARK = {
-  frame: "M4 0h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z",
-  bright: "M3 7h10v2H3z",
-  dim: "M0 4h10v1H0zM6 11h10v1H6z",
+  pages:
+    "M20 0H25A6 6 0 0 1 31 6V25A6 6 0 0 1 25 31H6A6 6 0 0 1 0 25V20A20 20 0 0 1 20 0ZM45 0H74A20 20 0 0 1 94 20V24.5A5 5 0 0 1 85.96 28.47A41 41 0 0 0 45.85 22.9A5 5 0 0 1 39 18.26V6A6 6 0 0 1 45 0ZM0 45V74A20 20 0 0 0 20 94H24.5A5 5 0 0 0 28.47 85.96A41 41 0 0 1 22.9 45.85A5 5 0 0 0 18.26 39H6A6 6 0 0 0 0 45Z",
+  lens: "M94 61A33 33 0 1 1 28 61A33 33 0 1 1 94 61Z",
 };
 
-/** `inverted` is for the film: a white frame with the lines in the colour behind it. */
+/** `inverted` is for the film: white. */
 export function Mark({ className, inverted = false }: { className?: string; inverted?: boolean }) {
-  const lines = inverted ? "fill-film-lit" : "fill-on-film-deep";
   return (
     <svg
       aria-hidden
       width="24"
       height="24"
-      viewBox="0 0 16 16"
-      className={cn("size-6 shrink-0", className)}
+      viewBox="0 0 94 94"
+      className={cn("size-6 shrink-0", inverted ? "fill-on-film-deep" : "fill-mark", className)}
     >
-      <path d={MARK.frame} className={inverted ? "fill-on-film-deep" : "fill-mark"} />
-      <path d={MARK.bright} className={lines} />
-      <path d={MARK.dim} className={cn(lines, "opacity-50")} />
+      <path d={MARK.pages} />
+      <path d={MARK.lens} />
     </svg>
   );
 }

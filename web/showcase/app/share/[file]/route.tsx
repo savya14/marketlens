@@ -58,10 +58,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ file: stri
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <svg width="42" height="42" viewBox="0 0 16 16">
-            <path d={MARK.frame} fill="#ffffff" />
-            <path d={MARK.bright} fill={INK} />
-            <path d={MARK.dim} fill={INK} opacity="0.5" />
+          <svg width="38" height="38" viewBox="0 0 94 94" fill="#ffffff">
+            <path d={MARK.pages} />
+            <path d={MARK.lens} />
           </svg>
           <span style={{ fontFamily: "Cal Sans", fontSize: 36 }}>marketlens</span>
         </div>

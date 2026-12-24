@@ -96,8 +96,8 @@
   --film-lit: light-dark(#2a3fb8, #141b45);
   --on-film-deep: #ffffff;
   --on-film-quiet: #c3cbff;
-  /* The tile of the mark, the same in both themes, so its one bright line is always the white one. */
-  --mark: #2a3fb8;
+  /* The mark on a page. On the film it is white. */
+  --mark: light-dark(#2a3fb8, #aab6ff);
 
   /*
    * Soft layers, for what floats. `card` is for one that lies on a ground of its own, `window` and `float` for

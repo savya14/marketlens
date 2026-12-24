@@ -124,6 +124,14 @@ describe("the theme", () => {
 });
 
 describe("the mark", () => {
+  it("is seen on the pages of both themes", () => {
+    for (const theme of ["light", "dark"] as const) {
+      for (const ground of ["bg", "band"]) {
+        expect(contrast(colours.get("mark")![theme], colours.get(ground)![theme]), `${theme} on ${ground}`).toBeGreaterThan(4.5);
+      }
+    }
+  });
+
   it("is the same drawing in the header and in the tabs of both sites", () => {
     const icon = read("app/icon.svg");
 
