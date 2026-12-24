@@ -90,14 +90,15 @@ test("the sidebar stays narrow after a reload", async ({ page }) => {
   const whole = (await width()) ?? 0;
 
   await page.getByRole("button", { name: "Make the sidebar narrow" }).click();
-  const narrow = (await width()) ?? 0;
-  expect(narrow).toBeLessThan(whole / 3);
+  // It glides there.
+  const narrow = 49;
+  await expect.poll(width).toBe(narrow);
   await page.reload();
   expect(await width()).toBe(narrow);
   await expect(page.getByRole("link", { name: "Filings", exact: true })).toBeVisible(); // still by name
 
   await page.getByRole("button", { name: "Show the whole sidebar" }).click();
-  expect(await width()).toBe(whole);
+  await expect.poll(width).toBe(whole);
 });
 
 test("the filings of one form have their own address", async ({ page }) => {

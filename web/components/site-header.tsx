@@ -3,6 +3,7 @@ import { SearchButton } from "@/components/command-palette";
 import { DataStatus } from "@/components/data-status";
 import type { Listed } from "@/components/company-picker";
 import { NavLinks, type Places } from "@/components/nav-links";
+import { SideNames } from "@/components/side-names";
 import { Drawer, SidebarSwitch } from "@/components/sidebar";
 import { ThemeSwitch } from "@/components/theme";
 
@@ -20,8 +21,10 @@ export function SkipLink() {
 }
 
 /**
- * The sidebar: the brand and what belongs to the whole site at its top, then the places. On a small screen it is a bar at the top, and the places are in a drawer; without
- * JavaScript, which a drawer needs, they stand below the bar.
+ * The sidebar: the brand and what belongs to the whole site at its top, then the places. It can be narrow, with its
+ * icons only; app/globals.css has both states and the way between them, where no icon leaves its line. On a small
+ * screen it is a bar at the top, and the places are in a drawer; without JavaScript, which a drawer needs, they stand
+ * below the bar.
  */
 export function SiteHeader({
   places,
@@ -34,27 +37,28 @@ export function SiteHeader({
   return (
     <>
       <SkipLink />
-      <header className="site-bar site-side z-30 border-line print:hidden max-lg:sticky max-lg:top-0 max-lg:border-b max-lg:bg-bg max-lg:low:static lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:bg-band narrow:w-14 noscript:max-lg:static">
-        <div className="flex items-center gap-1 px-2 max-lg:h-(--bar) sm:max-lg:px-4 lg:px-2 lg:pt-2 narrow:flex-col narrow:gap-0">
+      <header className="site-bar site-side z-30 border-line print:hidden max-lg:sticky max-lg:top-0 max-lg:border-b max-lg:bg-bg max-lg:low:static lg:sticky lg:top-0 lg:flex lg:h-dvh lg:shrink-0 lg:flex-col lg:overflow-clip lg:border-r lg:bg-band noscript:max-lg:static">
+        <div className="side-top flex items-center gap-1 px-2 max-lg:h-(--bar) sm:max-lg:px-4 lg:relative lg:shrink-0 lg:items-start lg:px-2 lg:pt-2">
           <Drawer places={places} companies={companies} className="lg:hidden noscript:hidden" />
           <Brand
-            className="bar-brand mr-auto h-10 gap-1.5 px-2 max-lg:text-[1.375rem] narrow:mr-0"
+            className="bar-brand mr-auto h-10 gap-1.5 px-1.5 max-lg:text-[1.375rem]"
             markClassName="size-5 max-lg:size-6"
           >
-            <span className="narrow:sr-only">marketlens</span>
+            <span className="side-word">marketlens</span>
           </Brand>
           <SearchButton look="icon" className="lg:hidden" />
-          <ThemeSwitch className="bar-theme size-8 rounded-row text-ink noscript:hidden max-lg:size-9" />
-          <SidebarSwitch className="size-8 rounded-row text-ink max-lg:hidden noscript:hidden" />
+          <ThemeSwitch className="bar-theme size-8 rounded-row text-ink noscript:hidden max-lg:size-9 lg:absolute" />
+          <SidebarSwitch className="side-switch absolute size-8 rounded-row text-ink max-lg:hidden noscript:hidden" />
         </div>
-        <div className="px-2 pt-1 max-lg:hidden">
+        <div className="shrink-0 px-2 pt-1 max-lg:hidden">
           <SearchButton look="row">Search</SearchButton>
         </div>
         <NavLinks
           places={places}
           companies={companies}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-0.5 pb-6 max-lg:hidden narrow:pt-0 noscript:max-lg:block noscript:max-lg:pt-0 noscript:max-lg:pb-3"
+          className="side-places min-h-0 flex-1 overflow-x-clip overflow-y-auto overscroll-contain px-2 pt-0.5 pb-4 max-lg:hidden noscript:max-lg:block noscript:max-lg:pt-0 noscript:max-lg:pb-3"
         />
+        <SideNames />
       </header>
     </>
   );

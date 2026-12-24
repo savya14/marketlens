@@ -233,6 +233,7 @@
   /* What moves or arrives, and what leaves. */
   --ease-lens: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+  --ease-side: cubic-bezier(0.4, 0, 0.2, 1);
   /* A change of colour: `--touch`. */
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -472,6 +473,133 @@
   }
 }
 
+/*
+ * The sidebar, whole and narrow (lib/sidebar.ts). Between the two every icon stays in its column: only the edge moves,
+ * the words fade, and the rows close up. The narrow one is as wide as an icon with its room. Its switch and the theme go
+ * from the end of the first line to below the mark.
+ */
+@property --above {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --below {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@media (width >= 64rem) {
+  .site-side {
+    /* A large part starts gently: the page beside it moves too. */
+    --moves: var(--slide) var(--ease-side);
+    width: 16rem;
+    transition: width var(--moves);
+
+    & .side-top {
+      height: 3rem;
+      transition: height var(--moves);
+    }
+    & .bar-theme {
+      top: 0.75rem;
+      right: 2.75rem;
+    }
+    & .side-switch {
+      top: 0.75rem;
+      right: 0.5rem;
+    }
+    & .bar-theme,
+    & .side-switch {
+      transition:
+        top var(--moves),
+        right var(--moves),
+        color var(--touch),
+        background-color var(--touch);
+    }
+    & .side-word {
+      transition:
+        opacity var(--arrive) 60ms,
+        height var(--moves);
+    }
+    & .side-row {
+      transition:
+        height var(--moves),
+        background-color var(--touch);
+    }
+    & .side-group {
+      transition: margin var(--moves);
+    }
+    & .side-list > * {
+      transition: margin var(--moves);
+    }
+    /* What goes on above or below fades out there, so that no icon is cut. */
+    & .side-places {
+      scroll-padding-block: 1.5rem;
+      scrollbar-width: none;
+      mask-image: linear-gradient(transparent, #000 var(--above) calc(100% - var(--below)), transparent);
+
+      @supports (animation-timeline: scroll()) {
+        animation:
+          goes-on-above 1s linear both,
+          goes-on-below 1s linear both;
+        animation-timeline: scroll(self);
+        animation-range:
+          0 1.5rem,
+          calc(100% - 1.5rem) 100%;
+      }
+    }
+  }
+  [data-sidebar="narrow"] .site-side {
+    width: calc(3rem + 1px);
+
+    & .side-top {
+      height: 7.25rem;
+    }
+    & .side-switch {
+      top: 3rem;
+    }
+    & .bar-theme {
+      top: 5.125rem;
+      right: 0.5rem;
+    }
+    & .side-word {
+      opacity: 0;
+      transition:
+        opacity 90ms,
+        height var(--moves);
+    }
+    & .side-title {
+      height: 0;
+    }
+    & .side-group {
+      margin-top: 0.75rem;
+    }
+    & .side-list > * {
+      margin-block: 0;
+    }
+    @media (pointer: fine) {
+      & .side-row {
+        height: 1.75rem;
+      }
+    }
+  }
+}
+@keyframes goes-on-above {
+  from {
+    --above: 0px;
+  }
+  to {
+    --above: 1.5rem;
+  }
+}
+@keyframes goes-on-below {
+  from {
+    --below: 1.5rem;
+  }
+  to {
+    --below: 0px;
+  }
+}
+
 /* A skeleton. */
 @keyframes late {
   from {
@@ -494,8 +622,9 @@
 }
 
 /*
- * The charts of the dashboard: shapes of small squares (lib/dither.ts) on a pale ground of the same colour. The squares
- * are lines of the height 1. What is not pointed at steps back.
+ * The charts of the dashboard: shapes of small squares (lib/dither.ts, lib/dots.ts). A canvas draws them, with the two
+ * colours given here. The page has the same shapes as SVG: they are seen without JavaScript, and when the script has not
+ * come after some time.
  */
 [data-dots] canvas {
   color: var(--dots);
@@ -526,7 +655,7 @@
 }
 @keyframes waits {
   from {
-    transform: translateY(100%);
+    visibility: hidden;
   }
 }
 /* The small label of such a chart. */

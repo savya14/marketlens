@@ -6,9 +6,9 @@ const metric = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Metric" }).getByRole("link", { name, exact: true });
 const chart = (page: Page) => page.getByRole("group", { name: / as a chart, / }).first();
 
-/** Nothing that a movement needs is left behind. */
+/** Nothing that a movement needs is left behind. What follows a scroll position (the edges of the sidebar) is no movement. */
 async function atRest(page: Page) {
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter(({ playState }) => playState === "running").length)).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter(({ playState, timeline }) => playState === "running" && timeline === document.timeline).length)).toBe(0);
   expect(await page.locator("[data-picture], [style*=view-transition-name]").count()).toBe(0);
 }
 
@@ -166,7 +166,7 @@ test.describe("with less motion", () => {
     await page.getByRole("navigation", { name: "Company" }).getByRole("link", { name: "Financials" }).click();
     await expect(page).toHaveURL(/\/financials\/$/);
     const longest = await page.evaluate(() =>
-      Math.max(0, ...document.getAnimations().map((each) => Number(each.effect?.getComputedTiming().activeDuration ?? 0))),
+      Math.max(0, ...document.getAnimations().filter(({ timeline }) => timeline === document.timeline).map((each) => Number(each.effect?.getComputedTiming().activeDuration ?? 0))),
     );
     expect(longest).toBeLessThan(1);
   });
