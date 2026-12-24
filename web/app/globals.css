@@ -676,6 +676,55 @@
   }
 }
 
+/* The symbol of a company (company-logo.tsx), or its first letter. White in both themes, as the logos were drawn for paper. */
+.logo-tile {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 24%;
+  background: #fff url("../lib/logos/symbols.webp") 0 0 / auto 100% no-repeat;
+  box-shadow: 0 0 0 1px light-dark(var(--line), transparent);
+  print-color-adjust: exact;
+}
+
+.logo-letter {
+  container-type: size;
+  background-image: none;
+  color: #3a4165;
+  line-height: 1;
+  font-weight: 700;
+
+  > span {
+    font-size: 50cqh;
+  }
+}
+
+/* A whole logo at the top of a company's page. */
+.logo-plate {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-panel);
+  background: #fff;
+  box-shadow: 0 0 0 1px light-dark(var(--line), transparent);
+
+  > img {
+    width: calc(var(--width) * 0.8px);
+    height: auto;
+  }
+
+  @container main (width >= 36rem) {
+    height: 3.5rem;
+    padding-inline: 0.875rem;
+
+    > img {
+      width: calc(var(--width) * 1px);
+    }
+  }
+}
+
 /*
  * The plot of several companies (comparison-chart.tsx). Its last period ends in its middle, where the names begin, so half
  * of a period counts as room for them.
