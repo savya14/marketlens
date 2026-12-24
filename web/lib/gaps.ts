@@ -1,4 +1,4 @@
-import { REPOSITORY } from "./demo";
+import { REPOSITORY } from "@/lib/links";
 
 /**
  * What is known to be wrong in the data, in plain words: a choice from "Known gaps in the data" in
@@ -39,7 +39,7 @@ export type Gap = {
 /** On a phone a window shows only the first mistake, the line before it and a few after it. */
 export function isNear(lines: Line[], at: number): boolean {
   const first = lines.findIndex(({ wrong }) => wrong !== undefined);
-  return at >= first - 1 && at <= first + 4;
+  return at >= first - 1 && at <= first + 3;
 }
 
 const ARCHIVES = "https://www.sec.gov/Archives/edgar/data";

@@ -1,4 +1,6 @@
-import { Fragment, useId } from "react";
+"use client"; // The bars and the points move to their new places when the metric changes.
+
+import { useId } from "react";
 
 import type { Schemas } from "@/lib/api/client";
 import {
@@ -12,6 +14,7 @@ import {
   stretches,
 } from "@/lib/chart";
 import { formatRounded, formatTick } from "@/lib/format";
+import { type Places as At, useGlide } from "@/lib/glide";
 import { type Column, newestOf, periodLabel, timeline, valueAt } from "@/lib/periods";
 import { packReceipt } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
@@ -55,10 +58,26 @@ export function PeriodChart({
   const scale = axis ? roundScale(values) : { ...scaleOf(values), ticks: [] };
   const bars = isFlow(values);
   const width = `${100 / places.length}%`;
-  const zero = `${depthOf(0, scale)}%`;
-  const point = (at: number, value: Value | undefined) => ({
+  const now = useGlide({
+    zero: depthOf(0, scale),
+    ...Object.fromEntries(scale.ticks.map((tick, index) => [`tick ${index}`, depthOf(tick, scale)])),
+    ...Object.fromEntries(
+      shown.flatMap((value, at) => {
+        const key = places[at]?.key;
+        if (value === undefined) return [];
+        if (!bars) return [[`point ${key}`, depthOf(Number(value.value), scale)]];
+        const { top, height } = barOf(value, scale);
+        return [
+          [`top ${key}`, top],
+          [`height ${key}`, height],
+        ];
+      }),
+    ),
+  });
+  const zero = `${now.zero}%`;
+  const point = (at: number) => ({
     x: `${middleOf(at, places.length)}%`,
-    y: `${depthOf(Number(value?.value), scale)}%`,
+    y: `${now[`point ${places[at]?.key}`]}%`,
   });
 
   return (
@@ -71,11 +90,11 @@ export function PeriodChart({
         <pattern id={sheets} width="8" height="4" patternUnits="userSpaceOnUse">
           <rect width="8" height="3" className="fill-mute" shapeRendering="crispEdges" />
         </pattern>
-        <GridLines scale={scale} unit={newest?.unit ?? ""} />
+        <GridLines scale={scale} unit={newest?.unit ?? ""} at={now} />
         <line x2="100%" y1={zero} y2={zero} className="stroke-control" shapeRendering="crispEdges" />
         {!bars &&
           stretches(shown).map(([from, to]) => {
-            const [start, end] = [point(from, shown[from]), point(to, shown[to])];
+            const [start, end] = [point(from), point(to)];
             return (
               <line
                 key={from}
@@ -90,12 +109,11 @@ export function PeriodChart({
           })}
         {shown.map((value, at) => {
           if (value === undefined) return null;
-          const { x, y } = point(at, value);
-          const { top, height } = barOf(value, scale);
+          const { x, y } = point(at);
           const bar = {
             x,
-            y: `${top}%`,
-            height: `${height}%`,
+            y: `${now[`top ${places[at]?.key}`]}%`,
+            height: `${now[`height ${places[at]?.key}`]}%`,
             style: { width: `min(${46 / places.length}%, 2.5rem)` },
           };
           const lit = cn(
@@ -112,6 +130,13 @@ export function PeriodChart({
               reachable={value === newest}
             >
               <rect x={`${(100 / places.length) * at}%`} width={width} height="100%" className={COLUMN} />
+              {/* Where its small label stands: over the bar or the point, whatever part of the column is pointed at. */}
+              <rect
+                data-spot=""
+                {...bar}
+                {...(bars ? {} : { y, height: 1 })}
+                className="pointer-events-none -translate-x-1/2 fill-film/0 transform-fill"
+              />
               {bars ? (
                 <>
                   {value !== newest && (
@@ -181,24 +206,37 @@ export function ChartMark({
 }
 
 /** The round numbers of the plot, with their labels in the room at its left. */
-export function GridLines({ scale, unit }: { scale: Scale & { ticks: number[] }; unit: string }) {
+export function GridLines({
+  scale,
+  unit,
+  at,
+  moved = false,
+}: {
+  scale: Scale & { ticks: number[] };
+  unit: string;
+  /** Where the lines are now: they glide to the next scale. */
+  at: At;
+  moved?: boolean;
+}) {
   return (
     <g aria-hidden>
-      {scale.ticks.map((tick) => {
-        const y = `${depthOf(tick, scale)}%`;
+      {scale.ticks.map((tick, index) => {
+        const y = `${at[`tick ${index}`]}%`;
+        const label = formatTick(tick, unit);
         return (
-          <Fragment key={tick}>
+          <g key={index}>
             <line x2="100%" y1={y} y2={y} className="stroke-line" shapeRendering="crispEdges" />
             <text
+              key={label}
               x={-10}
               y={y}
               textAnchor="end"
               dominantBaseline="central"
-              className="fill-ink-3 text-micro tabular-nums"
+              className={cn("fill-ink-3 text-micro tabular-nums", moved && "arrives")}
             >
-              {formatTick(tick, unit)}
+              {label}
             </text>
-          </Fragment>
+          </g>
         );
       })}
     </g>

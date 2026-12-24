@@ -25,6 +25,11 @@ export const FORMS = {
 } as const;
 export type Form = keyof typeof FORMS;
 
+/** "Annual report (10-K)", for a title and a list. In a tight place the form alone is enough. */
+export function formName(form: string): string {
+  return form in FORMS ? `${FORMS[form as Form]} (${form})` : form;
+}
+
 /** Only the text of these is stored; the others are read on sec.gov. */
 export function hasPage({ form_type }: Filing): boolean {
   return form_type === "10-K" || form_type === "10-Q";

@@ -7,17 +7,26 @@
 const LOCALE = "en-US";
 // `negative`: what rounds to zero is "0", not "-0".
 const WHOLE = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0, signDisplay: "negative" });
-const PER_SHARE = new Intl.NumberFormat(LOCALE, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-  signDisplay: "negative",
-});
+/** Cents, and for a dividend of $0.0375 as many digits as it needs, but not more than four. */
+const PER_SHARE = [2, 3, 4].map(
+  (digits) =>
+    new Intl.NumberFormat(LOCALE, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      signDisplay: "negative",
+    }),
+);
 const EXACT = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 20 });
 /** "215.9 billion", and "200B" for the axis of a chart. */
 const IN_WORDS = new Intl.NumberFormat(LOCALE, {
   notation: "compact",
   compactDisplay: "long",
   minimumFractionDigits: 1, // "$19.0 billion" beside "$61.2 billion"
+  maximumFractionDigits: 1,
+  signDisplay: "negative",
+});
+const BILLIONS = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
   maximumFractionDigits: 1,
   signDisplay: "negative",
 });
@@ -40,37 +49,57 @@ function isPerShare(unit: string): boolean {
   return unit.endsWith("/shares");
 }
 
+/** A minus as long as a digit is wide, and not a hyphen. Only for reading: a copied value has the plain sign. */
+export const MINUS = "\u2212";
+const signed = (text: string) => text.replace(/^-/, MINUS);
+
+/** How many digits after the point these values need, so that all of a row or a column have the same. */
+export function digitsOf(values: { value: string; unit: string }[]): number {
+  const needed = values
+    .filter(({ unit }) => isPerShare(unit))
+    .map(({ value }) => value.replace(/0+$/, "").split(".")[1]?.length ?? 0);
+  return Math.min(Math.max(2, ...needed), 4);
+}
+
+function perShare(value: string, digits: number): string {
+  return (PER_SHARE[digits - 2] ?? PER_SHARE[0])?.format(value as Numeric) ?? value;
+}
+
 /** A value in the unit that `unitLabel` names: dollars and shares in millions. */
-export function formatValue(value: string, unit: string): string {
-  if (isPerShare(unit)) return PER_SHARE.format(value as Numeric);
-  return WHOLE.format(`${value}E-6` as Numeric);
+export function formatValue(value: string, unit: string, digits = digitsOf([{ value, unit }])): string {
+  return signed(isPerShare(unit) ? perShare(value, digits) : WHOLE.format(`${value}E-6` as Numeric));
 }
 
 /** Every digit of a value, with its unit in words. */
 export function formatExact(value: string, unit: string): string {
-  return `${EXACT.format(value as Numeric)} ${unit.replace("/shares", " per share")}`;
+  return signed(`${EXACT.format(value as Numeric)} ${unit.replace("/shares", " per share")}`);
 }
 
-/** The dollar sign goes between the minus and the digits: "-$3.3 billion". */
+/** The dollar sign goes between the minus and the digits: "−$3.3 billion". */
 function dollars(amount: string): string {
-  return amount.replace(/^-?/, (minus) => minus + "$");
+  return amount.replace(/^-?/, (minus) => minus.replace("-", MINUS) + "$");
 }
 
 /** A value to be read and not to be calculated with: "$215.9 billion", "$4.90", "24.5 billion shares". */
 export function formatRounded(value: string, unit: string): string {
-  if (unit === "shares") return `${IN_WORDS.format(value as Numeric)} shares`;
-  return dollars((isPerShare(unit) ? PER_SHARE : IN_WORDS).format(value as Numeric));
+  if (unit === "shares") return `${signed(IN_WORDS.format(value as Numeric))} shares`;
+  return dollars(isPerShare(unit) ? perShare(value, digitsOf([{ value, unit }])) : IN_WORDS.format(value as Numeric));
+}
+
+/** For a column whose head says "$ billion": "215.9". */
+export function formatBillions(value: string): string {
+  return signed(BILLIONS.format(`${value}E-9` as Numeric));
 }
 
 /** A round number at a line of a chart. It is the chart's own and no value from a filing. */
 export function formatTick(tick: number, unit: string): string {
   const short = SHORT.format(tick);
-  return tick === 0 || unit === "shares" ? short : dollars(short);
+  return tick === 0 || unit === "shares" ? signed(short) : dollars(short);
 }
 
 /** What to add to a metric's name in a table whose values are in millions of dollars. */
 export function unitNote(unit: string): string {
-  if (isPerShare(unit)) return "($)";
+  if (isPerShare(unit)) return "(dollars)";
   return unit === "shares" ? "(millions)" : "";
 }
 

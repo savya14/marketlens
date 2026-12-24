@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
+import { type Elsewhere, metricsWithValues } from "@/lib/company";
 import { DEFAULT_METRIC, MAX_COMPARED } from "@/lib/compare";
 import { newestOf } from "@/lib/periods";
 
@@ -105,6 +106,18 @@ export const getFiling = cache((accession: string) => {
 export type Period = "annual" | "quarterly";
 /** Five fiscal years, or the quarters of two: what fits a table. */
 export const YEARS: Record<Period, number> = { annual: 5, quarterly: 2 };
+
+/** More fiscal years than any company has here. */
+const ALL_YEARS = 10;
+
+/** Which metrics a company has in its other periods or in older years: an empty row of its table says so. */
+export const getElsewhere = cache(async (ticker: string, period: Period): Promise<Elsewhere> => {
+  const [other, older] = await Promise.all([
+    getFinancials(ticker, period === "annual" ? "quarterly" : "annual"),
+    apiGet("/v1/companies/{ticker}/financials", { path: { ticker }, query: { period, years: ALL_YEARS } }),
+  ]);
+  return { other: metricsWithValues(other.metrics), older: metricsWithValues(older.metrics) };
+});
 
 export const getFinancials = cache((ticker: string, period: Period) =>
   apiGet("/v1/companies/{ticker}/financials", {

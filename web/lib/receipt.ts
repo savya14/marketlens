@@ -33,9 +33,13 @@ export type Note = {
 
 export type Receipt = {
   title: string;
+  /** The metric's name, for what it means (lib/metrics.ts). */
+  label: string;
   company?: string;
   /** Every digit, and the unit. */
   exact: string;
+  /** The number alone, as a spreadsheet wants it. */
+  plain: string;
   period: { name: "Period" | "As of"; text: string };
   concept: string;
   notes: Note[];
@@ -103,8 +107,10 @@ export function receiptOf({ label, value, company, here }: ReceiptSubject): Rece
   const end = formatDate(value.period_end);
   return {
     title: `${label}, ${periodLabel(value.fiscal_year, value.fiscal_period)}`,
+    label,
     company,
     exact: formatExact(value.value, value.unit),
+    plain: value.value,
     period:
       value.period_start === null
         ? { name: "As of", text: end }
@@ -153,6 +159,16 @@ const EDGE = 8;
 
 const clamp = (at: number, low: number, high: number) => Math.max(low, Math.min(at, high));
 
+const right = ({ left, width }: Box) => left + width;
+const bottom = ({ top, height }: Box) => top + height;
+
+/** How much of two boxes lies over each other, in square pixels. */
+function overlap(one: Box, other: Box): number {
+  const width = Math.min(right(one), right(other)) - Math.max(one.left, other.left);
+  const height = Math.min(bottom(one), bottom(other)) - Math.max(one.top, other.top);
+  return Math.max(0, width) * Math.max(0, height);
+}
+
 /** How wide the panel can be beside a value: the room at the side that has more of it. */
 export function roomBeside(value: Box, screen: Size): number {
   const after = screen.width - value.left - value.width;
@@ -160,27 +176,36 @@ export function roomBeside(value: Box, screen: Size): number {
 }
 
 /**
- * Where the panel goes: above the value, so the rows still to be read stay free; below it when there
- * is no room above. In a low window, such as one that is zoomed, it stands beside the value, and it covers
- * the value only where nothing else is left. It never leaves the screen.
+ * Where the panel goes: right of the value, left of it, below it, above it: the first of these that is on the screen
+ * and covers nothing of `keep`, which is the name of the value, the company's name and the sentences. A sentence is
+ * left as a whole, so the panel can also stand beside or below all of it. Where no place is free, it takes the one
+ * that covers least, and the value itself only as the last way out.
  * `origin` is the middle of the value, seen from the panel: it grows out of there.
  */
-export function placeReceipt(value: Box, panel: Size, screen: Size) {
+export function placeReceipt(value: Box, panel: Size, screen: Size, keep: Box[] = []) {
   const lowest = Math.max(EDGE, screen.height - EDGE - panel.height);
   const farthest = Math.max(EDGE, screen.width - EDGE - panel.width);
   const middle = { x: value.left + value.width / 2, y: value.top + value.height / 2 };
-  const above = value.top - GAP - panel.height;
-  const below = value.top + value.height + GAP;
-  const after = value.left + value.width + GAP / 2;
-  const before = value.left - GAP / 2 - panel.width;
-
-  let [x, y] = [middle.x - panel.width / 2, above];
-  if (above < EDGE) {
-    const beside = after <= farthest ? after : before;
-    if (below <= lowest) y = below;
-    else if (beside >= EDGE) [x, y] = [beside, middle.y - panel.height / 2];
-    else if (value.top <= screen.height / 2) y = below;
-  }
-  const [left, top] = [clamp(x, EDGE, farthest), clamp(y, EDGE, lowest)];
-  return { left, top, origin: { x: middle.x - left, y: middle.y - top } };
+  const around = keep.filter((box) => overlap(box, value) > 0);
+  const beside = clamp(middle.y - panel.height / 2, EDGE, lowest);
+  const across = clamp(middle.x - panel.width / 2, EDGE, farthest);
+  const sides = (box: Box) => [
+    { left: right(box) + GAP, top: beside },
+    { left: box.left - GAP - panel.width, top: beside },
+  ];
+  const ends = (box: Box) => [
+    { left: across, top: bottom(box) + GAP },
+    { left: across, top: box.top - GAP - panel.height },
+  ];
+  const places = [value, ...around].flatMap(sides).concat([value, ...around].flatMap(ends));
+  const covered = places.map((place) => {
+    const at = { left: clamp(place.left, EDGE, farthest), top: clamp(place.top, EDGE, lowest) };
+    const box = { ...at, ...panel };
+    const moved = Math.abs(at.left - place.left) + Math.abs(at.top - place.top);
+    const others = keep.reduce((sum, each) => sum + overlap(box, each), 0);
+    return { at, cost: overlap(box, value) * 1_000 + others, moved };
+  });
+  const free = covered.find(({ cost, moved }) => cost === 0 && moved === 0) ?? covered.find(({ cost }) => cost === 0);
+  const { at } = free ?? covered.reduce((best, each) => (each.cost < best.cost ? each : best));
+  return { ...at, origin: { x: middle.x - at.left, y: middle.y - at.top } };
 }

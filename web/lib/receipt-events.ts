@@ -2,8 +2,11 @@ import { type ReceiptSubject, unpackReceipt } from "@/lib/receipt";
 
 /** The element of a value: a link in a table or a sentence, or a mark in a chart. */
 export type Anchor = HTMLElement | SVGElement;
-/** `sheet`: opened by a finger, so it is a sheet at the bottom of the screen. */
-export type Shown = { anchor: Anchor; subject: ReceiptSubject; sheet: boolean };
+/**
+ * `label`: only the period and the value, beside a mark in a chart. `panel`: the receipt beside its value.
+ * `sheet`: the receipt at the bottom of the screen, because a finger opened it.
+ */
+export type Shown = { anchor: Anchor; subject: ReceiptSubject; as: "label" | "panel" | "sheet" };
 
 /** What a screen reader reads with the value while its receipt is open. */
 export const FACTS_ID = "receipt-facts";
@@ -71,15 +74,18 @@ function nextAfter(anchor: Anchor, panel: HTMLElement): HTMLElement | undefined 
  *
  * Mouse: opens after a moment, stays while the pointer is on the value or in the panel, and moves to the
  * next value at once. Keyboard: opens with the focus; Tab goes into the panel and then on to the next
- * value, Escape closes; in a chart the arrow keys go from mark to mark. Finger: the first tap opens the
- * sheet; its button leads to the filing.
+ * value, Escape closes. Finger: the first tap opens the sheet; its button leads to the filing.
+ *
+ * In a chart the pointer and the focus show only a small label, because there one looks at a shape. A click or
+ * Enter opens the receipt, which then stays until something else is clicked; the arrow keys go from mark to mark.
  */
 export function followValues(
   panel: () => HTMLElement | null,
   change: (shown: Shown | null) => void,
 ): { hide: (refocus?: boolean) => void; stop: () => void } {
   let shown: Shown | null = null;
-  let byFocus = false;
+  /** The focus opened it, or a click in a chart: it does not close when the pointer goes elsewhere. */
+  let held = false;
   let opening: ReturnType<typeof setTimeout> | undefined;
   let closing: ReturnType<typeof setTimeout> | undefined;
   /** The value the pointer is on, before its receipt opens. */
@@ -106,7 +112,9 @@ export function followValues(
 
   function closeSoon() {
     wait(null);
-    if (shown !== null && !shown.sheet && !byFocus) closing ??= setTimeout(hide, CLOSE_AFTER_MS);
+    if (shown === null || shown.as === "sheet" || held) return;
+    if (shown.as === "label") hide();
+    else closing ??= setTimeout(hide, CLOSE_AFTER_MS);
   }
 
   function release() {
@@ -118,8 +126,9 @@ export function followValues(
     twins = [];
   }
 
-  function show(anchor: Anchor, how: "pointer" | "focus" | "finger") {
+  function show(anchor: Anchor, how: "pointer" | "focus" | "click" | "finger") {
     release();
+    const label = anchor.hasAttribute("data-mark") && how !== "click" && how !== "finger";
     const subject = unpackReceipt(anchor.dataset.receipt ?? "", anchor.getAttribute("href") ?? "");
     anchor.removeAttribute("title"); // else the browser's own tooltip comes on top
     anchor.setAttribute("data-open", "");
@@ -128,9 +137,10 @@ export function followValues(
       (other) => other !== anchor && other.dataset.receipt === anchor.dataset.receipt,
     );
     for (const twin of twins) twin.setAttribute("data-twin", "");
-    anchor.setAttribute("aria-describedby", FACTS_ID);
-    byFocus = how === "focus";
-    shown = { anchor, subject, sheet: how === "finger" };
+    // A mark is called what its label says already.
+    if (!label) anchor.setAttribute("aria-describedby", FACTS_ID);
+    held = how === "focus" || how === "click";
+    shown = { anchor, subject, as: how === "finger" ? "sheet" : label ? "label" : "panel" };
     change(shown);
   }
 
@@ -151,7 +161,7 @@ export function followValues(
   /** Not `pointerover`: that also comes when the page scrolls under a pointer that rests. */
   function onPointerMove(event: PointerEvent) {
     // A pressed button means that text is being selected.
-    if (event.pointerType === "touch" || event.buttons !== 0 || shown?.sheet) return;
+    if (event.pointerType === "touch" || event.buttons !== 0 || shown?.as === "sheet") return;
     const anchor = valueAt(event.target);
     if (anchor === null) {
       if (isInside(event.target)) keep();
@@ -160,25 +170,47 @@ export function followValues(
     }
     keep();
     if (anchor === shown?.anchor || anchor === waiting) return;
+    const mark = anchor.hasAttribute("data-mark");
+    if (mark && held && shown?.as === "panel") return; // it was opened to be read
     anchor.removeAttribute("title");
-    if (shown === null) wait(anchor);
+    if (mark) show(anchor, "pointer");
+    else if (shown === null || shown.as === "label" || held) wait(anchor);
     else show(anchor, "pointer");
   }
 
   function onPointerDown(event: PointerEvent) {
     finger = event.pointerType !== "mouse";
-    if (finger && shown !== null && !shown.sheet && !isInside(event.target)) hide();
+    if (shown === null || shown.as === "sheet" || isInside(event.target)) return;
+    if (finger || (held && valueAt(event.target) !== shown.anchor)) hide();
   }
 
   function onClick(event: MouseEvent) {
     const anchor = valueAt(event.target);
-    if (anchor === null || !finger || event.detail === 0) return; // 0: Enter on the keyboard
+    if (anchor === null || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const byKey = event.detail === 0;
+    if (finger && !byKey) {
+      event.preventDefault();
+      show(anchor, "finger");
+    } else if (anchor.hasAttribute("data-mark")) {
+      event.preventDefault();
+      if (shown?.anchor === anchor && shown.as === "panel") hide();
+      else show(anchor, "click");
+    }
+  }
+
+  /** One value that is copied is the plain number, as a spreadsheet wants it. */
+  function onCopy(event: ClipboardEvent) {
+    const selection = getSelection();
+    const [from, to] = [selection?.anchorNode, selection?.focusNode].map((node) =>
+      valueAt(node instanceof Element ? node : (node?.parentElement ?? null)),
+    );
+    if (!from || from !== to || selection?.isCollapsed) return;
     event.preventDefault();
-    show(anchor, "finger");
+    event.clipboardData?.setData("text/plain", unpackReceipt(from.dataset.receipt ?? "", "").value.value);
   }
 
   function onFocusIn(event: FocusEvent) {
-    if (shown?.sheet) {
+    if (shown?.as === "sheet") {
       if (!isInside(event.target)) panel()?.focus();
       return;
     }
@@ -188,12 +220,12 @@ export function followValues(
       // The browser is content with a part of it, or puts it behind the fixed column of a table.
       anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
       show(anchor, "focus");
-    } else if (shown !== null && byFocus && !isInside(event.target)) hide();
+    } else if (shown !== null && held && anchor !== shown.anchor && !isInside(event.target)) hide();
   }
 
   function onKeyDown(event: KeyboardEvent) {
     const mark = document.activeElement?.closest("[data-mark]");
-    const neighbour = mark && !shown?.sheet && neighbourOf(mark, event.key);
+    const neighbour = mark && shown?.as !== "sheet" && neighbourOf(mark, event.key);
     if (neighbour) {
       event.preventDefault();
       neighbour.focus();
@@ -201,13 +233,13 @@ export function followValues(
     }
     const box = panel();
     if (shown === null || box === null) return;
-    if (event.key === "Escape") hide(shown.sheet || isInside(document.activeElement));
-    if (event.key !== "Tab" || shown === null) return;
+    if (event.key === "Escape") hide(shown.as === "sheet" || isInside(document.activeElement));
+    if (event.key !== "Tab" || shown === null || shown.as === "label") return;
 
-    const links = [...box.querySelectorAll<HTMLElement>("a[href], button")];
+    const links = [...box.querySelectorAll<HTMLElement>("a[href], button, summary")];
     const at = links.indexOf(document.activeElement as HTMLElement);
     let next: Anchor | undefined;
-    if (shown.sheet) {
+    if (shown.as === "sheet") {
       next = links.at((at + (event.shiftKey ? -1 : 1)) % links.length); // it stays in the sheet
     } else if (document.activeElement === shown.anchor && !event.shiftKey) {
       next = links[0];
@@ -231,6 +263,7 @@ export function followValues(
   document.addEventListener("click", onClick, { signal, capture: true });
   document.addEventListener("focusin", onFocusIn, { signal });
   document.addEventListener("keydown", onKeyDown, { signal });
+  document.addEventListener("copy", onCopy, { signal });
   // The keyboard may have been quicker than this script.
   const focused = valueAt(document.activeElement);
   if (focused?.matches(":focus-visible")) show(focused, "focus");

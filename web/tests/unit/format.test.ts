@@ -14,12 +14,12 @@ import {
 describe("formatValue", () => {
   it.each([
     ["416161000000", "USD", "416,161"],
-    ["-1500000", "USD", "-2"],
+    ["-1500000", "USD", "−2"],
     ["-400000", "USD", "0"], // not "-0"
     ["14532259000", "shares", "14,532"],
     ["7.46", "USD/shares", "7.46"],
     ["0.235", "USD/shares", "0.235"],
-    ["-3", "USD/shares", "-3.00"],
+    ["-3", "USD/shares", "−3.00"],
   ])("shows %s %s as %s", (value, unit, shown) => {
     expect(formatValue(value, unit)).toBe(shown);
   });
@@ -41,10 +41,10 @@ describe("formatValue", () => {
     ["215938000000", "USD", "$215.9 billion"],
     ["19030000000", "USD", "$19.0 billion"],
     ["980000000", "USD", "$980.0 million"],
-    ["-3270000000", "USD", "-$3.3 billion"],
+    ["-3270000000", "USD", "−$3.3 billion"],
     ["0", "USD", "$0.0"],
     ["4.9", "USD/shares", "$4.90"],
-    ["-0.385", "USD/shares", "-$0.385"],
+    ["-0.385", "USD/shares", "−$0.385"],
     ["24514000000", "shares", "24.5 billion shares"],
   ])("says %s %s as %s", (value, unit, words) => {
     expect(formatRounded(value, unit)).toBe(words);
@@ -52,7 +52,7 @@ describe("formatValue", () => {
 
   it("writes the round numbers of a chart as short as they go", () => {
     const dollars = [0, 50e9, 2.5e9, -5e9, 0.5, 6].map((tick) => formatTick(tick, "USD"));
-    expect(dollars).toEqual(["0", "$50B", "$2.5B", "-$5B", "$0.5", "$6"]);
+    expect(dollars).toEqual(["0", "$50B", "$2.5B", "−$5B", "$0.5", "$6"]);
     expect(formatTick(25e9, "shares")).toBe("25B");
   });
 

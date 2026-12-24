@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GAPS, isNear } from "@/showcase/lib/gaps";
+import { GAPS, isNear } from "@/lib/gaps";
 
 describe("the known mistakes", () => {
   it("each mark what is wrong and name the filing", () => {
@@ -22,7 +22,7 @@ describe("the known mistakes", () => {
       true,
       true,
       true,
-      true,
+      false,
       false,
     ]);
   });

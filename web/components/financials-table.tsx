@@ -1,5 +1,4 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { ValueLink } from "@/components/receipt";
 import {
@@ -12,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Schemas } from "@/lib/api/client";
-import { formatDate, unitLabel, unitNote } from "@/lib/format";
+import { digitsOf, formatDate, formatValue, unitLabel, unitNote } from "@/lib/format";
 import { groupMetrics } from "@/lib/metrics";
 import { type Column, columnsOf, periodEnd, valueAt } from "@/lib/periods";
 import { type Mark, marksOf, type ReceiptSubject } from "@/lib/receipt";
@@ -106,6 +105,8 @@ export function GroupedTable({
   reports,
   chosen,
   hrefOf,
+  onChoose,
+  why,
   wide,
 }: {
   id: string;
@@ -113,6 +114,10 @@ export function GroupedTable({
   reports?: Reports;
   chosen: string | undefined;
   hrefOf: (metric: string) => string;
+  /** Chooses in place; the address of `hrefOf` is for those without JavaScript, and to be shared. */
+  onChoose?: (metric: string) => void;
+  /** What to say of a metric that has no value in any of the columns. */
+  why?: (metric: string) => string;
   wide: boolean;
 }) {
   const series = metrics.map(({ values }) => values);
@@ -146,7 +151,7 @@ export function GroupedTable({
         />
         {groupMetrics(metrics).map(({ name, metrics: members }) => (
           <TableBody key={name} aria-label={name} className="last:[&>tr:last-child>*]:border-b-0">
-            <TableRow>
+            <TableRow data-group="">
               {/* A cell and not a heading of rows: the metrics are the rows. */}
               <TableCell colSpan={columns.length + 1} className="bg-band py-1.5">
                 <span className="sticky left-4 text-caption font-medium text-ink-2">{name}</span>
@@ -160,6 +165,8 @@ export function GroupedTable({
                 reports={reports}
                 chosen={metric.metric === chosen}
                 href={hrefOf(metric.metric)}
+                onChoose={onChoose}
+                why={why}
               />
             ))}
           </TableBody>
@@ -210,11 +217,13 @@ function Periods({
 }
 
 function MetricRow({
-  metric: { label, unit, values },
+  metric: { metric, label, unit, values },
   columns,
   reports,
   chosen = false,
   href,
+  onChoose,
+  why = () => "Not in our data for this company",
 }: {
   metric: Metric;
   columns: Column[];
@@ -222,7 +231,16 @@ function MetricRow({
   chosen?: boolean;
   /** Where the name of the row leads. */
   href?: string;
+  onChoose?: (metric: string) => void;
+  why?: (metric: string) => string;
 }) {
+  const digits = digitsOf(values);
+  const shown = columns.map((column) => ({ column, value: valueAt(values, column) }));
+  function choose(event: MouseEvent) {
+    if (onChoose === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    onChoose(metric);
+  }
   const name = (
     <>
       {label} <span className="text-ink-3">{unitNote(unit)}</span>
@@ -232,24 +250,35 @@ function MetricRow({
     <TableRow data-metric={label} data-chosen={chosen || undefined}>
       <TableHead scope="row" className={cn(FIXED, "py-2 text-sm font-normal text-ink", href && "p-0")}>
         {href ? (
-          <Link
+          <a
             href={href}
-            prefetch={false}
-            scroll={false}
+            onClick={choose}
             aria-current={chosen || undefined}
-            className="block px-4 py-2 transition-colors focus-visible:-outline-offset-2 hover:text-film aria-current:font-medium aria-current:text-film aria-current:shadow-[inset_3px_0_0_var(--film)]"
+            className="block px-4 py-2 transition-colors focus-visible:-outline-offset-2 hover:text-film active:bg-film-soft aria-current:text-film aria-current:shadow-[inset_3px_0_0_var(--film)]"
           >
             {name}
-          </Link>
+          </a>
         ) : (
           name
         )}
       </TableHead>
-      {columns.map((column) => (
-        <TableCell key={column.key} numeric className="py-2 pl-3">
-          <ValueCell value={valueAt(values, column)} label={label} reports={reports} />
+      {shown.some(({ value }) => value !== undefined) ? (
+        shown.map(({ column, value }) => (
+          <TableCell key={column.key} numeric className="py-2 pl-3">
+            <ValueCell value={value} label={label} reports={reports}>
+              {value && formatValue(value.value, value.unit, digits)}
+            </ValueCell>
+          </TableCell>
+        ))
+      ) : (
+        // One quiet line, and not a row of dashes.
+        <TableCell colSpan={columns.length} className="py-2 pr-6 pl-3 text-caption text-ink-3">
+          {/* It stays in view beside the name when the years go sideways. */}
+          <span className="sticky left-40 inline-block max-w-40 whitespace-normal @2xl/main:max-w-none">
+            {why(metric)}
+          </span>
         </TableCell>
-      ))}
+      )}
     </TableRow>
   );
 }

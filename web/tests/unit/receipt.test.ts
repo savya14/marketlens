@@ -16,8 +16,10 @@ describe("the content of a receipt", () => {
 
     expect(receiptOf({ label: "Revenue", value, here: "/filings/1" })).toEqual({
       title: "Revenue, FY2025",
+      label: "Revenue",
       company: undefined,
       exact: "130,497,000,000 USD",
+      plain: "130497000000",
       period: { name: "Period", text: "Jan 29, 2024 to Jan 26, 2025" },
       concept: "us-gaap:Revenues",
       notes: [{ kind: "reported", word: "Reported", rest: " by the company in this filing." }],
@@ -122,23 +124,42 @@ describe("the place of a receipt", () => {
   const screen = { width: 1440, height: 900 };
   const valueAt = (left: number, top: number) => ({ left, top, width: 60, height: 20 });
 
-  it("is above the value, in its middle", () => {
+  const free = (place: { left: number; top: number }, box: { left: number; top: number; width: number; height: number }) =>
+    place.left >= box.left + box.width ||
+    place.left + panel.width <= box.left ||
+    place.top >= box.top + box.height ||
+    place.top + panel.height <= box.top;
+
+  it("is right of the value, then left, then below, then above", () => {
     expect(placeReceipt(valueAt(700, 500), panel, screen)).toEqual({
-      left: 560,
-      top: 232,
-      origin: { x: 170, y: 278 },
+      left: 768,
+      top: 380,
+      origin: { x: -38, y: 130 },
     });
+    expect(placeReceipt(valueAt(1300, 500), panel, screen)).toMatchObject({ left: 952, top: 380 });
+    const phone = { width: 390, height: 800 };
+    expect(placeReceipt(valueAt(165, 100), panel, phone).top).toBe(128);
+    expect(placeReceipt(valueAt(165, 700), panel, phone).top).toBe(432);
   });
 
-  it("is below the value when there is no room above", () => {
-    expect(placeReceipt(valueAt(700, 200), panel, screen).top).toBe(228);
+  it("covers neither the name of the row, nor the name of the company, nor the sentences", () => {
+    const value = valueAt(700, 200);
+    const keep = [
+      { left: 64, top: 80, width: 300, height: 40 }, // the name of the company
+      { left: 64, top: 180, width: 780, height: 90 }, // the sentence that the value stands in
+      { left: 64, top: 300, width: 200, height: 30 }, // the name of a row
+    ];
+    const place = placeReceipt(value, panel, screen, keep);
+
+    for (const box of [value, ...keep]) expect(free(place, box)).toBe(true);
   });
 
-  it("stands beside the value in a low window, at the side that has room", () => {
-    const low = { width: 800, height: 400 };
-
-    expect(placeReceipt(valueAt(300, 200), panel, low)).toMatchObject({ left: 364, top: 80 });
-    expect(placeReceipt(valueAt(500, 200), panel, low)).toMatchObject({ left: 156, top: 80 });
+  it("never covers its value, wherever that is", () => {
+    for (const left of [0, 300, 700, 1380]) {
+      for (const top of [0, 200, 450, 880]) {
+        expect(free(placeReceipt(valueAt(left, top), panel, screen), valueAt(left, top))).toBe(true);
+      }
+    }
   });
 
   it("is as wide as the wider side of a value, so that it covers none in the middle of a low window", () => {

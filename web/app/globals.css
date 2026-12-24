@@ -339,6 +339,38 @@
   color: var(--on-film);
 }
 
+/* What is new in a list or a drawing fades in. What was there already, and the page as it opens, does not. */
+@utility arrives {
+  transition: opacity var(--arrive) var(--ease-lens);
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* A line that is new in a chart draws itself from its first year to its last. */
+@utility line-draws {
+  clip-path: inset(-9px);
+  transition: clip-path var(--slide) var(--ease-lens);
+  @starting-style {
+    clip-path: inset(-9px 100% -9px -9px);
+  }
+}
+
+/* Details whose height slides, where the browser can do that; elsewhere they are open at once. */
+@utility unfolds {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--slide) var(--ease-lens),
+      content-visibility var(--slide) allow-discrete;
+  }
+  &[open]::details-content {
+    height: auto;
+  }
+}
+
 /*
  * A shade at the right edge of a frame while there is more to scroll to. The first layer has the colour of
  * the page and moves with the content, so at the end it covers the second, which stays at the edge.
@@ -396,6 +428,11 @@
   body {
     background: var(--bg);
     color: var(--ink);
+  }
+
+  /* The type of the headlines has its spaces as wide as its digits otherwise. It never has a value. */
+  .font-display {
+    font-variant-numeric: normal;
   }
 
   h1,

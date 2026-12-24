@@ -1,51 +1,78 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { CompanyHeader, CompanyOpening } from "@/components/company-header";
-import { ReportCard, ReportsTable } from "@/components/company-reports";
+import { CompanyDetails, CompanyHeader, CompanyOpening } from "@/components/company-header";
+import { NewestReports, ReportsTable } from "@/components/company-reports";
 import { KeyFinancials } from "@/components/key-financials";
 import { MoreLink } from "@/components/text-link";
 import { Panel, PanelHead } from "@/components/ui/panel";
 import {
   apiGet,
+  getCompanies,
   getFiling,
   getFinancials,
+  getRevenues,
   knownTicker,
   LARGEST_PAGE,
   orNotFound,
 } from "@/lib/api/server";
-import { companyTabs } from "@/lib/company";
+import { companyTabs, financialsUrl, plainText, yearSentence } from "@/lib/company";
+import { companyName } from "@/lib/company-names";
+import { comparisonWith, peersOf } from "@/lib/compare";
 
 type Props = { params: Promise<{ ticker: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
-  return { title: await knownTicker((await params).ticker) };
+  const ticker = await knownTicker((await params).ticker);
+  const { metrics, name } = await getFinancials(ticker, "annual");
+  const readable = companyName(ticker, name);
+  return {
+    title: `${readable} (${ticker})`,
+    description: plainText(yearSentence(readable, metrics)) || undefined,
+  };
 }
 
 export default async function CompanyPage({ params }: Props) {
   await connection();
   const ticker = await knownTicker((await params).ticker);
-  const [company, { filings }, { metrics }] = await Promise.all([
+  const [company, { filings }, annual, quarterly, companies, revenues] = await Promise.all([
     orNotFound(apiGet("/v1/companies/{ticker}", { path: { ticker } })),
     apiGet("/v1/companies/{ticker}/filings", { path: { ticker }, query: { limit: LARGEST_PAGE } }),
     getFinancials(ticker, "annual"),
+    getFinancials(ticker, "quarterly"),
+    getCompanies(),
+    getRevenues(),
   ]);
-  const newest = filings[0] && (await getFiling(filings[0].accession_no));
-  const reports = new Set(filings.map(({ accession_no }) => accession_no));
+  const newest = ["10-K", "10-Q"].flatMap((form) => filings.find(({ form_type }) => form_type === form) ?? []);
+  const reports = filings.map(({ accession_no }) => accession_no);
+  const peers = peersOf(ticker, companies, (peer) => revenues?.[peer]?.value);
   return (
     <>
-      <CompanyHeader company={company} metrics={metrics} tabs={companyTabs(ticker, "overview")} />
-      <CompanyOpening company={company} metrics={metrics} reports={reports} />
-      <KeyFinancials metrics={metrics} reports={reports}>
-        <MoreLink href={`/companies/${ticker}/financials`}>All metrics and quarters</MoreLink>
-      </KeyFinancials>
-      <div className="mt-6 grid grid-cols-1 items-start gap-6 @4xl/main:grid-cols-[22rem_minmax(0,1fr)]">
-        {newest && <ReportCard report={newest} />}
+      <CompanyHeader company={company} tabs={companyTabs(ticker, "overview", comparisonWith(ticker, peers))} />
+      <CompanyOpening
+        company={company}
+        annual={annual.metrics}
+        quarterly={quarterly.metrics}
+        reports={new Set(reports)}
+        reported={filings[0]?.period_of_report}
+      />
+      <KeyFinancials
+        annual={annual.metrics}
+        quarterly={quarterly.metrics}
+        reports={reports}
+        more={{
+          annual: <MoreLink href={financialsUrl(ticker, "annual")}>All 18 metrics</MoreLink>,
+          quarterly: <MoreLink href={financialsUrl(ticker, "quarterly")}>All 18 metrics</MoreLink>,
+        }}
+      />
+      <div className="mt-10 space-y-4">
+        <NewestReports reports={await Promise.all(newest.map(({ accession_no }) => getFiling(accession_no)))} />
         <Panel aria-labelledby="reports" className="overflow-clip">
-          <PanelHead id="reports" title="Reports" count={filings.length} />
+          <PanelHead id="reports" title="All reports" count={filings.length} />
           <ReportsTable filings={filings} />
         </Panel>
+        <CompanyDetails company={company} metrics={annual.metrics} />
       </div>
     </>
   );

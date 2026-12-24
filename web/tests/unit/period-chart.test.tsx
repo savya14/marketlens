@@ -34,7 +34,7 @@ describe("PeriodChart", () => {
   it("names each mark in words and links it to its filing", () => {
     const html = draw([inYear(2025, { value: "-3270000000" })]);
 
-    expect(html).toContain('aria-label="Revenue FY2025: -$3.3 billion"');
+    expect(html).toContain('aria-label="Revenue FY2025: −$3.3 billion"');
     expect(html).toContain('href="https://www.sec.gov/source"');
     expect(html).toContain("data-receipt=");
   });

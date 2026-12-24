@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { fiscalYearEnd, openingSentence } from "@/lib/company";
+import { companyTabs, fiscalYearEnd, plainText, quarterSentence, whyEmpty, yearSentence } from "@/lib/company";
 
 import { metricValue } from "./values";
 
 const revenue = (...values: ReturnType<typeof metricValue>[]) => [
   { metric: "revenue", label: "Revenue", unit: "USD", values },
 ];
-const read = (pieces: ReturnType<typeof openingSentence>) =>
-  pieces?.map(({ text }) => text).join("");
 
 describe("the day a fiscal year ends", () => {
   const years = (...ends: string[]) =>
@@ -29,36 +27,83 @@ describe("the day a fiscal year ends", () => {
   });
 });
 
-describe("the sentence that opens a company's page", () => {
-  const newest = metricValue({
-    fiscal_year: 2026,
-    period_end: "2026-01-25",
-    value: "215938000000",
-  });
+const year = metricValue({ fiscal_year: 2025, period_end: "2025-12-31", value: "716924000000" });
+const quarter = (changes: Parameters<typeof metricValue>[0]) =>
+  metricValue({ fiscal_year: 2026, fiscal_period: "Q3", period_end: "2026-09-30", value: "201200000000", ...changes });
 
-  it("says what was reported for the newest fiscal year, and when that ended", () => {
-    const pieces = openingSentence("NVIDIA CORP", revenue(metricValue(), newest));
-
-    expect(read(pieces)).toBe(
-      "NVIDIA CORP reported revenue of $215.9 billion for fiscal 2026, which ended Jan 25, 2026.",
+describe("the sentence about the newest year", () => {
+  it("says what was reported, and when that year ended", () => {
+    const older = metricValue({ fiscal_year: 2024, period_end: "2024-12-31" });
+    expect(plainText(yearSentence("Amazon", revenue(older, year)))).toBe(
+      "Amazon reported revenue of $716.9 billion for fiscal 2025, which ended Dec 31, 2025.",
     );
   });
 
-  it("has a receipt for both numbers", () => {
-    const pieces = openingSentence("NVIDIA CORP", revenue(newest)) ?? [];
-
-    expect(pieces.filter(({ value }) => value).map(({ text }) => text)).toEqual([
-      "$215.9 billion",
-      "Jan 25, 2026",
+  it("has a receipt for both of its figures", () => {
+    const pieces = yearSentence("Amazon", revenue(year)) ?? [];
+    expect(pieces.filter(({ value }) => value === year).map(({ text }) => text)).toEqual([
+      "$716.9 billion",
+      "Dec 31, 2025",
     ]);
-    expect(pieces.every(({ value }) => value === undefined || value === newest)).toBe(true);
   });
 
   it("is left out when there is no revenue of a whole year", () => {
-    const quarter = metricValue({ fiscal_period: "Q1" });
+    expect(yearSentence("X", [])).toBeNull();
+    expect(yearSentence("X", revenue())).toBeNull();
+    expect(yearSentence("X", revenue(quarter({})))).toBeNull();
+  });
+});
 
-    expect(openingSentence("X", [])).toBeNull();
-    expect(openingSentence("X", revenue())).toBeNull();
-    expect(openingSentence("X", revenue(quarter))).toBeNull();
+describe("the sentence about the newest quarter", () => {
+  const annual = revenue(year);
+
+  it("says when it ended and what its revenue was", () => {
+    expect(plainText(quarterSentence(annual, revenue(quarter({}))))).toBe(
+      "In its latest quarter, which ended Sep 30, 2026, revenue was $201.2 billion.",
+    );
+  });
+
+  it("says so when the quarter was derived", () => {
+    const derived = revenue(quarter({ fiscal_period: "Q2", derivation: "ytd_difference" }));
+    expect(plainText(quarterSentence(annual, derived))).toMatch(
+      /revenue was \$201\.2 billion, derived from longer periods\.$/,
+    );
+  });
+
+  it("is left out for the last quarter of the year above, and without a quarter", () => {
+    const fourth = quarter({ fiscal_year: 2025, fiscal_period: "Q4", period_end: "2025-12-31" });
+    expect(quarterSentence(annual, revenue(fourth))).toBeNull();
+    expect(quarterSentence(annual, revenue())).toBeNull();
+    expect(quarterSentence(annual, [])).toBeNull();
+  });
+
+  it("does not call it the latest when a newer report is there", () => {
+    const text = plainText(quarterSentence(annual, revenue(quarter({ period_end: "2026-03-31" })), "2026-09-30"));
+    expect(text).toMatch(/^In the quarter that ended Mar 31, 2026,/);
+    expect(text).toMatch(/not in our data yet\.$/);
+  });
+
+  it("never speaks of a change", () => {
+    const text = plainText(quarterSentence(annual, revenue(quarter({}), quarter({ fiscal_period: "Q2" }))));
+    expect(text).not.toMatch(/%|grew|rose|fell|up|down|more|less/);
+  });
+});
+
+describe("a metric without a value", () => {
+  it("says why", () => {
+    expect(whyEmpty("capex", "annual", { other: [], older: [] })).toBe("Not in our data for this company");
+    expect(whyEmpty("capex", "annual", { other: ["capex"], older: [] })).toBe("Only in its quarterly figures");
+    expect(whyEmpty("capex", "quarterly", { other: ["capex"], older: [] })).toBe("Only in its yearly figures");
+    expect(whyEmpty("capex", "annual", { other: [], older: ["capex"] })).toBe("Not in our data for these years");
+  });
+});
+
+describe("the tabs of a company", () => {
+  it("are its overview, its financials and a comparison", () => {
+    expect(companyTabs("KO", "financials", "/compare?tickers=KO")).toEqual([
+      { href: "/companies/KO", label: "Overview", current: false },
+      { href: "/companies/KO/financials", label: "Financials", current: true },
+      { href: "/compare?tickers=KO", label: "Compare" },
+    ]);
   });
 });

@@ -1,50 +1,79 @@
-import type { ReactNode } from "react";
+"use client"; // Years or quarters is the visitor's choice, and both are in the page.
+
+import { type ReactNode, useState } from "react";
 
 import { FinancialsTable, ValueCell } from "@/components/financials-table";
 import { PeriodChart } from "@/components/period-chart";
+import { Swap } from "@/components/swap";
 import { Panel, PanelHead } from "@/components/ui/panel";
+import { ButtonSegments } from "@/components/ui/segments";
 import type { Schemas } from "@/lib/api/client";
+import type { Period } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
 import { formatRounded } from "@/lib/format";
+import { shortLabel } from "@/lib/metrics";
 import { type Column, columnsOf, newestOf, periodLabel } from "@/lib/periods";
 
 type Metric = Schemas["MetricSeries"];
 
+export const PERIOD_NAMES: Record<Period, string> = { annual: "Years", quarterly: "Quarters" };
+
 /** The six metrics that every company has: each as a chart with its newest value, and all as a table. */
 export function KeyFinancials({
-  metrics,
+  annual,
+  quarterly,
   reports,
-  children,
+  more,
 }: {
-  metrics: Metric[];
-  reports?: ReadonlySet<string>;
-  /** Where to go for more. */
-  children?: ReactNode;
+  annual: Metric[];
+  quarterly: Metric[];
+  /** The accession numbers of the reports that have a page here. */
+  reports?: string[];
+  /** Where all metrics are, by year and by quarter. */
+  more: Record<Period, ReactNode>;
 }) {
-  const key = metrics.filter(({ metric }) => KEY_METRICS.includes(metric));
+  const [period, setPeriod] = useState<Period>("annual");
+  const known = new Set(reports);
+  const key = (period === "annual" ? annual : quarterly).filter(({ metric }) => KEY_METRICS.includes(metric));
   const columns = columnsOf(key.map(({ values }) => values));
   return (
-    <section aria-labelledby="key-financials" className="space-y-6">
-      {columns.length > 0 && (
-        // The lines between the figures are the ground that shows between them.
-        <div className="panel grid grid-cols-1 gap-px overflow-clip bg-line @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
-          {key.map((metric) => (
-            <MetricFigure key={metric.metric} metric={metric} columns={columns} reports={reports} />
-          ))}
+    <section aria-labelledby="key-financials">
+      <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+        <h2 id="key-financials" className="font-display text-heading">
+          Key financials
+        </h2>
+        <ButtonSegments
+          label="Period"
+          options={PERIOD_NAMES}
+          chosen={period}
+          onChoose={setPeriod}
+          className="noscript:hidden print:hidden"
+        />
+      </div>
+      <Swap name={period} how="flat">
+        <div className="space-y-4">
+          {columns.length > 0 && (
+            // The lines between the figures are the ground that shows between them.
+            <div className="panel grid grid-cols-1 gap-px overflow-clip bg-line @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
+              {key.map((metric) => (
+                <MetricFigure key={metric.metric} metric={metric} columns={columns} reports={known} />
+              ))}
+            </div>
+          )}
+          <Panel aria-label="Key financials as a table" className="overflow-clip">
+            <PanelHead level="h3" title={period === "annual" ? "The last five years" : "The quarters of two years"}>
+              {more[period]}
+            </PanelHead>
+            <FinancialsTable metrics={key} reports={known} />
+          </Panel>
         </div>
-      )}
-      <Panel className="overflow-clip">
-        <PanelHead id="key-financials" title="Key financials">
-          {children}
-        </PanelHead>
-        <FinancialsTable metrics={key} reports={reports} />
-      </Panel>
+      </Swap>
     </section>
   );
 }
 
 function MetricFigure({
-  metric: { label, values },
+  metric: { metric, label, values },
   columns,
   reports,
 }: {
@@ -55,10 +84,10 @@ function MetricFigure({
   const newest = newestOf(values);
   return (
     // On the smallest phone the chart gives way, not the number.
-    <figure className="grid grid-cols-[minmax(9.5rem,1fr)_minmax(0,9rem)] items-end gap-x-4 bg-card px-4 pt-3.5 pb-3 @xl/main:block">
-      <figcaption>
+    <figure className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,7.5rem)] items-end gap-x-4 bg-card px-4 pt-3.5 pb-3 @xl/main:block">
+      <figcaption data-keep="">
         <span className="flex justify-between gap-3 text-sm text-ink-2">
-          {label}
+          {shortLabel(metric, label)}
           <span className="text-ink-3 tabular-nums @max-xl/main:sr-only">
             {newest && periodLabel(newest.fiscal_year, newest.fiscal_period)}
           </span>
