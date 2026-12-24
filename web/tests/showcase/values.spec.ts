@@ -103,10 +103,12 @@ test("the reader comes up behind the window on every visit, follows the pointer 
   expect(Math.abs(search.x + search.width / 2 - x)).toBeLessThan(4);
   expect(box.y + box.height).toBeLessThanOrEqual(search.y);
 
-  // On a phone it has room below the buttons.
-  await page.setViewportSize({ width: 375, height: 812 });
-  const button = (await page.getByRole("link", { name: "Open the dashboard" }).first().boundingBox())!;
-  expect((await reader.boundingBox())!.y - (button.y + button.height)).toBeGreaterThanOrEqual(8);
+  // On a phone and a tablet it has room below the words.
+  for (const [width, height] of [[375, 812], [768, 1024]] as const) {
+    await page.setViewportSize({ width, height });
+    const words = (await page.locator(".hero-words").getByRole("link", { name: "What it installs" }).boundingBox())!;
+    expect((await reader.boundingBox())!.y - (words.y + words.height)).toBeGreaterThanOrEqual(8);
+  }
 });
 
 test("every number is in Figtree", async ({ page }) => {

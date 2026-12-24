@@ -44,8 +44,8 @@
     padding-top: clamp(7.5rem, 22svh, 14.375rem);
     padding-bottom: 2.75rem;
 
-    /* Room for the reader, which comes up below the buttons there. */
-    @media (width < 48rem) {
+    /* Room for the reader, which comes up below the words there and not beside them. */
+    @media (width < 64rem) {
       padding-bottom: 4.75rem;
     }
   }
@@ -100,17 +100,6 @@
   }
   .hero-command {
     mask-image: linear-gradient(to left, transparent, #000 3.5rem);
-  }
-
-  /* The one button on the film: white, as the search above it. */
-  .hero-button {
-    border-color: transparent;
-    background: #fff;
-    color: #2a3fb8;
-
-    &:hover {
-      background: rgb(255 255 255 / 0.88);
-    }
   }
 
   /* The window. */

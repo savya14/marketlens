@@ -28,7 +28,7 @@ export function Hero({
           <Typed lines={["See the filing", "behind every number."]} />
         </h1>
         <div className="mt-7 sm:mt-8">
-          <HeroStart companies={companies.length} />
+          <HeroStart />
         </div>
       </div>
       <Explorer companies={companies} first={first} />

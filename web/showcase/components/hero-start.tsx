@@ -1,15 +1,11 @@
 import Link from "next/link";
 
 import { CopyIconButton } from "@/components/copy-button";
-import { ArrowIcon } from "@/components/icons";
-import { buttonStyle } from "@/components/ui/button";
 
 import { installCommand, setting } from "../lib/demo";
 
-const LINK = "underline decoration-current/45 underline-offset-3 transition-colors hover:decoration-current";
-
-/** The two ways to begin: the command that installs the app, and the dashboard here. The search is in the header. */
-export function HeroStart({ companies }: { companies: number }) {
+/** The command that installs the app. The ways into this site, and its search, are in the header. */
+export function HeroStart() {
   const command = installCommand(setting("SHOWCASE_RELEASE"));
   return (
     <div className="mx-auto w-full max-w-135">
@@ -23,19 +19,14 @@ export function HeroStart({ companies }: { companies: number }) {
       </div>
       <p className="hero-note mt-4 text-sm">
         For macOS and Linux, with Docker.{" "}
-        <Link href="/#install" prefetch={false} className={LINK}>
+        <Link
+          href="/#install"
+          prefetch={false}
+          className="underline decoration-current/45 underline-offset-3 transition-colors hover:decoration-current"
+        >
           What it installs
         </Link>
       </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-        <Link href="/dashboard" prefetch={false} className={buttonStyle({ size: "large" }, "hero-button gap-2.5")}>
-          Open the dashboard
-          <ArrowIcon />
-        </Link>
-        <Link href="/companies" prefetch={false} className={`hero-note inline-flex min-h-11 items-center text-sm ${LINK}`}>
-          See all {companies} companies
-        </Link>
-      </div>
     </div>
   );
 }

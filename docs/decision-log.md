@@ -1006,3 +1006,7 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **The ticker does not fly any more:** it stands before the name in a table and behind it in a title, so the two crossed on the way.
 - **A far place on the same page is shown like another page.** Scrolling there would run through the pipeline and all drawings.
 - **The list of a search slides open and does not grow.** While it grew from 97%, an arrow key measured a smaller list and scrolled a few pixels short: 1 of 12 runs of the test for the arrow keys showed it.
+
+## 2026-12-24: The first screen does not repeat the header
+
+- "Open the dashboard" and "See all 50 companies" are gone from the first screen: the header has both, and on a phone its menu. Savya asked for it. More of the table can be seen.

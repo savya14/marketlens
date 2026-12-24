@@ -308,7 +308,7 @@ A part whose data is missing is left out, and the page still builds: the test da
 **The first screen**
 
 - **The headline types itself once in a session** (`lib/intro.ts`, about a second); any click, key, touch or scroll ends it. **It is CSS only, over the last state,** so the page is complete without a script.
-- **One command and one button** (`components/hero-start.tsx`): the line that installs the app, with its end faded out and a button that copies all of it, and the dashboard. There is no large search: the one in the header finds the same companies.
+- **One command** (`components/hero-start.tsx`): the line that installs the app, with its end faded out and a button that copies all of it. No large search and no links to the dashboard or the companies: the header has all three.
 - **The table is plain.** Nothing in it is marked or opened before the visitor points at a value.
 - **Nothing lies over the window.** It is sharp down to the end of the first screen. Only the film goes over into the page, behind the window and beside it (`.hero-fade`).
 - **The reader** (`components/reader.tsx`) is a small figure of dots, like the film of the dark theme: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
