@@ -1,70 +1,57 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { ComparisonFigure } from "@/components/comparison-figure";
+import { ComparisonView } from "@/components/comparison-view";
 import { PageHead } from "@/components/page-head";
-import { buttonStyle } from "@/components/ui/button";
-import { apiGet, YEARS } from "@/lib/api/server";
-import { assignSlots } from "@/lib/compare";
+import { getCompanies } from "@/lib/api/server";
+import { KEY_METRICS } from "@/lib/company";
+import { companyName } from "@/lib/company-names";
+import { DEFAULT_METRIC, MAX_COMPARED } from "@/lib/compare";
+import { shortLabel } from "@/lib/metrics";
 
-import { allReports, comparisonChoices } from "../../../../lib/demo";
+import { allReports } from "../../../../lib/demo";
+import { comparedAtFirst, comparisonLinks } from "../../../../lib/comparison";
+import { described, FILES } from "../../../../lib/site";
 
-/** The first metric is at /compare itself, which the header links to; the others are below it. */
 type Props = { params: Promise<{ metric?: string[] }> };
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { tickers, metrics } = await comparisonChoices();
-  const chosen = (await params).metric?.[0];
-  const { label } = metrics.find(({ metric }) => metric === chosen) ?? metrics[0] ?? { label: "" };
-  return {
-    title: `${label} of ${tickers.join(", ")}`,
-    description: `The same figure of ${tickers.length} companies side by side, each with the filing it came from.`,
-  };
-}
 
 export const dynamicParams = false;
 
-export async function generateStaticParams() {
-  const { metrics } = await comparisonChoices();
-  return metrics.map(({ metric }, index) => ({ metric: index === 0 ? [] : [metric] }));
+export function generateStaticParams() {
+  return KEY_METRICS.map((metric) => ({ metric: metric === DEFAULT_METRIC ? [] : [metric] }));
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const metric = (await params).metric?.[0] ?? DEFAULT_METRIC;
+  const { start } = await comparedAtFirst(KEY_METRICS);
+  const names = start.tickers.map((ticker) => companyName(ticker));
+  return described({
+    path: metric === DEFAULT_METRIC ? "/compare" : `/compare/${metric}`,
+    title: `Compare companies: ${shortLabel(metric).toLowerCase()}`,
+    description: `${shortLabel(metric)} of ${names.join(", ")}, or of the companies you choose, each value with its SEC filing.`,
+  });
 }
 
 export default async function ComparePage({ params }: Props) {
-  const { tickers, metrics } = await comparisonChoices();
-  const chosen = (await params).metric?.[0] ?? metrics[0]?.metric ?? "";
-  const comparison = await apiGet("/v1/financials/compare", {
-    query: { tickers: tickers.join(","), metric: chosen, period: "annual", years: YEARS.annual },
-  });
-  const reports = new Set((await allReports()).map(({ accession_no }) => accession_no));
+  const metric = (await params).metric?.[0] ?? DEFAULT_METRIC;
+  const [companies, { start, figures }, reports] = await Promise.all([
+    getCompanies(),
+    comparedAtFirst(KEY_METRICS),
+    allReports(),
+  ]);
   return (
     <>
       <PageHead title="Compare companies">
-        One figure of {tickers.length} companies over the years. Every value links to its filing.
+        One metric of up to {MAX_COMPARED} companies over the years. Every value links to its filing.
       </PageHead>
-      {/* On a phone the choices are one row to swipe, which begins at the chosen one where the browser can. */}
-      <nav
-        aria-label="Metric"
-        className="relative -mx-(--gutter) mb-4 flex gap-2 scroll-px-(--gutter) overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] @xl/main:mx-0 @xl/main:flex-wrap @xl/main:px-0"
-      >
-        {metrics.map(({ metric, label }, index) => (
-          <Link
-            key={metric}
-            href={index === 0 ? "/compare" : `/compare/${metric}`}
-            prefetch={false}
-            aria-current={metric === chosen ? "page" : undefined}
-            className={buttonStyle(
-              { variant: "soft" },
-              "shrink-0 rounded-full aria-[current]:border-film aria-[current]:bg-film-soft aria-[current]:text-film aria-[current]:[scroll-initial-target:nearest]",
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <ComparisonFigure
-        comparison={comparison}
-        slots={assignSlots({}, tickers)}
-        reports={reports}
+      <ComparisonView
+        companies={companies.map(({ ticker, name, sector }) => ({ ticker, name, sector }))}
+        start={{ ...start, metric }}
+        inPage={figures}
+        metrics={comparisonLinks(KEY_METRICS)}
+        files={FILES}
+        whole
+        address="path"
+        reports={reports.map(({ accession_no }) => accession_no)}
       />
     </>
   );

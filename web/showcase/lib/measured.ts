@@ -1,4 +1,4 @@
-import { REPOSITORY } from "./demo";
+import { REPOSITORY } from "@/lib/links";
 
 /**
  * What was counted and measured on the full app. The start page says each number, what it means, under which

@@ -1,8 +1,9 @@
 import { CheckIcon, CodeIcon, FiguresIcon, FilingsIcon } from "@/components/icons";
 import { FinancialsTable } from "@/components/financials-table";
-import { ReceiptBody } from "@/components/receipt";
+import { ReceiptBody } from "@/components/receipt-body";
 import { ALONE, TextLink } from "@/components/text-link";
 import type { Schemas } from "@/lib/api/client";
+import { companyName } from "@/lib/company-names";
 import { formatCount } from "@/lib/format";
 import { inFormOrder, itemName, itemNumber, whyNoText } from "@/lib/items";
 import { linesOf } from "@/lib/lines";
@@ -32,7 +33,7 @@ export function Inside({
 }) {
   const states = annual?.item_statuses;
   if (!annual || !states || !revenue || !excerpt) return null;
-  const name = company.name ?? company.ticker;
+  const name = companyName(company.ticker, company.name);
   const here = metrics.flatMap(({ values }) =>
     values.filter(({ source_accession }) => source_accession === annual.accession_no),
   );
@@ -84,8 +85,8 @@ export function Inside({
   return (
     <Section id="inside">
       <SectionHead id="inside" lines={["Inside", "one filing"]}>
-        The {annual.form_type} of {name} for fiscal {annual.fiscal_year}, as MarketLens has it: its words,
-        one of its figures, what was checked, and the page where it ends up.
+        The {annual.form_type} of {name} for fiscal {annual.fiscal_year}: its words, one of its figures, what
+        was checked, and the page where it ends up.
       </SectionHead>
       <SquareLink href={`/filings/${annual.accession_no}`} className="mt-7">
         Read this report

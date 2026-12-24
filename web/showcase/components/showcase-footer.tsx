@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { OutIcon } from "@/components/icons";
 import { Mark } from "@/components/mark";
 import { getCompanies } from "@/lib/api/server";
-import { formatCount } from "@/lib/format";
+import { GAPS } from "@/lib/gaps";
+import { REPOSITORY } from "@/lib/links";
+import { ALL_METRICS } from "@/lib/metrics";
 
-import { comparisonChoices, isTrial, REPOSITORY, setting } from "../lib/demo";
-import { ALL_GAPS, GAPS } from "../lib/gaps";
-import { EVIDENCE, TOTALS } from "../lib/measured";
+import { isTrial, setting } from "../lib/demo";
 import { SiteName } from "./site-name";
 
 type Entry = {
@@ -17,52 +18,48 @@ type Entry = {
   note?: string | number;
 };
 
-/** Where everything is, what must be said on every page, and the name. */
+/** Where everything is, what must be said on every page, who made it, and the name. */
 export async function ShowcaseFooter({ data }: { data: string }) {
-  const [companies, { tickers, metrics }] = await Promise.all([getCompanies(), comparisonChoices()]);
+  const companies = await getCompanies();
   const release = setting("SHOWCASE_RELEASE");
   const columns: { title: string; entries: Entry[] }[] = [
     {
       title: "Look at",
       entries: [
-        ...companies.map(({ ticker, name }) => ({
-          text: name ?? ticker,
-          href: `/companies/${ticker}`,
-          note: ticker,
-        })),
-        { text: "Compare", href: "/compare", note: `${tickers.length} by ${metrics.length}` },
+        { text: "Dashboard", href: "/dashboard" },
+        { text: "Companies", href: "/companies", note: companies.length },
+        { text: "Metrics", href: "/metrics", note: ALL_METRICS.length },
       ],
     },
     {
-      title: "Data",
+      title: "Behind it",
       entries: [
-        { text: "SEC EDGAR", href: "https://www.sec.gov/edgar/search/", note: "source" },
-        { text: "All reports", href: EVIDENCE.state, note: formatCount(TOTALS.reports) },
-        { text: "Mistakes here", href: "/#gaps", note: GAPS.length },
-        { text: "All known gaps", href: ALL_GAPS },
+        { text: "Known mistakes", href: "/#gaps", note: GAPS.length },
+        { text: "How it is built", href: "/how-it-is-built" },
+        { text: "About", href: "/about" },
       ],
     },
     {
       title: "Project",
       entries: [
-        { text: "Install the full app", href: "/#install", note: isTrial(release) ? "trial" : undefined },
-        { text: "The code on GitHub", href: REPOSITORY },
+        { text: "GitHub", href: REPOSITORY },
         { text: "Licence", href: `${REPOSITORY}/blob/main/LICENSE`, note: "MIT" },
-        { text: "This release", href: `${REPOSITORY}/releases`, note: release },
+        { text: "Install", href: "/#install", note: isTrial(release) ? "trial" : undefined },
       ],
     },
   ];
   return (
-    <footer className="site-end">
+    <footer className="site-end print:hidden">
       <div className="mx-auto max-w-show px-(--gutter)">
-        <div className="grid gap-x-10 gap-y-12 border-t border-line pt-14 lg:grid-cols-[5fr_8fr] lg:pt-16">
+        <div className="grid gap-x-10 gap-y-9 border-t border-line pt-10 lg:grid-cols-[5fr_8fr] lg:pt-16">
           <div className="max-w-80">
             <Mark className="size-8" />
             <p className="mt-4 text-lead text-ink-2">Every number links to the filing it came from.</p>
+            <p className="mt-2 text-sm text-ink-2">Made by Savya Raj</p>
           </div>
-          <nav aria-label="Site" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+          <nav aria-label="Site" className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3">
             {columns.map(({ title, entries }) => (
-              <div key={title} className="min-w-0 first:max-sm:col-span-2">
+              <div key={title} className="min-w-0">
                 <h2 className="text-caption text-ink-3">{title}</h2>
                 <ul className="mt-3 text-sm">
                   {entries.map((entry) => (
@@ -75,7 +72,7 @@ export async function ShowcaseFooter({ data }: { data: string }) {
             ))}
           </nav>
         </div>
-        <div className="mt-14 flex flex-wrap justify-between gap-x-10 gap-y-1 text-caption text-ink-2">
+        <div className="mt-10 flex flex-wrap lg:mt-14 justify-between gap-x-10 gap-y-1 text-caption text-ink-2">
           {/* scripts/showcase.py looks for the first sentence on every page. */}
           <p>Research only, not investment advice. Data from SEC EDGAR filings.</p>
           <p>{data}</p>
@@ -106,6 +103,7 @@ function FooterLink({ text, href, note }: Entry) {
   ) : (
     <a href={href} target="_blank" rel="noreferrer" className={look}>
       {content}
+      <OutIcon className="size-3 shrink-0 text-ink-3" />
     </a>
   );
 }

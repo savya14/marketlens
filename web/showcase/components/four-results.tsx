@@ -1,3 +1,4 @@
+import { companyName } from "@/lib/company-names";
 import { formatCount } from "@/lib/format";
 
 import { EVIDENCE, SECTORS, TOTALS } from "../lib/measured";
@@ -16,7 +17,7 @@ export function FourResults({
   company,
   section,
 }: {
-  /** The companies of this site: they are marked among the 50. */
+  /** The companies of this site: their blocks are blue. */
   companies: { sector: string | null }[];
   /** Whose reports the second card opens, and the section that the third one opens. */
   company: { ticker: string; name: string | null };
@@ -37,10 +38,9 @@ export function FourResults({
           number={formatCount(TOTALS.companies)}
           unit="companies"
           label={`In ${SECTORS.length} sectors`}
-          link={{ href: EVIDENCE.companies, text: `See all ${TOTALS.companies}` }}
+          link={{ href: "/companies", text: `See all ${companies.length}` }}
         >
-          One block for each, one row for each sector. The {companies.length} blue ones are on this
-          site; the full app has them all.
+          One block for each, one row for each sector. All of them are on this site.
         </ResultCard>
         <ResultCard
           drawing={<ReportsDrawing />}
@@ -49,7 +49,7 @@ export function FourResults({
           label="Every 10-K and 10-Q since 2019"
           link={{
             href: `/companies/${company.ticker}`,
-            text: `See those of ${company.ticker}`,
+            text: `See those of ${companyName(company.ticker, company.name)}`,
           }}
         >
           {formatCount(TOTALS.annual)} annual ones, in blue, and {formatCount(TOTALS.quarterly)}{" "}
@@ -70,7 +70,7 @@ export function FourResults({
           number={formatCount(TOTALS.metrics)}
           unit="metrics"
           label="From revenue to shares outstanding"
-          link={{ href: EVIDENCE.metrics, text: `See all ${TOTALS.metrics}` }}
+          link={{ href: "/metrics", text: `See all ${TOTALS.metrics}` }}
         >
           A column for each, as high as the number of companies that have it. All {TOTALS.companies}{" "}
           have the six blue ones.

@@ -48,3 +48,16 @@
   --focus: #2a3fb8;
   color: var(--ink);
 }
+
+/* Cards in one row that a thumb moves sideways. The next one looks in, so nothing else has to say that there is more. */
+@utility side-by-side {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+
+  > * {
+    scroll-snap-align: start;
+  }
+}

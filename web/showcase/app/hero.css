@@ -104,30 +104,15 @@
       0 20px 40px -16px rgb(8 12 48 / 0.6);
   }
 
-  .hero-tab {
-    position: relative;
-    color: var(--on-film-deep);
-    transition: background-color var(--touch);
+  /* The one button on the film: white, as the search above it. */
+  .hero-button {
+    border-color: transparent;
+    background: #fff;
+    color: #2a3fb8;
 
-    /* A finger has more room than the eye needs. */
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -0.875rem 0 -0.375rem;
-    }
     &:hover {
-      background: rgb(255 255 255 / 0.14);
+      background: rgb(255 255 255 / 0.88);
     }
-    &[aria-selected="true"] {
-      background: rgb(255 255 255 / 0.92);
-      color: var(--film-deep);
-    }
-  }
-
-  .hero-command {
-    scrollbar-width: none;
-    mask-image: linear-gradient(to left, transparent, #000 2.5rem);
-    padding-right: 2.5rem;
   }
 
   /* The window. */
@@ -182,6 +167,50 @@
     }
   }
 
+  /*
+   * The companies. Every row has the same height, so the place of the open one is known from its number, and its mark
+   * slides there while the rows are still on their way.
+   */
+  .explorer-list {
+    --row: 1.75rem;
+    position: relative;
+    margin: 0 0.625rem 0.75rem;
+
+    @media (pointer: coarse) {
+      --row: 2.75rem;
+    }
+  }
+
+  .explorer-mark {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--row);
+    border-radius: var(--radius-control);
+    background: var(--film-soft);
+    transform: translateY(calc(var(--at) * var(--row)));
+    transition: transform var(--slide) var(--ease-lens);
+  }
+
+  .explorer-leaves {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--slide) var(--ease-lens);
+
+    &[data-open] {
+      grid-template-rows: 1fr;
+    }
+    grid-template-columns: minmax(0, 1fr);
+
+    > ul {
+      min-height: 0;
+      overflow: clip;
+    }
+    &:not([data-open]) > ul {
+      visibility: hidden;
+      transition: visibility var(--slide);
+    }
+  }
+
   .explorer-tab {
     position: relative;
     display: inline-flex;
@@ -208,10 +237,19 @@
     }
 
     /* 48 px, the height of the bar. */
-    &::after {
+    &::before {
       content: "";
       position: absolute;
       inset: -0.75rem 0 0;
+    }
+    /* The mark of the open one slides over from the other (tab-list.tsx). */
+    &[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: -1px 0.5rem auto;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--film);
     }
     &:hover {
       color: var(--ink);
@@ -275,6 +313,12 @@
       > * {
         opacity: 1;
       }
+    }
+  }
+
+  .explorer-receipt details {
+    @media (width < 40rem) {
+      display: none;
     }
   }
 

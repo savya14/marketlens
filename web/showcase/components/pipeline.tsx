@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { ValueCell } from "@/components/financials-table";
 import { CheckIcon, Icon } from "@/components/icons";
+import { ALONE, TextLink } from "@/components/text-link";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -46,9 +47,14 @@ export function Pipeline({ phases }: { phases: Phase[] }) {
     >
       <div data-part="stage" className="pipeline-stage">
         <div data-part="track" data-units={width} className="pipeline-track">
-          <h2 id="how-title" className="pipeline-title font-display">
-            How a number gets here
-          </h2>
+          <div className="pipeline-title">
+            <h2 id="how-title" className="font-display">
+              How a number gets here
+            </h2>
+            <TextLink href="/how-it-is-built" className={cn(ALONE, "pipeline-more")}>
+              How it is built, and what was measured
+            </TextLink>
+          </div>
           <div data-part="list" className="pipeline-list">
             <div data-part="flow" className="pipeline-flow">
               <div aria-hidden data-part="rail" className="pipeline-rail" />

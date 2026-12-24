@@ -1,70 +1,71 @@
+"use client"; // It stays while the pages change, and knows whether it lies on the film.
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { Brand } from "@/components/brand";
-import { CommandPalette, SearchButton } from "@/components/command-palette";
+import { SearchButton } from "@/components/command-palette";
 import type { Listed } from "@/components/company-picker";
-import { CodeIcon, CompareIcon } from "@/components/icons";
+import { currentAt } from "@/components/nav-links";
+import { Drawer } from "@/components/sidebar";
 import { SkipLink } from "@/components/site-header";
 import { ThemeSwitch } from "@/components/theme";
 import { iconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { REPOSITORY } from "../lib/demo";
+import { PLACES } from "./places";
 
-/** A button of glass, for the film. */
-const GLASS =
-  "on-glass h-11.75 rounded-[12px] text-on-film-deep hover:bg-on-film-deep/20 hover:text-on-film-deep";
-
-/**
- * The bar of the showcase. On the start page it lies on the film and has no search, because the hero is one;
- * everywhere else it is a plain bar with the companies of this site in its search.
- */
-export function ShowcaseHeader({ companies, onFilm = false }: { companies?: Listed[]; onFilm?: boolean }) {
-  const button = onFilm ? cn(GLASS, "w-11.75") : undefined;
+/** The bar of the showcase, the same on every page. On the start page it lies on the film. */
+export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
+  const path = usePathname() ?? "";
+  const onFilm = path === "/";
+  const button = onFilm ? "text-on-film-deep hover:bg-on-film-deep/18 hover:text-on-film-deep" : undefined;
   return (
     <>
       <SkipLink />
       <header
+        data-film={onFilm || undefined}
         className={cn(
-          "z-30",
+          "site-bar z-30 print:hidden",
           onFilm
             ? "absolute inset-x-0 top-0 text-on-film-deep [--focus:var(--on-film-deep)]"
             : "sticky top-0 border-b border-line bg-bg low:static",
         )}
       >
-        <div
-          className={cn(
-            "flex items-center gap-2 px-(--gutter)",
-            onFilm ? "h-20 sm:h-26 sm:gap-2.5" : "mx-auto h-(--bar) max-w-show",
-          )}
-        >
-          <Brand inverted={onFilm} className="mr-auto sm:text-[1.625rem]" markClassName="sm:size-7" />
-          {companies && (
-            <>
-              <SearchButton look="icon" className="sm:hidden" />
-              <SearchButton look="field" className="max-sm:hidden" />
-            </>
-          )}
-          <Link
-            href="/compare"
-            prefetch={false}
-            className={iconButton(
-              cn("w-auto px-3.5 max-sm:hidden", onFilm && cn(GLASS, "px-4.5 text-[0.9375rem]")),
+        <div className={cn("flex items-center gap-1 px-(--gutter)", onFilm ? "h-18 sm:h-22" : "h-(--bar)")}>
+          <Brand inverted={onFilm} className="mr-auto" />
+          <nav aria-label="Pages" className="mr-1 flex gap-1 max-md:hidden">
+            {PLACES.main.map((place) => (
+              <Link
+                key={place.href}
+                href={place.href}
+                prefetch={false}
+                aria-current={currentAt(place, path)}
+                className={iconButton(
+                  cn("w-auto px-3 aria-[current]:text-ink aria-[current]:bg-well pointer-coarse:w-auto", button),
+                )}
+              >
+                {place.label}
+              </Link>
+            ))}
+          </nav>
+          <SearchButton look="icon" className={cn("lg:hidden", button)} />
+          <SearchButton
+            look="field"
+            className={cn(
+              "max-lg:hidden",
+              onFilm && "on-glass border-transparent bg-transparent text-on-film-deep hover:border-transparent hover:text-on-film-deep",
             )}
-          >
-            <CompareIcon />
-            Compare
-          </Link>
-          <a href={REPOSITORY} title="The code on GitHub" className={iconButton(button)}>
-            <CodeIcon />
-            <span className="sr-only">The code on GitHub</span>
-          </a>
-          <ThemeSwitch className={cn("noscript:hidden", button)} />
+          />
+          <ThemeSwitch className={cn("max-md:hidden noscript:hidden", button)} />
+          <Drawer
+            places={PLACES}
+            companies={companies}
+            side="right"
+            className={cn("-mr-2 md:hidden noscript:hidden", button)}
+          />
         </div>
       </header>
-      {companies && (
-        <CommandPalette views={[{ label: "Overview", href: "/companies/TICKER" }]} companies={companies} />
-      )}
     </>
   );
 }

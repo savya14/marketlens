@@ -10,7 +10,7 @@ const MISSING = [
 const NEXT = [
   [
     "Answers from the filings",
-    "Ask a question about a company and get an answer that names the passages it is taken from, together with a published test of how often such answers are right.",
+    "Ask about a company and get an answer that names the passages it is taken from, with a published test of how often such answers are right.",
   ],
   [
     "The page of a stock",
@@ -21,7 +21,7 @@ const NEXT = [
 /** What is missing, in large type; what is planned stands in dashed frames, because it is not there. */
 export function NotYet() {
   return (
-    <Section id="not-yet" onBand tall="[--tall:995px] sm:[--tall:795px] lg:[--tall:760px]">
+    <Section id="not-yet" onBand tall="[--tall:820px] sm:[--tall:790px] lg:[--tall:760px]">
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[5fr_8fr]">
         <SectionHead id="not-yet" lines={["What it does", "not do yet"]} />
         <div>
@@ -29,15 +29,15 @@ export function NotYet() {
             {MISSING.map(([what, why]) => (
               <li
                 key={what}
-                className="grid gap-x-6 gap-y-1.5 border-t border-line py-5 sm:grid-cols-2 sm:items-baseline lg:py-6"
+                className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-2 sm:items-baseline lg:py-6"
               >
                 <h3 className="font-display text-title">{what}</h3>
                 <p className="text-ink-2">{why}</p>
               </li>
             ))}
           </ul>
-          <h3 className="mt-12 text-base font-medium">What comes next</h3>
-          <ul className="mt-4 grid gap-3.5 sm:grid-cols-2">
+          <h3 className="mt-9 text-base font-medium sm:mt-12">What comes next</h3>
+          <ul className="mt-4 grid gap-3.5 max-sm:-mx-(--gutter) max-sm:side-by-side max-sm:auto-cols-[82%] max-sm:grid-flow-col max-sm:px-(--gutter) sm:grid-cols-2">
             {NEXT.map(([what, about]) => (
               <li key={what} className="rounded-window border border-dashed border-control p-5">
                 <p className="flex flex-wrap items-center justify-between gap-2 text-base font-medium">

@@ -1,9 +1,9 @@
 import type { Listed } from "@/components/company-picker";
 
-import type { Entry } from "../lib/explorer";
+import type { Entry } from "../lib/entry";
 import { INTRO_SCRIPT, LENS_SCRIPT } from "../lib/intro";
 import { Explorer } from "./explorer";
-import { HeroPill } from "./hero-pill";
+import { HeroSearch } from "./hero-search";
 import { Typed } from "./typed";
 
 /**
@@ -12,12 +12,11 @@ import { Typed } from "./typed";
  */
 export function Hero({
   companies,
-  entries,
-  command,
+  first,
 }: {
   companies: Listed[];
-  entries: Entry[];
-  command: string;
+  /** The company in the window at first. */
+  first: Entry;
 }) {
   return (
     // The two scripts write on this element and on the window before React knows them.
@@ -29,18 +28,10 @@ export function Hero({
           <Typed lines={["See the filing", "behind every number."]} />
         </h1>
         <div className="mt-7 sm:mt-8">
-          <HeroPill companies={companies} command={command} />
-          <noscript>
-            <p className="font-mono text-caption wrap-anywhere">{command}</p>
-          </noscript>
+          <HeroSearch companies={companies} />
         </div>
-        <p className="mt-4 text-caption font-medium text-balance">
-          <span className="hero-note inline-block">
-            Free and open source. Every number links to its SEC filing.
-          </span>
-        </p>
       </div>
-      <Explorer entries={entries} />
+      <Explorer companies={companies} first={first} />
       <script dangerouslySetInnerHTML={{ __html: LENS_SCRIPT }} />
       <div aria-hidden className="hero-fade" />
     </section>

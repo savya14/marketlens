@@ -27,7 +27,7 @@ export function Section({
       aria-labelledby={`${id}-title`}
       className={cn("border-t border-line", onBand && "bg-band", tall && ["drawn-late", tall], className)}
     >
-      <div className="mx-auto max-w-show px-(--gutter) py-18 lg:pt-26 lg:pb-24">{children}</div>
+      <div className="mx-auto max-w-show px-(--gutter) py-13 sm:py-18 lg:pt-26 lg:pb-24">{children}</div>
     </section>
   );
 }

@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 
-import { CompanyHeader, CompanyOpening } from "@/components/company-header";
-import { ReportCard } from "@/components/company-reports";
+import { CompanyDetails, CompanyHeader, CompanyOpening } from "@/components/company-header";
+import { NewestReports } from "@/components/company-reports";
+import { Stale } from "@/components/company-table";
 import { KeyFinancials } from "@/components/key-financials";
-import { apiGet, getCompanies, getFinancials } from "@/lib/api/server";
-import { openingSentence } from "@/lib/company";
+import { MoreLink } from "@/components/text-link";
+import { getCompanies } from "@/lib/api/server";
+import { plainText, yearSentence } from "@/lib/company";
+import { companyName } from "@/lib/company-names";
 
-import { companyTabs, reportsOf, sectionHref } from "../../../../lib/demo";
+import { ReportMistake } from "../../../../components/report-mistake";
+import { dataOf, financialsPath, sectionHref, staleSince, tabsOf } from "../../../../lib/demo";
+import { described } from "../../../../lib/site";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -18,35 +23,48 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { ticker } = await params;
-  const [{ name }, { metrics }] = await Promise.all([
-    apiGet("/v1/companies/{ticker}", { path: { ticker } }),
-    getFinancials(ticker, "annual"),
-  ]);
-  const sentence = openingSentence(name ?? ticker, metrics)?.map(({ text }) => text).join("");
-  return {
-    title: name ? `${name} (${ticker})` : ticker,
-    description: `${sentence ?? ""} Key figures of five years, each with the filing it came from.`.trim(),
-  };
+  const { company, annual } = await dataOf(ticker);
+  const name = companyName(ticker, company.name);
+  return described({
+    path: `/companies/${ticker}`,
+    title: `${name} (${ticker}) revenue and financials, with SEC sources`,
+    description: plainText(yearSentence(name, annual)) ?? `The figures of ${name}, each with its SEC filing.`,
+    image: { path: `/share/${ticker}.jpg`, alt: `The newest yearly revenue of ${name}` },
+  });
 }
 
 export default async function CompanyPage({ params }: Props) {
   const { ticker } = await params;
-  const [company, { metrics }, newest] = await Promise.all([
-    apiGet("/v1/companies/{ticker}", { path: { ticker } }),
-    getFinancials(ticker, "annual"),
-    reportsOf(ticker),
+  const [{ company, annual, quarterly, reports }, tabs, stale] = await Promise.all([
+    dataOf(ticker),
+    tabsOf(ticker, "overview"),
+    staleSince(ticker),
   ]);
-  const reports = new Set(newest.map(({ accession_no }) => accession_no));
+  const here = reports.map(({ accession_no }) => accession_no);
+  const more = (period: "annual" | "quarterly") => (
+    <MoreLink href={financialsPath(ticker, period)}>All 18 metrics</MoreLink>
+  );
   return (
     <>
-      <CompanyHeader company={company} metrics={metrics} tabs={companyTabs(ticker)} />
-      <CompanyOpening company={company} metrics={metrics} reports={reports} />
-      <KeyFinancials metrics={metrics} reports={reports} />
-      <div className="mt-6 grid grid-cols-1 gap-6 @3xl/main:grid-cols-2">
-        {newest.map((report) => (
-          <ReportCard key={report.accession_no} report={report} hrefOf={sectionHref} />
-        ))}
+      <CompanyHeader company={company} tabs={tabs} note={stale && <Stale since={stale} />} />
+      <CompanyOpening
+        company={company}
+        annual={annual}
+        quarterly={quarterly}
+        reports={new Set(here)}
+        reported={reports[0]?.period_of_report}
+      />
+      <KeyFinancials
+        annual={annual}
+        quarterly={quarterly}
+        reports={here}
+        more={{ annual: more("annual"), quarterly: more("quarterly") }}
+      />
+      <div className="mt-10 space-y-4">
+        <NewestReports reports={reports} hrefOf={sectionHref} />
+        <CompanyDetails company={company} metrics={annual} />
       </div>
+      <ReportMistake path={`/companies/${ticker}`} company={companyName(ticker, company.name)} />
     </>
   );
 }

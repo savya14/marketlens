@@ -1,36 +1,36 @@
 import type { Schemas } from "@/lib/api/client";
-import { apiGet, getCompanies, getFiling, getFinancials } from "@/lib/api/server";
-import { KEY_METRICS, type Tab } from "@/lib/company";
-import { MAX_COMPARED } from "@/lib/compare";
+import { apiGet, getCompanies, getElsewhere, getFiling, getFinancials } from "@/lib/api/server";
+import { type CompanyRow, rowOf } from "@/lib/company-rows";
+import { comparisonWith, newestValue, peersOf } from "@/lib/compare";
+import { companyTabs, type Tab } from "@/lib/company";
 import type { SectionHref } from "@/lib/filings";
 import { formatDate } from "@/lib/format";
+import { REPOSITORY } from "@/lib/links";
 
 /**
- * What the pages of the showcase show. The database behind the API has only the demo companies in its
- * universe (scripts/showcase.py), so no list of them is needed here.
+ * What the pages of the showcase show. The database behind the API has only the companies that it was built with
+ * (scripts/showcase.py), so no list of them is needed here.
  */
-
-export const REPOSITORY = "https://github.com/savya14/marketlens";
-/** The host of the site. Next adds the folder: a shared link needs the full address of its picture. */
-export const HOST = "https://savya14.github.io";
 
 /** The API's largest window of text. */
 const LARGEST_WINDOW = 100_000;
 
 type Window = Schemas["SectionWindow"];
 type Report = Schemas["FilingDetail"];
+type Period = "annual" | "quarterly";
 
-/** The reports of a company that have a page here: the newest one, and the newest annual one. */
+/** The reports of a company that have a page here: the newest annual and the newest quarterly one, newest first. */
 export async function reportsOf(ticker: string): Promise<Report[]> {
-  const newest = async (form?: "10-K") => {
+  const newest = async (form: "10-K" | "10-Q") => {
     const { filings } = await apiGet("/v1/companies/{ticker}/filings", {
       path: { ticker },
       query: { form, limit: 1 },
     });
     return filings.map(({ accession_no }) => accession_no);
   };
-  const accessions = new Set([...(await newest()), ...(await newest("10-K"))]);
-  return Promise.all([...accessions].map(getFiling));
+  const accessions = (await Promise.all([newest("10-K"), newest("10-Q")])).flat();
+  const reports = await Promise.all(accessions.map(getFiling));
+  return reports.sort((a, b) => b.filing_date.localeCompare(a.filing_date));
 }
 
 export async function allReports(): Promise<Report[]> {
@@ -45,11 +45,23 @@ export async function allReports(): Promise<Report[]> {
 export const sectionHref: SectionHref = ({ accession_no, sections }, section) =>
   `/filings/${accession_no}${section === sections[0] ? "" : `/${section.section_kind}`}`;
 
-export function companyTabs(ticker: string): Tab[] {
-  return [
-    { href: `/companies/${ticker}`, label: "Overview", current: true },
-    { href: "/compare", label: "Compare" },
-  ];
+/** A path for each period: a finished file cannot answer a question behind a "?". */
+export const financialsPath = (ticker: string, period: Period): string =>
+  `/companies/${ticker}/financials${period === "annual" ? "" : "/quarterly"}`;
+
+/** The tabs of a company. Its comparison begins with the largest others of its sector. */
+export async function tabsOf(ticker: string, current: "overview" | "financials"): Promise<Tab[]> {
+  const companies = await getCompanies();
+  const revenues = new Map(
+    await Promise.all(
+      companies.map(async (company) => {
+        const { metrics } = await getFinancials(company.ticker, "annual");
+        return [company.ticker, newestValue(metrics, "revenue")?.value] as const;
+      }),
+    ),
+  );
+  const peers = peersOf(ticker, companies, (peer) => revenues.get(peer));
+  return companyTabs(ticker, current, comparisonWith(ticker, peers));
 }
 
 /** All of a section: a visitor's browser has no API to ask for more. */
@@ -68,11 +80,52 @@ export async function wholeSection(accession: string, item: string): Promise<[Wi
   return windows;
 }
 
-/** The companies that are compared, and the key metrics with the names the API gives them. */
-export async function comparisonChoices() {
-  const tickers = (await getCompanies()).slice(0, MAX_COMPARED).map(({ ticker }) => ticker);
-  const { metrics } = await getFinancials(tickers[0] ?? "", "annual");
-  return { tickers, metrics: metrics.filter(({ metric }) => KEY_METRICS.includes(metric)) };
+/** The companies that the SEC could not be asked about today, as scripts/showcase.py found them. */
+export function notRefreshed(list = process.env.SHOWCASE_NOT_REFRESHED): string[] {
+  return (list ?? "").split(",").filter(Boolean);
+}
+
+/** For a company that was not brought up to date: the day of its newest report. */
+export async function staleSince(ticker: string): Promise<string | undefined> {
+  return notRefreshed().includes(ticker) ? (await reportsOf(ticker))[0]?.filing_date : undefined;
+}
+
+/** Every company with the newest value of these metrics. */
+export async function rowsOf(metrics: string[]): Promise<CompanyRow[]> {
+  return Promise.all(
+    (await getCompanies()).map(async (company) => {
+      const { metrics: annual } = await getFinancials(company.ticker, "annual");
+      return rowOf(company, annual, metrics, await staleSince(company.ticker));
+    }),
+  );
+}
+
+/** Everything about a company that the browser may need: its own file at /data/{ticker}.json. */
+export async function dataOf(ticker: string) {
+  const [company, annual, quarterly, reports, elsewhere] = await Promise.all([
+    apiGet("/v1/companies/{ticker}", { path: { ticker } }),
+    getFinancials(ticker, "annual"),
+    getFinancials(ticker, "quarterly"),
+    reportsOf(ticker),
+    getElsewhere(ticker, "annual"),
+  ]);
+  const { latest_filings: _filings, fiscal_years: _years, ...profile } = company;
+  void [_filings, _years]; // the file has the reports and the figures themselves
+  return { company: profile, annual: annual.metrics, quarterly: quarterly.metrics, reports, elsewhere };
+}
+
+/** How many values this site shows, over all companies. */
+export async function countValues(): Promise<number> {
+  const counts = await Promise.all(
+    (await getCompanies()).map(async ({ ticker }) => {
+      const [annual, quarterly] = await Promise.all([
+        getFinancials(ticker, "annual"),
+        getFinancials(ticker, "quarterly"),
+      ]);
+      return [...annual.metrics, ...quarterly.metrics].reduce((sum, { values }) => sum + values.length, 0);
+    }),
+  );
+  return counts.reduce((sum, count) => sum + count, 0);
 }
 
 /** A setting of the build. Missing is an error: a page must not say that its data is of "undefined". */

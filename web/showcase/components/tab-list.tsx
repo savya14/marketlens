@@ -1,6 +1,8 @@
 "use client"; // The arrow keys go from tab to tab.
 
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef } from "react";
+
+import { slideMark } from "@/lib/motion";
 
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
@@ -36,6 +38,13 @@ export function TabList<T extends string>({
   tabClassName?: string;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const before = useRef(chosen);
+
+  useLayoutEffect(() => {
+    const tabOf = (name: T) => document.getElementById(`${id}-${name}`);
+    slideMark(tabOf(before.current), tabOf(chosen));
+    before.current = chosen;
+  }, [id, chosen]);
 
   function onKeyDown(event: KeyboardEvent) {
     const next = tabAfter(event.key, tabs.findIndex(({ name }) => name === chosen), tabs.length);

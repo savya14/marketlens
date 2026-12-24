@@ -21,6 +21,11 @@
       height: 220svh;
       padding-block: 0;
 
+      /* A thumb goes a shorter way. */
+      @media (width < 48rem) {
+        height: 125svh;
+      }
+
       > .sentences-stage {
         position: sticky;
         top: 0;
@@ -97,7 +102,7 @@
   /* A list of mistakes and a window with the evidence for the open one, which runs out of the page. */
   .wrong {
     display: grid;
-    gap: 2.5rem;
+    gap: 1.75rem;
 
     @media (width >= 64rem) {
       grid-template-columns: 5fr 8fr;
@@ -224,10 +229,10 @@
     border-right: 0;
     border-radius: var(--radius-window) 0 0 0;
     background: var(--card);
-    padding-bottom: 4.5rem;
+    padding-bottom: 3rem;
     mask-image:
       linear-gradient(to right, #000 var(--clear), transparent),
-      linear-gradient(to top, transparent, #000 4.5rem);
+      linear-gradient(to top, transparent, #000 3rem);
     mask-composite: intersect;
     --clear: 90%;
     --mark-column: 4.25rem;
@@ -296,7 +301,7 @@
     flex-direction: column;
     flex: none;
     width: min(34rem, 100cqw - 3.5rem);
-    height: 34rem;
+    height: 31rem;
     scroll-snap-align: start;
     border-radius: var(--radius-window);
     background: var(--card);
@@ -461,6 +466,18 @@
     max-width: var(--container-show);
     margin-inline: auto;
     padding: 3.5rem var(--gutter);
+
+    /* On a phone side by side; the next one looks in, so that it is seen that there are more. */
+    @media (width < 40rem) {
+      @apply side-by-side;
+      grid-auto-flow: column;
+      grid-auto-columns: min(18.5rem, 84%);
+      padding-block: 2.5rem;
+
+      > .result > .drawing {
+        min-height: 13rem;
+      }
+    }
 
     @media (width >= 40rem) {
       grid-template-columns: 1fr 1fr;

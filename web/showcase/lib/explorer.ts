@@ -1,34 +1,8 @@
-import type { Schemas } from "@/lib/api/client";
-import { getCompanies, getFinancials } from "@/lib/api/server";
-import { KEY_METRICS } from "@/lib/company";
-import { filingPeriod } from "@/lib/filings";
 import { itemName, itemNumber } from "@/lib/items";
 import { paragraphsOf } from "@/lib/paragraphs";
 
-import { reportsOf, sectionHref, wholeSection } from "./demo";
-
-type Report = Schemas["FilingDetail"];
-
-export type EntrySection = {
-  code: string;
-  /** "Item 1A" and "Risk factors". */
-  number: string;
-  name: string;
-  href: string;
-  characters: number;
-  /** How it begins, word for word. */
-  lines: string[];
-};
-
-/** A company in the window of the start page: its key figures and its newest annual report. */
-export type Entry = {
-  ticker: string;
-  name: string;
-  metrics: Schemas["MetricSeries"][];
-  annual?: { label: string; href: string; sections: EntrySection[] };
-  /** A report that is newer than the annual one. */
-  newer?: { label: string; href: string };
-};
+import { dataOf, sectionHref, wholeSection } from "./demo";
+import type { EntryData, EntrySection } from "./entry";
 
 /** Enough to fill the window; the rest is one click away. */
 const ENOUGH = 900;
@@ -54,51 +28,24 @@ export function beginningOf(lines: string[], number: string, enough = ENOUGH): s
   return taken;
 }
 
-async function sectionsOf(report: Report): Promise<EntrySection[]> {
-  return Promise.all(
-    report.sections.map(async (section) => {
+/** The data file of a company: everything about it, and how the sections of its annual report begin. */
+export async function fileOf(ticker: string) {
+  const data = await dataOf(ticker);
+  const annual = data.reports.find(({ form_type }) => form_type === "10-K");
+  const beginnings = await Promise.all(
+    (annual?.sections ?? []).map(async (section): Promise<EntrySection> => {
       const { item_code: code, char_count: characters } = section;
       const number = itemNumber(code);
-      const lines = paragraphsOf(await wholeSection(report.accession_no, code));
+      const lines = annual ? paragraphsOf(await wholeSection(annual.accession_no, code)) : [];
       return {
         code,
         number,
         name: itemName(code),
-        href: sectionHref(report, section),
+        href: annual ? sectionHref(annual, section) : "",
         characters,
         lines: beginningOf(lines, number),
       };
     }),
   );
-}
-
-/** All companies of the site. `first` is the one that the page tells its story with. */
-export async function entries(first: string): Promise<Entry[]> {
-  const companies = await getCompanies();
-  const all = await Promise.all(
-    companies.map(async ({ ticker, name }): Promise<Entry> => {
-      const [{ metrics }, reports] = await Promise.all([
-        getFinancials(ticker, "annual"),
-        reportsOf(ticker),
-      ]);
-      const label = (report: Report) => `${report.form_type} ${filingPeriod(report)}`;
-      const annual = reports.find(({ form_type }) => form_type === "10-K");
-      const [newest] = reports;
-      return {
-        ticker,
-        name: name ?? ticker,
-        metrics: metrics.filter(({ metric }) => KEY_METRICS.includes(metric)),
-        annual: annual && {
-          label: label(annual),
-          href: `/filings/${annual.accession_no}`,
-          sections: await sectionsOf(annual),
-        },
-        newer:
-          newest && newest !== annual
-            ? { label: label(newest), href: `/filings/${newest.accession_no}` }
-            : undefined,
-      };
-    }),
-  );
-  return all.sort((a, b) => Number(b.ticker === first) - Number(a.ticker === first));
+  return { ...data, beginnings } satisfies EntryData;
 }

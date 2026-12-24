@@ -22,7 +22,7 @@ import {
   TowerDrawing,
 } from "./drawings/evidence";
 import { ResultCard } from "./result-card";
-import { Section, SectionHead } from "./section";
+import { SectionHead } from "./section";
 
 /** What was measured, each number with a drawing that is made of it, its conditions and its source. */
 export function Evidence({
@@ -38,7 +38,7 @@ export function Evidence({
 }) {
   const day = refreshed ?? newest;
   return (
-    <Section id="measured" tall="[--tall:3835px] sm:[--tall:2370px] md:[--tall:2243px] lg:[--tall:2305px] min-[72rem]:[--tall:1705px]">
+    <section id="measured" aria-labelledby="measured-title" className="mt-14">
       <SectionHead id="measured" lines={["Measured,", "not promised"]}>
         Counted in the database and timed on the full app, on {formatDate(MEASURED_ON)}. Each drawing
         is made of its number, and each card links to where that is written down.
@@ -86,7 +86,7 @@ export function Evidence({
           }
           number={percent(FOUND.quarterly, TOTALS.quarterly)}
           label="Quarterly reports with the discussion"
-          link={{ href: "#gaps", text: "See what is missing" }}
+          link={{ href: "/#gaps", text: "See what is missing" }}
         >
           Management&apos;s discussion was found in {formatCount(FOUND.quarterly)} of{" "}
           {formatCount(TOTALS.quarterly)}. The others are all of one company.
@@ -133,6 +133,6 @@ export function Evidence({
           </ResultCard>
         )}
       </div>
-    </Section>
+    </section>
   );
 }

@@ -1,9 +1,9 @@
 import type { Schemas } from "@/lib/api/client";
-import { apiGet, getCompanies, getFinancials, YEARS } from "@/lib/api/server";
+import { apiGet, getCompanies, getFinancials } from "@/lib/api/server";
 import { paragraphsOf } from "@/lib/paragraphs";
 import { newestOf } from "@/lib/periods";
 
-import { comparisonChoices, reportsOf, sectionHref, wholeSection } from "./demo";
+import { reportsOf, sectionHref, wholeSection } from "./demo";
 import { riskGroup } from "./passage";
 import type { Examples } from "./pipeline";
 
@@ -92,15 +92,4 @@ export async function examplesOf({ company, metrics, revenue }: Story): Promise<
     split: valuesOf(metrics, "eps_diluted").find(({ split_factor }) => split_factor !== "1"),
     restated: valuesOf(older?.metrics, RESTATED.metric).find(({ restated }) => restated),
   };
-}
-
-/** One key metric of all companies that are compared, and the address of its page. */
-export async function comparisonOf(metric: string) {
-  const { tickers, metrics } = await comparisonChoices();
-  const at = metrics.findIndex((each) => each.metric === metric);
-  if (at < 0) return undefined;
-  const comparison = await apiGet("/v1/financials/compare", {
-    query: { tickers: tickers.join(","), metric, period: "annual", years: YEARS.annual },
-  });
-  return { tickers, comparison, href: at === 0 ? "/compare" : `/compare/${metric}` };
 }

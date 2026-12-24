@@ -6,9 +6,9 @@ import { PauseIcon, PlayIcon } from "@/components/icons";
 import { SecLink } from "@/components/text-link";
 import { iconButton } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
+import { ALL_GAPS, type Gap, GAPS, GAPS_ON, isNear } from "@/lib/gaps";
 import { cn } from "@/lib/utils";
 
-import { ALL_GAPS, type Gap, GAPS, GAPS_ON, isNear } from "../lib/gaps";
 import { Section, SectionHead } from "./section";
 import { SquareLink } from "./square-link";
 import { panelOf, TabList } from "./tab-list";
