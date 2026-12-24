@@ -188,7 +188,7 @@ function Row({
         aria-current={current}
         data-name={label} // to be seen beside a narrow sidebar (components/side-names.tsx)
         onClick={onClick}
-        className="side-row flex h-8 items-center gap-2 overflow-clip rounded-row px-2 text-sm transition-colors hover:bg-well active:bg-well-deep aria-[current]:bg-well aria-[current]:font-medium pointer-coarse:h-11 pointer-coarse:text-base"
+        className="side-row flex h-8 items-center gap-2 overflow-clip rounded-row px-2 text-sm transition-colors hover:bg-well active:bg-well-deep aria-[current]:bg-(--chosen) aria-[current]:font-medium pointer-coarse:h-11 pointer-coarse:text-base"
       >
         {icon}
         <span className="side-word whitespace-nowrap">{label}</span>
