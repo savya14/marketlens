@@ -198,34 +198,51 @@ test("all companies can be removed at once, and the keyboard goes on at the metr
   await expect(page.getByRole("navigation", { name: "Metric" }).locator("[aria-current]")).toBeFocused();
 });
 
-/** The light in the frame under the lens: how long it takes, and whether it stands still. */
-const light = (page: Page) =>
+/** The mark at the open entry: how long it takes to fill, and whether it stands still. */
+const mark = (page: Page) =>
   page.evaluate(() => {
-    const [found] = document.getAnimations().filter((each) => (each as CSSAnimation).animationName === "light-fills");
+    const [found] = document.getAnimations().filter((each) => (each as CSSAnimation).animationName === "mark-fills");
     return found ? `${found.playState} ${Number(found.effect?.getTiming().duration) / 1000} s` : "none";
   });
 
 test("the refused values go on by themselves, and wait for a reader", async ({ page }) => {
   await page.goto("./");
   const part = page.locator("#refused");
-  const frames = part.getByRole("tab");
+  const entries = part.getByRole("tab");
   await part.scrollIntoViewIfNeeded();
   await part.getByRole("heading", { level: 2 }).hover();
-  await expect.poll(() => light(page)).toBe("running 8 s");
-  await expect(frames.nth(0)).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => mark(page)).toBe("running 5 s");
+  await expect(entries.nth(0)).toHaveAttribute("aria-selected", "true");
 
-  await page.evaluate(() => document.getAnimations().find((each) => (each as CSSAnimation).animationName === "light-fills")?.finish());
-  await expect(frames.nth(1)).toHaveAttribute("aria-selected", "true");
+  // It grows from nothing to its full width, and its end opens the next entry.
+  const widths = await page.evaluate(() => {
+    const fills = document.getAnimations().find((each) => (each as CSSAnimation).animationName === "mark-fills")!;
+    const fill = (fills.effect as KeyframeEffect).target!;
+    fills.pause();
+    const found = [0, 2500, 4999].map((time) => {
+      fills.currentTime = time;
+      return Math.round(fill.getBoundingClientRect().width);
+    });
+    fills.finish();
+    return found;
+  });
+  expect(widths).toEqual([0, 13, 26]);
+  await expect(entries.nth(1)).toHaveAttribute("aria-selected", "true");
   await expect(part.getByRole("tabpanel")).toHaveCount(1);
   await expect(part.getByRole("tabpanel")).toContainText("Visa");
 
+  // The one under the pointer comes forward, the open one stays, the others step back.
+  await entries.nth(2).hover();
+  const words = () => part.locator(".refused-words").evaluateAll((all) => all.map((each) => getComputedStyle(each).opacity));
+  await expect.poll(words).toEqual(["0.35", "1", "1", "0.35"]);
+
   await part.getByRole("tabpanel").hover();
-  await expect.poll(() => light(page)).toBe("paused 8 s");
-  await frames.nth(3).click();
+  await expect.poll(() => mark(page)).toBe("paused 5 s");
+  await entries.nth(3).click();
   await expect(part.getByRole("tabpanel")).toContainText("TJX");
-  await expect.poll(() => light(page)).toBe("running 10 s");
+  await expect.poll(() => mark(page)).toBe("running 10 s");
   await part.getByRole("button", { name: "Pause the list" }).click();
-  await expect.poll(() => light(page)).toBe("none");
+  await expect.poll(() => mark(page)).toBe("none");
 });
 
 test("the search on the film is the same glass in both themes, and the bar has a name only while a page changes", async ({

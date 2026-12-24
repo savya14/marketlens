@@ -1,6 +1,6 @@
 "use client"; // The list goes on by itself, and waits for a reader.
 
-import { type CSSProperties, useState } from "react";
+import { useState } from "react";
 
 import { Day } from "@/components/day";
 import { PauseIcon, PlayIcon } from "@/components/icons";
@@ -16,14 +16,14 @@ import { SquareLink } from "./square-link";
 import { panelOf, TabList } from "./tab-list";
 
 /**
- * What the checks stop: a strip of film with a frame for each rule, and the sum that did not work out. The frame under
- * the lens fills up, and its end opens the next one: there is no timer, so whatever stops the animation stops the list
+ * What the checks stop: a list beside a ruler, and the sum that did not work out. The mark at the open entry fills
+ * up, and its end opens the next one: there is no timer, so whatever stops the animation stops the list
  * (sections.css).
  */
 export function Refused() {
   const [open, setOpen] = useState(REFUSED[0]?.id ?? "");
   const [playing, setPlaying] = useState(true);
-  /** How often somebody has chosen a frame; the lens then stays a little longer and begins afresh. */
+  /** How often somebody has chosen an entry; it then stays a little longer, and its mark begins afresh. */
   const [chosen, setChosen] = useState(0);
   const [byHand, setByHand] = useState(false);
   const at = REFUSED.findIndex(({ id }) => id === open);
@@ -36,43 +36,46 @@ export function Refused() {
             When a number does not fit, you see a dash and not a guess. In the data on{" "}
             <Day>{MEASURED_ON}</Day>, our rules left out {TOTALS.leftOut} values, for one of four reasons.
           </SectionHead>
-          <div className="refused-list noscript:hidden" style={{ "--at": at } as CSSProperties}>
-            <TabList
-              id="refused"
-              label="Reasons to leave out a value"
-              upright
-              tabs={REFUSED.map(({ id, count, title }) => ({
-                name: id,
-                content: (
-                  <>
-                    <span className="refused-frame">{count}</span>
-                    <span>
-                      <span className="sr-only"> values: </span>
-                      <span className="block text-base font-medium">{title}</span>
+          <TabList
+            id="refused"
+            label="Reasons to leave out a value"
+            upright
+            tabs={REFUSED.map(({ id, count, title, where }) => ({
+              name: id,
+              content: (
+                <>
+                  <span aria-hidden className="refused-ruler">
+                    <span className="refused-mark" data-by-hand={byHand || undefined}>
+                      {id === open && (
+                        <span
+                          key={chosen}
+                          className="refused-fill"
+                          onAnimationEnd={() => {
+                            setOpen(REFUSED[(at + 1) % REFUSED.length]?.id ?? open);
+                            setByHand(false);
+                          }}
+                        />
+                      )}
                     </span>
-                  </>
-                ),
-              }))}
-              chosen={open}
-              onChoose={(name) => {
-                setOpen(name);
-                setByHand(true);
-                setChosen(chosen + 1);
-              }}
-              className="refused-tabs"
-              tabClassName="refused-tab"
-            />
-            <span aria-hidden data-by-hand={byHand || undefined} className="refused-lens">
-              <span
-                key={`${open} ${chosen}`}
-                className="refused-light"
-                onAnimationEnd={() => {
-                  setOpen(REFUSED[(at + 1) % REFUSED.length]?.id ?? open);
-                  setByHand(false);
-                }}
-              />
-            </span>
-          </div>
+                  </span>
+                  <span className="refused-words">
+                    <span className="block text-base/snug font-medium">{title}</span>
+                    <span className="refused-count">
+                      {count} values · {where.split(" · ")[0]}
+                    </span>
+                  </span>
+                </>
+              ),
+            }))}
+            chosen={open}
+            onChoose={(name) => {
+              setOpen(name);
+              setByHand(true);
+              setChosen(chosen + 1);
+            }}
+            className="refused-tabs noscript:hidden"
+            tabClassName="refused-tab"
+          />
           <div className="mt-8 flex items-center gap-2">
             <SquareLink href={`${REPOSITORY}/blob/main/docs/specs/xbrl-facts.md`}>Read the rules</SquareLink>
             <button

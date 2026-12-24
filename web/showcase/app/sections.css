@@ -127,7 +127,7 @@
     }
   }
 
-  /* A strip of film with a frame for each rule, and a slip of paper for the open one. */
+  /* A list beside a ruler, and a slip of paper for the open entry. */
   .refused {
     display: grid;
     gap: 2rem;
@@ -139,88 +139,104 @@
     }
   }
 
-  .refused-list {
-    --row: 5rem;
-    --film-wide: 5.75rem;
-    position: relative;
-    margin-top: 2.25rem;
-  }
-
   .refused-tabs {
     display: grid;
-    grid-auto-rows: var(--row);
-
-    /* The film with its holes. */
-    &::before {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: var(--film-wide);
-      border-radius: var(--radius-control);
-      --hole: repeating-linear-gradient(to bottom, var(--band) 0 0.5rem, transparent 0.5rem 1rem);
-      background:
-        var(--hole) 0.375rem 0.25rem / 0.375rem calc(100% - 0.5rem) no-repeat,
-        var(--hole) calc(100% - 0.375rem) 0.25rem / 0.375rem calc(100% - 0.5rem) no-repeat,
-        light-dark(#1a2578, #2c3563);
-    }
+    grid-auto-rows: 4.6875rem;
+    margin-top: 2.25rem;
   }
 
   .refused-tab {
     display: grid;
-    grid-template-columns: var(--film-wide) minmax(0, 1fr);
+    grid-template-columns: 3rem minmax(0, 1fr);
     align-items: center;
-    column-gap: 1.25rem;
-    border-radius: var(--radius-panel);
+    border-radius: var(--radius-control);
     text-align: left;
-    color: var(--ink-2);
-    transition: color var(--touch);
-
-    &:hover,
-    &[aria-selected="true"] {
-      color: var(--ink);
-    }
-    &:hover > :last-child > :last-child {
-      text-decoration: underline;
-      text-decoration-thickness: 1px;
-      text-underline-offset: 4px;
-    }
-  }
-
-  .refused-frame {
-    position: relative;
-    display: grid;
-    place-items: center;
-    height: calc(var(--row) - 0.75rem);
-    margin-inline: 1.125rem;
-    border-radius: 3px;
-    background: var(--card);
     color: var(--ink);
-    font-size: 1.125rem;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
   }
 
-  /* The lens lies on the open frame, slides to the next one, and fills with light until it goes on. */
-  .refused-lens {
+  /*
+   * A piece of the ruler: eight lines, the first one longer and every other one a little. The fifth belongs to the
+   * entry; it is darker, and makes room for the mark while the entry is open.
+   */
+  .refused-ruler {
+    --tick: color-mix(in srgb, var(--ink) 28%, transparent);
+    --step: 0.5859375rem;
+    position: relative;
+    align-self: stretch;
+    background:
+      linear-gradient(var(--tick), var(--tick)) 0 calc(0 * var(--step)) / 16px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(1 * var(--step)) / 11px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(2 * var(--step)) / 13px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(3 * var(--step)) / 11px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(5 * var(--step)) / 11px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(6 * var(--step)) / 13px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(7 * var(--step)) / 11px 1px no-repeat;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: calc(4 * var(--step));
+      left: 0;
+      width: 18px;
+      height: 1px;
+      background: color-mix(in srgb, var(--ink) 55%, transparent);
+    }
+    [aria-selected="true"] > &::before {
+      width: 0;
+    }
+  }
+
+  .refused-mark {
     position: absolute;
-    top: 0.125rem;
-    left: 0.875rem;
-    width: calc(var(--film-wide) - 1.75rem);
-    height: calc(var(--row) - 0.25rem);
+    top: calc(50% - 1px);
+    left: 4px;
+    width: 26px;
+    height: 2px;
     overflow: clip;
-    border: 3px solid var(--film-lens);
-    border-radius: 8px;
-    pointer-events: none;
-    transform: translateY(calc(var(--at) * var(--row)));
-    transition: transform var(--slide) var(--ease-lens);
-    --film-lens: light-dark(#6f86ff, #93a3ff);
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--film) 30%, transparent);
+    opacity: 0;
+    scale: 0 1;
+    transform-origin: left;
+
+    [aria-selected="true"] & {
+      opacity: 1;
+      scale: 1;
+    }
   }
 
-  .refused-light {
+  .refused-fill {
     position: absolute;
     inset: 0;
-    background: color-mix(in srgb, var(--film-lens) 34%, transparent);
-    transform-origin: top;
+    background: var(--film);
+    transform-origin: left;
+  }
+
+  .refused-words {
+    opacity: 0.62;
+
+    [role="tablist"]:has(> :hover) > :not(:hover, [aria-selected="true"]) > & {
+      opacity: 0.35;
+    }
+    [role="tab"]:hover > & {
+      opacity: 1;
+      translate: 6px;
+    }
+    [role="tab"][aria-selected="true"] > & {
+      opacity: 1;
+      translate: 8px;
+    }
+  }
+
+  .refused-count {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+
+    [aria-selected="true"] & {
+      color: var(--ink-2);
+    }
   }
 
   /* All slips lie in the same place, so the page is as high as the largest and never jumps. */
@@ -616,15 +632,29 @@
     }
   }
 
-  /* It fills while the list goes on by itself, and waits while someone reads the slip or is here with the keys. */
-  .refused[data-playing] .refused-light {
-    animation: light-fills 8s linear;
+  .refused-ruler::before {
+    transition: width 200ms var(--ease-lens);
   }
-  .refused[data-playing] .refused-lens[data-by-hand] > .refused-light {
+  .refused-mark {
+    transition:
+      scale 300ms var(--ease-lens),
+      opacity 300ms var(--ease-lens);
+  }
+  .refused-words {
+    transition:
+      opacity 250ms var(--ease-lens),
+      translate 250ms var(--ease-lens);
+  }
+
+  /* It fills while the list goes on by itself, and waits while someone reads the slip or is here with the keys. */
+  .refused[data-playing] .refused-fill {
+    animation: mark-fills 5s linear;
+  }
+  .refused[data-playing] .refused-mark[data-by-hand] > .refused-fill {
     animation-duration: 10s;
   }
 
-  .refused:is(:not([data-seen]), [data-away], :has(.refused-slips:hover), :has(:focus-visible)) .refused-light {
+  .refused:is(:not([data-seen]), [data-away], :has(.refused-slips:hover), :has(:focus-visible)) .refused-fill {
     animation-play-state: paused;
   }
 
@@ -647,11 +677,9 @@
   }
 }
 
-@keyframes light-fills {
+@keyframes mark-fills {
   from {
-    background-size:
-      0 100%,
-      auto;
+    scale: 0 1;
   }
 }
 
