@@ -7,6 +7,14 @@ export async function comparedAtFirst(
   metrics: string[],
 ): Promise<{ start: Comparison; figures: Record<string, Figures> }> {
   const tickers = firstCompared(await getCompanies());
+  return {
+    start: { tickers, metric: DEFAULT_METRIC, period: "annual" },
+    figures: await figuresAtFirst(tickers, metrics),
+  };
+}
+
+/** The yearly values of these companies, for the page that begins with them. */
+export async function figuresAtFirst(tickers: string[], metrics: string[]): Promise<Record<string, Figures>> {
   const figures = await Promise.all(
     tickers.map(async (ticker): Promise<[string, Figures]> => {
       const { metrics: annual } = await getFinancials(ticker, "annual");
@@ -14,10 +22,7 @@ export async function comparedAtFirst(
       return [ticker, { annual: shown, quarterly: [] }];
     }),
   );
-  return {
-    start: { tickers, metric: DEFAULT_METRIC, period: "annual" },
-    figures: Object.fromEntries(figures),
-  };
+  return Object.fromEntries(figures);
 }
 
 /** The first metric is at /compare itself, which the header links to; the others are below it. */

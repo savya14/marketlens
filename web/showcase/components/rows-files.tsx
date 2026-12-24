@@ -8,8 +8,17 @@ import type { CompanyRow } from "@/lib/company-rows";
 import { rowsToCsv, rowsToJson } from "@/lib/csv";
 import { saveFile } from "@/lib/save";
 
-/** The newest figures of all companies as a file, for a program or for a spreadsheet. */
-export function RowsFiles({ rows, metrics }: { rows: CompanyRow[]; metrics: string[] }) {
+/** The newest figures of these companies as a file, for a program or for a spreadsheet. */
+export function RowsFiles({
+  rows,
+  metrics,
+  name: of = "companies",
+}: {
+  rows: CompanyRow[];
+  metrics: string[];
+  /** Which companies they are, for the name of the file. */
+  name?: string;
+}) {
   const [saved, setSaved] = useState("");
 
   function save(name: string, type: string, text: string) {
@@ -21,7 +30,7 @@ export function RowsFiles({ rows, metrics }: { rows: CompanyRow[]; metrics: stri
       <Button
         variant="soft"
         size="small"
-        onClick={() => save("marketlens-companies.json", "application/json", rowsToJson(rows, metrics))}
+        onClick={() => save(`marketlens-${of}.json`, "application/json", rowsToJson(rows, metrics))}
       >
         <BracesIcon />
         Download JSON
@@ -29,7 +38,7 @@ export function RowsFiles({ rows, metrics }: { rows: CompanyRow[]; metrics: stri
       <Button
         variant="dark"
         size="small"
-        onClick={() => save("marketlens-companies.csv", "text/csv", rowsToCsv(rows, metrics))}
+        onClick={() => save(`marketlens-${of}.csv`, "text/csv", rowsToCsv(rows, metrics))}
       >
         <DownloadIcon />
         Download CSV

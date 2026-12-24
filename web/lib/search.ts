@@ -176,6 +176,9 @@ export const sectorSlug = (sector: string) => sector.toLowerCase().replaceAll(" 
 /** A list of companies, with only those of one sector. */
 export const sectorUrl = (sector: string, list = "/") => `${list}?sector=${sectorSlug(sector)}`;
 
+/** The page of a sector, on the site that has one for each. */
+export const sectorPage = (sector: string) => `/sectors/${sectorSlug(sector)}`;
+
 /** The sector that an address asks for, if any of the companies is in it. */
 export function askedSector(
   companies: { sector: string | null }[],

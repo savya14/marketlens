@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { getCompanies } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
+import { inSectors, sectorPage } from "@/lib/search";
 
 import { allReports, financialsPath, sectionHref } from "../lib/demo";
 import { comparisonLinks } from "../lib/comparison";
@@ -20,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/how-it-is-built",
     "/about",
     ...comparisonLinks(KEY_METRICS).map(({ href }) => href),
+    ...inSectors(companies).flatMap(({ sector }) => (sector === null ? [] : [sectorPage(sector)])),
     ...companies.flatMap(({ ticker }) => [
       `/companies/${ticker}`,
       financialsPath(ticker, "annual"),

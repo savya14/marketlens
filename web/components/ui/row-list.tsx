@@ -42,7 +42,7 @@ export function ListRow({
           href={href}
           prefetch={false}
           aria-label={name}
-          className="block truncate text-caption/5 font-medium outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--focus)"
+          className="block text-caption/5 font-medium outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--focus)"
         >
           <span data-name={ticker}>{title}</span>
         </Link>
