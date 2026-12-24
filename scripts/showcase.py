@@ -1,12 +1,13 @@
-"""The showcase site: finished pages with today's data of a few companies (spec launch.md 7.2).
+"""The showcase site: finished pages with today's data of all companies (spec launch.md 7.2).
 
-    make showcase                      asks the SEC, so SEC_USER_AGENT must be set
-    make showcase ARGS=--no-update     the data of the release as it is; asks the SEC nothing
+    make showcase                                      asks the SEC, so SEC_USER_AGENT must be set
+    make showcase ARGS=--no-update                     the data of the release; asks the SEC nothing
+    make showcase ARGS="--no-update --only AAPL,JPM"   two companies, for quick work on the pages
 
 It has two halves, each a command of its own:
 
-data    Restores the database file of a release into a throwaway Postgres, keeps the demo companies
-        and brings them up to date with the functions the workers run. The containers stay.
+data    Restores the database file of a release into a throwaway Postgres and brings the companies
+        of config/universe.yaml up to date with the functions the workers run. The containers stay.
 pages   Starts the API on that data, builds the pages of web/showcase/, checks them, puts them into
         dist/showcase/marketlens/ and removes the containers.
 
@@ -14,7 +15,8 @@ They are apart because the second one runs the code of several hundred npm packa
 given the contact address that the first one needs. The development stack is neither used nor
 touched: every address comes from the containers started here, never from .env.
 
-One company that fails stops everything, because a site with half of an update would look complete.
+A company that fails keeps the data of the release, and its page says so. More than a few of them, a
+refusal by the SEC or one broken page stop everything: the site of the day before stays.
 """
 
 import argparse
@@ -32,12 +34,13 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 import httpx
 import yaml
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
@@ -54,9 +57,11 @@ from restore_check import (  # noqa: E402
 from marketlens.core.config import Settings  # noqa: E402
 from marketlens.core.errors import MarketLensError  # noqa: E402
 from marketlens.core.logging import configure_logging  # noqa: E402
-from marketlens.db.models import Company  # noqa: E402
+from marketlens.db.models import Company, Filing  # noqa: E402
 from marketlens.db.session import create_engine, create_session_factory  # noqa: E402
+from marketlens.ingestion.company_master import load_universe  # noqa: E402
 from marketlens.ingestion.download import download_filings  # noqa: E402
+from marketlens.ingestion.edgar_client import EdgarBlocked  # noqa: E402
 from marketlens.ingestion.filings import discover_filings  # noqa: E402
 from marketlens.ingestion.sections import parse_sections  # noqa: E402
 from marketlens.ingestion.xbrl import ingest_company_facts  # noqa: E402
@@ -65,7 +70,9 @@ from marketlens.ingestion.xbrl import ingest_company_facts  # noqa: E402
 RELEASE = "v0.2.0-rc.2"
 RELEASE_FILES = f"https://github.com/savya14/marketlens/releases/download/{RELEASE}"
 DUMP = "marketlens-db.dump"
-DEMO_COMPANIES = ("AAPL", "AMZN", "GOOGL", "MSFT", "NVDA")
+UNIVERSE = ROOT / "config" / "universe.yaml"
+# So many companies may keep the data of the release. More than that is no bad luck of one company.
+MOST_FAILURES = 5
 
 WORK = ROOT / "dist" / "showcase"  # Git ignores dist/
 STATE = "data.json"  # written last, so it is there only when the data is complete
@@ -85,6 +92,10 @@ API_START_SECONDS = 60
 
 class Stopped(Exception):
     """There is nothing to publish."""
+
+
+class NotRefreshed(Exception):
+    """One company could not be brought up to date."""
 
 
 # --------------------------------------------------------------------------------------
@@ -167,30 +178,108 @@ async def keep_companies(settings: Settings, tickers: Sequence[str]) -> None:
         await engine.dispose()
 
 
+def chosen_companies(only: str | None) -> list[str]:
+    """The tickers of config/universe.yaml in its order, or those of them that `only` names."""
+    universe = [entry.ticker for entry in load_universe(UNIVERSE)]
+    if only is None:
+        return universe
+    asked = {ticker.strip().upper() for ticker in only.split(",") if ticker.strip()}
+    unknown = asked - set(universe)
+    if unknown or not asked:
+        raise Stopped(f"not in config/universe.yaml: {', '.join(sorted(unknown)) or 'nothing'}")
+    return [ticker for ticker in universe if ticker in asked]
+
+
 async def bring_up_to_date(
     settings: Settings,
     tickers: Sequence[str],
     *,
     transport: httpx.AsyncBaseTransport | None = None,
-) -> None:
-    """The four steps of the daily update (workers/tasks.py), without the queue between them.
+) -> list[str]:
+    """Bring one company after the other up to date; return those that keep the release's data.
 
-    `transport` replaces the HTTP transport, for tests that must not reach the SEC.
+    A refusal by the SEC (EdgarBlocked) ends the run: after it the client asks nothing more, so
+    every company behind it would fail too. `transport` replaces the HTTP transport, for tests that
+    must not reach the SEC.
     """
-    discovered = await discover_filings(settings, transport=transport)
-    stop_if("the list of filings could not be read", discovered.failed)
-    downloaded = await download_filings(settings, transport=transport)
-    stop_if("not downloaded", downloaded.failed)
-    parsed = await parse_sections(settings)
-    stop_if("not parsed", parsed.failed)
-    for ticker in tickers:
-        await ingest_company_facts(settings, ticker, transport=transport)
-    say(f"new filings: {discovered.inserted}, reports read: {parsed.parsed}")
+    failed: list[str] = []
+    new = 0
+    try:
+        for ticker in tickers:
+            try:
+                new += await refresh_company(settings, ticker, transport=transport)
+            except EdgarBlocked:
+                raise
+            except (NotRefreshed, MarketLensError) as problem:
+                say(f"NOT REFRESHED: {ticker}: {type(problem).__name__}: {problem}")
+                failed.append(ticker)
+                if len(failed) > MOST_FAILURES:
+                    raise Stopped(
+                        f"more than {MOST_FAILURES} companies failed: {', '.join(failed)}"
+                    ) from problem
+    finally:
+        await keep_companies(settings, tickers)
+    say(f"new filings: {new}, companies not refreshed: {', '.join(failed) or 'none'}")
+    return failed
 
 
-def stop_if(problem: str, failed: Sequence[str]) -> None:
+async def refresh_company(
+    settings: Settings, ticker: str, *, transport: httpx.AsyncBaseTransport | None
+) -> int:
+    """The four steps of the daily update (workers/tasks.py) for one company.
+
+    Returns how many new filings it has. All or nothing: if a step fails, the filings that this run
+    added are taken out again, because a report without its figures would be worse than the data of
+    the release.
+    """
+    known = await filings_of(settings, ticker)
+    # The steps work on the whole universe, so for now it is this company.
+    await keep_companies(settings, [ticker])
+    try:
+        discovered = await discover_filings(settings, transport=transport)
+        fail_if("the list of filings could not be read", discovered.failed)
+        downloaded = await download_filings(settings, transport=transport)
+        fail_if("not downloaded", downloaded.failed)
+        parsed = await parse_sections(settings)
+        ours = set(await filings_of(settings, ticker))
+        fail_if("not parsed", [filing for filing in parsed.failed if filing in ours])
+        await ingest_company_facts(settings, ticker, transport=transport)  # one transaction
+    except (NotRefreshed, MarketLensError):
+        await remove_new_filings(settings, ticker, known)
+        raise
+    return discovered.inserted
+
+
+def fail_if(problem: str, failed: Sequence[str]) -> None:
     if failed:
-        raise Stopped(f"{problem}: {', '.join(failed)}")
+        raise NotRefreshed(f"{problem}: {', '.join(failed)}")
+
+
+async def filings_of(settings: Settings, ticker: str) -> list[str]:
+    """The accession numbers of all filings of a company."""
+    engine = create_engine(str(settings.database_url))
+    try:
+        async with create_session_factory(engine)() as session:
+            filings = select(Filing.accession_no).join(Company).where(Company.ticker == ticker)
+            return list(await session.scalars(filings))
+    finally:
+        await engine.dispose()
+
+
+async def remove_new_filings(settings: Settings, ticker: str, known: Sequence[str]) -> None:
+    """Take the filings of a company that are not `known` out again, with their sections."""
+    engine = create_engine(str(settings.database_url))
+    try:
+        async with create_session_factory(engine)() as session:
+            company = select(Company.id).where(Company.ticker == ticker).scalar_subquery()
+            await session.execute(
+                delete(Filing).where(
+                    Filing.company_id == company, Filing.accession_no.not_in(known)
+                )
+            )
+            await session.commit()
+    finally:
+        await engine.dispose()
 
 
 def ask_the_sec(settings: Settings) -> None:
@@ -209,8 +298,9 @@ def migrate(settings: Settings) -> None:
     command.upgrade(config, "head")
 
 
-def make_data(*, ask: bool) -> None:
+def make_data(tickers: Sequence[str], *, ask: bool) -> None:
     """The first half: two containers with the data for the pages, and `data.json` about them."""
+    failed: list[str] = []
     remove_containers()
     (WORK / STATE).unlink(missing_ok=True)
     try:
@@ -228,14 +318,20 @@ def make_data(*, ask: bool) -> None:
             restore(container("postgres"), dump)
             settings = settings_for(postgres, redis, Path(raw))
             migrate(settings)
-            asyncio.run(keep_companies(settings, DEMO_COMPANIES))
+            asyncio.run(keep_companies(settings, tickers))
             if ask:
-                asyncio.run(bring_up_to_date(settings, DEMO_COMPANIES))
+                failed = asyncio.run(bring_up_to_date(settings, tickers))
     except BaseException:
         remove_containers()
         raise
-    refreshed = datetime.now(UTC).date().isoformat() if ask else None
-    (WORK / STATE).write_text(json.dumps({"release": RELEASE, "refreshed": refreshed}) + "\n")
+    state = {
+        "release": RELEASE,
+        # Read by the job `due` in showcase.yml.
+        "refreshed": datetime.now(UTC).date().isoformat() if ask else None,
+        "not_refreshed": failed,
+        "companies": list(tickers),
+    }
+    (WORK / STATE).write_text(json.dumps(state) + "\n")
 
 
 # --------------------------------------------------------------------------------------
@@ -251,7 +347,7 @@ def make_pages() -> None:
     try:
         with running_api(address("postgres"), address("redis")) as api:
             build(api, state)
-        problems = problems_of(BUILT, DEMO_COMPANIES)
+        problems = problems_of(BUILT, state["companies"])
         for problem in problems:
             say(f"WRONG: {problem}")
         if problems:
@@ -308,11 +404,12 @@ def wait_for_api(process: subprocess.Popen[bytes], url: str) -> None:
     raise Stopped(f"the API was not ready after {API_START_SECONDS} s")
 
 
-def build(api: str, state: dict[str, str | None]) -> None:
+def build(api: str, state: dict[str, Any]) -> None:
     settings = environment(
         API_BASE_URL=api,
         SHOWCASE_RELEASE=state["release"] or "",
         SHOWCASE_REFRESHED=state["refreshed"] or "",
+        SHOWCASE_NOT_REFRESHED=",".join(state["not_refreshed"]),
         NEXT_TELEMETRY_DISABLED="1",
     )
     command = ["npm", "--prefix", "web", "run", "build:showcase"]
@@ -359,6 +456,20 @@ class Page(HTMLParser):
             self.rows[-1][-1] += data
 
 
+# What is there once, and what every company has below companies/<ticker>/.
+SITE_PAGES = (
+    "index.html",
+    "404.html",
+    "dashboard/index.html",
+    "companies/index.html",
+    "compare/index.html",
+    "metrics/index.html",
+    "how-it-is-built/index.html",
+    "about/index.html",
+)
+COMPANY_PAGES = ("index.html", "financials/index.html", "financials/quarterly/index.html")
+
+
 def problems_of(site: Path, tickers: Sequence[str]) -> list[str]:
     """Everything that is wrong with the finished pages, in words; nothing means publish."""
     pages = {
@@ -366,8 +477,12 @@ def problems_of(site: Path, tickers: Sequence[str]) -> list[str]:
         for file in sorted(site.rglob("*.html"))
     }
     companies = {f"companies/{ticker}/index.html": ticker for ticker in tickers}
-    expected = ["index.html", "404.html", "compare/index.html", *companies]
-    problems = [f"{name} is missing" for name in expected if name not in pages]
+    below = [f"companies/{ticker}/{page}" for ticker in tickers for page in COMPANY_PAGES]
+    problems = [f"{name} is missing" for name in (*SITE_PAGES, *below) if name not in pages]
+    for ticker in tickers:
+        problem = problem_of_data(site / "data" / f"{ticker}.json", ticker)
+        if problem is not None:
+            problems.append(f"data/{ticker}.json {problem}")
     for name, page in pages.items():
         if ADVICE not in page.text:
             problems.append(f"{name} does not say: {ADVICE}")
@@ -381,6 +496,25 @@ def problems_of(site: Path, tickers: Sequence[str]) -> list[str]:
         if not has_newest_revenue(pages[name]):
             problems.append(f"{ticker} has no revenue for its newest year")
     return problems
+
+
+def problem_of_data(file: Path, ticker: str) -> str | None:
+    """What is wrong with the data file of a company (web/showcase/app/data/), if anything."""
+    try:
+        data = json.loads(file.read_text())
+        annual = {metric["metric"]: metric["values"] for metric in data["annual"]}
+        newest = max(value["fiscal_year"] for values in annual.values() for value in values)
+        revenue = [value["fiscal_year"] for value in annual["revenue"]]
+        if data["company"]["ticker"] != ticker:
+            return f"is about {data['company']['ticker']}"
+        for part in ("quarterly", "reports"):
+            if not data[part]:
+                return f"has no {part}"
+    except FileNotFoundError:
+        return "is missing"
+    except (ValueError, KeyError, TypeError) as problem:
+        return f"cannot be read: {type(problem).__name__}: {problem}"
+    return None if newest in revenue else f"has no revenue for {newest}"
 
 
 def leads_somewhere(site: Path, address: str) -> bool:
@@ -413,13 +547,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     halves = parser.add_subparsers(dest="half", required=True)
     data = halves.add_parser("data", help="restore the release's data and bring it up to date")
     data.add_argument("--no-update", action="store_true", help="ask the SEC nothing")
+    data.add_argument("--only", metavar="AAPL,JPM", help="these companies instead of all")
     halves.add_parser("pages", help="build and check the pages of that data")
     args = parser.parse_args(argv)
     configure_logging("INFO")
     try:
         if args.half == "data":
-            make_data(ask=not args.no_update)
-            say(f"the data of {', '.join(DEMO_COMPANIES)} is ready")
+            tickers = chosen_companies(args.only)
+            make_data(tickers, ask=not args.no_update)
+            say(f"the data of {len(tickers)} companies is ready")
         else:
             make_pages()
             say(f"the pages are in {SITE.relative_to(ROOT)}/")

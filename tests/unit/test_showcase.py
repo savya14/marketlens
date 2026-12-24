@@ -117,9 +117,10 @@ def steps(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
 
         return run
 
-    def step_async(name: str) -> Callable[..., Any]:
-        async def run(*_: Any, **__: Any) -> None:
+    def step_async(name: str, result: Any = None) -> Callable[..., Any]:
+        async def run(*_: Any, **__: Any) -> Any:
             done.append(name)
+            return result
 
         return run
 
@@ -136,7 +137,7 @@ def steps(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
     monkeypatch.setattr(script, "restore", step("restore"))
     monkeypatch.setattr(script, "migrate", step("migrate"))
     monkeypatch.setattr(script, "keep_companies", step_async("keep"))
-    monkeypatch.setattr(script, "bring_up_to_date", step_async("update"))
+    monkeypatch.setattr(script, "bring_up_to_date", step_async("update", ["JPM"]))
     return done
 
 
@@ -149,18 +150,37 @@ def state(folder: Path) -> dict[str, Any]:
 
 
 def test_the_sec_is_asked_before_the_long_steps(steps: list[str], tmp_path: Path) -> None:
-    script.make_data(ask=True)
+    script.make_data(["JPM", "NVDA"], ask=True)
 
     assert steps == ["remove", "redis", "ask", *RESTORED, "update"]
     assert state(tmp_path)["release"] == script.RELEASE
     assert state(tmp_path)["refreshed"] is not None
+    assert state(tmp_path)["companies"] == ["JPM", "NVDA"]
+    assert state(tmp_path)["not_refreshed"] == ["JPM"]  # its pages say so
 
 
 def test_without_the_update_the_sec_is_asked_nothing(steps: list[str], tmp_path: Path) -> None:
-    script.make_data(ask=False)
+    script.make_data(["NVDA"], ask=False)
 
     assert steps == ["remove", "redis", *RESTORED]
     assert state(tmp_path)["refreshed"] is None  # the pages must not claim a refresh
+    assert state(tmp_path)["not_refreshed"] == []
+
+
+def test_the_companies_are_those_of_the_universe() -> None:
+    everything = script.chosen_companies(None)
+
+    assert len(everything) == 50
+    assert script.chosen_companies("jpm, AAPL") == ["AAPL", "JPM"]  # in the order of the file
+
+
+@pytest.mark.parametrize(("only", "named"), [("AAPL,UBER", "UBER"), (" , ", "nothing")])
+def test_a_company_we_do_not_have_is_refused_at_once(
+    steps: list[str], capsys: pytest.CaptureFixture[str], only: str, named: str
+) -> None:
+    assert script.main(["data", "--only", only]) == 1
+    assert f"not in config/universe.yaml: {named}" in capsys.readouterr().err
+    assert steps == []
 
 
 @pytest.mark.parametrize("failing", ["ask_the_sec", "restore", "bring_up_to_date"])
@@ -220,14 +240,28 @@ def company(revenue: str = "215,938", report: str = REPORT) -> str:
     )
 
 
+def data_file(**changes: Any) -> str:
+    """What web/showcase/app/data/ writes for a company, as far as the check looks at it."""
+    values = [{"fiscal_year": 2025}, {"fiscal_year": 2026}]
+    data = {
+        "company": {"ticker": "NVDA"},
+        "annual": [{"metric": "revenue", "values": values}, {"metric": "cash", "values": values}],
+        "quarterly": [{"metric": "revenue", "values": values}],
+        "reports": [{"accession_no": "1"}],
+    }
+    return json.dumps(data | changes)
+
+
 @pytest.fixture
 def site(tmp_path: Path) -> Path:
     """A small site with nothing wrong: one company and its report."""
-    pages = {
+    pages = dict.fromkeys(script.SITE_PAGES, page()) | {
         "index.html": page(f'<a href="{script.BASE_PATH}companies/NVDA/#top">NVDA</a>'),
-        "404.html": page(),
         "compare/index.html": page(f'<script src="{script.BASE_PATH}_next/a.js?v=1"></script>'),
         "companies/NVDA/index.html": company(),
+        "companies/NVDA/financials/index.html": page(),
+        "companies/NVDA/financials/quarterly/index.html": page(),
+        "data/NVDA.json": data_file(),
         "filings/1/index.html": page(),
         "_next/a.js": "",
     }
@@ -250,6 +284,25 @@ def test_good_pages_have_no_problems(site: Path) -> None:
     [
         ("compare/index.html", None, "compare/index.html is missing"),
         ("companies/NVDA/index.html", None, "companies/NVDA/index.html is missing"),
+        ("dashboard/index.html", None, "dashboard/index.html is missing"),
+        ("companies/NVDA/financials/quarterly/index.html", None, "quarterly/index.html is missing"),
+        ("data/NVDA.json", None, "data/NVDA.json is missing"),
+        ("data/NVDA.json", "{", "data/NVDA.json cannot be read"),
+        ("data/NVDA.json", "{}", "data/NVDA.json cannot be read"),
+        ("data/NVDA.json", data_file(annual=[]), "data/NVDA.json cannot be read"),
+        ("data/NVDA.json", data_file(quarterly=[]), "data/NVDA.json has no quarterly"),
+        ("data/NVDA.json", data_file(reports=[]), "data/NVDA.json has no reports"),
+        ("data/NVDA.json", data_file(company={"ticker": "JPM"}), "data/NVDA.json is about JPM"),
+        (
+            "data/NVDA.json",
+            data_file(
+                annual=[
+                    {"metric": "revenue", "values": [{"fiscal_year": 2025}]},
+                    {"metric": "cash", "values": [{"fiscal_year": 2026}]},
+                ]
+            ),
+            "data/NVDA.json has no revenue for 2026",
+        ),
         ("filings/1/index.html", "<p>text</p>", "filings/1/index.html does not say: Research"),
         # Next repeats the page in a script; a visitor does not see it there.
         ("404.html", f"<script>{script.ADVICE}</script>", "404.html does not say: Research"),
@@ -295,10 +348,12 @@ def test_the_build_is_never_told_the_address(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(script.subprocess, "run", run)
 
-    script.build("http://127.0.0.1:1", {"release": "v1", "refreshed": "2026-12-24"})
+    about = {"release": "v1", "refreshed": "2026-12-24", "not_refreshed": ["JPM", "V"]}
+    script.build("http://127.0.0.1:1", about)
 
     assert told["SHOWCASE_RELEASE"] == "v1"
     assert told["SHOWCASE_REFRESHED"] == "2026-12-24"
+    assert told["SHOWCASE_NOT_REFRESHED"] == "JPM,V"
     assert "PATH" in told
     assert "private" not in str(told) and "a-token" not in str(told)
 
@@ -315,12 +370,13 @@ def second_half(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, site: Path) -> 
     """Everything around `make_pages` replaced: `site` is what a build would make. Returns the
     folder of the finished site, which still has a page of the day before."""
     work = tmp_path / "work"
-    write(work / script.STATE, json.dumps({"release": "v1", "refreshed": "2026-12-24"}))
+    about = {"release": "v1", "refreshed": "2026-12-24", "not_refreshed": [], "companies": ["NVDA"]}
+    write(work / script.STATE, json.dumps(about))
     write(work / "marketlens" / "yesterday.html", "yesterday")
     monkeypatch.setattr(script, "WORK", work)
     monkeypatch.setattr(script, "SITE", work / "marketlens")
     monkeypatch.setattr(script, "BUILT", site)
-    monkeypatch.setattr(script, "DEMO_COMPANIES", ("NVDA",))
+
     monkeypatch.setattr(script, "address", lambda _: "127.0.0.1:1")
     monkeypatch.setattr(script, "running_api", lambda *_: nullcontext("http://127.0.0.1:1"))
     monkeypatch.setattr(script, "build", lambda *_: None)
