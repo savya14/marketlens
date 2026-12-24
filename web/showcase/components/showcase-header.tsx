@@ -19,7 +19,10 @@ import { PLACES } from "./places";
 export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
   const path = usePathname() ?? "";
   const onFilm = path === "/";
-  const button = onFilm ? "text-on-film-deep hover:bg-on-film-deep/18 hover:text-on-film-deep" : undefined;
+  const button = cn(
+    "size-11 [&>svg]:size-5.5",
+    onFilm && "text-on-film-deep hover:bg-on-film-deep/18 hover:text-on-film-deep",
+  );
   return (
     <>
       <SkipLink />
@@ -33,7 +36,7 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
         )}
       >
         <div className={cn("flex items-center gap-1 px-(--gutter)", onFilm ? "h-18 sm:h-22" : "h-(--bar)")}>
-          <Brand inverted={onFilm} className="mr-auto" />
+          <Brand inverted={onFilm} className="mr-auto text-[1.625rem] sm:text-[1.875rem]" markClassName="size-8" />
           <nav aria-label="Pages" className="mr-1 flex gap-1 max-md:hidden">
             {PLACES.main.map((place) => (
               <Link
@@ -42,7 +45,7 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
                 prefetch={false}
                 aria-current={currentAt(place, path)}
                 className={iconButton(
-                  cn("w-auto px-3 aria-[current]:text-ink aria-[current]:bg-well pointer-coarse:w-auto", button),
+                  cn(button, "w-auto px-3.5 text-lead aria-[current]:text-ink aria-[current]:bg-well pointer-coarse:w-auto"),
                 )}
               >
                 {place.label}
@@ -53,7 +56,7 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
           <SearchButton
             look="field"
             className={cn(
-              "max-lg:hidden",
+              "mr-1 h-10 max-w-56 max-lg:hidden",
               onFilm && "on-glass border-transparent bg-transparent text-on-film-deep hover:border-transparent hover:text-on-film-deep",
             )}
           />

@@ -337,7 +337,7 @@ can bring each to the front and enlarge it.
 58 KB. It exists in the light theme only, because the check before a commit lets one file be larger than 500 KB.
 
 **The other pages** have one header (mark, Dashboard, Companies, search, theme; on a phone mark, search and a menu) and one footer. The dashboard has the sidebar of the app below that
-header, with the places that exist here. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
+header, with the places that exist here. In the header the mark is 32 px, the name 30 px (26 on a phone), the links 17 px, the icons 22 px in buttons of 44 px, and the search field 224 px wide. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
 the system. `/about` says who made it and what the browser stores. "Report a mistake" there and on every company and filing page opens a GitHub issue with the page already filled in.
 
 ## 13. The pipeline
