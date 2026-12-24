@@ -46,7 +46,7 @@ export function currentAt(
 ): "page" | "true" | undefined {
   const at = plain(path);
   if (at === href) return "page";
-  const inside = [href, ...within].some((start) => start !== "/" && at.startsWith(`${start}/`));
+  const inside = within.includes(at) || [href, ...within].some((start) => start !== "/" && at.startsWith(`${start}/`));
   return inside ? "true" : undefined;
 }
 
@@ -174,7 +174,7 @@ function Row({
           <span className="ml-auto text-micro text-ink-2 narrow:hidden">
             <span className="sr-only">, </span>
             {count}
-            <span className="sr-only"> companies</span>
+            <span className="sr-only"> {count === 1 ? "company" : "companies"}</span>
           </span>
         )}
       </Link>

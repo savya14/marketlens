@@ -10,7 +10,7 @@ import { Panel, PanelHead } from "@/components/ui/panel";
 import { ButtonSegments } from "@/components/ui/segments";
 import type { Schemas } from "@/lib/api/client";
 import type { Period } from "@/lib/api/server";
-import { KEY_METRICS } from "@/lib/company";
+import { KEY_METRICS, newestDay } from "@/lib/company";
 import { formatRounded } from "@/lib/format";
 import { shortLabel } from "@/lib/metrics";
 import { type Column, columnsOf, newestOf, periodLabel } from "@/lib/periods";
@@ -37,19 +37,21 @@ export function KeyFinancials({
   const known = new Set(reports);
   const key = (period === "annual" ? annual : quarterly).filter(({ metric }) => KEY_METRICS.includes(metric));
   const columns = columnsOf(key.map(({ values }) => values));
+  const newest = newestOf(quarterly.find(({ metric }) => metric === "revenue")?.values ?? []);
+  const newer = newest !== undefined && newest.period_end > (newestDay(annual) ?? "");
   return (
     <section aria-labelledby="key-financials">
       <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h2 id="key-financials" className="font-display text-heading">
           Key financials
         </h2>
-        <ButtonSegments
-          label="Period"
-          options={PERIOD_NAMES}
-          chosen={period}
-          onChoose={setPeriod}
-          className="noscript:hidden print:hidden"
-        />
+        <div className="flex items-center gap-3 noscript:hidden print:hidden">
+          {/* The first figures that somebody sees are those of a year, and can be some months old. */}
+          {newer && period === "annual" && (
+            <p className="text-caption text-ink-2">Newer: {periodLabel(newest.fiscal_year, newest.fiscal_period)}</p>
+          )}
+          <ButtonSegments label="Period" options={PERIOD_NAMES} chosen={period} onChoose={setPeriod} />
+        </div>
       </div>
       <Swap name={period} how="flat">
         <div className="space-y-4">

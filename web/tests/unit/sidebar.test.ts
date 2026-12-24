@@ -1,6 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { currentAt } from "@/components/nav-links";
 import { setSidebar, sidebarIsNarrow } from "@/lib/sidebar";
+
+describe("the place in the menu", () => {
+  const dashboard = { href: "/dashboard", within: ["/compare"] };
+
+  it.each([
+    ["/dashboard/", "page"],
+    ["/compare/", "true"],
+    ["/compare/cash/", "true"],
+    ["/companies/", undefined],
+  ])("on %s", (path, current) => {
+    expect(currentAt(dashboard, path)).toBe(current);
+  });
+});
 
 describe("the width of the sidebar", () => {
   afterEach(() => vi.unstubAllGlobals());
