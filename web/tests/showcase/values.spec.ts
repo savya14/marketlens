@@ -91,11 +91,22 @@ test("the reader comes up behind the window on every visit, follows the pointer 
     reader.evaluate((element, name) => Number(getComputedStyle(element).getPropertyValue(name)), `--look-${way}`);
   const box = (await reader.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  await page.mouse.move(x - 600, y);
-  await expect.poll(() => look("x")).toBeLessThan(-0.7);
+  await page.mouse.move(x + 600, y);
+  await expect.poll(() => look("x")).toBeGreaterThan(0.7);
+  await page.mouse.move(1, y); // It sits at the left, so there is less room on this side.
+  await expect.poll(() => look("x")).toBeLessThan(-0.5);
   await page.mouse.move(x, 5);
   await expect.poll(() => look("y")).toBeLessThan(-0.6);
   expect(await page.evaluate(([left, top]) => document.elementFromPoint(left!, top!)?.closest(".reader") ?? null, [x, y])).toBeNull();
+  // It sits above the search for a company, in the middle of it.
+  const search = (await page.locator("#explorer-tree").getByRole("searchbox").or(page.locator("#explorer-tree input")).first().boundingBox())!;
+  expect(Math.abs(search.x + search.width / 2 - x)).toBeLessThan(4);
+  expect(box.y + box.height).toBeLessThanOrEqual(search.y);
+
+  // On a phone it has room below the buttons.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const button = (await page.getByRole("link", { name: "Open the dashboard" }).first().boundingBox())!;
+  expect((await reader.boundingBox())!.y - (button.y + button.height)).toBeGreaterThanOrEqual(8);
 });
 
 test("every number is in Figtree", async ({ page }) => {
