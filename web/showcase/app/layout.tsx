@@ -42,7 +42,7 @@ export default async function ShowcaseLayout({ children }: Readonly<{ children: 
         <ReceiptLayer />
         <Suspense>
           <AddressWatcher />
-          <Travel base="/marketlens" prepares="near" />
+          <Travel base="/marketlens" prepares="near" hasWindow />
         </Suspense>
       </body>
     </html>

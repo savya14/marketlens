@@ -6,6 +6,16 @@ export const SLIDE = { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
 /** Whether the visitor asked for less motion: then everything changes at once. */
 export const wantsStillness = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** The transition that runs now, between two pages or two themes. Not every browser tells of it. */
+export const running = () => (document as { activeViewTransition?: ViewTransition | null }).activeViewTransition;
+
+/** What a page plays when it is seen waits until the page has arrived: two motions at once would disturb each other. */
+export function whenArrived(play: () => void): void {
+  const change = running();
+  if (change) void change.finished.finally(play);
+  else play();
+}
+
 const RISES: Keyframe[] = [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }];
 
 /**

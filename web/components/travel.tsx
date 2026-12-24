@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 
 import { followClicks } from "@/lib/motion";
-import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, followPlace, leavingFor, linkOf, ours } from "@/lib/travel";
+import { arrived, BACK_SCRIPT, clickThrough, destination, followHistory, followPlace, growFrom, leavingFor, linkOf, ours } from "@/lib/travel";
 
 /** In <head>: see BACK_SCRIPT. */
 export function BackScript() {
@@ -25,9 +25,18 @@ const RESTS = 40;
 
 /**
  * Once for each site, in its layout and in Suspense. `prepares` says when a page is fetched: when the pointer or the
- * focus comes near its link, or, where a server has to work for it, when the link is pressed.
+ * focus comes near its link, or, where a server has to work for it, when the link is pressed. `hasWindow`: the first
+ * page has a window that the others grow out of.
  */
-export function Travel({ base = "", prepares }: { base?: string; prepares: "near" | "pressed" }) {
+export function Travel({
+  base = "",
+  prepares,
+  hasWindow = false,
+}: {
+  base?: string;
+  prepares: "near" | "pressed";
+  hasWindow?: boolean;
+}) {
   const router = useRouter();
   const address = `${usePathname()}?${useSearchParams().toString()}`;
 
@@ -36,6 +45,7 @@ export function Travel({ base = "", prepares }: { base?: string; prepares: "near
   useEffect(() => {
     const end = new AbortController();
     const { signal } = end;
+    if (hasWindow) growFrom(base, signal);
     clickThrough(signal);
     followClicks(signal);
     followHistory(signal);
@@ -68,7 +78,7 @@ export function Travel({ base = "", prepares }: { base?: string; prepares: "near
       { signal, capture: true },
     );
     return () => end.abort();
-  }, [router, base, prepares]);
+  }, [router, base, prepares, hasWindow]);
 
   return <div aria-hidden className="waiting-line" />;
 }

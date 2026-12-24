@@ -132,6 +132,15 @@
     mask-image: linear-gradient(to left, transparent, #000 3.5rem);
   }
 
+  /*
+   * While the page goes away, what is far below the window is left out: the browser styles every element again for a
+   * change of pages, and this is most of them. Half of the wait after the click was that.
+   */
+  :root[data-grows="out"] .hero ~ * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 100lvh;
+  }
+
   /* The window. */
   .explorer {
     --rim: light-dark(rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.1));
@@ -373,12 +382,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .hero[data-intro] .typed {
     animation: shows 1ms calc(80ms + var(--at) * 27ms) backwards;
-  }
-}
-
-@keyframes shows {
-  from {
-    opacity: 0;
   }
 }
 

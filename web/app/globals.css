@@ -84,6 +84,8 @@
   /* From page to page more changes than anywhere else, so it takes a little longer: the old one goes, then the new one comes. */
   --turn-out: 140ms;
   --turn-in: 360ms;
+  /* A page that grows out of the window of the first page, or goes back into it. */
+  --grow: 520ms;
 
   /* The microfilm of the hero and the share image. */
   --film-deep: light-dark(#1a2578, #080a14);
@@ -234,6 +236,7 @@
   --ease-lens: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-leave: cubic-bezier(0.4, 0, 1, 1);
   --ease-side: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-grow: cubic-bezier(0.5, 0, 0.1, 1);
   /* A change of colour: `--touch`. */
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -307,27 +310,11 @@
   & .site-bar {
     view-transition-name: site-bar;
   }
-  /* The sidebar is something else than the bar of the start page: one goes and the other comes. */
+  /* The sidebar on a large screen is something else than the bar of a small one. */
   & .site-side {
     @media (width >= 64rem) {
       view-transition-name: site-side;
     }
-  }
-  /* The bar has two heights, on the film and on white. Each part glides to its place, else all would be seen twice. */
-  & .bar-brand {
-    view-transition-name: bar-brand;
-  }
-  & .bar-pages {
-    view-transition-name: bar-pages;
-  }
-  & .bar-find {
-    view-transition-name: bar-find;
-  }
-  & .bar-theme {
-    view-transition-name: bar-theme;
-  }
-  & .bar-menu {
-    view-transition-name: bar-menu;
   }
 }
 /* What two pages have in common, such as the title of a report over each of its sections: `--stays` is its name. */
@@ -363,6 +350,15 @@
 }
 .tab-line {
   view-transition-name: tab-line;
+}
+
+/*
+ * The window of the first page becomes the next page, which covers everything as it grows: the bar, the sidebar and the
+ * foot are parts of their pages then. Only the name of a company still flies, if it was clicked.
+ */
+:root[data-grows] :is(.site-bar, .stays, .site-foot, .page-ticker, .page-line, .page-tabs, .tab-line),
+:root[data-grows="out"]:not([data-flies]) .page-name {
+  view-transition-name: none !important;
 }
 
 /* The theme changes the page as one picture. */
@@ -405,13 +401,6 @@
 ::view-transition-group(site-side) {
   z-index: 3;
 }
-::view-transition-group(bar-brand),
-::view-transition-group(bar-pages),
-::view-transition-group(bar-find),
-::view-transition-group(bar-theme),
-::view-transition-group(bar-menu) {
-  z-index: 4;
-}
 ::view-transition-old(.page),
 ::view-transition-old(*):only-child {
   animation: leave var(--turn-out) var(--ease-leave) both;
@@ -430,6 +419,66 @@
   }
 }
 
+/* The large page is one sheet with the ground of the site. Its edge moves; what is on it stays where it will be. */
+:root[data-grows="out"] {
+  &::view-transition-old(.goes) {
+    animation: none;
+  }
+  &::view-transition-group(.comes) {
+    z-index: 1;
+    background: var(--bg);
+    animation:
+      grow var(--grow) var(--ease-grow) both,
+      shows 80ms linear both;
+  }
+  &::view-transition-new(.comes) {
+    animation: arrive var(--turn-in) var(--leave) var(--ease-lens) both;
+  }
+}
+:root[data-grows="in"] {
+  &::view-transition-old(.goes) {
+    animation: leave var(--arrive) var(--turn-out) linear both;
+  }
+  &::view-transition-group(.goes) {
+    z-index: 1;
+    background: var(--bg);
+    animation:
+      shrink var(--grow) var(--ease-grow) both,
+      leave var(--turn-out) calc(var(--grow) - var(--turn-out)) var(--ease-leave) both;
+  }
+  &::view-transition-new(.comes) {
+    animation: none;
+  }
+}
+
+/* From the window (`--window-*`, on the screen) to the whole screen. A page can have been scrolled: `--page-top`. */
+@keyframes grow {
+  from {
+    clip-path: inset(
+      calc(var(--page-top) + var(--window-top)) calc(100% - var(--window-right))
+        calc(100% - var(--page-top) - var(--window-bottom)) var(--window-left) round 18px 18px 0 0
+    );
+  }
+  to {
+    clip-path: inset(var(--page-top) 0 calc(100% - var(--page-top) - 100lvh) 0 round 0 0 0 0);
+  }
+}
+@keyframes shrink {
+  from {
+    clip-path: inset(var(--page-top) 0 calc(100% - var(--page-top) - 100lvh) 0 round 0 0 0 0);
+  }
+  to {
+    clip-path: inset(
+      calc(var(--page-top) + var(--window-top)) calc(100% - var(--window-right))
+        calc(100% - var(--page-top) - var(--window-bottom)) var(--window-left) round 18px 18px 0 0
+    );
+  }
+}
+@keyframes shows {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes leave {
   to {
     opacity: 0;

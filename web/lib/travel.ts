@@ -1,4 +1,4 @@
-import { wantsStillness } from "@/lib/motion";
+import { running, wantsStillness } from "@/lib/motion";
 
 /**
  * The way from page to page. React animates it (components/page.tsx): the old content leaves, the new one arrives, and
@@ -57,6 +57,7 @@ function moveBy(distance: number, move: (behavior: ScrollBehavior) => void): voi
   if (Math.abs(distance) <= NEAR * window.innerHeight) return move("smooth");
   if (!("startViewTransition" in document)) return move("instant");
   finishTransitions();
+  growing();
   note("before");
   const transition = document.startViewTransition(() => {
     move("instant");
@@ -85,6 +86,78 @@ function note(page: "before" | "after"): void {
   const bar = document.querySelector(".site-bar")?.getBoundingClientRect();
   document.documentElement.toggleAttribute("data-bar-away", !bar || bar.bottom <= 0);
   document.documentElement.toggleAttribute("data-turned", page === "after");
+}
+
+type Box = Pick<DOMRect, "top" | "right" | "bottom" | "left">;
+/** With less of the window in view, in pixels, a page would come out of a slit. */
+const ENOUGH = 80;
+
+/** The part of a box that can be seen, if it is enough of it. */
+export function seenPart({ top, right, bottom, left }: Box, width: number, height: number): Box | undefined {
+  const part = { top: Math.max(top, 0), right: Math.min(right, width), bottom: Math.min(bottom, height), left: Math.max(left, 0) };
+  return part.bottom - part.top >= ENOUGH && part.right - part.left >= ENOUGH ? part : undefined;
+}
+
+/** The first page, if it has a window. */
+let first: string | undefined;
+
+/**
+ * The first page of the showcase has a window, and the other pages are the same thing in large: they grow out of the
+ * window, and on the way back they become it again. Nothing is empty in between. `data-grows` says which way it goes,
+ * and globals.css does the rest. While the window cannot be seen, the pages change as everywhere else.
+ */
+export function growFrom(path: string, signal: AbortSignal): void {
+  first = path;
+  signal.addEventListener("abort", () => (first = undefined));
+}
+
+const windowSeen = () => {
+  const box = document.querySelector("[data-window]")?.getBoundingClientRect();
+  return box && seenPart(box, document.documentElement.clientWidth, window.innerHeight);
+};
+
+function growing(way?: "out" | "in"): void {
+  if (way) document.documentElement.dataset.grows = way;
+  else delete document.documentElement.dataset.grows;
+}
+
+let places: CSSStyleSheet | undefined;
+const measured: Record<string, number> = {};
+
+/**
+ * For globals.css: where the window is on the screen, and how far the large page has been scrolled. Only the pictures
+ * of a change get it: on the root it would make the browser style all of the page again, before anything moves.
+ */
+function measure(name: "window" | "page", box: Partial<Box>): void {
+  for (const [side, at] of Object.entries(box)) measured[`--${name}-${side}`] = at;
+  if (!places) {
+    places = new CSSStyleSheet();
+    document.adoptedStyleSheets.push(places);
+  }
+  const all = Object.entries(measured).map(([property, at]) => `${property}: ${at}px;`);
+  places.replaceSync(`:root::view-transition { ${all.join(" ")} }`);
+}
+
+const measurePage = () =>
+  measure("page", { top: -(document.querySelector("[data-page]")?.getBoundingClientRect().top ?? 0) });
+
+/** Before the old page is taken as a picture. */
+function growthBegins(path: string, from?: Box): void {
+  growing(from ? "out" : first !== undefined && path.replace(/\/$/, "") === first ? "in" : undefined);
+  if (from) measure("window", from);
+  else if (first !== undefined) measurePage();
+}
+
+/** The new page is in its place, and is not painted yet. */
+function growthGoesOn(): void {
+  const way = document.documentElement.dataset.grows;
+  const into = way === "in" ? windowSeen() : undefined;
+  if (way === "out") measurePage();
+  else if (into) measure("window", into);
+  else return growing();
+  // The next change may have begun before this one is told to be over.
+  const change = running();
+  void change?.finished.finally(() => (running() ?? change) === change && growing());
 }
 
 /** Whether all of it can be seen, in one piece: a name on two lines cannot fly. */
@@ -142,17 +215,17 @@ function join(ticker: string, from?: Element | null): void {
 /** A page was asked for, with a click on `from` if there was one. */
 export function leavingFor(path: string, from?: Element | null): void {
   back = undefined;
+  const opens = windowSeen();
   finishTransitions();
   takeNamesBack();
   note("before");
   const ticker = companyOf(path);
   if (ticker && ticker !== titleOf()) join(ticker, from);
+  document.documentElement.toggleAttribute("data-flies", named.length > 0);
+  growthBegins(path, opens);
   clearTimeout(line);
   line = setTimeout(() => (document.documentElement.dataset.waits = ""), PATIENCE);
 }
-
-/** The transition that runs now. Not every browser tells of it. */
-const running = () => (document as { activeViewTransition?: ViewTransition | null }).activeViewTransition;
 
 const CONTROLS = "a, button, input, select, label, summary, [role=option]";
 
@@ -201,17 +274,21 @@ export function finishTransitions(): void {
 }
 
 /** Where the visitor was on each page of this tab, by the key of its entry in the history. */
-let places: Record<string, number> = {};
+let positions: Record<string, number> = {};
 
 /** Another page is there, and nothing of it has been painted yet. */
 export function arrived(): void {
   clearTimeout(line);
   delete document.documentElement.dataset.waits;
   takeNamesBack();
-  if (!back) return note("after");
+  if (!back) {
+    growthGoesOn();
+    return note("after");
+  }
   const { y, ticker } = back;
   back = undefined;
   window.scrollTo({ top: y, behavior: "instant" });
+  growthGoesOn();
   note("after");
   // Not to a page of the same company, which has the name in its title.
   if (ticker && document.querySelector(`.${NAME}`) === null) join(ticker);
@@ -234,7 +311,7 @@ export function followHistory(signal: AbortSignal): void {
   const history = (window as { navigation?: History }).navigation;
   if (!history || !("startViewTransition" in document) || wantsStillness()) return;
   try {
-    places = JSON.parse(sessionStorage.getItem(PLACES_KEY) ?? "{}");
+    positions = JSON.parse(sessionStorage.getItem(PLACES_KEY) ?? "{}");
   } catch {
     // Nothing is stored: only the pages seen from now on are known.
   }
@@ -248,9 +325,9 @@ export function followHistory(signal: AbortSignal): void {
     "pagehide",
     () => {
       window.history.scrollRestoration = "auto";
-      if (history.currentEntry) places[history.currentEntry.key] = window.scrollY;
+      if (history.currentEntry) positions[history.currentEntry.key] = window.scrollY;
       try {
-        sessionStorage.setItem(PLACES_KEY, JSON.stringify(places));
+        sessionStorage.setItem(PLACES_KEY, JSON.stringify(positions));
       } catch {
         // Storage is closed or full: Back then begins at the top of a page.
       }
@@ -262,7 +339,7 @@ export function followHistory(signal: AbortSignal): void {
     (event) => {
       const { navigationType, from } = event as Changed;
       // The same entry gets another address: on the way back, before the position is restored.
-      if (navigationType !== "replace") places[from.key] = window.scrollY;
+      if (navigationType !== "replace") positions[from.key] = window.scrollY;
       // After it, because the address of a click changes with this event.
       if (navigationType !== "traverse") queueMicrotask(() => (here = pageOf(window.location)));
     },
@@ -273,7 +350,7 @@ export function followHistory(signal: AbortSignal): void {
   signal.addEventListener("abort", () => delete page.marketlensBack);
   page.marketlensBack = (event) => {
     if (!event.isTrusted) return;
-    const y = places[history.currentEntry?.key ?? ""] ?? 0;
+    const y = positions[history.currentEntry?.key ?? ""] ?? 0;
     const same = pageOf(window.location) === here;
     here = pageOf(window.location);
     if (same) return moveBy(y - window.scrollY, (behavior) => window.scrollTo({ top: y, behavior }));

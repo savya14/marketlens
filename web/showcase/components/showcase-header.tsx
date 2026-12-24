@@ -11,13 +11,16 @@ import { cn } from "@/lib/utils";
 const KEY =
   "on-glass film-key inline-flex size-(--key) items-center justify-center gap-[0.45em] rounded-window text-(length:--key-text) font-semibold tracking-[-0.01em] transition-colors [&>svg]:size-[1.09em] pointer-coarse:size-(--key) bg-(--glass) text-on-film-deep hover:bg-(--glass-lit) hover:text-on-film-deep active:bg-(--glass-lit)";
 
-/** The bar of the start page, on the film. All other pages have the sidebar, with the same brand. */
+/**
+ * The bar of the start page, on the film. All other pages have the sidebar, with the same brand. The bar belongs to its
+ * page and has no name for the page changes: the next page covers it, and nothing in it flies.
+ */
 export function ShowcaseHeader() {
   return (
     <>
       <SkipLink />
-      <header className="site-bar film-bar text-on-film-deep [--focus:var(--on-film-deep)] print:hidden">
-        <Brand inverted className="bar-brand h-(--brand) gap-[0.28em] text-(length:--brand) leading-none"
+      <header className="film-bar text-on-film-deep [--focus:var(--on-film-deep)] print:hidden">
+        <Brand inverted className="h-(--brand) gap-[0.28em] text-(length:--brand) leading-none"
           markClassName="size-[0.75em]"
         />
         <nav aria-label="Pages" className="ml-auto">
@@ -27,7 +30,7 @@ export function ShowcaseHeader() {
           </Link>
         </nav>
         <SearchButton look="icon" className={KEY} />
-        <ThemeSwitch className={cn(KEY, "bar-theme noscript:hidden")} />
+        <ThemeSwitch className={cn(KEY, "noscript:hidden")} />
       </header>
     </>
   );

@@ -41,7 +41,7 @@ export function SiteHeader({
         <div className="side-top flex items-center gap-1 px-2 max-lg:h-(--bar) sm:max-lg:px-4 lg:relative lg:shrink-0 lg:items-start lg:px-2 lg:pt-2">
           <Drawer places={places} companies={companies} className="lg:hidden noscript:hidden" />
           <Brand
-            className="bar-brand mr-auto h-10 gap-1.5 px-1.5 max-lg:text-[1.375rem]"
+            className="mr-auto h-10 gap-1.5 px-1.5 max-lg:text-[1.375rem]"
             markClassName="size-5 max-lg:size-6"
           >
             <span className="side-word">marketlens</span>

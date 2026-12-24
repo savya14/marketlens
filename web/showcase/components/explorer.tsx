@@ -87,7 +87,8 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
       className="explorer"
     >
       <Reader />
-      <div className="explorer-glass">
+      {/* The other pages grow out of it (lib/travel.ts). */}
+      <div data-window="" className="explorer-glass">
         <Tree
           companies={companies}
           first={first.ticker}
