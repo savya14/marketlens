@@ -1,7 +1,7 @@
 "use client"; // What is compared is the visitor's choice, and the page stays where it is while it changes.
 
 import Link from "next/link";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 
 import { coloursOf, ComparisonChart } from "@/components/comparison-chart";
 import { ComparisonTable } from "@/components/comparison-table";
@@ -110,6 +110,7 @@ export function ComparisonView({
   const [before, setBefore] = useState<Slots>({});
   const [moved, setMoved] = useState(false);
   const [lit, setLit] = useState<string>();
+  const metricRef = useRef<HTMLElement>(null);
   const [scales, setScales] = useState<"one" | "own">("one");
   const slots = assignSlots(before, tickers);
 
@@ -141,6 +142,12 @@ export function ComparisonView({
     write({ ...choice, ...change }, path);
   }
 
+  /** The button that was pressed goes with its company: a keyboard goes on at the metric. */
+  function keep(left: string[]) {
+    choose({ tickers: left });
+    metricRef.current?.querySelector<HTMLElement>("[aria-current]")?.focus({ preventScroll: true });
+  }
+
   function chooseMetric(event: MouseEvent<HTMLAnchorElement>, next: string) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
@@ -167,6 +174,7 @@ export function ComparisonView({
       <Panel aria-label="Comparison">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4">
           <nav
+            ref={metricRef}
             aria-label="Metric"
             className="-mx-4 flex min-w-0 gap-1.5 scroll-px-4 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] @2xl/main:mx-0 @2xl/main:flex-wrap @2xl/main:px-0"
           >
@@ -226,7 +234,7 @@ export function ComparisonView({
                   aria-label={`Remove ${nameOf(ticker)}`}
                   aria-busy={!here.includes(ticker) && !failed.includes(ticker)}
                   title="Remove it"
-                  onClick={() => choose({ tickers: tickers.filter((other) => other !== ticker) })}
+                  onClick={() => keep(tickers.filter((other) => other !== ticker))}
                   // Not when it comes under a pointer that rests, as after the one before it was removed.
                   onPointerMove={() => setLit(ticker)}
                   onPointerLeave={() => setLit(undefined)}
@@ -260,6 +268,11 @@ export function ComparisonView({
               onNear={near}
               className="w-52 noscript:hidden"
             />
+          )}
+          {tickers.length > 1 && (
+            <Button variant="quiet" onClick={() => keep([])} className="noscript:hidden">
+              Remove all
+            </Button>
           )}
           {flat && (
             <ButtonSegments

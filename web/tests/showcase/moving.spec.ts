@@ -156,3 +156,12 @@ test("no page asks another site for anything, or writes an error", async ({ page
   expect(others).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("all companies can be removed at once, and the keyboard goes on at the metric", async ({ page }) => {
+  await page.goto("dashboard/");
+  await page.getByRole("button", { name: "Remove all" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  await expect(page.getByText("Add a company above, or begin with a sector:")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Metric" }).locator("[aria-current]")).toBeFocused();
+});

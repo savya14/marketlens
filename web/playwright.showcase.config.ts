@@ -8,6 +8,7 @@ const PORT = 8097;
 
 export default defineConfig({
   testDir: "tests/showcase",
+  outputDir: "showcase/test-results", // not the folder of the app's tests, which can run at the same time
   forbidOnly: !!process.env.CI,
   reporter: "list",
   use: {

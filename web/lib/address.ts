@@ -60,17 +60,29 @@ const inFragment = () => new URLSearchParams(window.location.hash.slice(1)).get(
 
 /**
  * What somebody types into a search of a list, kept behind the "#" of the address: so the view can be shared, and no
- * browser ever sends that part to a server. It is written when the typing pauses.
+ * browser ever sends that part to a server. It is written when the typing pauses, and at the latest before a click has
+ * its effect: Next drops a page change that has begun when the address of the old page changes after it.
  */
 export function useTypedText(): [text: string, type: (text: string) => void] {
   const [text, setText] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const unwritten = useRef<string>(undefined);
+  function write() {
+    clearTimeout(timer.current);
+    if (unwritten.current === undefined) return;
+    const typed = unwritten.current.trim();
+    unwritten.current = undefined;
+    const { pathname, search } = window.location;
+    setAddress(pathname + search + (typed === "" ? "" : `#q=${encodeURIComponent(typed)}`));
+  }
   useEffect(() => {
     const read = () => setText(inFragment());
     if (inFragment() !== "") read();
     window.addEventListener("hashchange", read);
+    window.addEventListener("click", write, { capture: true });
     return () => {
       window.removeEventListener("hashchange", read);
+      window.removeEventListener("click", write, { capture: true });
       clearTimeout(timer.current);
     };
   }, []);
@@ -78,11 +90,9 @@ export function useTypedText(): [text: string, type: (text: string) => void] {
     text,
     (next) => {
       setText(next);
+      unwritten.current = next;
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        const { pathname, search } = window.location;
-        setAddress(pathname + search + (next.trim() === "" ? "" : `#q=${encodeURIComponent(next.trim())}`));
-      }, 300);
+      timer.current = setTimeout(write, 300);
     },
   ];
 }

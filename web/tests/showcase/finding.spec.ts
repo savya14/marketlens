@@ -112,3 +112,14 @@ test.describe("on a phone", () => {
     await expect(receipt).toHaveCount(0);
   });
 });
+
+test("a company that is clicked right after typing opens, and Back shows what was typed", async ({ page }) => {
+  await page.goto("companies/");
+  await page.getByRole("searchbox", { name: "Search companies" }).fill("nvid");
+  await page.locator("#content th a", { hasText: "NVIDIA" }).first().click();
+  await expect(page).toHaveURL(/\/companies\/NVDA\/$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#q=nvid$/);
+  await expect(page.getByRole("searchbox", { name: "Search companies" })).toHaveValue("nvid");
+});
