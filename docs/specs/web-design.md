@@ -228,7 +228,7 @@ day. When the smallest company is under a tenth of the largest, "Own scale for e
 
 A tool, not a show: dense, calm, without anything that moves by itself. The frame, the panels and the density are learned from Tessera's dashboard.
 
-**The frame.** A sidebar of 256 px on `band` with a hairline: the mark, the theme, the button that makes it narrow; the search with its keys; "Research"
+**The frame.** A sidebar of 256 px on `band` with a hairline: the mark, the theme, the button that makes it narrow (its icon is a small window with a pane, wide or thin like the sidebar); the search with its keys; "Research"
 with Dashboard, Filings and Compare; "Sectors" with every sector and its number of companies. Rows are 32 px high with 2 px between them, the open one has a soft ground, and the names of the groups are small capitals.
 **The public site has the same sidebar on every page but its start page** (`showcase/components/frame.tsx`): Search and Home, "Start here" (Dashboard, Compare, Companies, Metrics), "Behind it" (How it is built, About, Install) and "Sectors". It stays while the pages beside it change.
 

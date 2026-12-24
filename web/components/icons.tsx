@@ -162,9 +162,11 @@ export const LargerIcon = (props: Props) => (
   </Icon>
 );
 
+/** A window with its pane. In the switch of the sidebar the pane is as wide or as narrow as the sidebar (globals.css). */
 export const SidebarIcon = (props: Props) => (
   <Icon {...props}>
-    <path d="M1.75 2.75h12.5v10.5H1.75zM6 2.75v10.5" />
+    <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="3" />
+    <rect className="icon-pane" x="3.75" y="4.75" width="3" height="6.5" rx="1" fill="currentColor" stroke="none" />
   </Icon>
 );
 

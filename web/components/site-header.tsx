@@ -47,8 +47,8 @@ export function SiteHeader({
             <span className="side-word">marketlens</span>
           </Brand>
           <SearchButton look="icon" className="lg:hidden" />
-          <ThemeSwitch className="bar-theme size-8 rounded-row text-ink noscript:hidden max-lg:size-9 lg:absolute" />
-          <SidebarSwitch className="side-switch absolute size-8 rounded-row text-ink max-lg:hidden noscript:hidden" />
+          <ThemeSwitch className="bar-theme size-8 rounded-row noscript:hidden max-lg:size-9 lg:absolute" />
+          <SidebarSwitch className="side-switch absolute size-8 rounded-row max-lg:hidden noscript:hidden" />
         </div>
         <div className="shrink-0 px-2 pt-1 max-lg:hidden">
           <SearchButton look="row">Search</SearchButton>
