@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { coloursOf, ComparisonChart } from "@/components/comparison-chart";
 import { ComparisonTable } from "@/components/comparison-table";
 import { CompanyPicker, type Listed } from "@/components/company-picker";
@@ -254,6 +255,7 @@ export function ComparisonView({
                       !here.includes(ticker) && "opacity-30",
                     )}
                   />
+                  <CompanyTile ticker={ticker} name={nameOf(ticker)} className="-mx-0.5 size-5.5" />
                   {nameOf(ticker)}
                   <CloseIcon className="size-3.5 text-ink-3" />
                 </Button>

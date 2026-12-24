@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { SearchIcon } from "@/components/icons";
 import { NothingFound, nothingFound } from "@/components/nothing-found";
 import { Input } from "@/components/ui/field";
@@ -167,6 +168,7 @@ export function CompanyPicker({
                       onClick={() => choose(ticker)}
                       className="flex h-9 cursor-pointer items-center gap-3 rounded-control px-2.5 text-sm transition-colors active:bg-film-soft aria-selected:bg-film-soft pointer-coarse:h-11"
                     >
+                      <CompanyTile ticker={ticker} name={sec} className="size-6" />
                       <span className="min-w-0 truncate font-medium">
                         {companyName(ticker, sec)}
                         {also && <span className="font-normal text-ink-2"> · {also}</span>}

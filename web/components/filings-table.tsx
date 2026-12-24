@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { CompaniesIcon, FilingsIcon } from "@/components/icons";
 import { ROOMY, SecLink } from "@/components/text-link";
 import {
@@ -11,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FormTag, Ticker } from "@/components/ui/tag";
+import { FormTag } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { companyName } from "@/lib/company-names";
 import { filingName, filingPeriod, groupByDay, hasPage } from "@/lib/filings";
@@ -75,13 +76,14 @@ export function FilingsTable({ filings }: { filings: Schemas["FilingItem"][] }) 
                     prefetch={false}
                     className="flex items-center gap-3 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-film"
                   >
-                    <Ticker>{filing.ticker}</Ticker>
+                    <CompanyTile ticker={filing.ticker} name={filing.company_name} className="size-8.5" />
                     <span className="min-w-0">
                       <span data-name={filing.ticker} className="block truncate font-medium">
                         {companyName(filing.ticker, filing.company_name)}
                       </span>
-                      <span className={cn("block text-caption text-ink-3", stored ? "@2xl/main:hidden" : "hidden")}>
-                        {filingPeriod(filing)}
+                      <span className="block text-caption text-ink-3">
+                        {filing.ticker}
+                        <span className={stored ? "@2xl/main:hidden" : "hidden"}> · {filingPeriod(filing)}</span>
                       </span>
                     </span>
                   </Link>

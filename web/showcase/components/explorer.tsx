@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { FinancialsTable } from "@/components/financials-table";
 import {
   ArrowIcon,
@@ -260,6 +261,7 @@ function Tree({
                     ticker !== entry.ticker && "-rotate-90",
                   )}
                 />
+                <CompanyTile ticker={ticker} className="size-5.5" />
                 <span className="truncate font-medium text-ink">{nameOf(company)}</span>
                 <span className="ml-auto text-micro text-ink-3">{ticker}</span>
               </button>

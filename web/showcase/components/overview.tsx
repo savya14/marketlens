@@ -84,10 +84,9 @@ export function Overview({
             <MoreLink href={`#${LIST_ID}`}>View all</MoreLink>
           </PanelHead>
           <RowList>
-            {largestBy(rows, "net_income", ROWS).map(({ row: { ticker, name }, value }, at) => (
+            {largestBy(rows, "net_income", ROWS).map(({ row: { ticker, name }, value }) => (
               <ListRow
                 key={ticker}
-                tile={String(at + 1).padStart(2, "0")}
                 ticker={ticker}
                 title={companyName(ticker, name)}
                 about={`${ticker} · ${periodLabel(value.fiscal_year, value.fiscal_period)}`}
@@ -114,10 +113,9 @@ export function Overview({
             {filings.slice(0, ROWS).map((filing) => (
               <ListRow
                 key={filing.accession_no}
-                tile={filing.form_type}
                 ticker={filing.ticker}
                 title={companyName(filing.ticker, filing.company_name)}
-                about={`${filing.ticker} · ${filingPeriod(filing)}`}
+                about={`${filing.form_type} · ${filing.ticker} · ${filingPeriod(filing)}`}
                 href={`/filings/${filing.accession_no}`}
                 name={filingName(filing)}
               >

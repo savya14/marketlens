@@ -59,6 +59,7 @@ export default async function AboutPage() {
           It gives no advice and no share prices. If a number looks wrong to you,{" "}
           <SecLink href={reportUrl("/about")}>tell us on GitHub</SecLink>. You need a GitHub account for it.
         </p>
+        <p>The logos belong to their owners. MarketLens is not connected with these companies.</p>
       </Part>
       <Part id="who" title="Who made it">
         <p>Savya Raj, a computer engineering student in India.</p>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { ValueCell } from "@/components/financials-table";
 import { buttonStyle } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
@@ -102,6 +103,7 @@ export function SectorStage({
                     {String(at + 1).padStart(2, "0")}
                   </span>
                 )}
+                {ticker && <CompanyTile ticker={ticker} name={name} className="size-7" />}
                 {/* The year stands beside the name, and below it where the row is narrow. */}
                 <span className="flex min-w-0 flex-1 flex-col text-sm font-medium @lg/main:flex-row @lg/main:items-center @lg/main:gap-3">
                   {ticker ? (

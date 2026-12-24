@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** The ticker on a small plate: the place that a logo would have, if it were ours to show. */
+/** The ticker on a small plate, beside the name in a title. */
 export function Ticker({ children, className }: { children: string; className?: string }) {
   return (
     <span

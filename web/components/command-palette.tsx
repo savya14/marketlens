@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { Counted, type Listed, PILL } from "@/components/company-picker";
 import { Failure } from "@/components/failure";
 import { CloseIcon, SearchIcon } from "@/components/icons";
 import { NothingFound } from "@/components/nothing-found";
-import { SectorIcon } from "@/components/sector-icon";
 import { Skeleton } from "@/components/skeleton";
 import { buttonStyle, iconButton } from "@/components/ui/button";
 import { loadCompanies, useCompanies } from "@/lib/companies";
@@ -311,9 +311,7 @@ function Finder({
                               label
                             ) : (
                               <>
-                                <span className="grid size-8 shrink-0 place-items-center rounded-row border border-line bg-band text-ink-2 transition-colors group-aria-selected:border-film/40 group-aria-selected:bg-film-soft group-aria-selected:text-film">
-                                  <SectorIcon sector={sector} />
-                                </span>
+                                <CompanyTile ticker={ticker} name={name} className="size-8" />
                                 <span className="min-w-0 truncate leading-5">
                                   <span className="font-medium" data-name={ticker}>
                                     {name}

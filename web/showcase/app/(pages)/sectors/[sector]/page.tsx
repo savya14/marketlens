@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CompanyTile } from "@/components/company-logo";
 import { Sentence } from "@/components/company-header";
 import { ComparisonView } from "@/components/comparison-view";
 import { ArrowIcon } from "@/components/icons";
@@ -11,7 +12,6 @@ import { MoreLink } from "@/components/text-link";
 import { buttonStyle } from "@/components/ui/button";
 import { Panel, PanelHead } from "@/components/ui/panel";
 import { ListRow, RowList } from "@/components/ui/row-list";
-import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { getCompanies, getFinancials } from "@/lib/api/server";
 import { KEY_METRICS } from "@/lib/company";
@@ -176,10 +176,9 @@ export default async function SectorPage(props: Props) {
               {newest.slice(0, NEWEST).map((filing) => (
                 <ListRow
                   key={filing.accession_no}
-                  tile={filing.form_type}
                   ticker={filing.ticker}
                   title={companyName(filing.ticker, filing.company_name)}
-                  about={`${filing.ticker} · ${filingPeriod(filing)}`}
+                  about={`${filing.form_type} · ${filing.ticker} · ${filingPeriod(filing)}`}
                   href={`/filings/${filing.accession_no}`}
                   name={filingName(filing)}
                 >
@@ -232,11 +231,12 @@ function CompanyCard({
   });
   return (
     <li className={cn("panel flex flex-col p-4", className)}>
-      <h3 className="flex items-center justify-between gap-3 text-base font-medium">
+      <h3 className="flex items-center gap-3 text-base font-medium">
+        <CompanyTile ticker={ticker} name={name} className="size-9" />
         <Link href={`/companies/${ticker}`} prefetch={false} className="transition-colors hover:text-film">
           <span data-name={ticker}>{name}</span>
         </Link>
-        <Ticker>{ticker}</Ticker>
+        <span className="ml-auto text-caption font-normal text-ink-3">{ticker}</span>
       </h3>
       <p className="mt-1.5 mb-4 text-sm text-pretty text-ink-2">{WHAT_THEY_DO[ticker]}</p>
       <div className="mt-auto border-t border-line pt-3">

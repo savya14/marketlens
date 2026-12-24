@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
 
+import { CompanyTile } from "@/components/company-logo";
 import { Day } from "@/components/day";
 import { CompaniesIcon, ChevronIcon, FiguresIcon } from "@/components/icons";
 import { ValueLink } from "@/components/receipt";
 import { SectorIcon } from "@/components/sector-icon";
 import { Skeleton } from "@/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Ticker } from "@/components/ui/tag";
 import type { Schemas } from "@/lib/api/client";
 import { lengthOf, scaleOf, depthOf, middleOf } from "@/lib/chart";
 import { companyName } from "@/lib/company-names";
@@ -171,7 +171,7 @@ function NameCell({ row: { ticker, name, stale }, also }: { row: CompanyRow; als
   return (
     <TableHead scope="row" className="py-1.5 pr-1 pl-4 text-sm font-normal whitespace-normal">
       <span className="flex items-center gap-3">
-        <Ticker className="h-7">{ticker}</Ticker>
+        <CompanyTile ticker={ticker} name={name} className="size-8" />
         <span className="min-w-0">
           <Link
             href={`/companies/${ticker}`}
@@ -181,6 +181,8 @@ function NameCell({ row: { ticker, name, stale }, also }: { row: CompanyRow; als
             <span data-name={ticker}>{companyName(ticker, name)}</span>
           </Link>
           {also && <span className="text-ink-2"> · {also}</span>}
+          {/* AMD, RTX and TJX are called like their ticker. */}
+          {companyName(ticker, name) !== ticker && <span className="ml-2 text-micro text-ink-3">{ticker}</span>}
           {stale && <Stale since={stale} />}
         </span>
       </span>

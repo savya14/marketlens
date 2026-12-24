@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { FullLogo } from "@/components/company-logo";
 import { PageHead } from "@/components/page-head";
 import { ValueLink } from "@/components/receipt";
 import { SecLink } from "@/components/text-link";
@@ -37,7 +38,9 @@ export function CompanyHeader({
             <Ticker className="page-ticker h-7 bg-bg font-sans text-caption">{ticker}</Ticker>
           </span>
         }
-        className="mb-1.5"
+        // Beside the name and the line below it; on a phone above them.
+        actions={<FullLogo ticker={ticker} />}
+        className="mb-1.5 @xl/main:flex-nowrap @xl/main:*:last:-mb-8.5 @max-xl/main:*:last:order-first @max-xl/main:*:last:basis-full"
       />
       <p className="page-line w-fit text-sm text-ink-2 @2xl/main:text-base print:mb-5">
         {sector && sectorHref ? (
