@@ -23,6 +23,80 @@ import {
   TowerDrawing,
 } from "./drawings/evidence";
 import { ResultCard } from "./result-card";
+import { Section, SectionHead } from "./section";
+import { SquareLink } from "./square-link";
+
+type Card = { className?: string };
+
+/** The figure that is pulled out of all the others is the `example`. */
+function FiguresCard({ example, className }: Card & { example?: Schemas["MetricValue"] }) {
+  return (
+    <ResultCard
+      className={className}
+      drawing={
+        <TowerDrawing
+          figures={TOTALS.figures}
+          words={example ? [example.source_concept, formatExact(example.value, "").trim()] : []}
+        />
+      }
+      number={formatCount(TOTALS.figures)}
+      unit="figures"
+      label="Each with the filing it came from"
+      link={{ href: EVIDENCE.state, text: "The state of the data" }}
+    >
+      From the XBRL data that {TOTALS.companies} companies filed with their reports. A sheet is{" "}
+      {formatCount(FIGURES_IN_SHEET)} of them.
+    </ResultCard>
+  );
+}
+
+function AnnualCard({ className }: Card) {
+  return (
+    <ResultCard
+      className={className}
+      drawing={<CabinetDrawing columns={10} open={[[6, 3]]} facing="right" />}
+      number={percent(FOUND.annual, TOTALS.annual)}
+      label="Annual reports with both main sections"
+      link={{ href: EVIDENCE.counted, text: "How it was counted" }}
+    >
+      Risk factors and management&apos;s discussion were found in {FOUND.annual} of {TOTALS.annual}. The
+      others put the discussion in another document.
+    </ResultCard>
+  );
+}
+
+function SpeedCard({ className }: Card) {
+  return (
+    <ResultCard
+      className={className}
+      drawing={<RunwayDrawing value={SPEED.milliseconds} target={SPEED.target} />}
+      number={`${SPEED.milliseconds} ms`}
+      unit="or less"
+      label="For 95 of 100 pages"
+      link={{ href: EVIDENCE.load, text: "The load test" }}
+    >
+      At {SPEED.requests} requests a second, all on one MacBook Air M4 without a network in between. The
+      target was {SPEED.target} ms.
+    </ResultCard>
+  );
+}
+
+/** Three of the measurements on the start page, and the way to the others. */
+export function Proof({ example }: { example?: Schemas["MetricValue"] }) {
+  return (
+    <Section id="proof">
+      <SectionHead id="proof" lines={["Measured,", "not promised"]} />
+      <div className="proof">
+        <FiguresCard example={example} />
+        <AnnualCard />
+        <SpeedCard />
+      </div>
+      <SquareLink href="/how-it-is-built" className="mt-7">
+        See how it is built
+      </SquareLink>
+    </Section>
+  );
+}
 
 /** What was measured, each number with a drawing that is made of it, its conditions and its source. */
 export function Evidence({
@@ -36,7 +110,8 @@ export function Evidence({
   newest: string | null;
   refreshed?: string;
 }) {
-  const day = refreshed ?? newest;
+  // A build that did not ask the SEC has an empty text here.
+  const day = refreshed || newest;
   return (
     <section id="measured" aria-labelledby="measured-title" className="mt-14">
       <h2 id="measured-title" className="font-display text-heading">
@@ -47,35 +122,9 @@ export function Evidence({
         drawing is made of its number, and each card links to where that is written down.
       </p>
       <div className="evidence">
-        <ResultCard
-          className="evidence-tall"
-          drawing={
-            <TowerDrawing
-              figures={TOTALS.figures}
-              words={
-                example
-                  ? [example.source_concept, formatExact(example.value, "").trim()]
-                  : []
-              }
-            />
-          }
-          number={formatCount(TOTALS.figures)}
-          unit="figures"
-          label="Each with the filing it came from"
-          link={{ href: EVIDENCE.state, text: "The state of the data" }}
-        >
-          From the XBRL data that {TOTALS.companies} companies filed with their reports. A sheet is{" "}
-          {formatCount(FIGURES_IN_SHEET)} of them.
-        </ResultCard>
-        <ResultCard
-          drawing={<CabinetDrawing columns={10} open={[[6, 3]]} facing="right" />}
-          number={percent(FOUND.annual, TOTALS.annual)}
-          label="Annual reports with both main sections"
-          link={{ href: EVIDENCE.counted, text: "How it was counted" }}
-        >
-          Risk factors and management&apos;s discussion were found in {FOUND.annual} of{" "}
-          {TOTALS.annual}. The others put the discussion in another document.
-        </ResultCard>
+        <FiguresCard example={example} className="evidence-wide" />
+        <SpeedCard />
+        <AnnualCard />
         <ResultCard
           drawing={
             <CabinetDrawing
@@ -89,23 +138,23 @@ export function Evidence({
           }
           number={percent(FOUND.quarterly, TOTALS.quarterly)}
           label="Quarterly reports with the discussion"
-          link={{ href: "/#gaps", text: "See what is missing" }}
+          link={{ href: EVIDENCE.counted, text: "How it was counted" }}
         >
           Management&apos;s discussion was found in {formatCount(FOUND.quarterly)} of{" "}
           {formatCount(TOTALS.quarterly)}. The others are all of one company.
         </ResultCard>
         <ResultCard
-          className="evidence-wide"
-          drawing={<RunwayDrawing value={SPEED.milliseconds} target={SPEED.target} />}
-          number={`${SPEED.milliseconds} ms`}
-          unit="or less"
-          label="For 95 of 100 pages"
-          link={{ href: EVIDENCE.load, text: "The load test" }}
+          drawing={<SlabsDrawing tests={TESTS.python} />}
+          number={formatCount(TESTS.python)}
+          unit="tests"
+          label="For the data and the API, all passed"
+          link={{ href: EVIDENCE.tests, text: "The last runs" }}
         >
-          At {SPEED.requests} requests a second on a MacBook Air M4, with the visitors simulated on the
-          same computer and no network in between. The target was {SPEED.target} ms.
+          A slab is {TESTS_IN_SLAB} of them. The pages have {TESTS.unit + TESTS.browser} more, {TESTS.browser} of them in
+          a real browser.
         </ResultCard>
         <ResultCard
+          className="evidence-half"
           drawing={<DoorsDrawing pages={OPENED.pages} />}
           number={String(OPENED.answered)}
           unit={`of ${OPENED.pages}`}
@@ -115,18 +164,9 @@ export function Evidence({
           Every company, its financials and its newest report, in the trial release {OPENED.release}. A
           door for each.
         </ResultCard>
-        <ResultCard
-          drawing={<SlabsDrawing tests={TESTS.python} />}
-          number={formatCount(TESTS.python)}
-          unit="tests"
-          label="Pass before anything is merged"
-          link={{ href: EVIDENCE.tests, text: "The last runs" }}
-        >
-          A slab is {TESTS_IN_SLAB} of them. The pages have {TESTS.unit + TESTS.browser} more,{" "}
-          {TESTS.browser} of them in a real browser.
-        </ResultCard>
         {day && (
           <ResultCard
+            className="evidence-half"
             drawing={<CalendarDrawing date={day} />}
             number={formatDate(day).replace(/,.*/, "")}
             label={refreshed ? "The last time this site asked the SEC" : "The newest filing in this data"}

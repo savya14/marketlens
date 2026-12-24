@@ -10,12 +10,12 @@ import { FourResults } from "../components/four-results";
 import { FullApp } from "../components/full-app";
 import { Hero } from "../components/hero";
 import { Inside } from "../components/inside";
-import { NotYet } from "../components/not-yet";
 import { Pipeline } from "../components/pipeline";
+import { Proof } from "../components/evidence";
+import { Refused } from "../components/refused";
 import { ScrollFollower } from "../components/scroll-follower";
 import { Sentences } from "../components/sentences";
-import { Wrong } from "../components/wrong";
-import { allReports, rowsOf } from "../lib/demo";
+import { allReports } from "../lib/demo";
 import { entryOf } from "../lib/entry";
 import { fileOf } from "../lib/explorer";
 import { phasesOf } from "../lib/pipeline";
@@ -34,14 +34,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** One job for each part: what it is, the thing itself, how it is made, where it is wrong, and how to get it. */
+/** One job for each part: what it is, the thing itself, how it is made, what the checks stop, and how to get it. */
 export default async function StartPage() {
-  const [all, told, reports, rows] = await Promise.all([
-    getCompanies(),
-    story(),
-    allReports(),
-    rowsOf(["revenue", "net_income", "cash"]),
-  ]);
+  const [all, told, reports] = await Promise.all([getCompanies(), story(), allReports()]);
   const companies = all.map(({ ticker, name, sector }) => ({ ticker, name, sector }));
   const here = reports.map(({ accession_no }) => accession_no);
   const phases = phasesOf(await examplesOf(told), told.annual);
@@ -50,11 +45,11 @@ export default async function StartPage() {
       <Hero companies={companies} first={entryOf(await fileOf(told.company.ticker))} />
       <Sentences />
       <FourResults companies={companies} company={told.company} section={told.excerpt?.href} />
-      <CompareThem companies={companies} rows={rows} reports={here} />
+      <CompareThem companies={companies} reports={here} />
       <Inside story={told} reports={new Set(here)} />
       <Pipeline phases={phases} />
-      <Wrong />
-      <NotYet />
+      <Refused />
+      <Proof example={told.revenue} />
       <FullApp />
       <ScrollFollower />
     </Page>

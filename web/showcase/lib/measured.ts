@@ -99,8 +99,11 @@ export const SPEED = { milliseconds: 22, target: 200, requests: 50 };
 /** Pages of a fresh install that were opened: every company, its financials and its newest report. */
 export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
 
-/** docs/STATUS.md, step 9; the ones for the pages are in web/tests. */
-export const TESTS = { python: 2_729, unit: 360, browser: 62 };
+/**
+ * Tests that passed in the last full run (docs/STATUS.md): those of the data and the API, one more is a known failure
+ * and not counted; the units of the pages; and the pages in a browser, of the app and of this site.
+ */
+export const TESTS = { python: 2_728, unit: 363, browser: 64 };
 
 const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
 

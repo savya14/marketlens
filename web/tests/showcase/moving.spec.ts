@@ -190,3 +190,71 @@ test("all companies can be removed at once, and the keyboard goes on at the metr
   await expect(page.getByText("Add a company above, or begin with a sector:")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Metric" }).locator("[aria-current]")).toBeFocused();
 });
+
+/** The light in the frame under the lens: how long it takes, and whether it stands still. */
+const light = (page: Page) =>
+  page.evaluate(() => {
+    const [found] = document.getAnimations().filter((each) => (each as CSSAnimation).animationName === "light-fills");
+    return found ? `${found.playState} ${Number(found.effect?.getTiming().duration) / 1000} s` : "none";
+  });
+
+test("the refused values go on by themselves, and wait for a reader", async ({ page }) => {
+  await page.goto("./");
+  const part = page.locator("#refused");
+  const frames = part.getByRole("tab");
+  await part.scrollIntoViewIfNeeded();
+  await part.getByRole("heading", { level: 2 }).hover();
+  await expect.poll(() => light(page)).toBe("running 8 s");
+  await expect(frames.nth(0)).toHaveAttribute("aria-selected", "true");
+
+  await page.evaluate(() => document.getAnimations().find((each) => (each as CSSAnimation).animationName === "light-fills")?.finish());
+  await expect(frames.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(part.getByRole("tabpanel")).toHaveCount(1);
+  await expect(part.getByRole("tabpanel")).toContainText("Visa");
+
+  await part.getByRole("tabpanel").hover();
+  await expect.poll(() => light(page)).toBe("paused 8 s");
+  await frames.nth(3).click();
+  await expect(part.getByRole("tabpanel")).toContainText("TJX");
+  await expect.poll(() => light(page)).toBe("running 10 s");
+  await part.getByRole("button", { name: "Pause the list" }).click();
+  await expect.poll(() => light(page)).toBe("none");
+});
+
+test("the search on the film is the same glass in both themes, and the bar has a name only while a page changes", async ({
+  page,
+}) => {
+  const looks = [];
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("./");
+    looks.push(
+      await page.locator("header .on-glass").evaluate((field) => {
+        const [glass, key] = [getComputedStyle(field), getComputedStyle(field.querySelector("kbd")!)];
+        // A named element around it would leave the blur without effect.
+        const names = [];
+        for (let at = field.parentElement; at && at !== document.documentElement; at = at.parentElement)
+          names.push(getComputedStyle(at).viewTransitionName);
+        return [glass.backgroundImage, glass.backdropFilter, glass.color, key.backgroundColor, key.color, ...new Set(names)];
+      }),
+    );
+  }
+  expect(looks[0]).toEqual(looks[1]);
+  expect(looks[0]?.[1]).toBe("blur(14px)");
+  expect(looks[0]?.slice(5)).toEqual(["none"]);
+
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
+      const transition = start(change);
+      void transition.ready.then(() => {
+        const parts = document.getAnimations().map((each) => (each.effect as KeyframeEffect).pseudoElement ?? "");
+        sessionStorage.setItem("bar", String(parts.some((part) => part.includes("(site-bar)"))));
+      });
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("bar"))).toBe("true");
+});

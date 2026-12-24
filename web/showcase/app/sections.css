@@ -56,7 +56,7 @@
     padding: 0 1.5rem 1.5rem;
   }
 
-  /* A tall card, two beside it with a wide one below them, and three more. */
+  /* Two in the first row, three in the second, two in the third. */
   .evidence {
     display: grid;
     gap: 0.875rem;
@@ -66,94 +66,110 @@
       min-height: 16.5rem;
     }
 
-    > .evidence-tall > .drawing {
-      min-height: 24rem;
-    }
-
     @media (width >= 40rem) {
       grid-template-columns: 1fr 1fr;
 
-      > .evidence-tall {
-        grid-row: span 2;
+      > .evidence-wide {
+        grid-column: span 2;
       }
     }
 
     @media (width >= 72rem) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       margin-top: 3.25rem;
 
-      > .evidence-wide {
-        display: grid;
+      > * {
         grid-column: span 2;
-        grid-template-columns: 1fr 1fr;
-        align-items: center;
-
-        > .drawing {
-          align-self: stretch;
-          min-height: 18.5rem;
-        }
-        > .result-words {
-          padding: 1.5rem 1.5rem 1.5rem 0;
-        }
+      }
+      > .evidence-half {
+        grid-column: span 3;
       }
     }
   }
 
-  /* A list of mistakes and a window with the evidence for the open one, which runs out of the page. */
-  .wrong {
-    display: grid;
-    gap: 1.75rem;
+  /* The words beside the drawing. */
+  .evidence-wide {
+    @media (width >= 40rem) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
 
-    @media (width >= 64rem) {
-      grid-template-columns: 5fr 8fr;
-      gap: 1.5rem;
+      > .drawing {
+        align-self: stretch;
+      }
+      > .result-words {
+        padding: 1.5rem 1.5rem 1.5rem 0;
+      }
+    }
+    @media (width >= 72rem) {
+      .evidence > & {
+        grid-column: span 4;
+      }
     }
   }
 
-  .wrong-tabs {
-    --row: 4.75rem;
-    --hovered: 0;
-    position: relative;
+  /* Three of them on the start page; on a phone side by side. */
+  .proof {
     display: grid;
+    gap: 0.875rem;
     margin-top: 2.25rem;
 
-    /* A soft light behind the entry under the pointer; it slides from one to the next. */
-    @media (hover: hover) {
-      grid-auto-rows: var(--row);
-
-      &::before {
-        content: "";
-        position: absolute;
-        inset: 0 0 auto 2.25rem;
-        height: var(--row);
-        border-radius: var(--radius-panel);
-        background: var(--well);
-        opacity: 0;
-        transform: translateY(calc(var(--hovered) * var(--row)));
-        transition:
-          transform var(--slide) var(--ease-lens),
-          opacity var(--touch);
-      }
-      &:has(> :hover)::before {
-        opacity: 1;
-      }
-      &:has(> :nth-child(2):hover) {
-        --hovered: 1;
-      }
-      &:has(> :nth-child(3):hover) {
-        --hovered: 2;
-      }
-      &:has(> :nth-child(4):hover) {
-        --hovered: 3;
-      }
+    @media (width < 48rem) {
+      @apply side-by-side;
+      grid-auto-flow: column;
+      grid-auto-columns: min(18.5rem, 84%);
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+    }
+    @media (width >= 48rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 3rem;
     }
   }
 
-  .wrong-tab {
+  /* A strip of film with a frame for each rule, and a slip of paper for the open one. */
+  .refused {
+    display: grid;
+    gap: 2rem;
+
+    @media (width >= 64rem) {
+      grid-template-columns: 5fr 7fr;
+      gap: 5rem;
+      align-items: center;
+    }
+  }
+
+  .refused-list {
+    --row: 5rem;
+    --film-wide: 5.75rem;
     position: relative;
-    display: flex;
+    margin-top: 2.25rem;
+  }
+
+  .refused-tabs {
+    display: grid;
+    grid-auto-rows: var(--row);
+
+    /* The film with its holes. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--film-wide);
+      border-radius: var(--radius-control);
+      --hole: repeating-linear-gradient(to bottom, var(--band) 0 0.5rem, transparent 0.5rem 1rem);
+      background:
+        var(--hole) 0.375rem 0.25rem / 0.375rem calc(100% - 0.5rem) no-repeat,
+        var(--hole) calc(100% - 0.375rem) 0.25rem / 0.375rem calc(100% - 0.5rem) no-repeat,
+        light-dark(#1a2578, #2c3563);
+    }
+  }
+
+  .refused-tab {
+    display: grid;
+    grid-template-columns: var(--film-wide) minmax(0, 1fr);
     align-items: center;
-    min-height: var(--row);
+    column-gap: 1.25rem;
     border-radius: var(--radius-panel);
     text-align: left;
     color: var(--ink-2);
@@ -163,53 +179,54 @@
     &[aria-selected="true"] {
       color: var(--ink);
     }
-  }
-
-  /* A piece of a ruler: seven lines, longer towards the one in the middle, which belongs to the entry. */
-  .wrong-ruler {
-    --tick: color-mix(in srgb, var(--control) 65%, transparent);
-    --half: calc(100% / 14);
-    position: relative;
-    align-self: stretch;
-    width: 2.75rem;
-    background:
-      linear-gradient(var(--tick), var(--tick)) 0 50% / 16px 1px no-repeat,
-      linear-gradient(var(--tick), var(--tick)) 11px 35.71% / 2px 1px no-repeat,
-      linear-gradient(var(--tick), var(--tick)) 11px 64.29% / 2px 1px no-repeat,
-      repeating-linear-gradient(
-          to bottom,
-          transparent 0 calc(var(--half) - 0.5px),
-          var(--tick) calc(var(--half) - 0.5px) calc(var(--half) + 0.5px),
-          transparent calc(var(--half) + 0.5px) calc(2 * var(--half))
-        )
-        0 0 / 11px 100% no-repeat;
-  }
-
-  .wrong-bar {
-    position: absolute;
-    top: calc(50% - 1px);
-    left: 0;
-    width: 26px;
-    height: 2px;
-    background: var(--film);
-    transform-origin: left;
-  }
-
-  .wrong-words {
-    position: relative;
-    padding-right: 1rem;
-    transition: transform var(--slide) var(--ease-lens);
-
-    [aria-selected="true"] > & {
-      transform: translateX(8px);
+    &:hover > :last-child > :last-child {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
     }
   }
 
-  /* All windows lie in the same place, so the page is as high as the largest and never jumps. */
-  .wrong-panels {
+  .refused-frame {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: calc(var(--row) - 0.75rem);
+    margin-inline: 1.125rem;
+    border-radius: 3px;
+    background: var(--card);
+    color: var(--ink);
+    font-size: 1.125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The lens lies on the open frame, slides to the next one, and fills with light until it goes on. */
+  .refused-lens {
+    position: absolute;
+    top: 0.125rem;
+    left: 0.875rem;
+    width: calc(var(--film-wide) - 1.75rem);
+    height: calc(var(--row) - 0.25rem);
+    overflow: clip;
+    border: 3px solid var(--film-lens);
+    border-radius: 8px;
+    pointer-events: none;
+    transform: translateY(calc(var(--at) * var(--row)));
+    transition: transform var(--slide) var(--ease-lens);
+    --film-lens: light-dark(#6f86ff, #93a3ff);
+  }
+
+  .refused-light {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--film-lens) 34%, transparent);
+    transform-origin: top;
+  }
+
+  /* All slips lie in the same place, so the page is as high as the largest and never jumps. */
+  .refused-slips {
     display: grid;
     min-width: 0;
-    margin-right: calc(-1 * var(--gutter));
 
     @media (scripting: enabled) {
       > * {
@@ -220,59 +237,58 @@
         }
       }
     }
+    @media (scripting: none) {
+      gap: 1rem;
+    }
   }
 
-  .wrong-window {
+  .refused-slip {
     min-width: 0;
-    overflow: clip;
-    border: 1px solid var(--line);
-    border-right: 0;
-    border-radius: var(--radius-window) 0 0 0;
+    border-radius: var(--radius-window);
     background: var(--card);
-    padding-bottom: 3rem;
-    mask-image:
-      linear-gradient(to right, #000 var(--clear), transparent),
-      linear-gradient(to top, transparent, #000 3rem);
-    mask-composite: intersect;
-    --clear: 90%;
-    --mark-column: 5.5rem;
+    box-shadow: var(--shadow-card);
+    padding: 1.25rem;
 
     @media (width >= 40rem) {
-      --clear: 72%;
-      --mark-column: 6.5rem;
+      padding: 2rem 2.25rem 1.25rem;
+    }
+    /* The rows go a little further than the words, so that a marked one has room at both sides. */
+    table {
+      width: calc(100% + 1.5rem);
+      margin-inline: -0.75rem;
+    }
+    caption,
+    th,
+    td {
+      padding-inline: 0.75rem;
+    }
+    tr {
+      border-top: 1px solid var(--line);
+    }
+    tbody > :first-child {
+      border-top: 0;
     }
   }
 
-  /* The words end before the window fades. */
-  .wrong-text {
-    padding-right: max(var(--gutter), 100% - var(--clear) - 4%);
-  }
-
-  .wrong-line {
-    display: grid;
-    grid-template-columns: var(--mark-column) minmax(0, 1fr);
-    padding-block: 0.25rem;
-
-    > .wrong-mark {
-      border-right: 1px solid var(--line);
-      padding-right: 0.75rem;
-      text-align: right;
-      font-size: var(--text-micro);
-      line-height: 1.6;
-      color: var(--ink-3);
-    }
-    > .wrong-text {
-      padding-left: 0.875rem;
-    }
-  }
-
-  .wrong-line-marked {
+  /* The number that does not go on the page. */
+  .refused-value {
     background: var(--note-soft);
-    box-shadow: inset 2px 0 var(--note);
+    color: var(--note);
 
-    > .wrong-mark {
-      border-color: var(--note);
-      color: var(--note);
+    a {
+      color: inherit;
+    }
+    /* Crossed out from corner to corner: a level line would hide the minus. */
+    s {
+      padding-inline: 0.25rem;
+      margin-right: -0.25rem;
+      background: linear-gradient(
+        to bottom right,
+        transparent calc(50% - 1px),
+        currentColor calc(50% - 0.5px) calc(50% + 0.5px),
+        transparent calc(50% + 1px)
+      );
+      text-decoration: none;
     }
   }
 
@@ -600,22 +616,21 @@
     }
   }
 
-  /* It fills while the list goes on by itself, and waits while someone looks at an entry. */
-  .wrong[data-playing] .wrong-bar {
-    background:
-      linear-gradient(var(--film), var(--film)) 0 0 / 100% 100% no-repeat,
-      color-mix(in srgb, var(--film) 28%, transparent);
-    animation: bar-fills 5s linear;
+  /* It fills while the list goes on by itself, and waits while someone reads the slip or is here with the keys. */
+  .refused[data-playing] .refused-light {
+    animation: light-fills 8s linear;
+  }
+  .refused[data-playing] .refused-lens[data-by-hand] > .refused-light {
+    animation-duration: 10s;
   }
 
-  .wrong:is(:not([data-seen]), [data-away], :hover, :has(:focus-visible)) .wrong-bar {
+  .refused:is(:not([data-seen]), [data-away], :has(.refused-slips:hover), :has(:focus-visible)) .refused-light {
     animation-play-state: paused;
   }
 
-  .wrong-window[data-open] {
+  .refused-slip[data-open] {
     animation: window-opens var(--arrive) var(--ease-lens);
   }
-
 
   .four-frames {
     animation: frames-travel 1.6s linear infinite;
@@ -632,7 +647,7 @@
   }
 }
 
-@keyframes bar-fills {
+@keyframes light-fills {
   from {
     background-size:
       0 100%,

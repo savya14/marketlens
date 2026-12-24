@@ -34,8 +34,8 @@ export type Step = {
   /** What the rows below are about, when the names of the rows do not say it. */
   about?: string;
   rows: Row[];
-  /** What this step leaves out or gets wrong. */
-  miss?: { title: "Known miss here" | "Left out here" | "Known limit"; text: string };
+  /** What this step leaves out, because it did not pass. */
+  leftOut?: string;
   /** The rule of this step, in full sentences. */
   rule: string;
 };
@@ -124,10 +124,6 @@ export function phasesOf(
             { label: "Source", text: "sec.gov submissions" },
             { label: "Reports so far", text: formatCount(TOTALS.reports) },
           ],
-          miss: {
-            title: "Known miss here",
-            text: "An amended report (10-K/A) is not listed. Its figures still count.",
-          },
           rule:
             "Every row is checked by its own filing date. If three companies in a row get no answer, the run stops, because then the SEC or the connection is down.",
         },
@@ -136,10 +132,6 @@ export function phasesOf(
           name: "Keep the document",
           question: "Can we go back to the original?",
           rows: [...row("File", file), { label: "Requests", text: "8 a second at most" }],
-          miss: {
-            title: "Known miss here",
-            text: "8-Ks are listed, but their text is not kept.",
-          },
           rule:
             "The document is saved exactly as the SEC sends it, and it is never overwritten. The SEC allows ten requests a second. A download that fails is written down and tried again.",
         },
@@ -160,10 +152,6 @@ export function phasesOf(
               risks && `its ${risks.parse_method}, ${Number(risks.parse_confidence)}`,
             ),
           ],
-          miss: {
-            title: "Known miss here",
-            text: "Item 7 of Deere ends too early in every annual report since fiscal 2022.",
-          },
           rule:
             "A heading begins a block with “Item” and a number. A line of the contents, a mention in a sentence and the head of a page do not count. A part that comes out too short is not shown.",
         },
@@ -175,10 +163,6 @@ export function phasesOf(
             { label: "Source", text: "XBRL company facts" },
             { label: "Figures so far", text: formatCount(TOTALS.figures) },
           ],
-          miss: {
-            title: "Known miss here",
-            text: "Tags that a company made up itself are not in the SEC's list.",
-          },
           rule:
             "Each figure comes with its tag, its unit, its period and its filing, and none is ever deleted. No number is read out of the text of a report.",
         },
@@ -196,10 +180,7 @@ export function phasesOf(
             { label: "Tags we know for it", text: String(TOTALS.revenueTags) },
             ...row("Used here", revenue?.source_concept),
           ],
-          miss: {
-            title: "Left out here",
-            text: `${TOTALS.lostToTags} values, lost when a company went over to another tag.`,
-          },
+          leftOut: `${TOTALS.lostToTags} values with another tag, which means something else.`,
           rule:
             "Companies use different tags for the same thing, so the first one with a value counts. Where tags mean different things, such as cash with and without restricted cash, a company keeps one for all years.",
         },
@@ -209,10 +190,7 @@ export function phasesOf(
           question: "Where is the fourth quarter?",
           about: `${revenue ? `Revenue, ${periodLabel(revenue.fiscal_year, "FY")}` : "Revenue"}, in millions of dollars`,
           rows: quarterRows(revenue, quarter, company),
-          miss: {
-            title: "Left out here",
-            text: `${TOTALS.refusedQuarters} quarters whose two figures do not fit together.`,
-          },
+          leftOut: `${TOTALS.refusedQuarters} quarters whose two figures do not fit together.`,
           rule:
             "Most annual reports give only the whole year. We subtract only if both figures have the same tag and neither was changed later by more than 5%. Never for earnings per share.",
         },
@@ -273,10 +251,6 @@ export function phasesOf(
                 { label: "From", text: revenue.source_accession },
               ]
             : [],
-          miss: {
-            title: "Known limit",
-            text: "The link opens the filing, not the line in it.",
-          },
           rule:
             "The number is a link to its filing on sec.gov. Its receipt has every digit, the period, the tag, and everything that was done to it on the way.",
         },

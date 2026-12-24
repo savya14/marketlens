@@ -144,7 +144,7 @@ export function Pipeline({ phases }: { phases: Phase[] }) {
 }
 
 function StepCard({ step, number }: { step: Step; number: number }) {
-  const { id, name, question, about, rows, miss, rule } = step;
+  const { id, name, question, about, rows, leftOut, rule } = step;
   return (
     <li className="pipeline-step">
       <span aria-hidden data-part="dot" className="pipeline-dot" />
@@ -173,10 +173,10 @@ function StepCard({ step, number }: { step: Step; number: number }) {
               </dl>
             </Box>
           )}
-          {miss && (
+          {leftOut && (
             <Box className="bg-well-deep">
-              <p className="text-caption font-semibold text-note">{miss.title}</p>
-              <p className="text-sm">{miss.text}</p>
+              <p className="text-caption font-semibold text-note">Left out here</p>
+              <p className="text-sm">{leftOut}</p>
             </Box>
           )}
         </div>
