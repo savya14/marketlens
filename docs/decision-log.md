@@ -947,3 +947,12 @@ Savya looked at the finished start page and asked for these changes.
 
 **Measured again:** the start page has 13.2 phone screens (13.9 before), 86 KB of HTML (82) and 202 KB of JavaScript (206), compressed; LCP on a simulated phone 1,080 ms, the dashboard 772, a company 700; CLS 0.
 13,619 values on 473 pages equal the API's answers, 0 wrong; 470 pages opened in a browser without a problem; 108 receipts, none covers what it must not.
+
+## 2026-12-24: The reader on the first screen
+
+- **The opening plays on every visit again.** The brief had asked for its last state after a refresh, so the number was marked and its receipt open from the first moment. Savya found the earlier way better:
+  a plain table, and then the lens comes. The values are still there in the first picture. The headline types itself only once in a session, because a text that vanishes at every refresh is in the way.
+- **A character, but our own.** Savya likes the small creature on Tessera's page that looks at the pointer. Ours is the logo with a magnifying glass: it says what the product does, and the lens comes out of its hand.
+- **At the right end of the window,** so it looks across the table at the number that it shows.
+- **It moves only when the visitor does.** An endless movement would need a pause button.
+- **Found by its test:** the empty places of the text above lay over it and took its clicks.

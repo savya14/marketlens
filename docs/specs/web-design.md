@@ -291,7 +291,7 @@ in `web/showcase/`. What both frontends share gets its links and its data as pro
 
 | Section | Its one job | What moves |
 |---|---|---|
-| First screen | what this is, a search, and a number with its receipt | once in a session: the headline types itself, the lens rises and glides to the revenue, its receipt opens |
+| First screen | what this is, a search, and a number with its receipt | on every visit: the reader comes up behind the window, the lens glides from it to the revenue, its receipt opens; the headline types itself once in a session |
 | Two sentences | why it exists | each lights up in its half of the scroll |
 | Four results | how much is in it, each with a link to the place | four strips open from the lens to the cards |
 | Compare them all | one chart of the dashboard with three metrics; companies are chosen and sorted there, not here | the chart |
@@ -306,10 +306,13 @@ A part whose data is missing is left out, and the page still builds: the test da
 
 **The first screen**
 
-- **The opening plays once in a session,** ends within three seconds, and any click, key, touch or scroll ends it at once. The table is complete from the start. A small script
-  in the page decides before the first paint (`lib/intro.ts`): a refresh, a visitor who comes back and a browser without storage see the last state at once. **It is CSS only, over
+- **The opening plays on every visit,** ends within three seconds, and any click, key, touch or scroll ends it at once. The table is complete from the start, and no value in it is
+  marked before the lens arrives. A small script in the page starts it before the first paint (`lib/intro.ts`); only the first visit of a session has the headline that types itself. **It is CSS only, over
   the last state,** so the page is complete without a script. "Play it again" replays the lens and the receipt, and never empties the table.
 - **The receipt in it is the real one.** Where the lens lies, the script measures once; before that, and without a script, the lens waits behind the edge.
+- **The reader** (`components/reader.tsx`) is the mark of MarketLens with eyes and a magnifying glass, which makes one eye large. It holds on to the upper edge of the window and is cut off behind
+  it. Its eyes and its head turn to the pointer, a tap or the element with the focus (`lib/gaze.ts`); it blinks when something moves, and a click makes it duck. It is an ornament: hidden
+  from screen readers, nothing depends on it, and it never covers a link. With less motion it stands still. The idea of a character that looks at the pointer is Tessera's; the drawing, the entrance and the code are ours.
 - An entry of the tree opens in the window; an arrow marks the ones that lead to a page of their own. The figures of the other 49 companies come from their data files when a
   pointer or the focus comes near, so the page stays small.
 - **On a phone** the page is at most 14 screens high: the four results, the steps of the pipeline and the four papers lie side by side.
