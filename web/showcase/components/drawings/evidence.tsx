@@ -23,8 +23,9 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
   // The sheet that is pulled out, from below, and how much further it comes when it is pointed at.
   const chosen = Math.round(sheets * 0.6);
   const [out, further] = [{ x: 46, z: chosen * thick }, 12];
-  const [fromX, fromY] = project([wide + out.x - 14, 16, out.z + thick]);
-  const box = { x: fromX - 14, y: fromY - 134, w: 150, h: 68 };
+  const [fromX, fromY] = project([wide + out.x - 8, 8, out.z + thick]);
+  // Its callout keeps clear of the tower, whose right edge is at `wide`.
+  const box = { x: project([wide, 0])[0] + 14, y: fromY - 142, w: 158, h: 78 };
   const blocks = each(Math.ceil(sheets / bundle)).map((at) => {
     const count = Math.min(bundle, sheets - at * bundle);
     const first = at * bundle;
@@ -41,7 +42,7 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
   const top = sheets * thick;
   const one = { name: `One of ${formatCount(figures)} figures`, group: "sheet" };
   return (
-    <Drawing size={[340, 404]} origin={[122, 288]}>
+    <Drawing size={[374, 404]} origin={[122, 288]}>
       {blocks.map(({ count, name, hasSheet, block }, at) => (
         <Piece key={at} {...(hasSheet ? one : { name, way: [16, 0] })} hit={silhouette(block)}>
           <Place after={at * 50}>
@@ -73,7 +74,7 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
                 d={each(6)
                   .map((row) => {
                     const x = wide + out.x - 8 - row * 6;
-                    return line([x, 14, out.z + thick], [x, deep - 14, out.z + thick]);
+                    return line([x, 8, out.z + thick], [x, deep - 14, out.z + thick]);
                   })
                   .join("")}
                 className="stroke-on-film/45"
@@ -94,7 +95,7 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
             <text
               key={text}
               x={box.x + box.w / 2}
-              y={box.y + [19, 39, 56][at]!}
+              y={box.y + [24, 45, 63][at]!}
               textAnchor="middle"
               className={at === 1 ? "strong large" : undefined}
             >
