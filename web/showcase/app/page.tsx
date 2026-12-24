@@ -19,7 +19,7 @@ import { entryOf } from "../lib/entry";
 import { fileOf } from "../lib/explorer";
 import { phasesOf } from "../lib/pipeline";
 import { described } from "../lib/site";
-import { examplesOf, story } from "../lib/story";
+import { examplesOf, inWords, story } from "../lib/story";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { length } = await getCompanies();
@@ -51,7 +51,7 @@ export default async function StartPage() {
       <Hero companies={companies} first={entryOf(await fileOf(told.company.ticker))} />
       <Sentences />
       <FourResults companies={companies} company={told.company} section={told.excerpt?.href} />
-      <Proof example={told.revenue} />
+      <Proof example={inWords(told)} />
       <Inside story={told} reports={new Set(here)} />
       <Pipeline phases={phases} />
       <Refused />

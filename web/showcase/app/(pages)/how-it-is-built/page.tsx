@@ -8,7 +8,7 @@ import { REPOSITORY } from "@/lib/links";
 
 import { Evidence } from "../../../components/evidence";
 import { ScrollFollower } from "../../../components/scroll-follower";
-import { story } from "../../../lib/story";
+import { inWords, story } from "../../../lib/story";
 import { described } from "../../../lib/site";
 
 export const metadata: Metadata = described({
@@ -34,7 +34,7 @@ const LINKS: [text: string, href: string][] = [
 ];
 
 export default async function HowItIsBuiltPage() {
-  const [{ revenue }, { newest_filing }] = await Promise.all([story(), apiGet("/v1/status", {})]);
+  const [told, { newest_filing }] = await Promise.all([story(), apiGet("/v1/status", {})]);
   return (
     <Page>
       <PageHead title="How it is built">
@@ -63,7 +63,7 @@ export default async function HowItIsBuiltPage() {
           ))}
         </p>
       </section>
-      <Evidence example={revenue} newest={newest_filing} refreshed={process.env.SHOWCASE_REFRESHED} />
+      <Evidence example={inWords(told)} newest={newest_filing} refreshed={process.env.SHOWCASE_REFRESHED} />
       <ScrollFollower />
     </Page>
   );

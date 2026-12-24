@@ -1,6 +1,5 @@
 import { Day } from "@/components/day";
-import type { Schemas } from "@/lib/api/client";
-import { formatCount, formatDate, formatExact } from "@/lib/format";
+import { formatCount, formatDate } from "@/lib/format";
 
 import {
   EVIDENCE,
@@ -28,16 +27,13 @@ import { SquareLink } from "./square-link";
 
 type Card = { className?: string };
 
-/** The figure that is pulled out of all the others is the `example`. */
-function FiguresCard({ example, className }: Card & { example?: Schemas["MetricValue"] }) {
+/** `example` says which figure is pulled out of all the others. */
+function FiguresCard({ example, className }: Card & { example: string[] }) {
   return (
     <ResultCard
       className={className}
       drawing={
-        <TowerDrawing
-          figures={TOTALS.figures}
-          words={example ? [example.source_concept, formatExact(example.value, "").trim()] : []}
-        />
+        <TowerDrawing figures={TOTALS.figures} words={example} />
       }
       number={formatCount(TOTALS.figures)}
       unit="figures"
@@ -133,7 +129,7 @@ function TestsCard({ className }: Card) {
 }
 
 /** The first five cards, on both pages. */
-function Cards({ example }: { example?: Schemas["MetricValue"] }) {
+function Cards({ example }: { example: string[] }) {
   return (
     <>
       <FiguresCard example={example} className="evidence-wide" />
@@ -146,7 +142,7 @@ function Cards({ example }: { example?: Schemas["MetricValue"] }) {
 }
 
 /** What the start page shows of the measurements, and the way to the others. */
-export function Proof({ example }: { example?: Schemas["MetricValue"] }) {
+export function Proof({ example }: { example: string[] }) {
   return (
     <Section id="proof">
       <SectionHead id="proof" lines={["Computed from filings,", "not typed by hand"]}>
@@ -169,8 +165,8 @@ export function Evidence({
   newest,
   refreshed,
 }: {
-  /** The figure that is pulled out of all the others. */
-  example?: Schemas["MetricValue"];
+  /** The figure that is pulled out of all the others, in words. */
+  example: string[];
   /** The newest filing in the data, and the day on which the SEC was last asked, if it was. */
   newest: string | null;
   refreshed?: string;

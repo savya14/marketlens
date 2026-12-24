@@ -24,7 +24,7 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
   const chosen = Math.round(sheets * 0.6);
   const [out, further] = [{ x: 46, z: chosen * thick }, 12];
   const [fromX, fromY] = project([wide + out.x - 14, 16, out.z + thick]);
-  const box = { x: fromX - 4, y: fromY - 118, w: 132, h: 48 };
+  const box = { x: fromX - 14, y: fromY - 134, w: 150, h: 68 };
   const blocks = each(Math.ceil(sheets / bundle)).map((at) => {
     const count = Math.min(bundle, sheets - at * bundle);
     const first = at * bundle;
@@ -94,9 +94,9 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
             <text
               key={text}
               x={box.x + box.w / 2}
-              y={box.y + 20 + at * 17}
+              y={box.y + [19, 39, 56][at]!}
               textAnchor="middle"
-              className={at === 0 ? undefined : "strong"}
+              className={at === 1 ? "strong large" : undefined}
             >
               {text}
             </text>

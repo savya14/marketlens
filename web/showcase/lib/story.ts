@@ -1,6 +1,7 @@
 import type { Schemas } from "@/lib/api/client";
 import { apiGet, getCompanies, getFinancials } from "@/lib/api/server";
 import { companyName } from "@/lib/company-names";
+import { formatRounded } from "@/lib/format";
 import { paragraphsOf } from "@/lib/paragraphs";
 import { newestOf } from "@/lib/periods";
 
@@ -65,6 +66,16 @@ async function sectionOf(report: Report, kind: string): Promise<Excerpt | undefi
     .filter(Boolean);
   return { lines, href: sectionHref(report, section), characters: section.char_count };
 }
+
+/** One figure in three short lines: whose it is, how much, and where it is from. The story has it from an annual report. */
+export const inWords = ({ company, revenue }: Pick<Story, "company" | "revenue">): string[] =>
+  revenue
+    ? [
+        `${companyName(company.ticker, company.name)} revenue`,
+        formatRounded(revenue.value, revenue.unit),
+        `from its FY${revenue.fiscal_year} report`,
+      ]
+    : [];
 
 /** The company with a restated value among its older years, and how far back that is. */
 const RESTATED = { ticker: "GOOGL", metric: "operating_income", years: 10 };

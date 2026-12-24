@@ -52,6 +52,9 @@
         fill: var(--ink);
         font-weight: 600;
       }
+      &.large {
+        font-size: 17px;
+      }
       &.on-film {
         fill: #fff;
         font-weight: 600;
