@@ -134,17 +134,20 @@ export function CompanyPicker({
           // The field keeps the focus, so the next company can be typed at once.
           onPointerDown={(event) => event.pointerType === "mouse" && event.preventDefault()}
           className={cn(
-            // The title of a sector stays at the top, so the chosen row stops below it.
-            "max-h-[min(22rem,50dvh)] scroll-pt-9 scroll-pb-1.5 overflow-y-auto overscroll-contain p-1.5",
+            // On the way up a row stops so low that the title of its sector is seen too.
+            "max-h-[min(22rem,50dvh)] scroll-pt-9 scroll-pb-1.5 overflow-y-auto overscroll-contain px-1.5 pb-1.5",
             rows.length === 0 && "hidden",
           )}
         >
           {groups.map(({ name, rows: members }) => {
             const first = rows.findIndex(({ company }) => company === members[0]?.company);
             return (
-              <div key={name} role="group" aria-label={name ?? "Found"} className="pb-1 last:pb-0">
+              <div key={name} role="group" aria-label={name ?? "Found"} className="pt-1.5">
                 {name !== null && (
-                  <p aria-hidden className="sticky -top-1.5 z-1 bg-card px-2.5 pt-2 pb-1 text-micro text-ink-3">
+                  <p
+                    aria-hidden
+                    className="flex h-7 items-center px-2.5 text-micro font-medium tracking-[0.025em] text-ink-2 uppercase"
+                  >
                     {name}
                   </p>
                 )}

@@ -32,3 +32,24 @@ for (const [name, path, open] of [
       }
   });
 }
+
+test("nothing of a sector that is scrolled away is left below the field of the search", async ({ page }) => {
+  await page.goto("companies/");
+  await page.keyboard.press("ControlOrMeta+k");
+  const titles = page.locator("dialog [role=rowgroup] > p");
+  await expect(titles.first()).toBeVisible();
+  // At no place of the list do two titles stand closer to each other than a row is high.
+  const closest = await page.locator("dialog [role=grid]").evaluate(async (grid) => {
+    const list = grid.parentElement!;
+    let least = Infinity;
+    for (let at = 0; at < list.scrollHeight; at += 7) {
+      list.scrollTop = at;
+      const tops = [...grid.querySelectorAll("[role=rowgroup] > p")].map((title) => title.getBoundingClientRect().top);
+      least = Math.min(least, ...tops.slice(1).map((top, each) => top - tops[each]!));
+    }
+    return least;
+  });
+  expect(closest).toBeGreaterThan(48);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Find a company" })).toHaveCount(0);
+});
