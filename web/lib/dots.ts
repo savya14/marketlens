@@ -3,7 +3,7 @@
  * the pointer does to them. The squares themselves are in lib/dither.ts.
  */
 import { LIFTED, shadeOf } from "@/lib/dither";
-import { wantsStillness } from "@/lib/motion";
+import { wantsStillness, whenArrived } from "@/lib/motion";
 
 /** One side of a square, in pixels of the page. */
 export const SQUARE = 2;
@@ -105,7 +105,7 @@ const rgbOf = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).ma
 
 /**
  * Draws on a canvas: once a frame while something moves, and once more in another theme or at another size. It begins
- * when the canvas comes into view. `point` says which part the pointer is on. The two colours are the CSS `color` and
+ * when the canvas comes into view, and not while the page still arrives. `point` says which part the pointer is on. The two colours are the CSS `color` and
  * `fill` of the canvas.
  */
 export function paintDots(canvas: HTMLCanvasElement, draw: Draw, parts: number, takes: number) {
@@ -117,6 +117,7 @@ export function paintDots(canvas: HTMLCanvasElement, draw: Draw, parts: number, 
   let runs = wantsStillness();
   let last: number | undefined;
   let frame = 0;
+  let stopped = false;
 
   function paint() {
     const { width, height } = canvas;
@@ -167,8 +168,11 @@ export function paintDots(canvas: HTMLCanvasElement, draw: Draw, parts: number, 
     ([entry]) => {
       if (!entry?.isIntersecting) return;
       seen.disconnect();
-      runs = true;
-      wake();
+      whenArrived(() => {
+        if (stopped) return;
+        runs = true;
+        wake();
+      });
     },
     { threshold: 0.3 },
   );
@@ -185,6 +189,7 @@ export function paintDots(canvas: HTMLCanvasElement, draw: Draw, parts: number, 
       wake();
     },
     stop() {
+      stopped = true;
       cancelAnimationFrame(frame);
       for (const each of [sizes, seen, theme]) each.disconnect();
       system.removeEventListener("change", paint);
