@@ -58,8 +58,6 @@
   --focus: var(--film);
   /* The place in the sidebar that is open. */
   --chosen: light-dark(#eef0fd, #1f2750);
-  /* The soft part of an icon. */
-  --icon-soft: light-dark(rgb(42 63 184 / 0.2), rgb(147 163 255 / 0.32));
   --on-film: light-dark(#ffffff, #0c0e17);
   --note: light-dark(#8a5200, #f0b45a);
   --note-soft: light-dark(#fff1d6, #33240b);
@@ -805,19 +803,9 @@
   background: repeating-linear-gradient(90deg, var(--mute) 0 3px, transparent 3px 4px);
 }
 
-/* The soft part of an icon (components/icons.tsx). It is bright at the place that is open. */
-.icon-soft {
-  fill: var(--icon-soft);
-  stroke: none;
-}
-
-.side-row[aria-current] {
-  --icon-soft: light-dark(#5b74f5, #7f93ff);
-}
-
-/* On a filled button the soft part is made of the colour of its words. */
-@utility icon-plain {
-  --icon-soft: color-mix(in srgb, currentcolor 30%, transparent);
+/* The icon of the place that is open. */
+.side-row[aria-current] > svg {
+  color: var(--film);
 }
 
 /* The arrow in the icon of the sidebar. */

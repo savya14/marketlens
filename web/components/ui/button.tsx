@@ -7,10 +7,10 @@ const BASE =
 
 /** One primary button per view: the thing most people come for. */
 const VARIANTS = {
-  primary: "border border-film bg-film text-on-film hover:bg-film/88 icon-plain",
+  primary: "border border-film bg-film text-on-film hover:bg-film/88",
   outline: "border border-control bg-card text-ink hover:border-ink-2 hover:bg-well",
   /** For the file that a page offers: as dark as its text, so that it does not compete with what is blue. */
-  dark: "border border-ink bg-ink text-bg hover:bg-ink/85 icon-plain",
+  dark: "border border-ink bg-ink text-bg hover:bg-ink/85",
   /** For a link that looks like a button: its words are enough to know it by. */
   soft: "border border-line bg-card text-ink hover:border-control hover:bg-well",
   quiet: "text-ink-2 hover:bg-well hover:text-ink",

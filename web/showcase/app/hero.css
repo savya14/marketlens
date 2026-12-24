@@ -114,7 +114,6 @@
     --card: light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.12));
     --line: transparent;
     --ink-2: var(--on-film-deep);
-    --icon-soft: color-mix(in srgb, currentcolor 28%, transparent);
     box-shadow:
       inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.12)),
       inset 0 1px 0 light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.08));

@@ -1112,3 +1112,8 @@ The old mark, three lines in a blue tile, looked like a menu button and showed n
 drawings: three pages that make room for a round lens. It has one colour and no tile, like the name beside it, and four pieces, so it is still clear
 at 16 px. The colour is lighter in dark mode, because without a tile the old blue could not be seen there. Nobody has checked it against registered
 trademarks.
+
+## 2026-12-24: The icons are only lines
+
+Savya: "remove the colour inside all of the icons". The soft part is gone from all of them, in the site and in the app; the drawings stay. The icon of the
+open place in the sidebar was bright through that part, so now its line takes the colour of the film.

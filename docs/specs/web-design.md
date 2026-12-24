@@ -156,10 +156,8 @@ Drawn for these pages on a grid of 20 (`web/components/icons.tsx`, the sectors i
 `showcase/components/pipeline-icons.tsx`):
 
 - **One line** of 1.4 with round ends and corners, in the colour of the words beside it.
-- **One soft part** in the colour of the film (`--icon-soft`): the part that the icon is about. It is bright in the sidebar at the place that is open, and that row is
-  tinted in the same blue (`--chosen`). On glass and on filled buttons it is a paler
-  version of the words.
-- **Small helpers have no soft part:** arrows, the cross, the tick, braces, the dash. They must not compete with the places.
+- **Nothing inside.** An icon is only its line; three have a small dot in the same colour. In the sidebar the icon of the place that is open takes the colour of
+  the film, and its row is tinted in the same blue (`--chosen`).
 - They are shown at 12 to 22 px, and 16 is the usual size.
 
 ## 8. The receipt

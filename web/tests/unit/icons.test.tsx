@@ -18,9 +18,13 @@ describe("the icons", () => {
     }
   });
 
-  it("have their soft part under the line, and only if there is one", () => {
-    expect(renderToStaticMarkup(<icons.Drawn soft="M1 1z" line="M2 2" dot="M3 3z" />)).toMatch(/icon-soft" d="M1 1z".*d="M2 2".*d="M3 3z" fill="currentColor"/);
-    expect(renderToStaticMarkup(<icons.ArrowIcon />)).not.toContain("icon-soft");
+  it("are lines with nothing inside, but for a small dot", () => {
+    expect(renderToStaticMarkup(<icons.Drawn line="M2 2" dot="M3 3z" />)).toMatch(/fill="none".*<path d="M2 2"><\/path><path d="M3 3z" fill="currentColor"/);
+    const drawn = Object.entries(icons).filter(([name]) => name.endsWith("Icon") && name !== "Icon" && name !== "InfoIcon");
+    for (const [name, each] of drawn) {
+      const Each = each as typeof icons.ArrowIcon;
+      expect(renderToStaticMarkup(<Each />).match(/fill="[^"]*"/g), name).toEqual(['fill="none"']);
+    }
   });
 });
 
