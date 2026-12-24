@@ -120,9 +120,10 @@ export function CompanyPicker({
         onKeyDown={onKeyDown}
         className="pl-9"
       />
+      {/* It slides and does not grow: a key on the way would measure a smaller list and scroll too short. */}
       <div
         hidden={!open}
-        className="absolute inset-x-0 top-full z-30 mt-1.5 origin-top overflow-clip rounded-panel border border-line bg-card text-left text-ink shadow-float transition-[opacity,scale] duration-(--arrive) ease-lens starting:scale-97 starting:opacity-0 @xl/main:right-auto @xl/main:w-88 @xl/main:min-w-full"
+        className="absolute inset-x-0 top-full z-30 mt-1.5 overflow-clip rounded-panel border border-line bg-card text-left text-ink shadow-float transition-[opacity,translate] duration-(--arrive) ease-lens starting:-translate-y-2 starting:opacity-0 @xl/main:right-auto @xl/main:w-88 @xl/main:min-w-full"
       >
         <div
           id={`${id}-list`}
