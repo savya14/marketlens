@@ -130,6 +130,7 @@ describe("the mark", () => {
         expect(contrast(colours.get("mark")![theme], colours.get(ground)![theme]), `${theme} on ${ground}`).toBeGreaterThan(4.5);
       }
     }
+    expect(contrast(colours.get("mark")!.dark, colours.get("mark")!.light)).toBeGreaterThan(4.5); // white on its tile
   });
 
   it("is the same drawing in the header and in the tabs of both sites", () => {
@@ -137,9 +138,10 @@ describe("the mark", () => {
 
     for (const path of Object.values(MARK)) expect(icon).toContain(`d="${path}"`);
     expect(read("showcase/app/icon.svg")).toBe(icon);
-    // The tab has the two colours that the mark has on a page.
+    // One blue everywhere: the mark on a light page, its tile on a dark one, and the tab.
     const { light, dark } = colours.get("mark")!;
     expect(icon.match(/#[0-9a-f]{6}/g)).toEqual([light, dark]);
+    expect(read("app/globals.css")).toContain(`--mark-tile: ${light};`);
   });
 });
 

@@ -94,8 +94,9 @@
   --film-lit: light-dark(#2a3fb8, #141b45);
   --on-film-deep: #ffffff;
   --on-film-quiet: #c3cbff;
-  /* The mark on a page. On the film it is white. */
-  --mark: light-dark(#2a3fb8, #5b74ff);
+  /* The mark on a page. On the film it is white, and on a dark page white on a tile of its blue. */
+  --mark: light-dark(#2a3fb8, #ffffff);
+  --mark-tile: #2a3fb8;
 
   /*
    * Soft layers, for what floats. `card` is for one that lies on a ground of its own, `window` and `float` for
@@ -192,6 +193,7 @@
   --color-on-film-deep: var(--on-film-deep);
   --color-on-film-quiet: var(--on-film-quiet);
   --color-mark: var(--mark);
+  --color-mark-tile: var(--mark-tile);
   --color-scrim: var(--scrim);
 
   --color-background: var(--background);

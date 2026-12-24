@@ -41,7 +41,7 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 | `mute` | `#8A90A5` | `#5F6680` | the older periods of a chart: 3:1 or more on `bg` |
 | `film-fill`, `draw` | `#2A3FB8`, `#343A50` | `#4567E1`, `#A0A7C0` | the one filled part of a drawing, and its thin lines |
 | `film-deep`, `film-lit` | `#1A2578`, `#2A3FB8` | `#080A14`, `#141B45` | the microfilm; text on it is white and `#C3CBFF` |
-| `mark` | `#2A3FB8` | `#5B74FF` | the mark on a page and in the tab |
+| `mark` | `#2A3FB8` | `#FFFFFF` | the mark on a page; on a dark one it stands on a tile, `mark-tile`, `#2A3FB8` |
 
 - A test calculates the contrast of every pair of text and ground in both themes (`web/tests/unit/design.test.ts`): 4.5:1 for text, 3:1 for
   the edge of a control and for bars.
@@ -145,10 +145,10 @@ Next.js builds some pages in the browser, such as the one for an unknown company
 
 ## 7. The mark
 
-Three pages make room for one round lens. Four pieces in one colour, with soft corners and the same gap between all of them; no tile around them, so
-the mark stands beside the name like another letter. It is `mark` on a page and white on the film. Drawn on a grid of 94:
-`web/components/mark.tsx`, and the same drawing as `icon.svg` in both apps, which follows the theme of the system and has the same two
-colours, `#2a3fb8` and on dark `#5b74ff`: a strong blue, because a pale one looks like lavender on a dark tab. The share images show it too;
+Three pages make room for one round lens. Four pieces in one colour, with soft corners and the same gap between all of them. On a light page
+no tile is around them, so the mark stands beside the name like another letter, and on the film it is white. Its blue is always the same, `#2a3fb8`. On a dark page and in the tab this blue
+would hardly be seen, so there it is a tile with the mark in white: a lighter blue looks like purple. Drawn on a grid of 94:
+`web/components/mark.tsx`, and the same drawing as `icon.svg` in both apps. The share images show it too;
 `node scripts/film.mjs share` makes the one of the site again.
 
 ### The icons

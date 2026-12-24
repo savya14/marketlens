@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The mark: three pages that make room for one round lens. One colour and no tile, on a grid of 94. app/icon.svg is
- * the same drawing (a test compares them).
+ * The mark: three pages that make room for one round lens, in our blue, on a grid of 94. On a dark page this blue would
+ * hardly be seen, so there it is a tile with the mark in white, as in the tab (app/icon.svg; a test compares them).
  */
 export const MARK = {
   pages:
@@ -20,8 +20,11 @@ export function Mark({ className, inverted = false }: { className?: string; inve
       viewBox="0 0 94 94"
       className={cn("size-6 shrink-0", inverted ? "fill-on-film-deep" : "fill-mark", className)}
     >
-      <path d={MARK.pages} />
-      <path d={MARK.lens} />
+      {!inverted && <rect width="94" height="94" rx="23" className="hidden fill-mark-tile dark:block" />}
+      <g className={cn(!inverted && "dark:[transform:translate(12.5px,12.5px)_scale(0.734)]")}>
+        <path d={MARK.pages} />
+        <path d={MARK.lens} />
+      </g>
     </svg>
   );
 }

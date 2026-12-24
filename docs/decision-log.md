@@ -1130,3 +1130,8 @@ open place in the sidebar was bright through that part, so now its line takes th
 - **Savya: "When I am changing it to dark mode, those appear just as mere dots. That isn't good."** The dots were larger than the lines of the reports, so the headline promised filings and the picture had none. The dark film is now the negative of the light one: the same camera, the same pages, and letters that glow. Savya saw it as a preview first.
 - **It gets its light by a curve, not by darkening the light picture:** darkening made the pages grey and hid the lines. Behind the headline, the command and the small words below it the light is lower.
 - **The picture of the other theme is loaded after the page.** Filmed on a slow connection, the first change of the theme showed an empty ground for about 0.4 s. It costs at most 146 KB on a computer and 47 KB on a phone, when nothing else is loading.
+
+## 2026-12-24: One blue for the mark
+
+- **Savya: "use this shade of blue rather than the one that you have. The one that you have right now looks like a lighter shade of purple."** The mark had a lighter blue in the tab and on dark pages, first `#aab6ff` and then `#5b74ff`. Now it is `#2a3fb8` everywhere.
+- **In the tab and on dark pages this blue is a tile, with the mark in white.** The bare mark in this blue has a contrast of 1.3 on a dark tab and 1.9 on a darker one, so it would hardly be seen.
