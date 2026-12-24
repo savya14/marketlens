@@ -71,6 +71,10 @@
     padding-top: clamp(7.5rem, 22svh, 14.375rem);
     /* On a small screen the reader comes up below the words and not beside them. */
     padding-bottom: max(3.625rem, 7svh);
+
+    @media (width >= 64rem) {
+      padding-bottom: 7svh;
+    }
   }
   .hero-command-place {
     margin-top: max(1.5rem, 5svh);
