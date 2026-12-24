@@ -602,8 +602,8 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 | # | What | Who |
 |---|---|---|
 | 1 | **Done 2026-12-23.** Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2`: `gh workflow run release-check.yml -f release=v0.2.0-rc.2` | Savya |
-| 2 | One real update of the development copy: `make run-task TASK=update_if_due`. It does nothing within 20 hours of the last one, which was on 2026-12-23 at 11:27 am India time | Savya |
-| 3 | `make release-database`, `make restore-check`; measure the numbers of the start page again | Claude |
+| 2 | **Done 2026-12-25.** One real update of the development copy: `make run-task TASK=update_if_due`. 50 of 50 companies answered in 82 s; no new filing; the figures of DE and MU were fetched again and are as many as before | Savya |
+| 3 | **Done 2026-12-25.** `make release-database` (52.8 MB, 758,448 rows, newest filing 2026-12-21, nothing private in it, 44 s) and `make restore-check` (passed, 11 s). The numbers of the start page are the same: 1,593 reports, 721,276 figures, 99.0% (394 of 398 10-Ks) and 98.0% (1,171 of 1,195 10-Qs) | Claude |
 | 4 | The tag `v0.2.0`; CI tests everything and builds the images | Savya |
 | 5 | The release with its six files, as a pre-release. The text is prepared by Claude | Savya |
 | 6 | Install it from GitHub on the laptop, in a folder of its own: all pages, the browser tests, how long it took. `release-check.yml` does the same on Linux | Claude |
