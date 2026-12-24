@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tabAfter } from "@/showcase/components/tab-list";
 import { beginningOf } from "@/showcase/lib/explorer";
-import { INTRO_SCRIPT, LENS_SCRIPT, placeLens, playOnce } from "@/showcase/lib/intro";
+import { INTRO_SCRIPT, LENS_SCRIPT, placeLens, play } from "@/showcase/lib/intro";
 
 describe("beginningOf", () => {
   it("leaves out the title, which the window shows itself, and empty lines", () => {
@@ -36,13 +36,16 @@ describe("the scripts of the first screen", () => {
   it("need nothing from outside, because they run as text in the page", () => {
     for (const script of [INTRO_SCRIPT, LENS_SCRIPT]) {
       const run = new Function("document", "sessionStorage", `return ${script}`);
+      vi.stubGlobal("location", { hash: "#install" });
       const page = { currentScript: { parentElement: { querySelector: () => null, dataset: {} } } };
       expect(() => run(page, { getItem: () => "1", setItem: () => {} })).not.toThrow();
     }
+    vi.unstubAllGlobals();
   });
 });
 
-describe("playOnce", () => {
+describe("play", () => {
+  const lengths = { first: 2700, again: 2100 };
   const storage = new Map<string, string>();
   const hero = () => ({ dataset: {} }) as unknown as HTMLElement;
   const open = (still = false, hash = "") => {
@@ -65,29 +68,25 @@ describe("playOnce", () => {
     vi.unstubAllGlobals();
   });
 
-  it("plays on the first visit, and is over after its length", () => {
+  it("plays on every visit, and only the first one of a session has the headline", () => {
     open();
-    const first = hero();
-    playOnce(first, "seen", 2600);
-    expect("intro" in first.dataset).toBe(true);
-    vi.advanceTimersByTime(2600);
-    expect("intro" in first.dataset).toBe(false);
+    for (const visit of ["first", "again", "again"] as const) {
+      const one = hero();
+      play(one, "seen", lengths);
+      expect(one.dataset).toEqual({ intro: visit });
+      vi.advanceTimersByTime(lengths[visit] - 1);
+      expect(one.dataset).toEqual({ intro: visit });
+      vi.advanceTimersByTime(1);
+      expect(one.dataset).toEqual({});
+    }
   });
 
-  it("does not play again in the same session", () => {
-    open();
-    playOnce(hero(), "seen", 2600);
-    const second = hero();
-    playOnce(second, "seen", 2600);
-    expect(second.dataset).toEqual({});
-  });
-
-  it("does not play for less motion, for a link into the page, or when storage is closed", () => {
+  it("does not play for less motion or for a link into the page, and leaves out the headline when storage is closed", () => {
     const seen = (prepare: () => void) => {
       storage.clear();
       prepare();
       const one = hero();
-      playOnce(one, "seen", 2600);
+      play(one, "seen", lengths);
       return one.dataset;
     };
     expect(seen(() => open(true))).toEqual({});
@@ -101,7 +100,7 @@ describe("playOnce", () => {
           },
         });
       }),
-    ).toEqual({});
+    ).toEqual({ intro: "again" });
   });
 });
 
@@ -121,6 +120,7 @@ describe("placeLens", () => {
     expect(place({ left: 440, top: 113 }, 1180)).toEqual({
       "--lens-x": "400px",
       "--lens-y": "100px",
+      "--window": "1180px",
       "--receipt-x": "558px",
       "--receipt-y": "53px",
     });

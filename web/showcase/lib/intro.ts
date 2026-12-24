@@ -1,7 +1,7 @@
 /**
- * The short film of the start page: the headline types itself, the lens rises and glides to a figure, and the
- * receipt of that figure opens. It plays once in a session, over a page that is complete without it: a refresh, a
- * visitor who comes back and a browser without storage see its last state at once.
+ * The short film of the start page: the reader pulls itself up behind the window, the lens glides from it to a figure,
+ * and the receipt of that figure opens. It plays on every visit, over a table that is complete and plain from the
+ * start. On the first visit in a session the headline types itself before.
  *
  * Both functions also run as text in the page, before the first paint (components/hero.tsx). So everything that
  * they use has to be inside of them.
@@ -10,26 +10,27 @@
 /** GitHub Pages gives all projects of one account the same storage, so the name says whose it is. */
 const PLAYED = "marketlens-intro";
 
-/** All of it, in milliseconds; app/hero.css has the moments in between. */
-const LENGTH = 2600;
+/** All of it, in milliseconds, with the headline and without; app/hero.css has the moments in between. */
+const LENGTHS = { first: 2700, again: 2100 };
 
-/** Lets the film play in `hero`, if it has not been seen, until its end or until the visitor does anything. */
-export function playOnce(hero: HTMLElement, played: string, length: number) {
+/** Lets the film play in `hero`, until its end or until the visitor does anything. */
+export function play(hero: HTMLElement, played: string, lengths: { first: number; again: number }) {
+  if (location.hash || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let visit: "first" | "again" = "again";
   try {
-    const seen = sessionStorage.getItem(played) !== null;
+    if (sessionStorage.getItem(played) === null) visit = "first";
     sessionStorage.setItem(played, "1");
-    if (seen || location.hash || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   } catch {
-    return; // storage is closed
+    // Storage is closed: nobody knows whether the headline has typed itself before.
   }
-  hero.dataset.intro = "";
+  hero.dataset.intro = visit;
   const signs = ["pointerdown", "touchstart", "wheel", "scroll", "keydown"];
   const end = () => {
     delete hero.dataset.intro;
     for (const sign of signs) removeEventListener(sign, end);
   };
   for (const sign of signs) addEventListener(sign, end, { passive: true });
-  setTimeout(end, length);
+  setTimeout(end, lengths[visit]);
 }
 
 /** The lens as in app/hero.css, the receipt at its widest, and how close to the edge of the window it may lie. */
@@ -58,6 +59,7 @@ export function placeLens(root: HTMLElement | null) {
   const places = {
     "--lens-x": x,
     "--lens-y": y,
+    "--window": frame.width,
     "--receipt-x": fits ? beside : Math.min(x, farthest),
     "--receipt-y": fits ? panel.top - frame.top + 5 : y + lens.height + 1,
   };
@@ -65,15 +67,11 @@ export function placeLens(root: HTMLElement | null) {
   root.dataset.measured = "";
 }
 
-/** Whoever comes from another page of the site has seen what the film shows. */
-export function markPlayed() {
-  try {
-    sessionStorage.setItem(PLAYED, "1");
-  } catch {
-    // Storage is closed: the film never plays then.
-  }
+/** For a visitor who comes from another page of the site: there the scripts of this page do not run. */
+export function playHere(hero: HTMLElement) {
+  play(hero, PLAYED, LENGTHS);
 }
 
 /** The first thing in the hero, and the first thing after its window. */
-export const INTRO_SCRIPT = `(${playOnce})(document.currentScript.parentElement,"${PLAYED}",${LENGTH})`;
+export const INTRO_SCRIPT = `(${play})(document.currentScript.parentElement,"${PLAYED}",${JSON.stringify(LENGTHS)})`;
 export const LENS_SCRIPT = `(${placeLens})(document.currentScript.parentElement.querySelector(".explorer"))`;

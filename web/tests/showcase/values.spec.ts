@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 /** Every value is there at once: without JavaScript, in the first picture, and after a refresh. */
 
-type Shown = { count: number; hidden: string[]; intro: boolean };
+type Shown = { count: number; hidden: string[] };
 
 declare global {
   interface Window {
@@ -26,7 +26,6 @@ async function lookAtFirstPaint(page: Page) {
       window.firstPaint = {
         count: links.length,
         hidden: links.filter((link) => !seen(link)).map((link) => link.textContent ?? ""),
-        intro: document.querySelector("[data-intro]") !== null,
       };
     };
     new PerformanceObserver((_, observer) => {
@@ -58,30 +57,66 @@ for (const [name, path] of [
   });
 }
 
-test("the opening of the start page plays once in a session, and ends with the first click", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("[data-intro]")).toHaveCount(1);
-  // The table is complete while it plays.
-  await expect(page.locator(".explorer tbody [data-receipt]").first()).toBeVisible();
-  await page.mouse.move(2, 200);
-  await page.mouse.down();
-  await expect(page.locator("[data-intro]")).toHaveCount(0);
-  await page.mouse.up();
+test("the opening plays on every visit over a plain table, and ends with the first click", async ({ page }) => {
+  const lens = page.locator(".explorer-lens");
+  const receipt = page.getByRole("group", { name: "The receipt of this number" });
+  for (const visit of ["first", "again"]) {
+    await (visit === "first" ? page.goto("./") : page.reload());
+    // Only the first visit of a session has the headline that types itself.
+    await expect(page.locator(".hero")).toHaveAttribute("data-intro", visit);
+    // Nothing is marked at first, and the table is complete.
+    expect(await lens.evaluate((element) => getComputedStyle(element).opacity), visit).toBe("0");
+    expect(await receipt.evaluate((element) => getComputedStyle(element).opacity), visit).toBe("0");
+    await expect(page.locator(".explorer tbody [data-receipt]").first()).toBeVisible();
 
-  await lookAtFirstPaint(page);
-  await page.reload();
-  expect((await firstPaint(page)).intro).toBe(false);
-  // Its last state: the lens on the value, and the receipt open.
-  await expect(page.locator(".explorer-lens")).toBeVisible();
-  await expect(page.getByRole("group", { name: "The receipt of this number" })).toBeVisible();
-  expect(await page.locator(".explorer").evaluate((window) => window.getAnimations({ subtree: true }).length)).toBe(0);
+    await page.mouse.move(2, 200);
+    await page.mouse.down();
+    await expect(page.locator("[data-intro]")).toHaveCount(0);
+    await page.mouse.up();
+    // Its last state: the lens on the value, the receipt open, and the reader above the window.
+    await expect(lens).toHaveCSS("opacity", "1");
+    await expect(receipt).toHaveCSS("opacity", "1");
+    await expect(page.locator(".reader-body")).toBeVisible();
+  }
 });
 
-test("the opening is over within three seconds", async ({ page }) => {
-  await page.goto("./");
+test("the opening is over within three seconds, on the first visit and after it", async ({ page }) => {
   const running = page.locator("[data-intro]");
-  await expect(running).toHaveCount(1);
-  await expect(running).toHaveCount(0, { timeout: 3_000 });
+  for (const open of [() => page.goto("./"), () => page.reload()]) {
+    await open();
+    await expect(running).toHaveCount(1);
+    await expect(running).toHaveCount(0, { timeout: 3_000 });
+  }
+});
+
+test("the opening plays for somebody who comes from another page of the site", async ({ page }) => {
+  await page.goto("about/");
+  await page.getByRole("banner").getByRole("link", { name: /marketlens/i }).click();
+  await expect(page.locator(".hero[data-intro]")).toHaveCount(1);
+  await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 3_000 });
+  await expect(page.locator(".explorer-lens")).toBeVisible();
+});
+
+test("the reader looks where the pointer and the keyboard are, and ducks when it is clicked", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 3_000 });
+  const reader = page.locator(".reader");
+  const look = (way: "x" | "y") =>
+    reader.evaluate((element, name) => Number(getComputedStyle(element).getPropertyValue(name)), `--look-${way}`);
+  const box = (await reader.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+  await page.mouse.move(x - 600, y);
+  await expect.poll(() => look("x")).toBeLessThan(-0.7);
+  await page.mouse.move(x, 5);
+  await expect.poll(() => look("y")).toBeLessThan(-0.6);
+  await page.getByRole("combobox").first().focus();
+  await expect.poll(() => look("x")).toBeLessThan(-0.4);
+
+  await reader.click();
+  const moving = () => reader.evaluate((element) => element.querySelector(".reader-behind > div")!.getAnimations().length);
+  expect(await moving()).toBe(1);
+  await expect.poll(moving).toBe(0);
 });
 
 test("every number is in Figtree, and the number in the lens is the one of the table", async ({ page }) => {

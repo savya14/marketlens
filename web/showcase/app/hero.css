@@ -42,6 +42,18 @@
     z-index: 3;
     padding-top: clamp(7.5rem, 22svh, 14.375rem);
     padding-bottom: 2.75rem;
+
+    /* Room for the reader, which stands below the buttons there. */
+    @media (width < 48rem) {
+      padding-bottom: 3.75rem;
+    }
+
+    /* Its empty places lie over the reader, and must not take a click from it. */
+    pointer-events: none;
+
+    :is(h1, p, a, button, .hero-pill) {
+      pointer-events: auto;
+    }
   }
 
   /* One shadow for all of it: the letters are elements of their own, and would throw theirs on each other. */
@@ -63,6 +75,7 @@
         color-mix(in srgb, var(--film-deep) 82%, transparent) 55%,
         transparent
       );
+      pointer-events: none;
     }
   }
 
@@ -282,10 +295,8 @@
     }
   }
 
-  /* The last state: the lens lies on the value. Before the script has found that place it waits behind the edge. */
+  /* The last state: the lens lies on the value. Before the script has found that place there is none. */
   .explorer-lens {
-    --rest: translate(3.5rem, -28px);
-    --behind: inset(-0.75rem -0.75rem 18px -0.75rem);
     position: absolute;
     top: 0;
     left: 0;
@@ -302,21 +313,89 @@
       0 0 0 5px rgb(255 255 255 / 0.55),
       0 0 0 6px rgb(42 63 184 / 0.25),
       0 14px 28px -8px rgb(6 9 40 / 0.45);
-    transform: var(--rest);
-    clip-path: var(--behind);
+    transform: translate(var(--lens-x), var(--lens-y));
+    visibility: hidden;
     pointer-events: none;
 
-    > * {
-      opacity: 0;
-    }
-
     [data-measured] > .contents > & {
-      transform: translate(var(--lens-x), var(--lens-y));
-      clip-path: none;
+      visibility: visible;
+    }
+  }
 
-      > * {
-        opacity: 1;
-      }
+  /*
+   * The reader, at the upper edge of the window. It stands behind it: what is below the edge is cut off, because
+   * the window is of glass. Its paws lie over the edge. `--look-x` and `--look-y` go from -1 to 1; without a script
+   * it looks at the number, to the left and down.
+   */
+  .explorer {
+    --reader: 7rem;
+    --reader-right: 5.5rem;
+
+    @media (width < 48rem) {
+      --reader: 4.25rem;
+      --reader-right: 1.25rem;
+    }
+  }
+
+  .reader {
+    --look-x: -0.75;
+    --look-y: 0.5;
+    position: absolute;
+    right: var(--reader-right);
+    bottom: calc(100% + 6px);
+    z-index: 2;
+    width: var(--reader);
+    aspect-ratio: 104 / 76;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .reader-behind {
+    height: 100%;
+    /* Open to the sides and above, where it leans. */
+    clip-path: inset(-2rem -2rem 0);
+  }
+
+  .reader-body {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 6px 14px rgb(8 12 48 / 0.5));
+  }
+
+  .reader-head {
+    transform: translate(calc(var(--look-x) * 3px), calc(var(--look-y) * 4px)) rotate(calc(var(--look-x) * 4deg));
+    transform-origin: 50% 100%;
+    transform-box: fill-box;
+    transition: transform var(--slide) var(--ease-lens);
+  }
+
+  .reader-pupil {
+    transform: translate(calc(var(--look-x) * 7px), calc(var(--look-y) * 6px));
+    transition: transform var(--touch) ease-out;
+  }
+
+  .reader-pupil-large {
+    transform: translate(calc(var(--look-x) * 9px), calc(var(--look-y) * 7px));
+  }
+
+  .reader-eye {
+    transform-origin: 50% 50%;
+    transform-box: fill-box;
+  }
+
+  .reader-paw {
+    position: absolute;
+    bottom: -0.5rem;
+    left: 13%;
+    width: 19%;
+    height: 0.9375rem;
+    border-radius: 0.5rem;
+    background: linear-gradient(to bottom, #fff, #dde3ff);
+    box-shadow: 0 2px 5px rgb(8 12 48 / 0.45);
+
+    & + & {
+      left: 76%;
     }
   }
 
@@ -346,34 +425,47 @@
 
 }
 
-/* The moments of the film. Played again, there is no headline to wait for. Nothing here changes the layout. */
+/* The moments of the film. Nothing here changes the layout. */
 @media (prefers-reduced-motion: no-preference) {
-  .hero[data-intro] {
+  .hero[data-intro="first"] {
     --rising: 900ms;
-    --gliding: 1450ms;
-    --opened: 2200ms;
 
     .typed {
       animation: shows 1ms calc(80ms + var(--at) * 27ms) backwards;
     }
   }
 
+  .hero[data-intro="again"] {
+    --rising: 300ms;
+  }
+
   .explorer[data-again] {
-    --rising: 0ms;
-    --gliding: 500ms;
-    --opened: 1250ms;
+    --rising: 80ms;
   }
 
   :is(.hero[data-intro], .explorer[data-again]) {
-    .explorer-lens {
-      animation:
-        lens-rise 550ms var(--rising) var(--ease-rise) both,
-        lens-glide 800ms var(--gliding) var(--ease-lens) forwards;
+    .explorer-lens,
+    .explorer-receipt,
+    .reader {
+      --gliding: calc(var(--rising) + 720ms);
+      --opened: calc(var(--rising) + 1480ms);
+    }
 
-      /* While it rises it shows no number yet. */
-      > * {
-        animation: shows 160ms calc(var(--gliding) + 560ms) backwards;
+    /* First the paws take hold of the edge, then the head comes up. */
+    .reader-paw {
+      animation: paw-grips 200ms var(--rising) var(--ease-lens) backwards;
+
+      & + .reader-paw {
+        animation-delay: calc(var(--rising) + 90ms);
       }
+    }
+
+    .reader-body {
+      animation: reader-rises 620ms calc(var(--rising) + 140ms) cubic-bezier(0.34, 1.35, 0.64, 1) backwards;
+    }
+
+    .explorer-lens {
+      animation: lens-glide 760ms var(--gliding) var(--ease-lens) backwards;
     }
 
     .explorer-receipt {
@@ -390,30 +482,28 @@
   }
 }
 
-@keyframes lens-rise {
+@keyframes paw-grips {
   from {
-    transform: translate(3.5rem, 0);
-    clip-path: inset(-0.75rem -0.75rem 46px -0.75rem);
-  }
-  to {
-    transform: var(--rest);
-    clip-path: var(--behind);
+    opacity: 0;
+    translate: 0 -30%;
+    scale: 1 0.2;
   }
 }
 
-/* It comes out from behind the window, and then lies above it. */
+@keyframes reader-rises {
+  from {
+    transform: translateY(102%);
+  }
+}
+
+/* It comes out of the glass that the reader holds, and grows on its way. */
 @keyframes lens-glide {
   from {
-    transform: var(--rest);
-    clip-path: var(--behind);
+    transform: translate(calc(var(--window) - var(--reader-right) - var(--reader) * 0.36 - 70px), -4rem) scale(0.25);
+    opacity: 0;
   }
-  22% {
-    transform: translate(4rem, -3.75rem);
-    clip-path: inset(-0.75rem);
-  }
-  to {
-    transform: translate(var(--lens-x), var(--lens-y));
-    clip-path: inset(-0.75rem);
+  15% {
+    opacity: 1;
   }
 }
 

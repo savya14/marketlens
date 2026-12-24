@@ -145,6 +145,12 @@ test.describe("with less motion", () => {
     await page.goto("./");
     expect(await page.locator("[data-intro]").count()).toBe(0);
     await expect(page.getByRole("group", { name: "The receipt of this number" })).toBeVisible();
+    // The reader stands there, and its eyes stay where they are.
+    const look = () => page.locator(".reader").evaluate((reader) => getComputedStyle(reader).getPropertyValue("--look-x"));
+    const before = await look();
+    await page.mouse.move(1200, 20);
+    await page.waitForTimeout(100);
+    expect(await look()).toBe(before);
 
     await page.goto("companies/NVDA/");
     await page.evaluate(() => {

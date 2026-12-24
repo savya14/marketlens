@@ -42,8 +42,9 @@ import { findCompanies } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 import { type Entry, type EntryData, entryOf, type EntrySection, rowOfLeaf } from "../lib/entry";
-import { markPlayed, placeLens } from "../lib/intro";
+import { placeLens, playHere } from "../lib/intro";
 import { FILES } from "../lib/site";
+import { Reader } from "./reader";
 import { panelOf, TabList } from "./tab-list";
 
 type View = "figures" | "text";
@@ -53,8 +54,8 @@ const FIRST_SECTION = "1A";
 
 /**
  * The window of the start page: all companies of this site, and of the open one its newest annual report, its figures
- * and the text of the sections. The lens lies on the newest revenue of the first one, with its receipt beside it. On
- * the first visit it glides there (lib/intro.ts); a button lets it do that again. The page has the data of the first
+ * and the text of the sections. The table is plain at first; then the reader comes up behind the window, and its lens
+ * glides to the newest revenue and opens the receipt (lib/intro.ts). A button lets them do that again. The page has the data of the first
  * company; that of another one is loaded when the pointer comes near it.
  */
 export function Explorer({ companies, first }: { companies: Listed[]; first: Entry }) {
@@ -71,7 +72,12 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
   const [treeOpen, setTreeOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(markPlayed, []);
+  // The scripts of the page measure and play before the first paint, but not for a page change inside the site.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const hero = root?.closest<HTMLElement>(".hero");
+    if (hero && root?.dataset.measured === undefined) playHere(hero);
+  }, []);
 
   useEffect(() => {
     if (!again) return;
@@ -144,6 +150,7 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
       onKeyDown={onKeyDown}
       className="explorer"
     >
+      <Reader key={`reader ${run}`} />
       <div className="explorer-glass">
         <Tree
           companies={companies}
