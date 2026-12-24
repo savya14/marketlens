@@ -1,7 +1,7 @@
 import type { Listed } from "@/components/company-picker";
 
 import type { Entry } from "../lib/entry";
-import { INTRO_SCRIPT, LENS_SCRIPT } from "../lib/intro";
+import { INTRO_SCRIPT } from "../lib/intro";
 import { Explorer } from "./explorer";
 import { HeroSearch } from "./hero-search";
 import { Typed } from "./typed";
@@ -19,7 +19,7 @@ export function Hero({
   first: Entry;
 }) {
   return (
-    // The two scripts write on this element and on the window before React knows them.
+    // The script writes on this element before React knows it.
     <section aria-labelledby="headline" className="hero" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       <div aria-hidden className="hero-film" />
@@ -32,7 +32,6 @@ export function Hero({
         </div>
       </div>
       <Explorer companies={companies} first={first} />
-      <script dangerouslySetInnerHTML={{ __html: LENS_SCRIPT }} />
       <div aria-hidden className="hero-fade" />
     </section>
   );

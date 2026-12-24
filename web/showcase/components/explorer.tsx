@@ -6,7 +6,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -18,13 +17,11 @@ import {
   CompaniesIcon,
   FilingsIcon,
   FiguresIcon,
-  ReplayIcon,
   SearchIcon,
   SidebarIcon,
 } from "@/components/icons";
 import { PeriodChart } from "@/components/period-chart";
 import type { Listed } from "@/components/company-picker";
-import { ReceiptBody } from "@/components/receipt-body";
 import { shortLabel } from "@/lib/metrics";
 import { nothingFound } from "@/components/nothing-found";
 import { Swap } from "@/components/swap";
@@ -33,16 +30,15 @@ import { Button, iconButton } from "@/components/ui/button";
 import { companyName } from "@/lib/company-names";
 import { useEarlyText } from "@/lib/early-text";
 import { loadFigures, useFigures } from "@/lib/figures";
-import { formatCount, formatValue } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { useLeaving } from "@/lib/leaving";
 import { SLIDE } from "@/lib/motion";
-import { columnsOf, newestOf } from "@/lib/periods";
-import { receiptOf } from "@/lib/receipt";
+import { columnsOf } from "@/lib/periods";
 import { findCompanies } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 import { type Entry, type EntryData, entryOf, type EntrySection, rowOfLeaf } from "../lib/entry";
-import { placeLens, playHere } from "../lib/intro";
+import { markPlayed } from "../lib/intro";
 import { FILES } from "../lib/site";
 import { Reader } from "./reader";
 import { panelOf, TabList } from "./tab-list";
@@ -54,51 +50,18 @@ const FIRST_SECTION = "1A";
 
 /**
  * The window of the start page: all companies of this site, and of the open one its newest annual report, its figures
- * and the text of the sections. The table is plain at first; then the reader comes up behind the window, and its lens
- * glides to the newest revenue and opens the receipt (lib/intro.ts). A button lets them do that again. The page has the data of the first
- * company; that of another one is loaded when the pointer comes near it.
+ * and the text of the sections. The page has the data of the first company; that of another one is loaded when the
+ * pointer comes near it.
  */
 export function Explorer({ companies, first }: { companies: Listed[]; first: Entry }) {
-  /** How often the lens was sent on its way again, and whether it is on it. */
-  const [run, setRun] = useState(0);
-  const [again, setAgain] = useState(false);
-  /** Whether the lens lies where the film left it. The first value that a visitor looks at takes it away. */
-  const [landed, setLanded] = useState(true);
   const [ticker, setTicker] = useState(first.ticker);
   /** The company in the window: the chosen one, as soon as its data is here. */
   const [entry, setEntry] = useState(first);
   const [code, setCode] = useState(FIRST_SECTION);
   const [view, setView] = useState<View>("figures");
   const [treeOpen, setTreeOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
 
-  // The scripts of the page measure and play before the first paint, but not for a page change inside the site.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const hero = root?.closest<HTMLElement>(".hero");
-    if (hero && root?.dataset.measured === undefined) playHere(hero);
-  }, []);
-
-  useEffect(() => {
-    if (!again) return;
-    const stop = new AbortController();
-    const end = () => setAgain(false);
-    for (const sign of ["keydown", "pointerdown", "wheel"]) {
-      window.addEventListener(sign, end, { signal: stop.signal, passive: true });
-    }
-    return () => stop.abort();
-  }, [again]);
-
-  // The place of the value that the lens lies on is new with every size, and with the font.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (root === null || !landed) return;
-    const watcher = new ResizeObserver(() => placeLens(root));
-    watcher.observe(root);
-    placeLens(root);
-    void document.fonts.ready.then(() => placeLens(root));
-    return () => watcher.disconnect();
-  }, [landed, run]);
+  useEffect(markPlayed, []);
 
   const state = useFigures(ticker === first.ticker ? [] : [ticker], FILES).get(ticker);
   if (ticker !== entry.ticker) {
@@ -108,49 +71,21 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
   const failed = ticker !== entry.ticker && state?.error !== undefined;
   const sections = entry.annual?.sections ?? [];
   const section = sections.find((each) => each.code === code) ?? sections[0];
-  const revenue = first.metrics.find(({ metric }) => metric === "revenue");
-  const marked = revenue && newestOf(revenue.values);
 
   function choose(next: string, to: View, item = code) {
     setTicker(next);
     setView(to);
     setCode(item);
-    setLanded(false);
     setTreeOpen(false);
   }
 
-  function replay() {
-    setTicker(first.ticker);
-    setView("figures");
-    setLanded(true);
-    setTreeOpen(false);
-    setAgain(true);
-    setRun(run + 1);
-  }
-
-  /** Another value is looked at: from here on the receipts of the page take over. */
-  function onLook(event: { target: EventTarget }) {
-    if (event.target instanceof Element && event.target.closest("[data-receipt]")) setLanded(false);
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") setLanded(false);
-  }
-
-  const showsLens = landed && marked !== undefined && view === "figures" && entry === first;
   return (
     <div
-      ref={rootRef}
       role="group"
       aria-label="A look into the app"
-      data-again={again || undefined}
-      suppressHydrationWarning
-      onPointerOver={onLook}
-      onFocus={onLook}
-      onKeyDown={onKeyDown}
       className="explorer"
     >
-      <Reader key={`reader ${run}`} />
+      <Reader />
       <div className="explorer-glass">
         <Tree
           companies={companies}
@@ -169,10 +104,7 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
               type="button"
               aria-expanded={treeOpen}
               aria-controls="explorer-tree"
-              onClick={() => {
-                setTreeOpen(!treeOpen);
-                setLanded(false); // The receipt would lie over the list.
-              }}
+              onClick={() => setTreeOpen(!treeOpen)}
               className={iconButton("size-9 lg:hidden noscript:hidden")}
             >
               <SidebarIcon />
@@ -182,10 +114,7 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
               id="explorer"
               label={`What is shown of ${entry.name}`}
               chosen={view}
-              onChoose={(next) => {
-                setView(next);
-                setLanded(false);
-              }}
+              onChoose={setView}
               tabs={[
                 { name: "figures", content: <><FiguresIcon /> Financials</> },
                 ...(section
@@ -198,15 +127,6 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
             <span className="ml-auto truncate px-2 text-micro text-ink-2 max-sm:hidden">
               {entry.name}
             </span>
-            <button
-              type="button"
-              onClick={replay}
-              title="Play it again"
-              className={iconButton("size-9 max-sm:ml-auto motion-reduce:hidden noscript:hidden")}
-            >
-              <ReplayIcon />
-              <span className="sr-only">Play it again</span>
-            </button>
           </div>
           {failed && (
             <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 text-sm">
@@ -241,30 +161,9 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
           </Swap>
         </div>
       </div>
-      {showsLens && (
-        <div key={`lens ${run}`} className="contents">
-          <div aria-hidden className="explorer-lens ground-paper">
-            {/* The figure of the table, magnified: the same type, weight and digits. */}
-            <span className="text-[1.5rem]/none tabular-nums">
-              {formatValue(marked.value, marked.unit)}
-            </span>
-          </div>
-          <div role="group" aria-label="The receipt of this number" className="explorer-receipt">
-            <ReceiptBody
-              receipt={receiptOf({
-                label: revenue?.label ?? "",
-                value: marked,
-                company: first.name,
-                here: first.annual?.href,
-              })}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
-
 
 /** The end of the window fades into the page. Only the keyboard moves a panel: what has the focus comes out of there. */
 const PANEL = "h-full scroll-pt-14 scroll-pb-44 overflow-hidden";

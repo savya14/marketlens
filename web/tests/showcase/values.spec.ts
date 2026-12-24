@@ -57,69 +57,48 @@ for (const [name, path] of [
   });
 }
 
-test("the opening plays on every visit over a plain table, and ends with the first click", async ({ page }) => {
-  const lens = page.locator(".explorer-lens");
-  const receipt = page.getByRole("group", { name: "The receipt of this number" });
-  for (const visit of ["first", "again"]) {
-    await (visit === "first" ? page.goto("./") : page.reload());
-    // Only the first visit of a session has the headline that types itself.
-    await expect(page.locator(".hero")).toHaveAttribute("data-intro", visit);
-    // Nothing is marked at first, and the table is complete.
-    expect(await lens.evaluate((element) => getComputedStyle(element).opacity), visit).toBe("0");
-    expect(await receipt.evaluate((element) => getComputedStyle(element).opacity), visit).toBe("0");
-    await expect(page.locator(".explorer tbody [data-receipt]").first()).toBeVisible();
+test("the table is plain, and nothing in it is marked or opened before the visitor does it", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator(".explorer tbody [data-receipt]").first()).toBeVisible();
+  await page.waitForTimeout(2_500); // Everything that moves by itself is over.
+  expect(await page.evaluate(() => document.querySelector(".hero")!.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(page.locator(".hero").getByText("Accession number")).toHaveCount(0);
 
-    await page.mouse.move(2, 200);
-    await page.mouse.down();
-    await expect(page.locator("[data-intro]")).toHaveCount(0);
-    await page.mouse.up();
-    // Its last state: the lens on the value, the receipt open, and the reader above the window.
-    await expect(lens).toHaveCSS("opacity", "1");
-    await expect(receipt).toHaveCSS("opacity", "1");
-    await expect(page.locator(".reader-body")).toBeVisible();
-  }
+  await page.locator(".explorer tbody [data-receipt]").first().hover();
+  await expect(page.locator('[aria-label="Where this number comes from"]:not([inert])')).toBeVisible();
 });
 
-test("the opening is over within three seconds, on the first visit and after it", async ({ page }) => {
-  const running = page.locator("[data-intro]");
+test("the headline types itself once in a session, and is there at once after the first click", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("[data-intro]")).toHaveCount(1);
+  await page.mouse.move(2, 200);
+  await page.mouse.down();
+  await expect(page.locator("[data-intro]")).toHaveCount(0);
+  await page.mouse.up();
+  await page.reload();
+  await expect(page.locator(".hero")).not.toHaveAttribute("data-intro");
+});
+
+test("the reader comes up behind the window on every visit, follows the pointer and takes no clicks", async ({ page }) => {
+  const body = page.locator(".reader-body");
+  const reader = page.locator(".reader");
   for (const open of [() => page.goto("./"), () => page.reload()]) {
     await open();
-    await expect(running).toHaveCount(1);
-    await expect(running).toHaveCount(0, { timeout: 3_000 });
+    await expect.poll(() => body.evaluate((element) => element.getAnimations().length)).toBe(1);
+    await expect.poll(() => body.evaluate((element) => element.getAnimations().length)).toBe(0);
   }
-});
-
-test("the opening plays for somebody who comes from another page of the site", async ({ page }) => {
-  await page.goto("about/");
-  await page.getByRole("banner").getByRole("link", { name: /marketlens/i }).click();
-  await expect(page.locator(".hero[data-intro]")).toHaveCount(1);
-  await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 3_000 });
-  await expect(page.locator(".explorer-lens")).toBeVisible();
-});
-
-test("the reader looks where the pointer and the keyboard are, and ducks when it is clicked", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 3_000 });
-  const reader = page.locator(".reader");
   const look = (way: "x" | "y") =>
     reader.evaluate((element, name) => Number(getComputedStyle(element).getPropertyValue(name)), `--look-${way}`);
   const box = (await reader.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-
   await page.mouse.move(x - 600, y);
   await expect.poll(() => look("x")).toBeLessThan(-0.7);
   await page.mouse.move(x, 5);
   await expect.poll(() => look("y")).toBeLessThan(-0.6);
-  await page.getByRole("combobox").first().focus();
-  await expect.poll(() => look("x")).toBeLessThan(-0.4);
-
-  await reader.click();
-  const moving = () => reader.evaluate((element) => element.querySelector(".reader-behind > div")!.getAnimations().length);
-  expect(await moving()).toBe(1);
-  await expect.poll(moving).toBe(0);
+  expect(await page.evaluate(([left, top]) => document.elementFromPoint(left!, top!)?.closest(".reader") ?? null, [x, y])).toBeNull();
 });
 
-test("every number is in Figtree, and the number in the lens is the one of the table", async ({ page }) => {
+test("every number is in Figtree", async ({ page }) => {
   for (const path of ["./", "companies/NVDA/", "companies/NVDA/financials/", "dashboard/", "companies/", "compare/"]) {
     await page.goto(path);
     const fonts = await page
@@ -128,17 +107,6 @@ test("every number is in Figtree, and the number in the lens is the one of the t
     expect(fonts, path).toHaveLength(1);
     expect(fonts[0], path).toMatch(/figtree/i);
   }
-
-  await page.goto("./");
-  const styles = await page.evaluate(() =>
-    [".explorer-lens", ".explorer tbody [data-receipt]"].map((selector) => {
-      const element = document.querySelector(selector);
-      const leaf = [...(element?.querySelectorAll("*") ?? [])].findLast((child) => child.textContent?.trim()) ?? element;
-      const { fontFamily, fontWeight, fontVariantNumeric } = getComputedStyle(leaf as Element);
-      return { fontFamily, fontWeight, fontVariantNumeric, text: leaf?.textContent?.trim() };
-    }),
-  );
-  expect(styles[0]).toEqual(styles[1]);
 });
 
 test.describe("without JavaScript", () => {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tabAfter } from "@/showcase/components/tab-list";
 import { beginningOf } from "@/showcase/lib/explorer";
-import { INTRO_SCRIPT, LENS_SCRIPT, placeLens, play } from "@/showcase/lib/intro";
+import { INTRO_SCRIPT, playOnce } from "@/showcase/lib/intro";
 
 describe("beginningOf", () => {
   it("leaves out the title, which the window shows itself, and empty lines", () => {
@@ -32,20 +32,15 @@ describe("beginningOf", () => {
   });
 });
 
-describe("the scripts of the first screen", () => {
-  it("need nothing from outside, because they run as text in the page", () => {
-    for (const script of [INTRO_SCRIPT, LENS_SCRIPT]) {
-      const run = new Function("document", "sessionStorage", `return ${script}`);
-      vi.stubGlobal("location", { hash: "#install" });
-      const page = { currentScript: { parentElement: { querySelector: () => null, dataset: {} } } };
-      expect(() => run(page, { getItem: () => "1", setItem: () => {} })).not.toThrow();
-    }
-    vi.unstubAllGlobals();
+describe("the script of the first screen", () => {
+  it("needs nothing from outside, because it runs as text in the page", () => {
+    const run = new Function("document", "sessionStorage", `return ${INTRO_SCRIPT}`);
+    const page = { currentScript: { parentElement: { dataset: {} } } };
+    expect(() => run(page, { getItem: () => "1", setItem: () => {} })).not.toThrow();
   });
 });
 
-describe("play", () => {
-  const lengths = { first: 2700, again: 2100 };
+describe("playOnce", () => {
   const storage = new Map<string, string>();
   const hero = () => ({ dataset: {} }) as unknown as HTMLElement;
   const open = (still = false, hash = "") => {
@@ -68,25 +63,29 @@ describe("play", () => {
     vi.unstubAllGlobals();
   });
 
-  it("plays on every visit, and only the first one of a session has the headline", () => {
+  it("plays on the first visit, and is over after its length", () => {
     open();
-    for (const visit of ["first", "again", "again"] as const) {
-      const one = hero();
-      play(one, "seen", lengths);
-      expect(one.dataset).toEqual({ intro: visit });
-      vi.advanceTimersByTime(lengths[visit] - 1);
-      expect(one.dataset).toEqual({ intro: visit });
-      vi.advanceTimersByTime(1);
-      expect(one.dataset).toEqual({});
-    }
+    const first = hero();
+    playOnce(first, "seen", 1100);
+    expect("intro" in first.dataset).toBe(true);
+    vi.advanceTimersByTime(1100);
+    expect("intro" in first.dataset).toBe(false);
   });
 
-  it("does not play for less motion or for a link into the page, and leaves out the headline when storage is closed", () => {
+  it("does not play again in the same session", () => {
+    open();
+    playOnce(hero(), "seen", 1100);
+    const second = hero();
+    playOnce(second, "seen", 1100);
+    expect(second.dataset).toEqual({});
+  });
+
+  it("does not play for less motion, for a link into the page, or when storage is closed", () => {
     const seen = (prepare: () => void) => {
       storage.clear();
       prepare();
       const one = hero();
-      play(one, "seen", lengths);
+      playOnce(one, "seen", 1100);
       return one.dataset;
     };
     expect(seen(() => open(true))).toEqual({});
@@ -100,36 +99,7 @@ describe("play", () => {
           },
         });
       }),
-    ).toEqual({ intro: "again" });
-  });
-});
-
-describe("placeLens", () => {
-  /** A window with one value in it, and what the stylesheet is told. */
-  function place(at: { left: number; top: number }, width: number) {
-    const told: Record<string, string> = {};
-    const box = (left: number, top: number, wide: number, high: number) => () => ({ left, top, width: wide, height: high });
-    const root = { getBoundingClientRect: box(100, 50, width, 700), dataset: {}, style: { setProperty: (name: string, value: string) => (told[name] = value) } };
-    const panel = { getBoundingClientRect: box(100, 98, width, 650) };
-    const link = { getBoundingClientRect: box(100 + at.left, 50 + at.top, 60, 20), closest: () => panel };
-    placeLens({ ...root, querySelector: () => link } as unknown as HTMLElement);
-    return told;
-  }
-
-  it("puts the lens on the middle of the value and the receipt beside it, over the whole header", () => {
-    expect(place({ left: 440, top: 113 }, 1180)).toEqual({
-      "--lens-x": "400px",
-      "--lens-y": "100px",
-      "--window": "1180px",
-      "--receipt-x": "558px",
-      "--receipt-y": "53px",
-    });
-  });
-
-  it("puts the receipt under the lens where there is no room, and never closer to the edge than 12 px", () => {
-    expect(place({ left: 440, top: 113 }, 930)).toMatchObject({ "--receipt-x": "400px", "--receipt-y": "147px" });
-    expect(place({ left: 440, top: 113 }, 720)).toMatchObject({ "--receipt-x": "340px" });
-    expect(place({ left: 190, top: 113 }, 335)).toMatchObject({ "--receipt-x": "12px" });
+    ).toEqual({});
   });
 });
 

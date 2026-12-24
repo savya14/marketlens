@@ -130,13 +130,6 @@ export const FiguresIcon = (props: Props) => (
   </Icon>
 );
 
-export const ReplayIcon = (props: Props) => (
-  <Icon {...props}>
-    <path d="M3.1 5.75A5.5 5.5 0 1 1 2.5 8.5" />
-    <path d="M2.75 2.25v3.75h3.75" />
-  </Icon>
-);
-
 export const PauseIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M5.5 3.25v9.5M10.5 3.25v9.5" strokeWidth="2" />

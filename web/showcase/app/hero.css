@@ -1,7 +1,8 @@
 /*
  * The first screen: the film, what is said on it, and the window that rises out of it (components/hero.tsx,
- * explorer.tsx). Everything here is the last state. The short film of the first visit is only CSS over it: it plays
- * while `data-intro` stands on the hero (lib/intro.ts), and any touch of the visitor takes that away.
+ * explorer.tsx). Everything here is the last state. On the first visit the headline types itself, which is
+ * only CSS over it: it plays while `data-intro` stands on the hero (lib/intro.ts), and any touch of the visitor takes
+ * that away.
  */
 @layer components {
   .hero {
@@ -43,16 +44,9 @@
     padding-top: clamp(7.5rem, 22svh, 14.375rem);
     padding-bottom: 2.75rem;
 
-    /* Room for the reader, which stands below the buttons there. */
+    /* Room for the reader, which comes up below the buttons there. */
     @media (width < 48rem) {
-      padding-bottom: 3.75rem;
-    }
-
-    /* Its empty places lie over the reader, and must not take a click from it. */
-    pointer-events: none;
-
-    :is(h1, p, a, button, .hero-pill) {
-      pointer-events: auto;
+      padding-bottom: 3.5rem;
     }
   }
 
@@ -137,7 +131,7 @@
   }
 
   .explorer-glass {
-    /* What is fixed in a table stays below the lens and the receipt. */
+    /* What is fixed in a table stays below the list of a phone. */
     isolation: isolate;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -288,191 +282,70 @@
     }
   }
 
-  /* Only a script can find the value that the lens lies on. */
-  @media (scripting: none) {
-    .explorer .explorer-lens {
-      display: none;
-    }
-  }
-
-  /* The last state: the lens lies on the value. Before the script has found that place there is none. */
-  .explorer-lens {
+  /*
+   * The reader, behind the upper edge of the window. What is below the edge is cut off, because the window is of glass
+   * too. `overflow` does that and not `clip-path`, which would take away what the glass blurs. `--look-x` and
+   * `--look-y` go from -1 to 1; before the pointer moves it looks at the table.
+   */
+  .reader {
+    --look-x: -0.5;
+    --look-y: 0.45;
     position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 4;
-    display: grid;
-    width: 140px;
-    height: 46px;
-    place-items: center;
-    border-radius: var(--radius-panel);
-    background: var(--bg);
-    color: var(--film);
-    box-shadow:
-      0 0 0 1.5px var(--film),
-      0 0 0 5px rgb(255 255 255 / 0.55),
-      0 0 0 6px rgb(42 63 184 / 0.25),
-      0 14px 28px -8px rgb(6 9 40 / 0.45);
-    transform: translate(var(--lens-x), var(--lens-y));
-    visibility: hidden;
+    right: 5.5rem;
+    bottom: calc(100% + 6px);
+    width: 5.25rem;
+    height: 3.25rem;
+    overflow: clip;
     pointer-events: none;
 
-    [data-measured] > .contents > & {
-      visibility: visible;
-    }
-  }
-
-  /*
-   * The reader, at the upper edge of the window. It stands behind it: what is below the edge is cut off, because
-   * the window is of glass. Its paws lie over the edge. `--look-x` and `--look-y` go from -1 to 1; without a script
-   * it looks at the number, to the left and down.
-   */
-  .explorer {
-    --reader: 7rem;
-    --reader-right: 5.5rem;
-
     @media (width < 48rem) {
-      --reader: 4.25rem;
-      --reader-right: 1.25rem;
+      right: 1.75rem;
+      width: 4rem;
+      height: 2.5rem;
     }
-  }
-
-  .reader {
-    --look-x: -0.75;
-    --look-y: 0.5;
-    position: absolute;
-    right: var(--reader-right);
-    bottom: calc(100% + 6px);
-    z-index: 2;
-    width: var(--reader);
-    aspect-ratio: 104 / 76;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .reader-behind {
-    height: 100%;
-    /* Open to the sides and above, where it leans. */
-    clip-path: inset(-2rem -2rem 0);
   }
 
   .reader-body {
-    display: block;
-    width: 100%;
-    overflow: visible;
-    filter: drop-shadow(0 6px 14px rgb(8 12 48 / 0.5));
-  }
+    display: grid;
+    /* It goes on below the edge, so its own lower line is never seen. */
+    height: calc(100% + 0.5rem);
+    padding-bottom: 0.5rem;
+    place-items: center;
+    border-radius: 46% 46% 0 0 / 68% 68% 0 0;
+    background: linear-gradient(to bottom, rgb(223 228 255 / 0.92), rgb(143 156 240 / 0.72));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 0 0 1px rgb(255 255 255 / 0.45);
+    backdrop-filter: blur(10px);
 
-  .reader-head {
-    transform: translate(calc(var(--look-x) * 3px), calc(var(--look-y) * 4px)) rotate(calc(var(--look-x) * 4deg));
-    transform-origin: 50% 100%;
-    transform-box: fill-box;
-    transition: transform var(--slide) var(--ease-lens);
-  }
-
-  .reader-pupil {
-    transform: translate(calc(var(--look-x) * 7px), calc(var(--look-y) * 6px));
-    transition: transform var(--touch) ease-out;
-  }
-
-  .reader-pupil-large {
-    transform: translate(calc(var(--look-x) * 9px), calc(var(--look-y) * 7px));
-  }
-
-  .reader-eye {
-    transform-origin: 50% 50%;
-    transform-box: fill-box;
-  }
-
-  .reader-paw {
-    position: absolute;
-    bottom: -0.5rem;
-    left: 13%;
-    width: 19%;
-    height: 0.9375rem;
-    border-radius: 0.5rem;
-    background: linear-gradient(to bottom, #fff, #dde3ff);
-    box-shadow: 0 2px 5px rgb(8 12 48 / 0.45);
-
-    & + & {
-      left: 76%;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: reader-rises 800ms 500ms var(--ease-lens) backwards;
     }
   }
 
-  .explorer-receipt details {
-    @media (width < 40rem) {
-      display: none;
+  /* Two slits, a quarter of the figure apart. */
+  .reader-eyes {
+    display: flex;
+    justify-content: space-between;
+    width: 28%;
+    height: 24%;
+    transform: translate(calc(var(--look-x) * 0.8125rem), calc(var(--look-y) * 0.5rem));
+    transition: transform var(--arrive) var(--ease-lens);
+
+    &::before,
+    &::after {
+      content: "";
+      width: 0.25rem;
+      border-radius: 0.125rem;
+      background: #0b0e1e;
     }
   }
-
-  .explorer-receipt {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 3;
-    width: min(23rem, calc(100% - 1.5rem));
-    border-radius: var(--radius-window);
-    background: var(--card);
-    padding: 0.875rem;
-    box-shadow: var(--shadow-window);
-    transform: translate(var(--receipt-x), var(--receipt-y));
-    visibility: hidden;
-
-    [data-measured] > .contents > & {
-      visibility: visible;
-    }
-  }
-
 }
 
-/* The moments of the film. Nothing here changes the layout. */
+/* The headline of the first visit. Nothing here changes the layout. */
 @media (prefers-reduced-motion: no-preference) {
-  .hero[data-intro="first"] {
-    --rising: 900ms;
-
-    .typed {
-      animation: shows 1ms calc(80ms + var(--at) * 27ms) backwards;
-    }
-  }
-
-  .hero[data-intro="again"] {
-    --rising: 300ms;
-  }
-
-  .explorer[data-again] {
-    --rising: 80ms;
-  }
-
-  :is(.hero[data-intro], .explorer[data-again]) {
-    .explorer-lens,
-    .explorer-receipt,
-    .reader {
-      --gliding: calc(var(--rising) + 720ms);
-      --opened: calc(var(--rising) + 1480ms);
-    }
-
-    /* First the paws take hold of the edge, then the head comes up. */
-    .reader-paw {
-      animation: paw-grips 200ms var(--rising) var(--ease-lens) backwards;
-
-      & + .reader-paw {
-        animation-delay: calc(var(--rising) + 90ms);
-      }
-    }
-
-    .reader-body {
-      animation: reader-rises 620ms calc(var(--rising) + 140ms) cubic-bezier(0.34, 1.35, 0.64, 1) backwards;
-    }
-
-    .explorer-lens {
-      animation: lens-glide 760ms var(--gliding) var(--ease-lens) backwards;
-    }
-
-    .explorer-receipt {
-      /* Out of the middle of the lens. */
-      transform-origin: calc(var(--lens-x) + 70px) calc(var(--lens-y) + 23px);
-      animation: receipt-grows var(--arrive) var(--opened) var(--ease-lens) backwards;
-    }
+  .hero[data-intro] .typed {
+    animation: shows 1ms calc(80ms + var(--at) * 27ms) backwards;
   }
 }
 
@@ -482,34 +355,8 @@
   }
 }
 
-@keyframes paw-grips {
-  from {
-    opacity: 0;
-    translate: 0 -30%;
-    scale: 1 0.2;
-  }
-}
-
 @keyframes reader-rises {
   from {
-    transform: translateY(102%);
-  }
-}
-
-/* It comes out of the glass that the reader holds, and grows on its way. */
-@keyframes lens-glide {
-  from {
-    transform: translate(calc(var(--window) - var(--reader-right) - var(--reader) * 0.36 - 70px), -4rem) scale(0.25);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-}
-
-@keyframes receipt-grows {
-  from {
-    opacity: 0;
-    scale: 0.4;
+    transform: translateY(100%);
   }
 }
