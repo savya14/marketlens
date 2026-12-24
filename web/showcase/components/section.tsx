@@ -46,7 +46,7 @@ export function SectionHead({
 }) {
   return (
     <div className={className}>
-      <h2 id={`${id}-title`} className="font-display text-section">
+      <h2 id={`${id}-title`} className="font-display text-section [word-spacing:var(--word-space-head)]">
         {lines.map((line) => (
           <span key={line} className="block">
             {line}{" "}

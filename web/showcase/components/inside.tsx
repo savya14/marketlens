@@ -46,7 +46,7 @@ export function Inside({
       title: "The text",
       count: `${annual.sections.length} sections`,
       file: annual.sec_url.split("/").pop() ?? "",
-      about: "Risk factors, word for word. What a filing says is always set in this type.",
+      about: `Risk factors, word for word, as ${name} filed them.`,
       content: <Text excerpt={excerpt} />,
     },
     {
@@ -84,9 +84,9 @@ export function Inside({
   ];
   return (
     <Section id="inside">
-      <SectionHead id="inside" lines={["Inside", "one filing"]}>
-        The {annual.form_type} of {name} for fiscal {annual.fiscal_year}: its words, one of its figures, what
-        was checked, and the page where it ends up.
+      <SectionHead id="inside" lines={[`${name}’s report,`, "taken apart"]}>
+        What MarketLens takes from one annual report, here the {annual.form_type} for fiscal {annual.fiscal_year}: its
+        text, its figures, what was checked, and the page they end up on.
       </SectionHead>
       <SquareLink href={`/filings/${annual.accession_no}`} className="mt-7">
         Read this report

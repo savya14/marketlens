@@ -320,7 +320,7 @@ in `web/showcase/`. What both frontends share gets its links and its data as pro
 | Two sentences | why it exists | each lights up in its half of the scroll |
 | Four results | how much is in it, each with a link to the place | four strips open from the lens to the cards |
 | Computed from filings, not typed by hand | how much and how well, in five measured numbers of `/how-it-is-built` | the drawings (section 14) |
-| Inside one filing | one report as text, as a figure, as a check, as a page | a paper comes to the front |
+| NVIDIA's report, taken apart (the name comes from the data) | one report as text, as a figure, as a check, as a page | a paper comes to the front |
 | How a number gets here | the ten steps from the SEC to the page | the track (section 13) |
 | What we refuse to show | the four rules that leave out a value, each with its count and one real case as a sum | the mark on the ruler goes to the next entry every 5 seconds |
 | The full app | why to install it, the command, the video, what it needs | |
