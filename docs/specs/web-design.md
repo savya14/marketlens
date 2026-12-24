@@ -149,6 +149,17 @@ An aperture over a few lines of text, one of them bright; the two dim ones run o
 a browser tab. The tile keeps its blue in both themes, because the one bright line must be the white one. `web/components/mark.tsx`, and the same
 drawing as `icon.svg` in both apps.
 
+### The icons
+
+Drawn for these pages on a grid of 20 (`web/components/icons.tsx`, the sectors in `sector-icon.tsx`, the steps of the pipeline in
+`showcase/components/pipeline-icons.tsx`):
+
+- **One line** of 1.4 with round ends and corners, in the colour of the words beside it.
+- **One soft part** in the colour of the film (`--icon-soft`): the part that the icon is about. It is stronger at the page that is open. On glass and on filled buttons it is a paler
+  version of the words.
+- **Small helpers have no soft part:** arrows, the cross, the tick, braces, the dash. They must not compete with the places.
+- They are shown at 12 to 22 px, and 16 is the usual size.
+
 ## 8. The receipt
 
 The one thing people should remember. Every financial value in both frontends is a link to its filing, and shows where it comes from:
@@ -228,7 +239,7 @@ day. When the smallest company is under a tenth of the largest, "Own scale for e
 
 A tool, not a show: dense, calm, without anything that moves by itself. The frame, the panels and the density are learned from Tessera's dashboard.
 
-**The frame.** A sidebar of 256 px on `band` with a hairline: the mark, the theme, the button that makes it narrow (its icon is a small window with a pane, wide or thin like the sidebar); the search with its keys; "Research"
+**The frame.** A sidebar of 256 px on `band` with a hairline: the mark, the theme, the button that makes it narrow (its icon is a small window with a sidebar and an arrow that shows where a click moves it); the search with its keys; "Research"
 with Dashboard, Filings and Compare; "Sectors" with every sector and its number of companies. Rows are 32 px high with 2 px between them, the open one has a soft ground, and the names of the groups are small capitals.
 **The public site has the same sidebar on every page but its start page** (`showcase/components/frame.tsx`): Search and Home, "Start here" (Dashboard, Compare, Companies, Metrics), "Behind it" (How it is built, About, Install) and "Sectors". It stays while the pages beside it change.
 

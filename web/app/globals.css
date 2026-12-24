@@ -56,6 +56,8 @@
   /* The points of a ground that a part lies on. */
   --dot: light-dark(#e3e5eb, #232940);
   --focus: var(--film);
+  /* The soft part of an icon. */
+  --icon-soft: light-dark(rgb(42 63 184 / 0.2), rgb(147 163 255 / 0.32));
   --on-film: light-dark(#ffffff, #0c0e17);
   --note: light-dark(#8a5200, #f0b45a);
   --note-soft: light-dark(#fff1d6, #33240b);
@@ -564,9 +566,6 @@
         color var(--touch),
         background-color var(--touch);
     }
-    & .side-switch .icon-pane {
-      transition: width var(--moves);
-    }
     & .side-word {
       transition:
         opacity var(--arrive) 60ms,
@@ -609,8 +608,8 @@
     & .side-switch {
       top: 3rem;
     }
-    & .side-switch .icon-pane {
-      width: 1.25px;
+    & .side-switch .icon-way {
+      scale: -1 1;
     }
     & .bar-theme {
       top: 5.125rem;
@@ -802,6 +801,31 @@
 /* A bar that lies down: the edges of a stack of sheets, as in the charts (period-chart.tsx). */
 @utility sheets {
   background: repeating-linear-gradient(90deg, var(--mute) 0 3px, transparent 3px 4px);
+}
+
+/* The soft part of an icon (components/icons.tsx). It is stronger at the page that is open. */
+.icon-soft {
+  fill: var(--icon-soft);
+  stroke: none;
+}
+
+[aria-current="page"] {
+  --icon-soft: light-dark(rgb(42 63 184 / 0.6), rgb(147 163 255 / 0.6));
+}
+
+/* On a filled button the soft part is made of the colour of its words. */
+@utility icon-plain {
+  --icon-soft: color-mix(in srgb, currentcolor 30%, transparent);
+}
+
+/* The arrow in the icon of the sidebar. */
+.icon-way {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale var(--slide) var(--ease-side);
+}
+[aria-expanded="false"] .icon-way {
+  scale: -1 1;
 }
 
 /* A tick that draws itself. Its path has the length 1. */

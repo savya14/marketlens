@@ -1096,3 +1096,12 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **The start page keeps a short part** with the command, the video and the way to that page. "What it installs" under the command of the first screen still goes down to it.
 - **Nothing on the page is from memory.** The commands, the folder, the port and what it needs are in `web/showcase/lib/install.ts`, and a test compares them with `ops/install.sh`.
 - **Removing says that the images stay in Docker.** `docker compose down -v` does not delete them, and the one of Postgres takes 4.2 GB.
+
+## 2026-12-24: A new set of icons
+
+- **Savya: "Redesign each and every icon that is present in the dashboard so that it looks aesthetically pleasing", then, after a preview, "check the homepage too and redesign the icons there too".** The old ones were thin empty outlines with sharp corners, and looked as if they came from different sets.
+- **A dark line with one soft part in the colour of the film.** The colour ties them to the mark and to the graphs of the dashboard. A set that is all filled was too heavy for a list of 19 places, and a set of lines alone is what we had.
+- **All at once, in the site and in the app,** because they share the icons and two styles beside each other look like a mistake. The ten steps of the pipeline are drawn new too.
+- **They keep their sizes.** The empty edge of the grid is cut off, so the drawings are larger without moving a word.
+- **Places and figures have different icons now:** bars for the metrics, a table for the figures of a company.
+- **The test of the sidebar's button** looks at the direction of its arrow, because the new icon has no pane that changes its width.

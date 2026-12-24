@@ -4,7 +4,7 @@ import {
   CompareIcon,
   DashboardIcon,
   DownloadIcon,
-  FiguresIcon,
+  MetricsIcon,
   HomeIcon,
   InfoIcon,
 } from "@/components/icons";
@@ -21,7 +21,7 @@ export const PLACES: Places = {
         { href: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> },
         { href: "/compare", label: "Compare", icon: <CompareIcon /> },
         { href: "/companies", label: "Companies", icon: <CompaniesIcon />, counts: true },
-        { href: "/metrics", label: "Metrics", icon: <FiguresIcon />, count: ALL_METRICS.length },
+        { href: "/metrics", label: "Metrics", icon: <MetricsIcon />, count: ALL_METRICS.length },
       ],
     },
     {

@@ -163,16 +163,14 @@ test("the narrow sidebar shows every icon whole, and gets there without a jump",
     });
   };
   for (const [name, end] of [["Make the sidebar narrow", 49], ["Show the whole sidebar", 256]] as const) {
-    const pane = () => side.locator(".side-switch .icon-pane").evaluate((each) => parseFloat(getComputedStyle(each).width));
-    const before = await pane();
     const frames = await film(name);
     const widths = frames.map(({ width }) => width);
     const steps = widths.slice(1).map((width, at) => Math.abs(width - widths[at]!));
     expect(widths.at(-1)).toBe(end);
     expect(widths.filter((width) => width > 60 && width < 245).length).toBeGreaterThanOrEqual(3);
     expect(Math.max(...steps)).toBeLessThan(120);
-    // The icon of the switch shows which of the two it is.
-    expect((await pane()) < before).toBe(end === 49);
+    // The arrow in the icon of the switch points to where the next click moves the edge.
+    await expect(side.locator(".side-switch .icon-way")).toHaveCSS("scale", end === 49 ? "-1 1" : "none");
     // No icon leaves its column on the way.
     expect(new Set(frames.flatMap(({ lefts }) => lefts)).size).toBe(1);
   }

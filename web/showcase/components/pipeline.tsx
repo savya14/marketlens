@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { ValueCell } from "@/components/financials-table";
-import { CheckIcon, Icon } from "@/components/icons";
+import { CheckIcon, LeftOutIcon } from "@/components/icons";
 import { ALONE, TextLink } from "@/components/text-link";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -247,9 +247,7 @@ function Ends({ split }: { split: Line }) {
         split={split}
         icon={
           <Tile className="border border-dashed border-control bg-transparent">
-            <Icon>
-              <path d="M3 8h10" />
-            </Icon>
+            <LeftOutIcon />
           </Tile>
         }
         name="Left out, shown as a dash"
