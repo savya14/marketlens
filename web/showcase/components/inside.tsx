@@ -246,7 +246,7 @@ function Page({
   const here = reports.has(value.source_accession) ? `/filings/${value.source_accession}` : undefined;
   return (
     <div className="paper-page">
-      <FinancialsTable metrics={rows} reports={reports} />
+      <FinancialsTable metrics={rows} reports={reports} company={company} />
       <div
         role="group"
         aria-label="The receipt of this value"

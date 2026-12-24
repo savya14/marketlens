@@ -1,5 +1,6 @@
 import type { Schemas } from "@/lib/api/client";
 import { apiGet, getCompanies, getFinancials } from "@/lib/api/server";
+import { companyName } from "@/lib/company-names";
 import { paragraphsOf } from "@/lib/paragraphs";
 import { newestOf } from "@/lib/periods";
 
@@ -84,6 +85,7 @@ export async function examplesOf({ company, metrics, revenue }: Story): Promise<
     all?.find((each) => each.metric === metric)?.values ?? [];
   const sameYear = ({ fiscal_year }: Value) => fiscal_year === revenue?.fiscal_year;
   return {
+    company: companyName(company.ticker, company.name),
     revenue,
     quarter: valuesOf(quarters.metrics, "revenue").find(
       (value) => sameYear(value) && value.fiscal_period === "Q4",

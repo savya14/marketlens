@@ -44,6 +44,8 @@ export type Phase = { name: string; lead: string; steps: Step[] };
 
 /** Stored values that show a rule at work. Each can be missing: the data of the CI has fewer companies. */
 export type Examples = {
+  /** Whose figures they are, for the receipts; only the restated one is of another company. */
+  company?: string;
   /** Revenue of the newest annual report, and the last quarter of that year. */
   revenue?: Value;
   quarter?: Value;
@@ -69,24 +71,24 @@ const BEFORE = {
 const inMillions = (value: string) => formatCount(Number(value.slice(0, -6)));
 
 /** The parts of the subtraction, if they give the stored quarter; exact, because they are whole numbers. */
-function quarterRows(year?: Value, quarter?: Value): Row[] {
+function quarterRows(year?: Value, quarter?: Value, company?: string): Row[] {
   const { nineMonths } = BEFORE.quarter;
   if (!year || !quarter || year.fiscal_year !== BEFORE.quarter.year) return [];
   if (BigInt(year.value) - BigInt(nineMonths) !== BigInt(quarter.value)) return [];
   return [
-    { label: "The year", subject: { label: "Revenue", value: year } },
+    { label: "The year", subject: { label: "Revenue", value: year, company } },
     { label: "− its first nine months", text: inMillions(nineMonths) },
-    { label: "= the fourth quarter", subject: { label: "Revenue", value: quarter } },
+    { label: "= the fourth quarter", subject: { label: "Revenue", value: quarter, company } },
   ];
 }
 
-function splitRows(value?: Value): Row[] {
+function splitRows(value?: Value, company?: string): Row[] {
   const before = BEFORE.split;
   if (value?.fiscal_year !== before.year || value.split_factor !== before.factor) return [];
   return [
     { label: "In the filing", text: `$${before.value}` },
     { label: `Split ${before.factor} for 1`, text: formatDate(before.day) },
-    { label: "Shown", subject: { label: "Diluted earnings per share", value } },
+    { label: "Shown", subject: { label: "Diluted earnings per share", value, company } },
   ];
 }
 
@@ -97,13 +99,13 @@ function restatedRows(value?: Value): Row[] {
     { label: `Filed ${formatDate(before.filed)}`, text: inMillions(before.value) },
     {
       label: `Filed ${formatDate(before.again)}`,
-      subject: { label: "Operating income", value },
+      subject: { label: "Operating income", value, company: "Alphabet" },
     },
   ];
 }
 
 export function phasesOf(
-  { revenue, quarter, counted, split, restated }: Examples,
+  { company, revenue, quarter, counted, split, restated }: Examples,
   annual?: Schemas["FilingDetail"],
 ): Phase[] {
   const risks = annual?.sections.find(({ section_kind }) => section_kind === "risk_factors");
@@ -206,7 +208,7 @@ export function phasesOf(
           name: "Fill the missing quarter",
           question: "Where is the fourth quarter?",
           about: `${revenue ? `Revenue, ${periodLabel(revenue.fiscal_year, "FY")}` : "Revenue"}, in millions of dollars`,
-          rows: quarterRows(revenue, quarter),
+          rows: quarterRows(revenue, quarter, company),
           miss: {
             title: "Left out here",
             text: `${TOTALS.refusedQuarters} quarters whose two figures do not fit together.`,
@@ -231,7 +233,7 @@ export function phasesOf(
           name: "Adjust for splits",
           question: "Is one share still one share?",
           about: "Earnings per share, fiscal 2022",
-          rows: splitRows(split),
+          rows: splitRows(split, company),
           rule:
             "Per-share figures are divided and numbers of shares multiplied, so that all years can be compared. No filing prints 0.385, and its receipt says so. A split that is not in our list stops the update of that company.",
         },
@@ -245,7 +247,7 @@ export function phasesOf(
                 ...row("Counted on", counted.count_date ? formatDate(counted.count_date) : undefined),
                 {
                   label: "Shares, in millions",
-                  subject: { label: "Shares outstanding", value: counted },
+                  subject: { label: "Shares outstanding", value: counted, company },
                 },
               ]
             : [],
@@ -266,7 +268,7 @@ export function phasesOf(
             ? [
                 {
                   label: `Revenue, ${periodLabel(revenue.fiscal_year, revenue.fiscal_period)}`,
-                  subject: { label: "Revenue", value: revenue },
+                  subject: { label: "Revenue", value: revenue, company },
                 },
                 { label: "From", text: revenue.source_accession },
               ]

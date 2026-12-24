@@ -130,10 +130,11 @@ describe("the cards", () => {
       .find((step) => step.id === id)?.rows ?? [];
 
   it("subtract only figures that give the stored quarter", () => {
-    expect(rowsOf({ revenue, quarter }, "quarter")).toEqual([
-      { label: "The year", subject: { label: "Revenue", value: revenue } },
+    const company = "NVIDIA";
+    expect(rowsOf({ company, revenue, quarter }, "quarter")).toEqual([
+      { label: "The year", subject: { label: "Revenue", value: revenue, company } },
       { label: "− its first nine months", text: "147,811" },
-      { label: "= the fourth quarter", subject: { label: "Revenue", value: quarter } },
+      { label: "= the fourth quarter", subject: { label: "Revenue", value: quarter, company } },
     ]);
     const other = { ...quarter, value: "68127000001" };
     expect(rowsOf({ revenue, quarter: other }, "quarter")).toEqual([]);

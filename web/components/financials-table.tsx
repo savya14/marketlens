@@ -79,7 +79,16 @@ export function MarkLegend({ values }: { values: Value[] }) {
 }
 
 /** Metrics down, periods across, newest first. */
-export function FinancialsTable({ metrics, reports }: { metrics: Metric[]; reports?: Reports }) {
+export function FinancialsTable({
+  metrics,
+  reports,
+  company,
+}: {
+  metrics: Metric[];
+  reports?: Reports;
+  /** Named in the receipts, where a page has several companies. */
+  company?: string;
+}) {
   const series = metrics.map(({ values }) => values);
   const columns = columnsOf(series);
   if (columns.length === 0) return <NoData />;
@@ -89,7 +98,13 @@ export function FinancialsTable({ metrics, reports }: { metrics: Metric[]; repor
         <Periods columns={columns} series={series} className="[&_th]:border-t" />
         <TableBody className="[&>tr:last-child>*]:border-b-0">
           {metrics.map((metric) => (
-            <MetricRow key={metric.metric} metric={metric} columns={columns} reports={reports} />
+            <MetricRow
+              key={metric.metric}
+              metric={metric}
+              columns={columns}
+              reports={reports}
+              company={company}
+            />
           ))}
         </TableBody>
       </Table>
@@ -224,6 +239,7 @@ function MetricRow({
   metric: { metric, label, unit, values },
   columns,
   reports,
+  company,
   chosen = false,
   href,
   onChoose,
@@ -232,6 +248,7 @@ function MetricRow({
   metric: Metric;
   columns: Column[];
   reports?: Reports;
+  company?: string;
   chosen?: boolean;
   /** Where the name of the row leads. */
   href?: string;
@@ -271,7 +288,7 @@ function MetricRow({
       {shown.some(({ value }) => value !== undefined) ? (
         shown.map(({ column, value }) => (
           <TableCell key={column.key} numeric className="py-2 pl-3">
-            <ValueCell value={value} label={label} reports={reports}>
+            <ValueCell value={value} label={label} company={company} reports={reports}>
               {value && formatValue(value.value, value.unit, digits)}
             </ValueCell>
           </TableCell>

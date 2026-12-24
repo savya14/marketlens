@@ -460,18 +460,19 @@ function ReportRow(report: { label: string; href: string }) {
 }
 
 /** The key figures of a company, and the first of them as small charts. */
-function Figures({ entry: { metrics, annual, newer } }: { entry: Entry }) {
+function Figures({ entry: { ticker, name, metrics, annual, newer } }: { entry: Entry }) {
   const reports = new Set([annual?.href, newer?.href].flatMap((href) => href?.split("/").pop() ?? []));
   const columns = columnsOf(metrics.map(({ values }) => values));
   return (
     <>
-      <FinancialsTable metrics={metrics} reports={reports} />
+      <FinancialsTable metrics={metrics} reports={reports} company={name} />
       <div className="explorer-charts">
         {metrics.slice(0, 3).map(({ metric, label, values }) => (
           <figure key={metric}>
             <figcaption className="mb-3 text-caption text-ink-2">{label}</figcaption>
             <PeriodChart
               label={label}
+              company={{ ticker, name }}
               values={values}
               columns={columns}
               reports={reports}
