@@ -14,7 +14,7 @@
 
     & [data-sentence] {
       opacity: var(--lit, 1);
-      transition: opacity 150ms linear;
+      transition: opacity var(--touch) linear;
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
