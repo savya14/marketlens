@@ -72,8 +72,8 @@ export function Overview({
           <DottedRing
             unit="Figures"
             parts={[
-              { name: "Reported by the company", count: values.all - values.derived },
-              { name: "Derived from two longer periods", count: values.derived },
+              { name: "Reported by the company", short: "Reported", count: values.all - values.derived },
+              { name: "Derived from two longer periods", short: "Derived", count: values.derived },
             ]}
           />
         </Panel>

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { TipBody } from "@/components/chart-tip";
 import { CloseIcon } from "@/components/icons";
 import { ReceiptBody } from "@/components/receipt-body";
 import { iconButton } from "@/components/ui/button";
@@ -147,7 +148,18 @@ function Layer() {
 
 /** What pointing at a mark in a chart shows: whose value it is, its period and the number. */
 function MarkLabel({ ref, shown }: { ref: React.Ref<HTMLDivElement>; shown: Shown }) {
-  const { value, company } = shown.subject;
+  const { value, company, label } = shown.subject;
+  const number = formatRounded(value.value, value.unit);
+  if (shown.anchor.closest("[data-dots]"))
+    return (
+      <div ref={ref} aria-hidden data-mark-label="" className="chart-tip fixed top-0 left-0 z-50 print:hidden">
+        <TipBody
+          title={`${company ?? label} · ${periodLabel(value.fiscal_year, value.fiscal_period)}`}
+          name={label}
+          text={number}
+        />
+      </div>
+    );
   return (
     <div
       ref={ref}
@@ -159,7 +171,7 @@ function MarkLabel({ ref, shown }: { ref: React.Ref<HTMLDivElement>; shown: Show
         {company && <span className="block">{company}</span>}
         {periodLabel(value.fiscal_year, value.fiscal_period)}
       </span>
-      <span className="ml-2 font-semibold tabular-nums">{formatRounded(value.value, value.unit)}</span>
+      <span className="ml-2 font-semibold tabular-nums">{number}</span>
     </div>
   );
 }
@@ -238,6 +250,13 @@ function placeLabel(label: HTMLElement, anchor: Anchor) {
   const { left, top, width, height } = boxOf(anchor);
   const bar = height > 12;
   const size = { width: label.offsetWidth, height: label.offsetHeight };
+  if (anchor.closest("[data-dots]")) {
+    // Over the middle of its bar.
+    const wanted = left + width / 2 - size.width / 2;
+    label.style.left = `${Math.min(Math.max(8, wanted), screenNow().width - size.width - 8)}px`;
+    label.style.top = `${Math.max(8, top - size.height - 6)}px`;
+    return;
+  }
   const at = placeReceipt({ left, top, width, height: bar ? 1 : height }, size, screenNow(), ...keptFor(anchor));
   label.style.left = `${at.left}px`;
   label.style.top = `${at.top}px`;

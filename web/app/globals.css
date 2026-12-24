@@ -62,7 +62,7 @@
   --negative: light-dark(#b3261e, #ff8a80);
   /* The charts of small squares: their colour, and that of the second part of something. */
   --dots: light-dark(#3d5af1, #7286ff);
-  --dots-pale: light-dark(#a9b8ff, #3c4a9e);
+  --dots-pale: light-dark(#a9b8ff, #bcc6ff);
   /* The older periods of a chart. */
   --mute: light-dark(#8a90a5, #5f6680);
 
@@ -497,81 +497,53 @@
  * The charts of the dashboard: shapes of small squares (lib/dither.ts) on a pale ground of the same colour. The squares
  * are lines of the height 1. What is not pointed at steps back.
  */
-.dotted-bars,
-.dotted-ring {
-  --lit: var(--dots);
-
-  & .dotted-dots {
-    fill: none;
-    stroke-width: 1;
-    shape-rendering: crispEdges;
-  }
-  & .dotted-pale {
-    --lit: var(--dots-pale);
-  }
-  & rect.dotted-ground {
-    fill: color-mix(in srgb, var(--lit) 17%, transparent);
-  }
-  & path.dotted-ground {
-    fill: none;
-    stroke: color-mix(in srgb, var(--lit) 17%, transparent);
-    shape-rendering: crispEdges;
-  }
-  & .dotted-edge {
-    fill: color-mix(in srgb, var(--lit) 60%, transparent);
-  }
-  & .dotted-key {
-    background: var(--lit);
-  }
+[data-dots] canvas {
+  color: var(--dots);
+  fill: var(--dots-pale);
 }
 .dotted-bars {
   display: grid;
   grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
 
-  & .dotted-bar {
-    transition: opacity var(--touch);
-  }
-  &:has([data-mark]:is(:hover, :focus-visible, [data-open])) [data-mark]:not(:hover, :focus-visible, [data-open]) .dotted-bar {
-    opacity: 0.45;
-  }
   & [data-mark]:focus-visible {
     border-radius: var(--radius-control);
     outline: 2px solid var(--focus);
   }
-  @media (prefers-reduced-motion: no-preference) {
-    & .dotted-bar {
-      animation: comes-up 700ms calc(var(--at) * 70ms) var(--ease-lens) backwards;
-    }
+}
+.dotted-dots {
+  fill: none;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.dotted-still {
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    animation: waits 3s step-end backwards;
+  }
+  [data-drawn] & {
+    visibility: hidden;
+    animation: none;
   }
 }
-@keyframes comes-up {
+@keyframes waits {
   from {
     transform: translateY(100%);
   }
 }
-
-@property --turn {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 360deg;
-}
-.dotted-part {
+/* The small label of such a chart. */
+.chart-tip {
+  padding: 0.25rem 0.5rem 0.3125rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  font-family: var(--font-mono);
+  font-size: var(--text-axis);
+  white-space: nowrap;
+  pointer-events: none;
   transition: opacity var(--touch);
 
-  .dotted-ring:has(&:hover) &:not(:hover) {
-    opacity: 0.45;
-  }
-}
-/* The hand of a clock goes round once and leaves the ring behind it. */
-.dotted-sweep {
-  @media (prefers-reduced-motion: no-preference) {
-    mask-image: conic-gradient(#000 var(--turn), transparent 0);
-    animation: sweeps 900ms 100ms cubic-bezier(0.65, 0, 0.35, 1) backwards;
-  }
-}
-@keyframes sweeps {
-  from {
-    --turn: 0deg;
+  @starting-style {
+    opacity: 0;
   }
 }
 

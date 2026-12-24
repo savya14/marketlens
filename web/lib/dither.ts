@@ -1,7 +1,7 @@
 /**
- * Shapes made of small squares: the share of squares that are set goes from all to none, and the order in which they
- * are set is the one of Bayer, so that every shade is an even pattern. The squares are drawn as short lines of the
- * height 1, one path for a whole shape.
+ * Shapes made of small squares. The share of squares that are strong goes from none to all, and the order in which they
+ * become strong is the one of Bayer, so that every shade is an even pattern. For a page without JavaScript the squares
+ * are drawn as short lines of the height 1, one path for a whole shape.
  */
 
 /** The order in which the squares of a field of 4 by 4 are set (B. E. Bayer, 1973). */
@@ -21,6 +21,19 @@ export function isSet(x: number, y: number, share: number): boolean {
   return share * PERIOD ** 2 > order + 0.5;
 }
 
+/** How strong a set square is at the pale end of a shape. At the other end it is 1. */
+export const PALEST = 0.3;
+/** What a square that is not set has of that. */
+export const UNSET = 0.4;
+/** How many squares a part of a ring comes out when it is pointed at. */
+export const LIFTED = 3;
+
+/** How strong a square is: `depth` goes from the pale end, 0, to the strong one, 1. `light` is the pointer's. */
+export function shadeOf(x: number, y: number, depth: number, light = 0): number {
+  const strength = (PALEST + (1 - PALEST) * depth) * (1 + 0.3 * light);
+  return Math.min(1, isSet(x, y, depth + 0.14 * light) ? strength : strength * UNSET);
+}
+
 /** The squares of a field that are `on`, as one path: a line for each run of them. */
 export function pathOf(width: number, height: number, on: (x: number, y: number) => boolean): string {
   let path = "";
@@ -38,12 +51,9 @@ export function pathOf(width: number, height: number, on: (x: number, y: number)
   return path;
 }
 
-/** A bar of so many rows: full at its foot, and almost empty at its top. One period of it, to be repeated aside. */
+/** The set squares of a bar of so many rows, one period of them, to be repeated aside. */
 export function barPath(rows: number): string {
-  return pathOf(PERIOD, rows, (x, y) => {
-    const fromFoot = (rows - 1 - y) / Math.max(1, rows - 1);
-    return isSet(x, y, 1.08 - 1.08 * fromFoot);
-  });
+  return pathOf(PERIOD, rows, (x, y) => isSet(x, y, y / Math.max(1, rows - 1)));
 }
 
 export type Slice = { all: string; dots: string };
@@ -70,7 +80,7 @@ export function ringPaths(shares: number[], size: number, hole: number): Slice[]
       all: pathOf(size, size, (x, y) => inPart(x, y) !== undefined),
       dots: pathOf(size, size, (x, y) => {
         const out = inPart(x, y);
-        return out !== undefined && isSet(x, y, 1.15 * out);
+        return out !== undefined && isSet(x, y, out);
       }),
     };
   });
