@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { area, facesOf, line, onPlane, outline, placed, project, sheetsOf } from "@/showcase/lib/iso";
+import { area, facesOf, line, onPlane, outline, placed, project, sheetsOf, shift, silhouette } from "@/showcase/lib/iso";
 
 describe("the isometric projection", () => {
   it("sends x down to the right, y down to the left and z up, at 30 degrees", () => {
@@ -44,6 +44,18 @@ describe("the paths", () => {
     expect(sheetsOf(block, 4).split("M")).toHaveLength(4);
     expect(sheetsOf(block, 2)).toBe("M-8.7 3L0 8L8.7 3");
     expect(sheetsOf(block, 1)).toBe("");
+  });
+});
+
+describe("what moves", () => {
+  it("goes along an edge of the room, as a drawer does, and straight up or down", () => {
+    expect(shift([10, 0])).toBe("8.7px 5px");
+    expect(shift([0, -10])).toBe("8.7px -5px");
+    expect(shift([0, 0, -10])).toBe("0px 10px");
+  });
+
+  it("is hidden outside of its block: the outline goes around the three faces", () => {
+    expect(silhouette({ w: 10, d: 10, h: 4 })).toBe("M0 -4L8.7 1L8.7 5L0 10L-8.7 5L-8.7 1Z");
   });
 });
 

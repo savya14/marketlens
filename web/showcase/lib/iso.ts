@@ -14,7 +14,7 @@ export const project = ([x, y, z = 0]: Point): [number, number] => [
 ];
 
 /** One decimal is enough at this size, and keeps the page small. */
-const written = (point: Point) =>
+export const written = (point: Point) =>
   project(point)
     .map((value) => Math.round(value * 10) / 10)
     .join(" ");
@@ -43,6 +43,18 @@ export function facesOf({ x = 0, y = 0, z = 0, w, d, h }: Block) {
     right: area([right, front, top], [right, y, top], [right, y, z], [right, front, z]),
   };
 }
+
+/** The outline of a block: the six corners around everything of it that can be seen. */
+export function silhouette({ x = 0, y = 0, z = 0, w, d, h }: Block): string {
+  const [right, front, top] = [x + w, y + d, z + h];
+  return area([x, y, top], [right, y, top], [right, y, z], [right, front, z], [x, front, z], [x, front, top]);
+}
+
+/** A way in the room as a CSS `translate` on the screen. */
+export const shift = (way: Point): string =>
+  project(way)
+    .map((value) => `${Math.round(value * 10) / 10}px`)
+    .join(" ");
 
 /** The edges between the sheets of a stack, on the two sides that can be seen. */
 export function sheetsOf({ x = 0, y = 0, z = 0, w, d, h }: Block, count: number): string {

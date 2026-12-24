@@ -1,8 +1,7 @@
 /*
- * The drawings of the start page (components/drawings): thin lines, white faces, one blue. Their parts arrive one
- * after the other when their card comes into view: components/scroll-follower.tsx marks it with `data-seen`, and
- * with `data-away` while it is out of view, where nothing endless goes on. Only their places and lines move: every
- * part, number and label can be seen from the beginning.
+ * The drawings of the start page (components/drawings): thin lines, white faces, one blue. They begin to move when their
+ * card comes into view: components/scroll-follower.tsx marks it with `data-seen`, and with `data-away` while it is out
+ * of view, where nothing endless goes on. Every part, number and label can be seen from the beginning.
  */
 @layer components {
   .drawing {
@@ -56,40 +55,78 @@
         font-weight: 600;
       }
     }
-
-    & .lift {
-      transition: transform 400ms var(--ease-lens);
-    }
   }
+}
 
-  @media (hover: hover) {
-    .result:hover .drawing .lift {
-      transform: translateY(-5px);
-    }
-  }
+/*
+ * How the parts move (components/drawings/drawing.tsx). Everything obeys what it is: a drawer, a sheet and a mark slide
+ * along an edge, a stack falls as things fall, a column comes up out of the plate, a door turns on its hinge. Nothing
+ * floats. While the pointer is on the card, what came out goes in again.
+ */
+@property --swing {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 90deg;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .drawing {
-    & .pop,
-    & .drop,
-    & .pulse {
+    /* The curves of a free fall: the way grows with the square of the time, and a bounce is the same backwards. */
+    --down: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
+    --up: cubic-bezier(0.3333, 0.6667, 0.6667, 1);
+
+    & .slides {
+      transition: translate 550ms var(--ease-lens);
+    }
+    & .slides-in {
+      animation: part-slides var(--time) var(--after) var(--ease-lens) backwards;
+    }
+
+    & .falls {
+      animation: part-falls var(--time) var(--after) var(--down) backwards;
+    }
+    /* It comes up to a 25th of its height, for which it needs two fifths of the time. */
+    & .bounces {
+      animation-name: part-bounces;
+      animation-duration: calc(1.4 * var(--time));
+    }
+
+    /* The line from a callout to its sheet: it goes down when the sheet is out, and leaves before the sheet does. */
+    & .leader {
       transform-box: fill-box;
-      transform-origin: center;
+      transform-origin: top;
+      transition: scale 180ms 420ms var(--ease-lens);
+      animation: part-reaches 260ms 1250ms var(--ease-lens) backwards;
     }
 
-    & .pop {
-      animation: part-pops 500ms calc(100ms + var(--part, 0) * 22ms) var(--ease-pop) backwards;
+    & .doors {
+      transition: --swing 420ms var(--after) var(--ease-lens);
+      animation: part-swings 600ms calc(200ms + var(--after)) var(--ease-lens) backwards;
     }
 
-    & .drop {
-      animation: part-drops 550ms calc(100ms + var(--part, 0) * 45ms) var(--ease-lens) backwards;
+    /*
+     * A door that is open by `--swing`, seen in this projection: 0 degrees is shut, and 90 is how its path is drawn. The
+     * hinge is its right edge.
+     */
+    & .door {
+      transform-box: fill-box;
+      transform-origin: 100% 0;
+      transform: matrix(
+        calc(sin(var(--swing)) - cos(var(--swing))),
+        calc((1 - sin(var(--swing)) - cos(var(--swing))) / 1.7320508),
+        0,
+        1,
+        0,
+        0
+      );
     }
 
-    /* A line that draws itself: its path has the length 1. */
+    /* A line that draws itself: its path has the length 1, which is only true if the line grows with the drawing. */
     & .sweep {
       stroke-dasharray: 1;
-      animation: part-sweeps 1.6s 500ms var(--ease-lens) backwards;
+      vector-effect: none;
+      transition: stroke-dashoffset 450ms var(--ease-lens);
+      animation: part-sweeps 700ms 900ms var(--ease-lens) backwards;
     }
 
     & .march {
@@ -97,30 +134,74 @@
     }
 
     & .pulse {
+      transform-box: fill-box;
+      transform-origin: center;
       animation: part-breathes 2.4s ease-in-out infinite;
     }
   }
 
-  .result:hover .drawing .pulse {
-    animation-duration: 1.2s;
+  @media (hover: hover) {
+    .result:hover .drawing {
+      & .slides-on {
+        translate: var(--hover);
+      }
+      & .leader {
+        scale: 1 0;
+        transition-delay: 0ms;
+      }
+      & .doors {
+        --swing: 0deg;
+      }
+      /* The mark is taken back, and drawn again when the pointer leaves. */
+      & .sweep {
+        stroke-dashoffset: 1;
+      }
+    }
   }
 
   @media (scripting: enabled) {
-    [data-enters]:is(:not([data-seen]), [data-away]) .drawing :is(.pop, .drop, .sweep, .march, .pulse) {
+    [data-enters]:is(:not([data-seen]), [data-away]) .drawing * {
       animation-play-state: paused;
     }
   }
 }
 
-@keyframes part-pops {
+@keyframes part-slides {
   from {
-    transform: scale(0.6);
+    translate: var(--from);
   }
 }
 
-@keyframes part-drops {
+@keyframes part-falls {
   from {
-    transform: translateY(-12px);
+    translate: 0 calc(-1 * var(--height));
+  }
+}
+
+@keyframes part-bounces {
+  from {
+    translate: 0 calc(-1 * var(--height));
+    animation-timing-function: var(--down);
+  }
+  71.43% {
+    translate: 0;
+    animation-timing-function: var(--up);
+  }
+  85.71% {
+    translate: 0 calc(-0.04 * var(--height));
+    animation-timing-function: var(--down);
+  }
+}
+
+@keyframes part-reaches {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes part-swings {
+  from {
+    --swing: 0deg;
   }
 }
 

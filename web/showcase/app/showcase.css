@@ -19,7 +19,6 @@
 /* The space at the sides of every section, and the headline of the first screen as large as fits between it. */
 :root {
   /* For the drawings and the lens: what arrives with a small jump, and what rises from behind something. */
-  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-rise: cubic-bezier(0.34, 1.4, 0.64, 1);
   --gutter: 1.25rem;
   --text-hero: clamp(1.75rem, min(10cqw, 11svh), 6.25rem);

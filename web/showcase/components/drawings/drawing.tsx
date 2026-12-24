@@ -1,8 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { type Block, facesOf } from "../../lib/iso";
+import { type Block, facesOf, type Point, shift, silhouette } from "../../lib/iso";
 
 /** How much a drawing may grow in a large card. */
 const LARGEST = 1.35;
@@ -34,18 +34,77 @@ export function Drawing({
   );
 }
 
-/** One of the parts that arrive one after the other. */
-export function Part({
-  at,
-  how,
+/**
+ * A part that slides along an edge, as a drawer does. It comes from `from` when its card is seen, and goes to `hover`
+ * while the pointer is on the card; both are ways from the place where it rests. What it slides out of hides it: only
+ * what lies `within` that block of the room is drawn, which is exact for a part that goes along one of its edges.
+ */
+export function Slide({
+  from,
+  hover,
+  after = 0,
+  time = 700,
+  within,
   children,
 }: {
-  at: number;
-  how: "pop" | "drop";
+  from?: Point;
+  hover?: Point;
+  /** When it begins, and how long it takes, in milliseconds. */
+  after?: number;
+  time?: number;
+  within?: Block;
   children: ReactNode;
 }) {
+  const id = useId();
+  const ways = {
+    "--from": from && shift(from),
+    "--hover": hover && shift(hover),
+    "--after": `${after}ms`,
+    "--time": `${time}ms`,
+  };
+  const part = (
+    <g className={cn("slides", from && "slides-in", hover && "slides-on")} style={ways as CSSProperties}>
+      {children}
+    </g>
+  );
+  if (!within) return part;
+  const { x = 0, y = 0, z = 0, w, d, h } = within;
+  // A little more than the block, for half of its lines.
+  const room = { x: x - 0.7, y: y - 0.7, z: z - 0.7, w: w + 1.4, d: d + 1.4, h: h + 1.4 };
   return (
-    <g className={how} style={{ "--part": at } as CSSProperties}>
+    <g clipPath={`url(#${id})`}>
+      <clipPath id={id}>
+        <path d={silhouette(room)} />
+      </clipPath>
+      {part}
+    </g>
+  );
+}
+
+/** How long something falls from a height of 1, in milliseconds. From another height it is the root of that. */
+const FALL = 95;
+
+/**
+ * A part that falls to its place. The time follows from the height, so of the sheets of a stack, which begin at the
+ * same moment with room between them, the lowest lands first and none goes through another. A solid block bounces once.
+ */
+export function Fall({
+  height,
+  after = 0,
+  bounces = false,
+  children,
+}: {
+  height: number;
+  after?: number;
+  bounces?: boolean;
+  children: ReactNode;
+}) {
+  const time = Math.round(FALL * Math.sqrt(height));
+  return (
+    <g
+      className={bounces ? "falls bounces" : "falls"}
+      style={{ "--height": `${height}px`, "--after": `${after}ms`, "--time": `${time}ms` } as CSSProperties}
+    >
       {children}
     </g>
   );

@@ -1,7 +1,9 @@
-import type { Point } from "../../lib/iso";
-import { area, line, onPlane, outline, placed, project, sheetsOf } from "../../lib/iso";
+import type { CSSProperties } from "react";
+
+import type { Block, Point } from "../../lib/iso";
+import { area, facesOf, line, onPlane, outline, placed, project, sheetsOf, written } from "../../lib/iso";
 import { monthOf } from "../../lib/month";
-import { Drawing, Part, plate, Solid } from "./drawing";
+import { Drawing, Fall, plate, Slide, Solid } from "./drawing";
 
 /** The numbers from 0 up to `count`. */
 const each = (count: number) => Array.from({ length: count }, (_, at) => at);
@@ -9,7 +11,10 @@ const each = (count: number) => Array.from({ length: count }, (_, at) => at);
 /** How many figures one sheet of the tower stands for. */
 export const FIGURES_IN_SHEET = 10_000;
 
-/** A tower of thin sheets, one pulled out. The callout says which figure is on it. */
+/**
+ * A tower of thin sheets. They fall on each other, then one is pulled out between the others, and the callout says which
+ * figure is on it. Under the pointer the sheet goes back into the tower.
+ */
 export function TowerDrawing({ figures, words }: { figures: number; words: string[] }) {
   const sheets = Math.round(figures / FIGURES_IN_SHEET);
   const [wide, deep, thick, bundle] = [92, 120, 3.9, 6];
@@ -23,19 +28,21 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
     return { count, block: { z: at * bundle * thick, w: wide, d: deep, h: count * thick } };
   });
   const upper = blocks.findIndex(({ count }, at) => at * bundle + count > chosen);
+  /** The higher a bundle lies, the more room is below it at first. */
+  const heightOf = (at: number) => (at + 1) * 1.8;
   const stack = (from: number, to: number) =>
     blocks.slice(from, to).map(({ count, block }, at) => (
-      <Part key={from + at} at={from + at} how="drop">
+      <Fall key={from + at} height={heightOf(from + at)}>
         <Solid block={block} />
         <path d={sheetsOf(block, count)} className="stroke-control/80" />
-      </Part>
+      </Fall>
     ));
   const top = sheets * thick;
   return (
     <Drawing size={[340, 404]} origin={[122, 288]}>
       {stack(0, upper)}
-      <Part at={blocks.length + 2} how="drop">
-        <g className="lift">
+      <Fall height={heightOf(upper)}>
+        <Slide from={[-out.x, 0]} hover={[-out.x, 0]} after={650}>
           <Solid
             block={{ x: out.x, z: out.z, w: wide, d: deep, h: thick }}
             top="fill-film-fill"
@@ -50,8 +57,9 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
               .join("")}
             className="stroke-on-film/45"
           />
-        </g>
-      </Part>
+          <circle cx={fromX} cy={fromY} r="3.2" className="pulse fill-on-film-deep stroke-film-fill" />
+        </Slide>
+      </Fall>
       {stack(upper, blocks.length)}
       <path
         d={each(9)
@@ -63,10 +71,9 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
         <path
           d={`M${fromX} ${fromY}V${box.y + box.h}`}
           strokeDasharray="3 3"
-          className="march"
+          className="leader"
         />
         <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" className="fill-card" strokeDasharray="3 3" />
-        <circle cx={fromX} cy={fromY} r="3.2" className="pulse fill-on-film-deep" />
       </g>
       {words.map((text, at) => (
         <text
@@ -84,8 +91,8 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
 }
 
 /**
- * A cabinet with a drawer for each hundredth. What was not found is a drawer that stands open, and is empty. Its
- * front looks to one side or to the other.
+ * A cabinet with a drawer for each hundredth. What was not found is a drawer that stands open, and is empty: it runs out
+ * of the front on its rails, and under the pointer it is pushed in again. The front looks to one side or to the other.
  */
 export function CabinetDrawing({
   columns,
@@ -115,6 +122,10 @@ export function CabinetDrawing({
   const isOpen = (column: number, row: number) => open.some(([x, y]) => x === column && y === row);
   const corner = (column: number, row: number, along = 0, down = 0) =>
     front(margin + 1.2 + column * wide + along, margin + 1.2 + row * high + down);
+  const shut = each(rows * columns)
+    .map((at): [number, number] => [at % columns, Math.floor(at / columns)])
+    .filter(([column, row]) => !isOpen(column, row));
+  const labelAt = ([column, row]: [number, number]) => corner(column, row, wide * 0.24, high * 0.34);
   const body = facing === "left" ? { w: length, d: deep, h: height } : { w: deep, d: length, h: height };
   const [width, depth] = [(length + deep) * 0.866, (length + deep) / 2 + height];
   return (
@@ -122,66 +133,58 @@ export function CabinetDrawing({
       size={[width + 24, depth + 14]}
       origin={[(facing === "left" ? deep : length) * 0.866 + 12, height + 2]}
     >
-      <Part at={0} how="drop">
-        <Solid block={body} />
-      </Part>
-      {/* A wave from the upper left to the lower right. */}
-      {each(columns + rows - 1).map((diagonal) => {
-        const cells = each(rows)
-          .map((row): [number, number] => [diagonal - row, row])
-          .filter(([column, row]) => column >= 0 && column < columns && !isOpen(column, row));
-        return (
-          <Part key={diagonal} at={diagonal + 8} how="pop">
-            <path
-              d={placed(cell, ...cells.map(([column, row]) => corner(column, row)))}
-              className="fill-film-soft stroke-film-fill/55"
-            />
-            <path
-              d={placed(
-                label,
-                ...cells.map(([column, row]) => corner(column, row, wide * 0.24, high * 0.34)),
-              )}
-              className="fill-film-fill stroke-none"
-            />
-          </Part>
-        );
-      })}
+      <Solid block={body} />
+      <path
+        d={placed(cell, ...shut.map(([column, row]) => corner(column, row)))}
+        className="fill-film-soft stroke-film-fill/55"
+      />
+      <path d={placed(label, ...shut.map(labelAt))} className="fill-film-fill stroke-none" />
       {open.map(([column, row], at) => {
         const [along, down] = [margin + 1.2 + column * wide, margin + 1.2 + row * high];
         const [w, h] = [wide - 2.4, high - 2.4];
-        const at4 = (a: number, b: number, before: number) => front(along + a, down + b, before);
+        const drawer: Block =
+          facing === "left"
+            ? { x: along, y: deep, z: height - down - h, w, d: pulled, h }
+            : { x: deep, y: length - along - w, z: height - down - h, w: pulled, d: w, h };
+        const { top, left, right } = facesOf(drawer);
+        // It is open at the top: a rim all around, and what is inside lies in the shade.
+        const [rim, inner] = [1.3, { x: drawer.x ?? 0, y: drawer.y ?? 0, z: height - down }];
+        const inside = area(
+          [inner.x + rim, inner.y + rim, inner.z],
+          [inner.x + drawer.w - rim, inner.y + rim, inner.z],
+          [inner.x + drawer.w - rim, inner.y + drawer.d - rim, inner.z],
+          [inner.x + rim, inner.y + drawer.d - rim, inner.z],
+        );
+        const closed: Point = facing === "left" ? [0, -pulled] : [-pulled, 0];
         return (
-          <Part key={`${column} ${row}`} at={34 + at * 6} how="pop">
-            <g className="lift stroke-note">
-              <path d={area(at4(0, 0, 0), at4(w, 0, 0), at4(w, h, 0), at4(0, h, 0))} className="fill-ink/70" />
-              {/* The empty drawer: its floor, the side that looks to us, and its front. */}
-              <path
-                d={area(at4(0, 0, 0), at4(0, 0, pulled), at4(w, 0, pulled), at4(w, 0, 0))}
-                className="fill-note-soft"
-                strokeDasharray="2 2"
-              />
-              <path
-                d={area(
-                  at4(facing === "left" ? w : 0, 0, 0),
-                  at4(facing === "left" ? w : 0, 0, pulled),
-                  at4(facing === "left" ? w : 0, h, pulled),
-                  at4(facing === "left" ? w : 0, h, 0),
-                )}
-                className="fill-card"
-              />
-              <path
-                d={area(at4(0, 0, pulled), at4(w, 0, pulled), at4(w, h, pulled), at4(0, h, pulled))}
-                className="fill-card"
-              />
+          <Slide
+            key={`${column} ${row}`}
+            from={closed}
+            hover={closed}
+            after={350 + at * 180}
+            within={drawer}
+          >
+            <g className="fill-card stroke-note">
+              <path d={left} />
+              <path d={right} />
+              <path d={top} className="fill-note-soft" />
+              <path d={inside} className="fill-note/25 stroke-note/60" />
             </g>
-          </Part>
+            <path
+              d={placed(label, front(along + wide * 0.24, down + high * 0.34, pulled))}
+              className="fill-note stroke-none"
+            />
+          </Slide>
         );
       })}
     </Drawing>
   );
 }
 
-/** The way to the target, to scale, and how little of it was needed. */
+/**
+ * The way to the target, to scale, and how little of it was needed. Our mark runs from the start to the time that was
+ * measured and stops there. Under the pointer it goes back to the start, and the time stays where it was measured.
+ */
 export function RunwayDrawing({ value, target }: { value: number; target: number }) {
   const [length, wide, high] = [280, 46, 6];
   // It goes uphill to the right: from the front, where y is large, to the back.
@@ -191,18 +194,18 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
   const middle = wide / 2;
   const [markX, markY] = project([middle, at(value), tile + 6]);
   const box = { x: markX + 26, y: markY - 46, w: 62, h: 28 };
+  const start: Point = [0, at(0) - at(value)];
+  const run = { from: start, hover: start, after: 300, time: 900 };
   return (
     <Drawing size={[352, 226]} origin={[250, 32]}>
-      <Part at={0} how="drop">
-        <Solid block={{ z: -high, w: wide, d: length, h: high }} />
-      </Part>
+      <Solid block={{ z: -high, w: wide, d: length, h: high }} />
       {/* What was needed. */}
-      <Part at={6} how="pop">
+      <Slide {...run} within={{ y: at(value), w: wide, d: length - at(value), h: 0 }}>
         <path
           d={area([0, length], [0, at(value)], [wide, at(value)], [wide, length])}
           className="fill-film-soft stroke-film-fill"
         />
-      </Part>
+      </Slide>
       <path
         d={each(target / 10 + 1)
           .map((ten) => across(ten * 10, wide, wide - (ten % 5 === 0 ? 10 : 5)))
@@ -222,8 +225,8 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
         </text>
       ))}
       {/* Our mark stands where the time ends. */}
-      <Part at={14} how="drop">
-        <g className="lift">
+      <Slide {...run}>
+        <g>
           <path
             d={line([middle, at(value)], [middle, at(value), 6])}
             className="stroke-film-fill"
@@ -244,9 +247,11 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
             />
           </g>
         </g>
-      </Part>
+      </Slide>
+      {/* The time stands where it was measured, also while the mark is on its way. */}
       <g className="stroke-film-fill" strokeDasharray="3 3">
-        <path d={`M${markX} ${markY - 4}V${box.y + box.h / 2}H${box.x}`} />
+        <path d={`M${markX} ${box.y + box.h / 2}V${markY - 4}`} className="leader" />
+        <path d={`M${markX} ${box.y + box.h / 2}H${box.x}`} />
         <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" className="fill-card" />
       </g>
       <text x={box.x + box.w / 2} y={box.y + 18} textAnchor="middle" className="strong">
@@ -256,15 +261,16 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
   );
 }
 
-/** A small door for each page that was opened; each one that answered stands open. */
+/**
+ * A small door for each page that was opened; each one that answered stands open. The doors turn on their hinges, one
+ * after the other, and close under the pointer (drawings.css).
+ */
 export function DoorsDrawing({ pages }: { pages: number }) {
   const rows = 8;
   const columns = Math.ceil(pages / rows);
   const [stepX, stepY, wide, high] = [12.4, 16, 6.6, 12];
-  const [opening, leaf] = [
-    outline([wide, 0], [0, 0, -high], [-wide, 0]),
-    outline([0, wide], [0, 0, -high], [0, -wide]),
-  ];
+  const opening = outline([wide, 0], [0, 0, -high], [-wide, 0]);
+  const leaf = `M0 0${outline([0, wide], [0, 0, -high], [0, -wide])}`;
   const places = each(pages).map((at): [number, number] => [at % columns, Math.floor(at / columns)]);
   return (
     <Drawing size={[322, 204]} origin={[126, 22]}>
@@ -275,10 +281,14 @@ export function DoorsDrawing({ pages }: { pages: number }) {
           .filter(([column, row]) => column + row === diagonal)
           .map(([column, row]): Point => [column * stepX, row * stepY, high]);
         return (
-          <Part key={diagonal} at={diagonal} how="pop">
+          <g key={diagonal} className="doors" style={{ "--after": `${diagonal * 28}ms` } as CSSProperties}>
             <path d={placed(opening, ...here)} className="fill-film-fill stroke-film-fill" />
-            <path d={placed(leaf, ...here)} className="fill-card" />
-          </Part>
+            {here.map((hinge) => (
+              <g key={hinge.join()} transform={`translate(${written(hinge)})`}>
+                <path d={leaf} className="door fill-card" />
+              </g>
+            ))}
+          </g>
         );
       })}
     </Drawing>
@@ -288,7 +298,7 @@ export function DoorsDrawing({ pages }: { pages: number }) {
 /** How many tests one slab stands for. */
 export const TESTS_IN_SLAB = 100;
 
-/** Slabs of tests in three stacks, each with its check mark. */
+/** Slabs of tests, each with its check mark. They fall on three stacks, and then each stack gets its own mark. */
 export function SlabsDrawing({ tests }: { tests: number }) {
   const slabs = Math.floor(tests / TESTS_IN_SLAB);
   const [stacks, side, high, apart] = [3, 56, 12, 64];
@@ -302,7 +312,7 @@ export function SlabsDrawing({ tests }: { tests: number }) {
           const z = level * high;
           const [tx, ty] = [x + 8, y + side];
           return (
-            <Part key={`${stack} ${level}`} at={level * 1.6 + stack * 3} how="drop">
+            <Fall key={`${stack} ${level}`} height={(level + 1) * 2.4} after={stack * 160}>
               <Solid block={{ x, y, z, w: side, d: side, h: high - 1.5 }} />
               <path
                 d={line([tx, ty, z + 5.5], [tx + 3.4, ty, z + 3], [tx + 9, ty, z + 8.4])}
@@ -322,7 +332,7 @@ export function SlabsDrawing({ tests }: { tests: number }) {
                   strokeWidth="5"
                 />
               )}
-            </Part>
+            </Fall>
           );
         });
       })}
@@ -330,7 +340,10 @@ export function SlabsDrawing({ tests }: { tests: number }) {
   );
 }
 
-/** The sheet of a calendar with the days that have passed, and one day with its corner folded over. */
+/**
+ * The sheet of a calendar with the days that have passed. The mark of the day slides along its week, as on a calendar on
+ * the wall. Under the pointer it goes back to the day before.
+ */
 export function CalendarDrawing({ date }: { date: string }) {
   const { name, days, weeks } = monthOf(date);
   const today = Number(date.slice(8, 10));
@@ -351,7 +364,7 @@ export function CalendarDrawing({ date }: { date: string }) {
       {each(weeks).map((week) => {
         const here = days.filter(({ row }) => row === week);
         return (
-          <Part key={week} at={week * 4 + 4} how="pop">
+          <g key={week}>
             <path
               d={placed(cell, ...here.map(({ column, row }) => corner(column, row)))}
               className="stroke-line"
@@ -360,24 +373,27 @@ export function CalendarDrawing({ date }: { date: string }) {
               d={placed(cell, ...here.filter(({ day }) => day < today).map(({ column, row }) => corner(column, row)))}
               className="fill-film-soft stroke-card"
             />
-            {here.map(({ day, column, row }) =>
-              day === today ? null : (
-                <text
-                  key={day}
-                  transform={onPlane("downhill", [column * wide + wide / 2, head + row * high])}
-                  y="14"
-                  textAnchor="middle"
-                >
-                  {day}
-                </text>
-              ),
-            )}
-          </Part>
+            {here.map(({ day, column, row }) => (
+              <text
+                key={day}
+                transform={onPlane("downhill", [column * wide + wide / 2, head + row * high])}
+                y="14"
+                textAnchor="middle"
+              >
+                {day}
+              </text>
+            ))}
+          </g>
         );
       })}
       {chosen && (
-        <Part at={30} how="drop">
-          <g className="lift">
+        <Slide
+          from={[-chosen.column * wide, 0]}
+          hover={chosen.column > 0 ? [-wide, 0] : undefined}
+          after={300}
+          time={1000}
+        >
+          <g>
             {/* The day without its corner, and the corner folded over it. */}
             <path
               d={area([x, y], [x + wide, y], [x + wide, y + high - fold], [x + wide - fold, y + high], [x, y + high])}
@@ -396,7 +412,7 @@ export function CalendarDrawing({ date }: { date: string }) {
               {today}
             </text>
           </g>
-        </Part>
+        </Slide>
       )}
     </Drawing>
   );
