@@ -252,8 +252,13 @@ because beside the sidebar the two differ.
 | The reader | One sheet of paper with its table of contents at the left; the details and the button to the original stay in view at the right. On a phone the sections are a sheet from the bottom |
 
 **Tables.** A heading that several rows share (a day, a sector, a fiscal year) stands once at the left and spans them; on a phone it is a row of its own. There
-is one row per filing and per company, because people and tests count them. The company is the head of its row, with its ticker on a small tile, where
-other sites have a logo. Column heads have an icon where it helps to tell them apart.
+is one row per filing and per company, because people and tests count them. The company is the head of its row, with its symbol on a small tile (below). Column heads have an icon where it helps to tell them apart.
+
+**Logos** (`components/company-logo.tsx`, `lib/logos/`) say which company is meant, and nothing else: there is no wall of logos, which would look like a list of
+customers. In lists, the search, the chips of the comparison and the window of the start page a symbol stands before the name, on a white tile that is the same in both themes, because
+many logos are black. All symbols are one picture of 96 px each, so a list of fifty loads one file. A logo that is a short word stands there whole. Six companies whose logo is a
+long word have their first letter. The whole logo stands at the top of the company's page, at the right of the name and on a phone above it, all with about the same area. Next to a line
+in a chart there is only the name. The files are our own copies, cleaned (`lib/logos/SOURCES.md`); they are trademarks of their owners and not under our licence, and the about page says so.
 
 **The overview of the public dashboard** (`showcase/components/overview.tsx`) has the arrangement and the measures of Tessera's: five figures in one frame, 34 px in Cal Sans; two cards with a chart, 16 px apart;
 two lists of five rows of 65 px. At the top are two files, made in the browser from the figures of the page (`rowsToCsv`, `rowsToJson`).

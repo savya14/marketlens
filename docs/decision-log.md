@@ -1064,3 +1064,12 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **Now one unbroken thin way from the last point to the name.** It is pale and has no point at the end, so it does not look like a value. The plot is wider too: half of the last period counts as room for the names.
 - **Names in a crowd move as little as possible together** (`spread` in `lib/chart.ts`): before, all of them were pushed down and the last one lay on the line of zero. The test of that function has the new places.
 - **New colours for the five lines,** green instead of olive. Every pair is still far enough apart for the common kinds of colour blindness (9.1 dark, 9.6 light; 8 is the aim), a little less than before (12.4 and 13.5). The names at the lines say it without colour.
+
+## 2026-12-24: Logos
+
+- **Savya: "I think we should also add the company logos", then "Download and add them".** This replaces the rule "no logos" of the first design.
+- **The 50 files come from Wikimedia Commons,** which lists 49 as free of copyright and NVIDIA's under the Apache licence. They are still trademarks. We use them only beside the name of the company, say on the about page that we are not connected with it, and leave them out of our licence (`web/lib/logos/SOURCES.md`).
+- **Copies on our own site,** because no page asks another site for anything. They are cleaned: no scripts, comments or links in them, and a test checks that.
+- **White tiles in both themes.** Coloured versions for dark mode would change the logos, and many owners do not allow that.
+- **Long words become a letter in small tiles** (six companies), not the ticker as first planned: the ticker stands beside the tile already.
+- **The largest net incomes and the newest reports of the dashboard** have the symbol where a rank and the form stood. The form now stands in the line below the name.
