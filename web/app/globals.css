@@ -676,6 +676,25 @@
   }
 }
 
+/*
+ * The plot of several companies (comparison-chart.tsx). Its last period ends in its middle, where the names begin, so half
+ * of a period counts as room for them.
+ */
+.comparison-plot {
+  --names: 4.25rem;
+  --axis: 3rem;
+  padding-left: var(--axis);
+  padding-right: max(
+    0px,
+    calc((var(--names) * var(--halves) - (100cqw - var(--axis))) / (var(--halves) - 1))
+  );
+
+  @container plot (width >= 36rem) {
+    --names: var(--room);
+    --axis: 3.5rem;
+  }
+}
+
 /* A bar that lies down: the edges of a stack of sheets, as in the charts (period-chart.tsx). */
 @utility sheets {
   background: repeating-linear-gradient(90deg, var(--mute) 0 3px, transparent 3px 4px);

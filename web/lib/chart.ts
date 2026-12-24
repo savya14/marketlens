@@ -90,23 +90,27 @@ export function middleOf(at: number, places: number): number {
 }
 
 /**
- * Labels that must not cover each other: each as close to its own place as the others allow, in the same
- * order, and all on the plot. In percent of its height, like everything here.
+ * Labels that must not cover each other: in the same order, all on the plot, and together as close to their own places
+ * as the others allow. So a crowd opens to both sides of its middle. In percent of its height, like everything here.
  */
 export function spread(depths: number[], gap: number): number[] {
   const order = depths.map((depth, at) => ({ depth, at })).sort((a, b) => a.depth - b.depth);
+  // Without their gaps the labels may stand at one place, but not pass each other: those that would share their middle.
+  const crowds: { sum: number; count: number }[] = [];
+  order.forEach(({ depth }, rank) => {
+    let crowd = { sum: depth - rank * gap, count: 1 };
+    for (let above = crowds.at(-1); above && above.sum / above.count > crowd.sum / crowd.count; above = crowds.at(-1)) {
+      crowds.pop();
+      crowd = { sum: crowd.sum + above.sum, count: crowd.count + above.count };
+    }
+    crowds.push(crowd);
+  });
+  const lowest = 100 - (depths.length - 1) * gap;
   const placed: number[] = [];
-  let last = -Infinity;
-  for (const { depth, at } of order) {
-    last = Math.max(depth, last + gap);
-    placed[at] = last;
-  }
-  // What went over the lower edge goes back up, and pushes those above it only as far as needed.
-  let limit = 100;
-  for (const { at } of order.reverse()) {
-    limit = Math.min(placed[at] ?? 0, limit);
-    placed[at] = limit;
-    limit -= gap;
+  let rank = 0;
+  for (const { sum, count } of crowds) {
+    const place = Math.max(0, Math.min(sum / count, lowest));
+    for (let each = 0; each < count; each++, rank++) placed[order[rank]!.at] = place + rank * gap;
   }
   return placed;
 }

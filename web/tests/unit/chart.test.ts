@@ -133,7 +133,10 @@ describe("the periods along a chart", () => {
 describe("several lines in one chart", () => {
   it("have labels that do not cover each other and stay on the plot", () => {
     expect(spread([10, 50, 90], 6)).toEqual([10, 50, 90]);
-    expect(spread([50, 51, 52], 6)).toEqual([50, 56, 62]);
+    // A crowd opens to both sides of its middle, and one that is far away stays.
+    expect(spread([50, 51, 52], 6)).toEqual([45, 51, 57]);
+    expect(spread([50, 10, 51], 5)).toEqual([48, 10, 53]);
+    expect(spread([0, 1], 6)).toEqual([0, 6]);
     expect(spread([98, 99, 100], 6)).toEqual([88, 94, 100]);
     expect(spread([99, 20, 98], 6)).toEqual([100, 20, 94]);
     expect(spread([], 6)).toEqual([]);

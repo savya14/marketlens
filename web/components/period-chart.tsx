@@ -211,12 +211,15 @@ export function GridLines({
   unit,
   at,
   moved = false,
+  end = "100%",
 }: {
   scale: Scale & { ticks: number[] };
   unit: string;
   /** Where the lines are now: they glide to the next scale. */
   at: At;
   moved?: boolean;
+  /** Where the lines stop, when something stands beside them. */
+  end?: string;
 }) {
   return (
     <g aria-hidden>
@@ -225,7 +228,7 @@ export function GridLines({
         const label = formatTick(tick, unit);
         return (
           <g key={index}>
-            <line x2="100%" y1={y} y2={y} className="stroke-line" shapeRendering="crispEdges" />
+            <line x2={end} y1={y} y2={y} className="stroke-line" shapeRendering="crispEdges" />
             <text
               key={label}
               x={-10}

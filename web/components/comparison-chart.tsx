@@ -20,13 +20,19 @@ export const SERIES = [
 
 export const coloursOf = (slots: Slots, ticker: string) => SERIES[slots[ticker] ?? 0] ?? SERIES[0];
 
-/** Room for a line of text, in percent of the plot. */
-const LABEL_GAP = 7;
+/** The tickers of a low plot, and the names of a high one: the room for a line of text, in percent of its height. */
+const TEXTS = [
+  { of: "ticker", gap: 6.5, className: "@xl/plot:hidden" },
+  { of: "name", gap: 5, className: "@max-xl/plot:hidden" },
+] as const;
+/** How wide the way from the last period to a name is, in pixels. */
+const WAY = 18;
 
 type Series = Schemas["CompanySeries"];
 
 /**
- * One metric of several companies, as a line for each. A line is named at its end and not in a legend. Points are links
+ * One metric of several companies, as a line for each. A line is named at its end and not in a legend: a thin way in its
+ * colour leads there from its last point, also when that is of an earlier year. The grid ends where the names begin. Points are links
  * with receipts, like everywhere; the column of a period is divided between them, so the pointer finds the nearest one,
  * and its line stands out. What changes moves to its new place: the points, the names and the axis.
  */
@@ -66,10 +72,7 @@ export function ComparisonChart({
   const lines = linesOf(series);
   const left = linesOf(useLeaving(series, ({ ticker }) => ticker));
   const areas = places.map((_, at) => shares(lines.map(({ depths }) => depths[at])));
-  const labels = spread(
-    lines.map(({ depths, last }) => depths[last] ?? 0),
-    LABEL_GAP,
-  );
+  const ends = lines.map(({ depths, last }) => depths[last] ?? 0);
 
   const at = useGlide({
     zero: depthOf(0, scale),
@@ -82,21 +85,25 @@ export function ComparisonChart({
         ),
       ),
     ),
-    ...Object.fromEntries(lines.map(({ ticker }, index) => [`name ${ticker}`, labels[index] ?? 0])),
+    ...Object.fromEntries(
+      TEXTS.flatMap(({ of, gap }) => {
+        const labels = spread(ends, gap);
+        return lines.map(({ ticker }, index) => [`${of} ${ticker}`, labels[index] ?? 0] as const);
+      }),
+    ),
   });
   const x = (index: number) => `${at[`x ${places[index]?.key}`]}%`;
   const y = (ticker: string, index: number) => `${at[`${ticker} ${places[index]?.key}`]}%`;
   const end = x(places.length - 1);
-  // Room for the longest name; a narrow plot has the tickers.
-  const room = `${Math.min(Math.max(...lines.map(({ name }) => name.length), 4) * 0.46 + 1.6, 13)}rem`;
+  // Room for the way and the longest name; a narrow plot has the tickers. Half of the last period lies in it already.
+  const room = `${Math.min(Math.max(...lines.map(({ name }) => name.length), 4) * 0.46 + 1.75, 13)}rem`;
 
   const drawing = (line: (typeof lines)[number], gone = false) => {
     const { ticker, name, shown, last } = line;
     const colours = coloursOf(slots, ticker);
     const back = lit !== undefined && lit !== ticker;
     const strong = focus === ticker;
-    const from = y(ticker, last);
-    const to = `${at[`name ${ticker}`] ?? at[`${ticker} ${places[last]?.key}`]}%`;
+    const from = at[`${ticker} ${places[last]?.key}`] ?? 0;
     return (
       <g
         key={ticker}
@@ -116,54 +123,54 @@ export function ComparisonChart({
             />
           ))}
           {last < places.length - 1 && (
-            // This company's newest year is an older one: a thin way from there to its name.
-            <line x1={x(last)} y1={from} x2={end} y2={from} strokeDasharray="2 4" className={colours.stroke} />
+            // This company's newest year is an older one: the way to its name begins there.
+            <line x1={x(last)} y1={`${from}%`} x2={end} y2={`${from}%`} strokeOpacity={0.5} className={colours.stroke} />
           )}
         </g>
         {!gone && (
-          // A nested picture, so that its sides are in pixels while its height is the plot's.
-          <svg
-            x={end}
-            width={1}
-            height="100%"
-            className="overflow-visible"
-            onPointerEnter={() => onLit?.(ticker)}
-            onPointerLeave={() => onLit?.(undefined)}
-          >
-            <line x1={7} y1={from} x2={14} y2={to} className={colours.stroke} />
-            {/* With an edge in the colour of the page: a line behind it does not strike it through. */}
-            {[ticker, name].map((text, long) => (
-              <text
-                key={long}
-                x={18}
-                y={to}
-                dominantBaseline="central"
-                strokeWidth={5}
-                className={cn(
-                  "fill-ink stroke-bg text-micro [paint-order:stroke]",
-                  strong ? "font-bold" : "font-medium",
-                  long ? "@max-xl/plot:hidden" : "@xl/plot:hidden",
-                )}
-              >
-                {text}
-              </text>
-            ))}
-          </svg>
+          // Nested pictures, so that their sides are in pixels while their height is the plot's.
+          <g onPointerEnter={() => onLit?.(ticker)} onPointerLeave={() => onLit?.(undefined)}>
+            {TEXTS.map(({ of, className }) => {
+              const to = at[`${of} ${ticker}`] ?? from;
+              return (
+                <svg key={of} x={end} width={WAY} height="100%" className={cn("overflow-visible", className)}>
+                  <svg width={WAY} height="100%" viewBox={`0 0 ${WAY} 100`} preserveAspectRatio="none" className="overflow-visible">
+                    <path
+                      d={`M0 ${from}C${WAY * 0.6} ${from} ${WAY * 0.4} ${to} ${WAY} ${to}`}
+                      fill="none"
+                      vectorEffect="non-scaling-stroke"
+                      strokeOpacity={0.5}
+                      className={colours.stroke}
+                    />
+                  </svg>
+                  <text
+                    data-name-of={ticker}
+                    x={WAY + 5}
+                    y={`${to}%`}
+                    dominantBaseline="central"
+                    className={cn("fill-ink text-micro", strong ? "font-bold" : "font-medium")}
+                  >
+                    {of === "ticker" ? ticker : name}
+                  </text>
+                </svg>
+              );
+            })}
+          </g>
         )}
       </g>
     );
   };
 
   return (
-    <div className="@container/plot" style={{ "--room": room } as React.CSSProperties}>
-      <div className="@container/chart pr-10 pl-12 @xl/plot:pr-(--room) @xl/plot:pl-14">
+    <div className="@container/plot" style={{ "--room": room, "--halves": places.length * 2 } as React.CSSProperties}>
+      <div className="comparison-plot @container/chart">
         <svg
           role="group"
           aria-label={`${label} of ${lines.map(({ name }) => name).join(", ")} as a chart, ${places[0]?.label} to ${places.at(-1)?.label}`}
           className={cn("block h-64 w-full overflow-visible @xl/plot:h-80", className)}
         >
-          <GridLines scale={scale} unit={unit} at={at} moved={moved} />
-          <line x2="100%" y1={`${at.zero}%`} y2={`${at.zero}%`} className="stroke-control" shapeRendering="crispEdges" />
+          <GridLines scale={scale} unit={unit} at={at} moved={moved} end={end} />
+          <line x2={end} y1={`${at.zero}%`} y2={`${at.zero}%`} className="stroke-control" shapeRendering="crispEdges" />
           <g aria-hidden>
             {left.map((line) => drawing(line, true))}
             {lines.map((line) => drawing(line))}
@@ -202,10 +209,10 @@ export function ComparisonChart({
                       data-spot=""
                       cx={x(index)}
                       cy={y(ticker, index)}
-                      r={focus === ticker ? 5.5 : 4.5}
+                      r={(index === shown.findLastIndex(Boolean) ? 4.5 : 3.5) + (focus === ticker ? 1 : 0)}
                       strokeWidth={2}
                       className={cn(
-                        "origin-center stroke-bg transition-[scale] transform-fill group-hover/mark:scale-140 group-focus-visible/mark:stroke-ink group-data-open/mark:scale-140 group-data-twin/mark:scale-140",
+                        "origin-center stroke-transparent transition-[scale] transform-fill group-hover/mark:scale-140 group-focus-visible/mark:stroke-ink group-data-open/mark:scale-140 group-data-twin/mark:scale-140",
                         coloursOf(slots, ticker).fill,
                       )}
                     />
