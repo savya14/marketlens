@@ -272,6 +272,10 @@ test("the search on the film is glass in the colour of each theme, and the sideb
     expect(names).toEqual(["none"]);
   }
 
+  // From the first page the sidebar comes as a part of its page. Between two pages that have it, it stays.
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
+  await atRest(page);
   await page.evaluate(() => {
     const start = document.startViewTransition.bind(document);
     document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
@@ -283,8 +287,8 @@ test("the search on the film is glass in the colour of each theme, and the sideb
       return transition;
     }) as typeof document.startViewTransition;
   });
-  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Metrics" }).click();
+  await expect(page).toHaveURL(/\/metrics\/$/);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("bar"))).toBe("true");
 });
 
@@ -419,13 +423,14 @@ const changesOf = (page: Page) => page.evaluate(() => Reflect.get(window, "chang
 test("each page goes before the next one comes, also between two frames", async ({ page }) => {
   await watchChanges(page);
   await page.goto("./");
-  const pages = page.getByRole("navigation", { name: "Pages" });
   const places = page.getByRole("navigation", { name: "Main" });
+  const footer = page.getByRole("contentinfo");
+  // From far below the window of the first page, which is then no part of the change.
+  await footer.scrollIntoViewIfNeeded();
   const ways = [
-    ["Dashboard", () => pages.getByRole("link", { name: "Dashboard" }).click()],
+    ["Dashboard", () => footer.getByRole("link", { name: "Dashboard" }).first().click()],
     ["Companies", () => places.getByRole("list", { name: "Start here" }).getByRole("link", { name: "Companies" }).click()],
     ["MarketLens shows", () => places.getByRole("link", { name: "About" }).click()],
-    ["See the filing", () => page.getByRole("banner").getByRole("link", { name: "marketlens" }).click()],
   ] as const;
   for (const [at, [title, go]] of ways.entries()) {
     await go();
@@ -438,6 +443,83 @@ test("each page goes before the next one comes, also between two frames", async 
     expect(comes?.delay, `${title}: the new page`).toBeGreaterThanOrEqual(goes!.duration);
     await atRest(page);
   }
+});
+
+/** The visible part of the page that grows or shrinks, on the screen, at the start (0) or the end (1) of the way. */
+const sheetAt = (page: Page, part: 0 | 1) =>
+  page.evaluate((part) => {
+    const grows = document.getAnimations().find((each) => /^(grow|shrink)$/.test((each as CSSAnimation).animationName));
+    if (!grows) return null;
+    for (const each of document.getAnimations()) each.pause();
+    grows.currentTime = part * Number(grows.effect!.getTiming().duration);
+    const { pseudoElement } = grows.effect as KeyframeEffect;
+    const { clipPath, width, height } = getComputedStyle(document.documentElement, pseudoElement);
+    // inset(top right bottom left …), with percentages of the page in some of them
+    const [top = 0, right = 0, bottom = 0, left = 0] = clipPath
+      .slice(6).split(" round")[0]!.match(/calc\([^)]*\)|\S+/g)!
+      .map((side, at) => [...side.matchAll(/(-?) ?([\d.]+)(px|%)/g)].reduce((sum, [, minus, size, unit]) =>
+        sum + (minus ? -1 : 1) * Number(size) * (unit === "%" ? parseFloat(at % 2 ? width : height) / 100 : 1), 0));
+    const scrolled = parseFloat(getComputedStyle(document.documentElement, "::view-transition").getPropertyValue("--page-top"));
+    return { top: top - scrolled, left, right: parseFloat(width) - right, bottom: parseFloat(height) - bottom - scrolled };
+  }, part);
+
+test("the window of the first page grows until it is the next page, and becomes the window again", async ({ page }) => {
+  await page.addInitScript(() => {
+    // Each change stops at its first moment, so that it can be measured.
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
+      const transition = start(change);
+      void transition.ready.then(() => document.getAnimations().forEach((each) => each.pause()));
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+  const goOn = () => page.evaluate(() => {
+      // What is endless on a page cannot be finished: it only goes on.
+      for (const each of document.getAnimations()) {
+        if (each.effect!.getComputedTiming().endTime === Infinity) each.play();
+        else each.finish();
+      }
+    });
+  await page.goto("./");
+  const box = (await page.locator("[data-window]").boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  const isWindow = (sheet: Awaited<ReturnType<typeof sheetAt>>) => {
+    expect(sheet!.top).toBeCloseTo(box.y, 0);
+    expect(sheet!.left).toBeCloseTo(box.x, 0);
+    expect(sheet!.right).toBeCloseTo(box.x + box.width, 0);
+    expect(sheet!.bottom).toBeCloseTo(Math.min(box.y + box.height, height), 0);
+  };
+  const isScreen = (sheet: Awaited<ReturnType<typeof sheetAt>>) =>
+    expect(Object.values(sheet!).map(Math.round)).toEqual([0, 0, width, height]);
+
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" }).click({ noWaitAfter: true });
+  await expect.poll(() => sheetAt(page, 0)).not.toBeNull();
+  isWindow(await sheetAt(page, 0));
+  isScreen(await sheetAt(page, 1));
+  // Nothing flies over it: no second mark and no button.
+  const parts = await page.evaluate(() => document.getAnimations().map(({ effect }) => (effect as KeyframeEffect).pseudoElement ?? ""));
+  expect(parts.filter((part) => /\((site-|bar-|foot-|page-)/.test(part))).toEqual([]);
+  // The graphs wait until their page is there.
+  const painted = () =>
+    page.locator("canvas").first().evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      return data.filter((value, at) => at % 4 === 3 && value > 0).length;
+    });
+  const early = await painted();
+  await page.waitForTimeout(300);
+  expect(await painted()).toBe(early);
+  await goOn();
+  await expect.poll(painted).toBeGreaterThan(early + 100);
+  await expect(page.locator("html")).not.toHaveAttribute("data-grows");
+
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.goBack({ waitUntil: "commit" });
+  await expect.poll(() => sheetAt(page, 0)).not.toBeNull();
+  isScreen(await sheetAt(page, 0));
+  isWindow(await sheetAt(page, 1));
+  await goOn();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("See the filing");
+  await expect(page.locator("html")).not.toHaveAttribute("data-grows");
 });
 
 test("a far place on the page comes like another page, and Back leads up again", async ({ page }) => {
