@@ -119,6 +119,25 @@ test("a theme is kept at the click, and two quick clicks lead back", async ({ pa
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
 });
 
+test("the film of the other theme is there before the theme changes, and only the one that fits the screen", async ({ page }) => {
+  const films = () =>
+    page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .flatMap(({ name }) => /(?:desktop|phone)-(?:light|dark)/.exec(name)?.[0] ?? [])
+        .sort(),
+    );
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("");
+    await expect.poll(films).toEqual(["desktop-dark", "desktop-light"]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect.poll(films).toEqual(["phone-dark", "phone-light"]);
+  }
+});
+
 test("the theme changes at once, and the next page begins in it", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("companies/NVDA/");

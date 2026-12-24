@@ -316,10 +316,11 @@ Highlight API), so the text itself does not change.
 
 | File in `web/showcase/film/` | Size |
 |---|---|
-| `desktop-light.avif`, `desktop-dark.avif` | 143 KB, 277 KB (limit 300) |
-| `phone-light.avif`, `phone-dark.avif` | 46 KB, 86 KB (limit 120) |
+| `desktop-light.avif`, `desktop-dark.avif` | 143 KB, 127 KB (limit 300) |
+| `phone-light.avif`, `phone-dark.avif` | 46 KB, 39 KB (limit 120) |
 
-- **The dark film is a picture of its own:** almost black, and its pages glow as coarse points, like a screen seen from close by.
+- **The dark film is the negative of the light one,** as most microfilm is: the same pages in the same places, dark, and only their letters glow. The pages that are bright by day are a little brighter
+  at night too. So a change of the theme changes the light and nothing else. The picture of the other theme is loaded when the page is finished (`showcase/components/film.tsx`).
 - The share image (1200 × 630, 100 KB) comes from the same camera, with the headline and the lens. **Every company has one of its own** (`showcase/app/share/`): the film, its
   readable name, its newest yearly revenue and the period, as a JPEG under 150 KB, made during the build.
 - **The words on it are measured,** on the real pixels, at five widths from 320 to 1440 px and in both themes: at least 4.5:1 for every text, counted at the
@@ -353,7 +354,7 @@ A part whose data is missing is left out, and the page still builds: the test da
 - **The bar on the film** (`.film-bar`) is measured by the size of the brand, 25 px on a phone to 44 px: Dashboard, search and theme are keys of 1.07 of it.
 - **The table is plain.** Nothing in it is marked or opened before the visitor points at a value.
 - **Nothing lies over the window.** It is sharp down to the end of the first screen. Only the film goes over into the page, behind the window and beside it (`.hero-fade`).
-- **The reader** (`components/reader.tsx`) is a small figure of dots, like the film of the dark theme: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
+- **The reader** (`components/reader.tsx`) is a small figure of dots: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
   the search of the window. It comes up behind the upper edge when the page opens, without a bounce, and its eyes follow the pointer (`lib/gaze.ts`). It does nothing else, takes no clicks and is hidden from screen readers. With less motion it is there and stays still.
   The idea of a figure that looks at the pointer is Tessera's; the drawing and the code are ours.
 - An entry of the tree opens in the window; an arrow marks the ones that lead to a page of their own. The figures of the other 49 companies come from their data files when a

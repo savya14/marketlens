@@ -36,6 +36,29 @@
         background-image: url("../film/desktop-dark.avif");
       }
     }
+
+    /* The picture of the other theme, which nobody sees: so it is there when the theme changes (components/film.tsx). */
+    --other: url("../film/phone-dark.avif");
+
+    @variant dark {
+      --other: url("../film/phone-light.avif");
+    }
+
+    @media (width >= 48rem), (orientation: landscape) {
+      --other: url("../film/desktop-dark.avif");
+
+      @variant dark {
+        --other: url("../film/desktop-light.avif");
+      }
+    }
+
+    &[data-both]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      background: var(--other);
+    }
   }
 
   /*

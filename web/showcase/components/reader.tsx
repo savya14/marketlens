@@ -18,7 +18,7 @@ const DOTS = ROWS.flatMap((count, row) =>
 );
 
 /**
- * The reader: a small figure of dots, like the film behind it. It comes up behind the upper edge of the window when the
+ * The reader: a small figure of dots. It comes up behind the upper edge of the window when the
  * page opens, above the search, and its eyes follow the pointer. That is all it does. It takes no clicks, and a screen reader never meets
  * it. Without a script, or with less motion, it is there and looks at the table (app/hero.css).
  */

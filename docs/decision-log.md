@@ -1124,3 +1124,9 @@ open place in the sidebar was bright through that part, so now its line takes th
 - **It is made with the pages, not in the browser** (`web/showcase/lib/pdf.ts`, `report.ts`, `app/report/`). So it needs no JavaScript, and visitors load nothing for it. We write the PDF ourselves, about 300 lines, because a package for it would be a new dependency.
 - **A value of an older year says so below the number,** as on the dashboard.
 - **"Download JSON" stays** for programs, and "Download as CSV" stays on the financials of a company, where the table beside it says what is in it.
+
+## 2026-12-24: The dark film shows the filings too
+
+- **Savya: "When I am changing it to dark mode, those appear just as mere dots. That isn't good."** The dots were larger than the lines of the reports, so the headline promised filings and the picture had none. The dark film is now the negative of the light one: the same camera, the same pages, and letters that glow. Savya saw it as a preview first.
+- **It gets its light by a curve, not by darkening the light picture:** darkening made the pages grey and hid the lines. Behind the headline, the command and the small words below it the light is lower.
+- **The picture of the other theme is loaded after the page.** Filmed on a slow connection, the first change of the theme showed an empty ground for about 0.4 s. It costs at most 146 KB on a computer and 47 KB on a phone, when nothing else is loading.

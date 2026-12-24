@@ -6,7 +6,8 @@
  *
  *     API_BASE_URL=http://localhost:8000 node scripts/film.mjs
  *
- * It writes showcase/film/*.avif and showcase/app/opengraph-image.jpg; with `share` at the end only the second one.
+ * It writes showcase/film/*.avif and showcase/app/opengraph-image.jpg. With `light`, `dark` or `share` at the end it writes
+ * only that part.
  */
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -20,7 +21,7 @@ const WEB = new URL("../", import.meta.url);
  * The pictures. `screen` is the size of the window in CSS pixels that the picture is made for, `scale` its
  * pixels for each of them, and `page` the width of a tiny page in the middle. `quiet` is where the words of
  * the hero stand, in parts of the picture: from the left, the top, to the right, the bottom. No bright page
- * lies there, and the light is lower.
+ * lies there, and the light is lower. `note` is the middle of the small words under the command and how far they reach.
  */
 const SHOTS = {
   desktop: {
@@ -29,7 +30,8 @@ const SHOTS = {
     page: 144,
     at: [3000, 2620],
     quiet: [0.18, 0, 0.82, 0.62],
-    quality: { light: 74, dark: 56 },
+    note: [0.5, 0.525, 0.17, 0.05],
+    quality: { light: 74, dark: 60 },
   },
   phone: {
     screen: [420, 900],
@@ -37,7 +39,8 @@ const SHOTS = {
     page: 112,
     at: [2520, 2760],
     quiet: [0, 0, 1, 0.58],
-    quality: { light: 72, dark: 58 },
+    note: [0.5, 0.5, 0.45, 0.05],
+    quality: { light: 72, dark: 60 },
   },
 };
 const SHARE = { screen: [1200, 630], scale: 1, page: 150, at: [3000, 2500], quiet: [0, 0, 1, 0.9] };
@@ -242,8 +245,25 @@ const FACES = (
   ])
 ).join(" ");
 
+/**
+ * What lets the light through. By day the pages are brighter than the ground, and a few are paper with black letters. The
+ * night has the negative, as most microfilm is: on every page only the letters shine.
+ */
+const PAGES = {
+  light: `
+    article { background: rgb(255 255 255 / 0.1); }
+    .faint { background: rgb(255 255 255 / 0.05); color: rgb(255 255 255 / 0.6); }
+    .pale { background: rgb(255 255 255 / 0.3); }
+    .bright { background: rgb(255 255 255 / 0.8); color: #000; }`,
+  dark: `
+    article { background: rgb(255 255 255 / 0.045); }
+    .faint { background: rgb(255 255 255 / 0.02); color: rgb(255 255 255 / 0.5); }
+    .pale { background: rgb(255 255 255 / 0.11); font-weight: 560; }
+    .bright { background: rgb(255 255 255 / 0.2); font-weight: 640; }`,
+};
+
 /** The plate, white on black: how much light each point of the film lets through. */
-function plateHtml(reports, kinds) {
+function plateHtml(reports, kinds, theme) {
   const used = {};
   let place = 0;
   const sheets = SHEETS.map((ticker) => {
@@ -267,10 +287,7 @@ function plateHtml(reports, kinds) {
     header { display: flex; gap: 110px; height: ${PLATE.strip}px; overflow: hidden; font: 400 100px/118px FilmSans; white-space: nowrap; }
     header b { font-weight: 750; }
     .pages { display: grid; grid-template-columns: repeat(${PLATE.columns}, ${PAPER.width}px); gap: ${PLATE.space}px; }
-    article { height: ${PAPER.height}px; padding: 80px 78px; overflow: hidden; text-align: justify; background: rgb(255 255 255 / 0.1); }
-    .faint { background: rgb(255 255 255 / 0.05); color: rgb(255 255 255 / 0.6); }
-    .pale { background: rgb(255 255 255 / 0.3); }
-    .bright { background: rgb(255 255 255 / 0.8); color: #000; }
+    article { height: ${PAPER.height}px; padding: 80px 78px; overflow: hidden; text-align: justify; }${PAGES[theme]}
     .heading { margin: 10px 0 6px; font-weight: 700; text-align: left; }
     .text { margin-bottom: 9px; }
     .point { margin-bottom: 7px; padding-left: 22px; }
@@ -371,11 +388,11 @@ function lampAt(x, y) {
 }
 
 /** Lower light where the words stand. */
-function calmAt(x, y, [fromX, fromY, toX, toY]) {
+function calmAt(x, y, [fromX, fromY, toX, toY], less = 0.5) {
   const far =
     ((x - (fromX + toX) / 2) / ((toX - fromX) * 0.56)) ** 2 +
     ((y - (fromY + toY) * 0.56) / ((toY - fromY) * 0.5)) ** 2;
-  return 1 - 0.5 * Math.exp(-far * far);
+  return 1 - less * Math.exp(-far * far);
 }
 
 const partsOf = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
@@ -425,57 +442,34 @@ async function byDay(picture, camera, { quiet, scale }, colour) {
   return rgb;
 }
 
-/** By night a picture of its own: almost black, and the pages are coarse points that glow. */
-async function byNight(picture, camera, { quiet, scale }, colour) {
+/** By night the negative: dark pages in the same places, and their letters glow. */
+async function byNight(picture, camera, { quiet, note, scale }, colour) {
   const { width, height } = camera;
-  const back = partsOf(colour("film-deep", "dark"));
-  const [dim, point, hot] = ["#2b3fb4", "#7f93ff", "#e6eaff"].map(partsOf);
-  const pitch = 6 * scale;
+  const [deep, lit] = [colour("film-deep", "dark"), colour("film-lit", "dark")].map(partsOf);
+  const [dim, type, hot] = ["#2f45d6", "#7f93ff", "#eef1ff"].map(partsOf);
+  const near = await softened(picture, camera, 4 * scale);
+  const wide = await softened(picture, camera, 18 * scale);
+  const random = dice(7);
   const rgb = Buffer.alloc(width * height * 3);
-  for (let at = 0; at < rgb.length; at++) rgb[at] = back[at % 3];
-  const shine = new Float32Array(width * height);
-  const range = (middle, half, limit) => [
-    Math.max(0, Math.floor(middle - half)),
-    Math.min(limit - 1, Math.ceil(middle + half)),
-  ];
-
-  for (let cy = 0; cy < height + pitch; cy += pitch) {
-    for (let cx = 0; cx < width + pitch; cx += pitch) {
-      const [left, right] = range(cx, pitch / 2, width);
-      const [top, bottom] = range(cy, pitch / 2, height);
-      let [sum, count] = [0, 0];
-      for (let y = top; y <= bottom; y++) {
-        for (let x = left; x <= right; x++, count++) sum += picture[y * width + x];
-      }
-      if (count === 0) continue;
-      const [x, y] = [cx / width, cy / height];
-      const through = (sum / count) * (0.14 + 1.05 * lampAt(x, y)) * calmAt(x, y, quiet);
-      const light = between(0, (through - 0.05) * 1.5, 1) ** 0.8;
-      if (light < 0.02) continue;
-      const radius = pitch * (0.13 + 0.27 * Math.sqrt(light));
-      const [x0, x1] = range(cx, radius + 1, width);
-      const [y0, y1] = range(cy, radius + 1, height);
-      for (let py = y0; py <= y1; py++) {
-        for (let px = x0; px <= x1; px++) {
-          const edge = between(0, radius + 0.5 - Math.hypot(px - cx, py - cy), 1);
-          const cover = edge * (0.22 + 0.7 * light);
-          if (cover === 0) continue;
-          const at = py * width + px;
-          shine[at] = Math.max(shine[at], cover * light);
-          for (let part = 0; part < 3; part++) {
-            const own =
-              light < 0.5
-                ? mix(dim[part], point[part], light * 2)
-                : mix(point[part], hot[part], light * 2 - 1);
-            rgb[at * 3 + part] = Math.max(rgb[at * 3 + part], mix(back[part], own, cover));
-          }
-        }
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
+      const at = py * width + px;
+      const [x, y] = [px / width, py / height];
+      const lamp = lampAt(x, y);
+      const small = Math.exp(-(((x - note[0]) / note[2]) ** 4) - ((y - note[1]) / note[3]) ** 4);
+      const calm = calmAt(x, y, quiet, 0.55) * (1 - 0.6 * small);
+      // The curve keeps the page dark between its letters.
+      const letters = (Math.max(0, picture[at] - 0.03) * 2.1) ** 1.7;
+      const light = between(0, (letters + near(at) * 0.1) * (0.4 + 0.75 * lamp) * calm, 1);
+      const haze = wide(at) * (0.3 + 0.7 * lamp) * calm;
+      const grain = (random() + random() + random() - 1.5) * 3;
+      for (let part = 0; part < 3; part++) {
+        const film = mix(deep[part], lit[part], lamp ** 1.3 * 0.62 * calm) + dim[part] * haze * 0.12;
+        const ink =
+          light < 0.4 ? mix(dim[part], type[part], light / 0.4) : mix(type[part], hot[part], (light - 0.4) / 0.6);
+        rgb[at * 3 + part] = between(0, mix(film, ink, light ** 0.9) + grain, 255);
       }
     }
-  }
-  const glow = await softened(shine, camera, 7 * scale);
-  for (let at = 0; at < rgb.length; at++) {
-    rgb[at] = Math.min(255, rgb[at] + dim[at % 3] * glow(Math.floor(at / 3)) * 0.7);
   }
   return rgb;
 }
@@ -492,7 +486,7 @@ async function tokens() {
 }
 
 /** Lays the plate out for this picture and photographs it. */
-async function take(shot, reports, browser) {
+async function take(shot, theme, reports, browser) {
   const camera = cameraOf(shot);
   const random = dice(5);
   const kinds = Array.from({ length: SHEETS.length * PER_SHEET }, (_, place) => {
@@ -505,7 +499,7 @@ async function take(shot, reports, browser) {
     viewport: { width: Math.ceil(plate.width / 2), height: Math.ceil(plate.height / 2) },
     deviceScaleFactor: 2,
   });
-  await page.setContent(plateHtml(reports, kinds));
+  await page.setContent(plateHtml(reports, kinds, theme));
   await page.evaluate(() => document.fonts.ready);
   const levels = await levelsOf(await page.screenshot());
   await page.close();
@@ -547,9 +541,11 @@ const reports = Object.fromEntries(
   await Promise.all(tickers.map(async (ticker) => [ticker, await reportOf(ticker)])),
 );
 const browser = await chromium.launch();
-for (const [name, shot] of process.argv[2] === "share" ? [] : Object.entries(SHOTS)) {
-  const { camera, picture } = await take(shot, reports, browser);
+const only = process.argv[2];
+for (const [name, shot] of Object.entries(SHOTS)) {
   for (const [theme, lit] of Object.entries({ light: byDay, dark: byNight })) {
+    if (only && only !== theme) continue;
+    const { camera, picture } = await take(shot, theme, reports, browser);
     const file = await imageOf(await lit(picture, camera, shot, colour), camera)
       .avif({ quality: shot.quality[theme], effort: 7 })
       .toBuffer();
@@ -557,8 +553,8 @@ for (const [name, shot] of process.argv[2] === "share" ? [] : Object.entries(SHO
     console.log(`${name}-${theme}.avif`, `${Math.round(file.length / 1024)} KB`);
   }
 }
-{
-  const { camera, picture } = await take(SHARE, reports, browser);
+if (!only || only === "share") {
+  const { camera, picture } = await take(SHARE, "light", reports, browser);
   const film = await imageOf(await byDay(picture, camera, SHARE, colour), camera).png().toBuffer();
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   const mark = (await readFile(new URL("app/icon.svg", WEB), "utf8")).match(/<path .*\/>/g).join("");
