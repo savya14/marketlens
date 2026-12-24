@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { watchEntrances } from "../lib/enter";
 import { followScroll } from "../lib/follow";
 
-/** Once on the start page: everything in <main> that follows the scroll or arrives with it does so from here. */
+/** Once on every page with drawings: everything in <main> that follows the scroll or arrives with it does so from here. */
 export function ScrollFollower() {
   useEffect(() => {
     const page = document.getElementById("content");

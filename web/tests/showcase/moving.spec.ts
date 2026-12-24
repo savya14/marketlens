@@ -288,25 +288,41 @@ test("the search on the film is glass in the colour of each theme, and the sideb
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("bar"))).toBe("true");
 });
 
-test("a drawer goes along its own edge into the cabinet, and comes out again", async ({ page }) => {
+test("a drawing is built once when its card is seen, and the pointer changes nothing in it", async ({ page }) => {
   await page.goto("./");
-  const card = page.locator("#proof .result", { hasText: "Annual reports with both main sections" });
+  const card = page.locator("#proof .result").first();
+  const pieces = card.locator(".placed");
+  const shown = () => pieces.evaluateAll((all) => all.map((piece) => Number(getComputedStyle(piece).opacity)));
+  // Nothing of it is there before, but its number is.
+  expect(new Set(await shown())).toEqual(new Set([0]));
+  await expect(card.getByRole("heading")).toContainText("figures");
+
   await card.scrollIntoViewIfNeeded();
-  const drawer = card.locator(".slides-on");
-  await expect(drawer).toHaveCount(1);
-  const way = () => drawer.evaluate((part) => getComputedStyle(part).translate);
-  await expect.poll(way).toBe("none");
+  await expect.poll(async () => new Set(await shown())).toEqual(new Set([1]));
+  const running = () => card.evaluate((part) => part.getAnimations({ subtree: true }).filter(({ playState }) => playState === "running").length);
+  await expect.poll(running).toBe(0);
 
-  await card.hover();
-  const closed = await drawer.evaluate((part) => part.style.getPropertyValue("--hover"));
-  await expect.poll(way).toBe(closed);
-  // To the upper left at 30 degrees, and not only up.
-  const [x = 0, y = 0] = closed.split(" ").map(parseFloat);
-  expect(x).toBeLessThan(0);
-  expect(y / x).toBeCloseTo(Math.tan(Math.PI / 6), 1);
+  const before = await card.locator(".drawing").screenshot();
+  await card.locator(".drawing").hover();
+  await page.waitForTimeout(700);
+  expect((await card.locator(".drawing").screenshot()).equals(before)).toBe(true);
+  expect(await running()).toBe(0);
+});
 
-  await page.mouse.move(2, 2);
-  await expect.poll(way).toMatch(/^(none|0px)$/);
+test("every drawing of both pages is finished once it was seen", async ({ page }) => {
+  for (const [path, count] of [["./", 9], ["how-it-is-built/", 7]] as const) {
+    await page.goto(path);
+    const cards = page.locator(".result");
+    await expect(cards).toHaveCount(count);
+    for (const card of await cards.all()) {
+      await card.scrollIntoViewIfNeeded();
+      await expect(card).toHaveAttribute("data-seen", "");
+    }
+    const open = () =>
+      cards.evaluateAll((all) => all.flatMap((card) => card.getAnimations({ subtree: true })).filter(({ playState }) => playState !== "finished").length);
+    // Also those that are out of view again.
+    await expect.poll(open).toBe(0);
+  }
 });
 
 test("nothing lies over the window of the first screen, down to its end", async ({ page }) => {

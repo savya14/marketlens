@@ -35,20 +35,18 @@ export function Drawing({
 }
 
 /**
- * A part that slides along an edge, as a drawer does. It comes from `from` when its card is seen, and goes to `hover`
- * while the pointer is on the card; both are ways from the place where it rests. What it slides out of hides it: only
- * what lies `within` that block of the room is drawn, which is exact for a part that goes along one of its edges.
+ * A part that slides along an edge to its place, as a drawer does, when its card is seen. `from` is the way from that
+ * place to where it begins. What it slides out of hides it: only what lies `within` that block of the room is drawn,
+ * which is exact for a part that goes along one of its edges.
  */
 export function Slide({
   from,
-  hover,
   after = 0,
-  time = 700,
+  time = 600,
   within,
   children,
 }: {
-  from?: Point;
-  hover?: Point;
+  from: Point;
   /** When it begins, and how long it takes, in milliseconds. */
   after?: number;
   time?: number;
@@ -56,14 +54,9 @@ export function Slide({
   children: ReactNode;
 }) {
   const id = useId();
-  const ways = {
-    "--from": from && shift(from),
-    "--hover": hover && shift(hover),
-    "--after": `${after}ms`,
-    "--time": `${time}ms`,
-  };
+  const way = { "--from": shift(from), "--after": `${after}ms`, "--time": `${time}ms` };
   const part = (
-    <g className={cn("slides", from && "slides-in", hover && "slides-on")} style={ways as CSSProperties}>
+    <g className="slides" style={way as CSSProperties}>
       {children}
     </g>
   );
@@ -81,30 +74,13 @@ export function Slide({
   );
 }
 
-/** How long something falls from a height of 1, in milliseconds. From another height it is the root of that. */
-const FALL = 95;
-
 /**
- * A part that falls to its place. The time follows from the height, so of the sheets of a stack, which begin at the
- * same moment with room between them, the lowest lands first and none goes through another. A solid block bounces once.
+ * A piece that is set down on what is there already. All pieces need the same time for the same way, so one that comes
+ * later is always above the one before it. A label has no way: it only appears.
  */
-export function Fall({
-  height,
-  after = 0,
-  bounces = false,
-  children,
-}: {
-  height: number;
-  after?: number;
-  bounces?: boolean;
-  children: ReactNode;
-}) {
-  const time = Math.round(FALL * Math.sqrt(height));
+export function Place({ after, drop = 18, children }: { after: number; drop?: number; children: ReactNode }) {
   return (
-    <g
-      className={bounces ? "falls bounces" : "falls"}
-      style={{ "--height": `${height}px`, "--after": `${after}ms`, "--time": `${time}ms` } as CSSProperties}
-    >
+    <g className="placed" style={{ "--after": `${Math.round(after)}ms`, "--drop": `${drop}px` } as CSSProperties}>
       {children}
     </g>
   );

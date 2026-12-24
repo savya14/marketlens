@@ -1,7 +1,6 @@
 /*
  * The drawings of the start page (components/drawings): thin lines, white faces, one blue. They begin to move when their
- * card comes into view: components/scroll-follower.tsx marks it with `data-seen`, and with `data-away` while it is out
- * of view, where nothing endless goes on. Every part, number and label can be seen from the beginning.
+ * card comes into view: components/scroll-follower.tsx marks it with `data-seen`. What has to be read stands in the words of the card and is there from the beginning.
  */
 @layer components {
   .drawing {
@@ -59,9 +58,10 @@
 }
 
 /*
- * How the parts move (components/drawings/drawing.tsx). Everything obeys what it is: a drawer, a sheet and a mark slide
- * along an edge, a stack falls as things fall, a column comes up out of the plate, a door turns on its hinge. Nothing
- * floats. While the pointer is on the card, what came out goes in again.
+ * How the parts move (components/drawings/drawing.tsx): the drawing is built once, piece by piece, and then it stands
+ * still. A piece is set down on what is there already, a drawer, a sheet and a mark slide along an edge, a door turns on
+ * its hinge, and a label comes when the thing that it names has arrived. Nothing bounces, and nothing answers to the
+ * pointer: what was built is not taken apart again.
  */
 @property --swing {
   syntax: "<angle>";
@@ -71,36 +71,17 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .drawing {
-    /* The curves of a free fall: the way grows with the square of the time, and a bounce is the same backwards. */
-    --down: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
-    --up: cubic-bezier(0.3333, 0.6667, 0.6667, 1);
+    & .placed {
+      animation:
+        part-shows 180ms var(--after) linear backwards,
+        part-lands 420ms var(--after) var(--ease-lens) backwards;
+    }
 
     & .slides {
-      transition: translate 550ms var(--ease-lens);
-    }
-    & .slides-in {
       animation: part-slides var(--time) var(--after) var(--ease-lens) backwards;
     }
 
-    & .falls {
-      animation: part-falls var(--time) var(--after) var(--down) backwards;
-    }
-    /* It comes up to a 25th of its height, for which it needs two fifths of the time. */
-    & .bounces {
-      animation-name: part-bounces;
-      animation-duration: calc(1.4 * var(--time));
-    }
-
-    /* The line from a callout to its sheet: it goes down when the sheet is out, and leaves before the sheet does. */
-    & .leader {
-      transform-box: fill-box;
-      transform-origin: top;
-      transition: scale 180ms 420ms var(--ease-lens);
-      animation: part-reaches 260ms 1250ms var(--ease-lens) backwards;
-    }
-
     & .doors {
-      transition: --swing 420ms var(--after) var(--ease-lens);
       animation: part-swings 600ms calc(200ms + var(--after)) var(--ease-lens) backwards;
     }
 
@@ -125,77 +106,32 @@
     & .sweep {
       stroke-dasharray: 1;
       vector-effect: none;
-      transition: stroke-dashoffset 450ms var(--ease-lens);
-      animation: part-sweeps 700ms 900ms var(--ease-lens) backwards;
-    }
-
-    & .march {
-      animation: part-marches 1.6s linear infinite;
-    }
-
-    & .pulse {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: part-breathes 2.4s ease-in-out infinite;
-    }
-  }
-
-  @media (hover: hover) {
-    .result:hover .drawing {
-      & .slides-on {
-        translate: var(--hover);
-      }
-      & .leader {
-        scale: 1 0;
-        transition-delay: 0ms;
-      }
-      & .doors {
-        --swing: 0deg;
-      }
-      /* The mark is taken back, and drawn again when the pointer leaves. */
-      & .sweep {
-        stroke-dashoffset: 1;
-      }
+      animation: part-sweeps 400ms var(--after) var(--ease-lens) backwards;
     }
   }
 
   @media (scripting: enabled) {
-    [data-enters]:is(:not([data-seen]), [data-away]) .drawing * {
+    [data-enters]:not([data-seen]) .drawing * {
       animation-play-state: paused;
     }
+  }
+}
+
+@keyframes part-shows {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes part-lands {
+  from {
+    translate: 0 calc(-1 * var(--drop));
   }
 }
 
 @keyframes part-slides {
   from {
     translate: var(--from);
-  }
-}
-
-@keyframes part-falls {
-  from {
-    translate: 0 calc(-1 * var(--height));
-  }
-}
-
-@keyframes part-bounces {
-  from {
-    translate: 0 calc(-1 * var(--height));
-    animation-timing-function: var(--down);
-  }
-  71.43% {
-    translate: 0;
-    animation-timing-function: var(--up);
-  }
-  85.71% {
-    translate: 0 calc(-0.04 * var(--height));
-    animation-timing-function: var(--down);
-  }
-}
-
-@keyframes part-reaches {
-  from {
-    scale: 1 0;
   }
 }
 
@@ -208,18 +144,5 @@
 @keyframes part-sweeps {
   from {
     stroke-dashoffset: 1;
-  }
-}
-
-@keyframes part-marches {
-  to {
-    stroke-dashoffset: -12;
-  }
-}
-
-@keyframes part-breathes {
-  50% {
-    opacity: 0.55;
-    transform: scale(0.82);
   }
 }

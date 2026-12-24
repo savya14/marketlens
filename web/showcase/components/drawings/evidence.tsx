@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { Block, Point } from "../../lib/iso";
 import { area, facesOf, line, onPlane, outline, placed, project, sheetsOf, written } from "../../lib/iso";
 import { monthOf } from "../../lib/month";
-import { Drawing, Fall, plate, Slide, Solid } from "./drawing";
+import { Drawing, Place, plate, Slide, Solid } from "./drawing";
 
 /** The numbers from 0 up to `count`. */
 const each = (count: number) => Array.from({ length: count }, (_, at) => at);
@@ -12,8 +12,8 @@ const each = (count: number) => Array.from({ length: count }, (_, at) => at);
 export const FIGURES_IN_SHEET = 10_000;
 
 /**
- * A tower of thin sheets. They fall on each other, then one is pulled out between the others, and the callout says which
- * figure is on it. Under the pointer the sheet goes back into the tower.
+ * A tower of thin sheets, built from below. Then one is pulled out between the others, and the callout says which figure
+ * is on it.
  */
 export function TowerDrawing({ figures, words }: { figures: number; words: string[] }) {
   const sheets = Math.round(figures / FIGURES_IN_SHEET);
@@ -27,26 +27,28 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
     const count = Math.min(bundle, sheets - at * bundle);
     return { count, block: { z: at * bundle * thick, w: wide, d: deep, h: count * thick } };
   });
-  const upper = blocks.findIndex(({ count }, at) => at * bundle + count > chosen);
-  /** The higher a bundle lies, the more room is below it at first. */
-  const heightOf = (at: number) => (at + 1) * 1.8;
-  const stack = (from: number, to: number) =>
-    blocks.slice(from, to).map(({ count, block }, at) => (
-      <Fall key={from + at} height={heightOf(from + at)}>
-        <Solid block={block} />
-        <path d={sheetsOf(block, count)} className="stroke-control/80" />
-      </Fall>
-    ));
+  const built = blocks.length * 50;
   const top = sheets * thick;
   return (
     <Drawing size={[340, 404]} origin={[122, 288]}>
-      {stack(0, upper)}
-      <Fall height={heightOf(upper)}>
-        <Slide from={[-out.x, 0]} hover={[-out.x, 0]} after={650}>
-          <Solid
-            block={{ x: out.x, z: out.z, w: wide, d: deep, h: thick }}
-            top="fill-film-fill"
-          />
+      {blocks.map(({ count, block }, at) => (
+        <Place key={at} after={at * 50}>
+          <Solid block={block} />
+          <path d={sheetsOf(block, count)} className="stroke-control/80" />
+          {at === blocks.length - 1 && (
+            <path
+              d={each(9)
+                .map((row) => line([14 + row * 8, 14, top], [14 + row * 8, deep - 14 - (row % 3) * 16, top]))
+                .join("")}
+              className="stroke-control/60"
+            />
+          )}
+        </Place>
+      ))}
+      {/* Only what is outside of the tower is drawn: it lies before everything else there. */}
+      <Place after={built + 200} drop={0}>
+        <Slide from={[-out.x, 0]} after={built + 300} within={{ x: wide, z: out.z, w: out.x, d: deep, h: thick }}>
+          <Solid block={{ x: out.x, z: out.z, w: wide, d: deep, h: thick }} top="fill-film-fill" />
           {/* Rows of a table; one of them is marked. */}
           <path
             d={each(6)
@@ -57,42 +59,33 @@ export function TowerDrawing({ figures, words }: { figures: number; words: strin
               .join("")}
             className="stroke-on-film/45"
           />
-          <circle cx={fromX} cy={fromY} r="3.2" className="pulse fill-on-film-deep stroke-film-fill" />
+          <circle cx={fromX} cy={fromY} r="3.2" className="fill-on-film-deep stroke-film-fill" />
         </Slide>
-      </Fall>
-      {stack(upper, blocks.length)}
-      <path
-        d={each(9)
-          .map((row) => line([14 + row * 8, 14, top], [14 + row * 8, deep - 14 - (row % 3) * 16, top]))
-          .join("")}
-        className="stroke-control/60"
-      />
-      <g className="stroke-film-fill">
-        <path
-          d={`M${fromX} ${fromY}V${box.y + box.h}`}
-          strokeDasharray="3 3"
-          className="leader"
-        />
-        <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" className="fill-card" strokeDasharray="3 3" />
-      </g>
-      {words.map((text, at) => (
-        <text
-          key={text}
-          x={box.x + box.w / 2}
-          y={box.y + 20 + at * 17}
-          textAnchor="middle"
-          className={at === 0 ? undefined : "strong"}
-        >
-          {text}
-        </text>
-      ))}
+      </Place>
+      <Place after={built + 750} drop={0}>
+        <g className="stroke-film-fill" strokeDasharray="3 3">
+          <path d={`M${fromX} ${fromY}V${box.y + box.h}`} />
+          <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" className="fill-card" />
+        </g>
+        {words.map((text, at) => (
+          <text
+            key={text}
+            x={box.x + box.w / 2}
+            y={box.y + 20 + at * 17}
+            textAnchor="middle"
+            className={at === 0 ? undefined : "strong"}
+          >
+            {text}
+          </text>
+        ))}
+      </Place>
     </Drawing>
   );
 }
 
 /**
- * A cabinet with a drawer for each hundredth. What was not found is a drawer that stands open, and is empty: it runs out
- * of the front on its rails, and under the pointer it is pushed in again. The front looks to one side or to the other.
+ * A cabinet with a drawer for each hundredth. They are filled one column after the other. What was not found is a drawer
+ * that runs out of the front on its rails, and is empty. The front looks to one side or to the other.
  */
 export function CabinetDrawing({
   columns,
@@ -136,9 +129,20 @@ export function CabinetDrawing({
       <Solid block={body} />
       <path
         d={placed(cell, ...shut.map(([column, row]) => corner(column, row)))}
-        className="fill-film-soft stroke-film-fill/55"
+        className="stroke-control/50"
       />
-      <path d={placed(label, ...shut.map(labelAt))} className="fill-film-fill stroke-none" />
+      {each(columns).map((column) => {
+        const filled = shut.filter(([x]) => x === column);
+        return (
+          <Place key={column} after={(column / columns) * 700} drop={0}>
+            <path
+              d={placed(cell, ...filled.map(([x, y]) => corner(x, y)))}
+              className="fill-film-soft stroke-film-fill/55"
+            />
+            <path d={placed(label, ...filled.map(labelAt))} className="fill-film-fill stroke-none" />
+          </Place>
+        );
+      })}
       {open.map(([column, row], at) => {
         const [along, down] = [margin + 1.2 + column * wide, margin + 1.2 + row * high];
         const [w, h] = [wide - 2.4, high - 2.4];
@@ -160,8 +164,7 @@ export function CabinetDrawing({
           <Slide
             key={`${column} ${row}`}
             from={closed}
-            hover={closed}
-            after={350 + at * 180}
+            after={850 + at * 150}
             within={drawer}
           >
             <g className="fill-card stroke-note">
@@ -183,7 +186,7 @@ export function CabinetDrawing({
 
 /**
  * The way to the target, to scale, and how little of it was needed. Our mark runs from the start to the time that was
- * measured and stops there. Under the pointer it goes back to the start, and the time stays where it was measured.
+ * measured and stops there, and then the time is written at it.
  */
 export function RunwayDrawing({ value, target }: { value: number; target: number }) {
   const [length, wide, high] = [280, 46, 6];
@@ -195,7 +198,7 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
   const [markX, markY] = project([middle, at(value), tile + 6]);
   const box = { x: markX + 26, y: markY - 46, w: 62, h: 28 };
   const start: Point = [0, at(0) - at(value)];
-  const run = { from: start, hover: start, after: 300, time: 900 };
+  const run = { from: start, after: 250, time: 900 };
   return (
     <Drawing size={[352, 226]} origin={[250, 32]}>
       <Solid block={{ z: -high, w: wide, d: length, h: high }} />
@@ -215,7 +218,7 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
       <path
         d={line([middle, at(value + 12)], [middle, at(target - 6)])}
         strokeDasharray="7 5"
-        className="march stroke-control"
+        className="stroke-control"
       />
       {/* The target: a line across, between two posts. */}
       <path d={area([0, at(target)], [wide, at(target)], [wide, at(target - 5)], [0, at(target - 5)])} className="fill-draw" />
@@ -248,22 +251,22 @@ export function RunwayDrawing({ value, target }: { value: number; target: number
           </g>
         </g>
       </Slide>
-      {/* The time stands where it was measured, also while the mark is on its way. */}
-      <g className="stroke-film-fill" strokeDasharray="3 3">
-        <path d={`M${markX} ${box.y + box.h / 2}V${markY - 4}`} className="leader" />
-        <path d={`M${markX} ${box.y + box.h / 2}H${box.x}`} />
-        <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" className="fill-card" />
-      </g>
-      <text x={box.x + box.w / 2} y={box.y + 18} textAnchor="middle" className="strong">
-        {value} ms
-      </text>
+      <Place after={900} drop={0}>
+        <g className="stroke-film-fill" strokeDasharray="3 3">
+          <path d={`M${markX} ${markY - 4}V${box.y + box.h / 2}H${box.x}`} />
+          <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" className="fill-card" />
+        </g>
+        <text x={box.x + box.w / 2} y={box.y + 18} textAnchor="middle" className="strong">
+          {value} ms
+        </text>
+      </Place>
     </Drawing>
   );
 }
 
 /**
  * A small door for each page that was opened; each one that answered stands open. The doors turn on their hinges, one
- * after the other, and close under the pointer (drawings.css).
+ * after the other (drawings.css).
  */
 export function DoorsDrawing({ pages }: { pages: number }) {
   const rows = 8;
@@ -298,7 +301,7 @@ export function DoorsDrawing({ pages }: { pages: number }) {
 /** How many tests one slab stands for. */
 export const TESTS_IN_SLAB = 100;
 
-/** Slabs of tests, each with its check mark. They fall on three stacks, and then each stack gets its own mark. */
+/** Slabs of tests, each with its check mark: three stacks, built from below. At last each stack gets its own mark. */
 export function SlabsDrawing({ tests }: { tests: number }) {
   const slabs = Math.floor(tests / TESTS_IN_SLAB);
   const [stacks, side, high, apart] = [3, 56, 12, 64];
@@ -312,7 +315,7 @@ export function SlabsDrawing({ tests }: { tests: number }) {
           const z = level * high;
           const [tx, ty] = [x + 8, y + side];
           return (
-            <Fall key={`${stack} ${level}`} height={(level + 1) * 2.4} after={stack * 160}>
+            <Place key={`${stack} ${level}`} after={level * 70 + stack * 100}>
               <Solid block={{ x, y, z, w: side, d: side, h: high - 1.5 }} />
               <path
                 d={line([tx, ty, z + 5.5], [tx + 3.4, ty, z + 3], [tx + 9, ty, z + 8.4])}
@@ -330,9 +333,10 @@ export function SlabsDrawing({ tests }: { tests: number }) {
                   pathLength="1"
                   className="sweep stroke-film-fill"
                   strokeWidth="5"
+                  style={{ "--after": `${950 + stack * 100}ms` } as CSSProperties}
                 />
               )}
-            </Fall>
+            </Place>
           );
         });
       })}
@@ -341,8 +345,8 @@ export function SlabsDrawing({ tests }: { tests: number }) {
 }
 
 /**
- * The sheet of a calendar with the days that have passed. The mark of the day slides along its week, as on a calendar on
- * the wall. Under the pointer it goes back to the day before.
+ * The sheet of a calendar with the days that have passed. The mark of the day slides along its week to today, as on a
+ * calendar on the wall.
  */
 export function CalendarDrawing({ date }: { date: string }) {
   const { name, days, weeks } = monthOf(date);
@@ -387,12 +391,7 @@ export function CalendarDrawing({ date }: { date: string }) {
         );
       })}
       {chosen && (
-        <Slide
-          from={[-chosen.column * wide, 0]}
-          hover={chosen.column > 0 ? [-wide, 0] : undefined}
-          after={300}
-          time={1000}
-        >
+        <Slide from={[-chosen.column * wide, 0]} after={300} time={900}>
           <g>
             {/* The day without its corner, and the corner folded over it. */}
             <path

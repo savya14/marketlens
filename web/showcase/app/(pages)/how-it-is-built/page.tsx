@@ -7,6 +7,7 @@ import { apiGet } from "@/lib/api/server";
 import { REPOSITORY } from "@/lib/links";
 
 import { Evidence } from "../../../components/evidence";
+import { ScrollFollower } from "../../../components/scroll-follower";
 import { story } from "../../../lib/story";
 import { described } from "../../../lib/site";
 
@@ -63,6 +64,7 @@ export default async function HowItIsBuiltPage() {
         </p>
       </section>
       <Evidence example={revenue} newest={newest_filing} refreshed={process.env.SHOWCASE_REFRESHED} />
+      <ScrollFollower />
     </Page>
   );
 }
