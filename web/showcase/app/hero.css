@@ -73,19 +73,14 @@
     }
   }
 
-  /* Where the film goes over into the page, and the window with it. */
+  /* The film goes over into the page behind the window. The window itself stays clear and ends with the first screen. */
   .hero-fade {
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    z-index: 2;
-    height: clamp(170px, 28svh, 270px);
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in srgb, var(--bg) 45%, transparent) 45%,
-      var(--bg) 85%
-    );
+    z-index: 0;
+    height: clamp(140px, 24svh, 240px);
+    background: linear-gradient(to bottom, transparent, var(--bg) 80%);
     pointer-events: none;
   }
 
@@ -152,13 +147,13 @@
 
   .explorer-tree {
     border-right: 1px solid var(--line);
-    /* With the high rows for a finger it is longer than the window, and its end lies in the fade. */
+    /* With the high rows for a finger it is longer than the window. */
     overflow: hidden auto;
-    scroll-padding-block-end: 10rem;
+    scroll-padding-block-end: 1.5rem;
     scrollbar-width: none;
 
     @media (pointer: coarse) {
-      padding-bottom: 10rem;
+      padding-bottom: 1rem;
     }
 
     @media (width < 64rem) {

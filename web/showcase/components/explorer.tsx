@@ -165,8 +165,8 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
   );
 }
 
-/** The end of the window fades into the page. Only the keyboard moves a panel: what has the focus comes out of there. */
-const PANEL = "h-full scroll-pt-14 scroll-pb-44 overflow-hidden";
+/** The window ends with the first screen. Only the keyboard moves a panel: what has the focus comes into view. */
+const PANEL = "h-full scroll-pt-14 scroll-pb-6 overflow-hidden";
 
 const ROW =
   "relative flex h-(--row) w-full items-center gap-2 rounded-control px-2 text-left text-caption transition-colors hover:bg-ink/5 active:bg-ink/10";
