@@ -67,11 +67,11 @@
   --mute: light-dark(#8a90a5, #5f6680);
 
   /* Several companies in one chart: any two stay apart for colour-blind readers (web-design.md 9). */
-  --series-1: light-dark(#2a3fb8, #4567e1);
-  --series-2: light-dark(#cd7c36, #d9862b);
-  --series-3: light-dark(#10a1a5, #21b1b7);
-  --series-4: light-dark(#8e106b, #b0348a);
-  --series-5: light-dark(#5c6201, #637003);
+  --series-1: light-dark(#2a3fb8, #4f6df0);
+  --series-2: light-dark(#d9731f, #e07a22);
+  --series-3: light-dark(#0f9fae, #1fb0c9);
+  --series-4: light-dark(#b0206f, #c43a90);
+  --series-5: light-dark(#2f6f12, #1f7a3a);
 
   /*
    * Motion, and there is no other: what leaves, what arrives, what changes its size or slides, what answers a hand.
