@@ -102,6 +102,11 @@ is (`launch.md` 5.1).
 | `/compare?tickers=&metric=&period=` | One metric for up to five companies, as lines and as a table. The choice is in the URL. When it names more than five companies, or some that we do not have, a line says which are left out |
 | `/filings/[accession]?item=` | The filing, its sections, the text of one, and a search in it. Without `item`: the first section |
 
+- **The public site also has `/sectors/[sector]`, one page for each of the 11 sectors** (2026-12-24). The sidebar, the list of companies and the company pages lead there; the app has no
+  such page, and its sidebar filters the table. From top to bottom: what the sector is; who has the largest revenue and net income; the companies as towers with a list of all values, for each of
+  the six key metrics; what each company does, with links into its newest annual report; the chart over the years with the five largest; how to read the figures; the newest reports; the other sectors.
+  A sector with one company shows its years instead. A value from an earlier year than the other figures of its company is not in the order, and a line says so.
+- **The texts of these pages** are in `web/showcase/lib/sectors.ts`, written by us. Every product that they name is in the newest annual report of its company. A test fails if a sector or a company has no text.
 - **Columns are matched by fiscal year and period, never by position**: a metric can lack a year that another has. In a comparison the
   companies' years end on different days, so each value shows its period end.
 - **Every value links to its source filing,** opens a receipt with where it comes from (`web-design.md` 8), and carries a mark when it is derived (a quarter computed from longer periods), restated,

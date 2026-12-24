@@ -1039,3 +1039,12 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **Now ours do the same, with one difference:** a piece does not only rise by 5 px. It slides out along an edge and goes back in, as Savya asked on Dec 23: a bundle out of its stack, a drawer out of its cabinet, a strip of companies out of its field.
 - **What made it weird before stays gone:** the pointer moves the one piece that it is on and not the whole drawing, the callout goes with its sheet, and nothing bounces.
 - **One listener for the page and not one for each piece** (`lib/point.ts`), and the drawers of a cabinet are one drawing that is used a hundred times.
+
+## 2026-12-24: Every sector has a page
+
+- **Savya: "The individual sector page should open something more useful compared to this, just a small div box."** A click on a sector only filtered the table at the end of the dashboard. On the public site it now opens a page of its own, `/sectors/[sector]`.
+- **Towers and a list, and not a second table:** the drawing shows the sizes at a glance, the list has every value with its receipt, and they mark each other. A loss has no tower but an empty place.
+- **No sum for a sector and no share of it:** the companies' fiscal years end on different days, and ours are not all companies of the sector.
+- **Texts about the companies are new here.** They say what a company does and how to read figures, never how a company is doing. Each product was looked up in the newest annual report.
+- **A value from an earlier year is not compared.** It is one of 300: Broadcom's net income ends with FY2024 in our data, while its other figures are from FY2026. The cause is in the data code and is not looked into yet.
+- **The app keeps its filter:** it has the same sidebar, but its dashboard is made on request, and 11 more pages would ask the API for more.

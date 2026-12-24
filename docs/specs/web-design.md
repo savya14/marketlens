@@ -387,6 +387,7 @@ tower has a sheet for every 10,000 figures, the block has a drawer for every rep
 | Companies | block by block, sector by sector | the strip of a sector slides out |
 | Reports | stack by stack, year by year | both stacks of a year come forward |
 | Sections, metrics | column after column grows out of the plate | a column comes forward |
+| Towers of a sector page (`drawings/skyline.tsx`) | each grows out of the plate, the largest first; again for another figure | the tower comes forward, and its row in the list is marked; a row marks its tower |
 
 - **The piece says what it is** in a small line below the drawing, for example "Capex · 45 of 50 companies" (`lib/point.ts`). It goes 300 ms along an edge of the room and back into its place, never only upwards. In the four drawings where no
   piece lies on another one, the others step back to 35%. A finger keeps the piece out until it touches something else.
