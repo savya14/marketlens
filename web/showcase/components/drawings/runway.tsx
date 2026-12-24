@@ -149,19 +149,8 @@ export function RunwayDrawing({ value, target, stops }: { value: number; target:
           <Slide {...run}>
             <path d={line([MIDDLE, at(time)], [MIDDLE, at(time), 6])} className="stroke-film-fill" />
             <g transform={onPlane("right", [MIDDLE, at(time) + TILE / 2, TILE + 6])}>
-              <rect width={TILE} height={TILE} rx={TILE * 0.25} className="fill-film-fill stroke-none" />
-              <path
-                d={`M0 ${TILE * 0.28}h${TILE * 0.62}M${TILE * 0.38} ${TILE * 0.72}h${TILE * 0.62}`}
-                className="stroke-on-film-deep/50"
-                strokeWidth="2"
-                strokeLinecap="butt"
-              />
-              <path
-                d={`M${TILE * 0.19} ${TILE * 0.5}h${TILE * 0.62}`}
-                className="stroke-on-film-deep"
-                strokeWidth="4"
-                strokeLinecap="butt"
-              />
+              {/* The lens of the mark. The whole mark cannot be read at this size, seen from the side. */}
+              <circle cx={TILE / 2} cy={TILE / 2} r={TILE / 2} className="fill-film-fill stroke-none" />
             </g>
           </Slide>
           <Place after={900} drop={0}>

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { MARK } from "@/components/mark";
+
 /** In place of a page: what happened, and what the visitor can do next. */
 export function Notice({
   title,
@@ -20,15 +22,12 @@ export function Notice({
   );
 }
 
-/** Our mark on a page where there is nothing to read: the lines go around the lens, and none is in it. */
+/** Our mark on a page where there is nothing to read: the pages are pale, and the lens is empty. */
 function EmptyLens() {
   return (
-    <svg aria-hidden width="168" height="72" viewBox="0 0 168 72" fill="none">
-      <g strokeWidth="4" className="stroke-line">
-        <path d="M0 10h168M0 26h52m64 0h52M0 42h52m64 0h52M0 58h168" />
-      </g>
-      <rect x="58" y="2" width="52" height="68" rx="13" strokeWidth="8" className="fill-bg stroke-bg" />
-      <rect x="59" y="9" width="50" height="50" rx="11" strokeWidth="3" className="fill-bg stroke-film" />
+    <svg aria-hidden width="72" height="72" viewBox="0 0 94 94">
+      <path d={MARK.pages} className="fill-film/25" />
+      <circle cx="61" cy="61" r="30.5" strokeWidth="5" className="fill-none stroke-film" />
     </svg>
   );
 }

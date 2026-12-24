@@ -617,37 +617,14 @@
     }
   }
 
-  /* The mark, large: three lines on film, the one in the middle bright. */
-  .four-lens {
+  /* Its ground hides the strips between the pieces, and has the outline of the mark, so each strip ends at its piece. */
+  .four-mark {
     position: relative;
-    display: grid;
-    width: 9.25rem;
-    height: 9.25rem;
-    overflow: clip;
-    border-radius: 2.25rem;
-    background: var(--strip);
-
-    > span {
-      position: absolute;
-      left: 0;
-      width: 62.5%;
-      height: 6.25%;
-      background: rgb(255 255 255 / 0.5);
-
-      &:nth-child(1) {
-        top: 25%;
-      }
-      &:nth-child(2) {
-        top: 43.75%;
-        left: 18.75%;
-        height: 12.5%;
-        background: #fff;
-      }
-      &:nth-child(3) {
-        top: 68.75%;
-        left: 37.5%;
-      }
-    }
+    width: 10.5rem;
+    height: 10.5rem;
+    border-radius: 21.3% 21.3% 35.1%;
+    background: var(--bg);
+    fill: var(--strip);
   }
 }
 

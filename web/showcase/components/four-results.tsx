@@ -1,3 +1,4 @@
+import { MARK } from "@/components/mark";
 import { companyName } from "@/lib/company-names";
 import { formatCount } from "@/lib/format";
 
@@ -82,7 +83,7 @@ export function FourResults({
   );
 }
 
-/** The lens of the mark, and a strip of film to each card with a bracket that holds it. */
+/** The mark, large. A strip of film goes from each of its four pieces to a card, with a bracket that holds it. */
 function Middle() {
   const ends = [
     { side: "left", x: "1.5%", y: "25%" },
@@ -106,11 +107,10 @@ function Middle() {
         {ends.map(({ side, x, y }) => (
           <span key={x + y} className="four-bracket" data-side={side} style={{ top: y }} />
         ))}
-        <div className="four-lens">
-          <span />
-          <span />
-          <span />
-        </div>
+        <svg viewBox="0 0 94 94" className="four-mark">
+          <path d={MARK.pages} />
+          <path d={MARK.lens} />
+        </svg>
       </div>
     </div>
   );
