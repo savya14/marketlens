@@ -278,6 +278,13 @@
     }
   }
 
+  /* Only a script can find the value that the lens lies on. */
+  @media (scripting: none) {
+    .explorer .explorer-lens {
+      display: none;
+    }
+  }
+
   /* The last state: the lens lies on the value. Before the script has found that place it waits behind the edge. */
   .explorer-lens {
     --rest: translate(3.5rem, -28px);

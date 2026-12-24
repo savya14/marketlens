@@ -40,7 +40,7 @@ export default async function HowItIsBuiltPage() {
         For everybody who wants to look behind the pages: the parts, and what was measured.
       </PageHead>
       <section aria-labelledby="parts" className="mt-8">
-        <h2 id="parts" className="font-display text-title">
+        <h2 id="parts" className="font-display text-heading">
           Five parts
         </h2>
         <ol className="mt-4 border-b border-line">

@@ -23,7 +23,6 @@ import {
   TowerDrawing,
 } from "./drawings/evidence";
 import { ResultCard } from "./result-card";
-import { SectionHead } from "./section";
 
 /** What was measured, each number with a drawing that is made of it, its conditions and its source. */
 export function Evidence({
@@ -40,10 +39,13 @@ export function Evidence({
   const day = refreshed ?? newest;
   return (
     <section id="measured" aria-labelledby="measured-title" className="mt-14">
-      <SectionHead id="measured" lines={["Measured,", "not promised"]}>
-        Counted in the database and timed on the full app, on <Day>{MEASURED_ON}</Day>. Each drawing
-        is made of its number, and each card links to where that is written down.
-      </SectionHead>
+      <h2 id="measured-title" className="font-display text-heading">
+        Measured, not promised
+      </h2>
+      <p className="mt-2 max-w-text text-ink-2">
+        Counted in the database and timed on the full app, on <Day>{MEASURED_ON}</Day> if a card names no other day. Each
+        drawing is made of its number, and each card links to where that is written down.
+      </p>
       <div className="evidence">
         <ResultCard
           className="evidence-tall"

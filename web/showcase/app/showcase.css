@@ -61,3 +61,28 @@
     scroll-snap-align: start;
   }
 }
+
+/* The start page on paper: every part is drawn, and none waits for a scroll. */
+@media print {
+  video {
+    display: none;
+  }
+
+  .drawn-late {
+    content-visibility: visible;
+  }
+
+  .sentences {
+    height: auto !important;
+    padding-block: 3rem !important;
+
+    > .sentences-stage {
+      position: static !important;
+      height: auto !important;
+    }
+
+    & [data-sentence] {
+      opacity: 1 !important;
+    }
+  }
+}

@@ -235,11 +235,11 @@
       linear-gradient(to top, transparent, #000 3rem);
     mask-composite: intersect;
     --clear: 90%;
-    --mark-column: 4.25rem;
+    --mark-column: 5.5rem;
 
     @media (width >= 40rem) {
       --clear: 72%;
-      --mark-column: 5rem;
+      --mark-column: 6.5rem;
     }
   }
 

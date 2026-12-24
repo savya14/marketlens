@@ -43,7 +43,8 @@ export async function CompareThem({
           address="none"
           reports={reports}
         />
-        <Panel aria-label="The largest by revenue" className="overflow-clip">
+        {/* The start page has no bar that stays, so the names of the columns stay at the very top. */}
+        <Panel aria-label="The largest by revenue" className="overflow-clip [--below-bar:0px]">
           <p className="px-4 py-2.5 text-caption text-ink-2">
             Newest fiscal year, in billions of dollars
           </p>
