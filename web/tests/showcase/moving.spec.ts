@@ -94,6 +94,23 @@ test("ten quick clicks end where the last one leads", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a theme is kept at the click, and two quick clicks lead back", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("about/");
+  const theme = page.getByRole("button", { name: /dark/i }).first();
+  await expect(theme).toBeVisible();
+  // In one go, so the fade of the first click has not begun when the second comes.
+  const kept = await theme.evaluate((button: HTMLElement) => {
+    const read = () => localStorage.getItem("marketlens-theme");
+    button.click();
+    const first = read();
+    button.click();
+    return [first, read()];
+  });
+  expect(kept).toEqual(["dark", null]);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
+});
+
 test("the theme changes at once, and the next page begins in it", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("companies/NVDA/");

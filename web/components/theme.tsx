@@ -9,6 +9,7 @@ import {
   choiceAfterSwitch,
   shownTheme,
   storedTheme,
+  type Theme,
   THEME_KEY,
   THEME_SCRIPT,
 } from "@/lib/theme";
@@ -18,24 +19,36 @@ export function ThemeScript() {
   return <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
 }
 
-/** All colours change together: the page as it was fades over the new one, so nothing keeps the old ones longer. */
+/** The theme that a click asked for, until the page has it. */
+let coming: Theme | undefined;
+
+/**
+ * The choice is kept at the click, because the page may be left at once. Then all colours change together: the page as
+ * it was fades over the new one, so nothing keeps the old ones longer.
+ */
 function switchTheme() {
   const root = document.documentElement;
-  if (!("startViewTransition" in document) || wantsStillness()) return changeTheme();
+  const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const shown = coming ?? shownTheme(root, systemIsDark);
+  const choice = choiceAfterSwitch(shown, systemIsDark);
+  const next = shown === "dark" ? "light" : "dark";
+  keep(choice);
+  coming = next;
+  const show = () => {
+    if (choice === null) delete root.dataset.theme;
+    else root.dataset.theme = choice;
+    if (coming === next) coming = undefined;
+  };
+  if (!("startViewTransition" in document) || wantsStillness()) return show();
   root.dataset.motion = "theme";
-  const transition = document.startViewTransition(changeTheme);
+  const transition = document.startViewTransition(show);
   transition.ready.catch(() => undefined); // another click was quicker
   void transition.finished.finally(() => {
     if (root.dataset.motion === "theme") delete root.dataset.motion;
   });
 }
 
-function changeTheme() {
-  const root = document.documentElement;
-  const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const choice = choiceAfterSwitch(shownTheme(root, systemIsDark), systemIsDark);
-  if (choice === null) delete root.dataset.theme;
-  else root.dataset.theme = choice;
+function keep(choice: Theme | null) {
   try {
     if (choice === null) localStorage.removeItem(THEME_KEY);
     else localStorage.setItem(THEME_KEY, choice);

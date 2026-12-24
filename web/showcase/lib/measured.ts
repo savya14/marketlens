@@ -100,7 +100,7 @@ export const SPEED = { milliseconds: 22, target: 200, requests: 50 };
 export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
 
 /** docs/STATUS.md, step 9; the ones for the pages are in web/tests. */
-export const TESTS = { python: 2_729, unit: 337, browser: 57 };
+export const TESTS = { python: 2_729, unit: 337, browser: 58 };
 
 const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
 
