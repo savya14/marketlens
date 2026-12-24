@@ -42,7 +42,7 @@ export async function ShowcaseFooter({ data }: { data: string }) {
       entries: [
         { text: "GitHub", href: REPOSITORY },
         { text: "Licence", href: `${REPOSITORY}/blob/main/LICENSE`, note: "MIT" },
-        { text: "Install", href: "/#install", note: isTrial(release) ? "trial" : undefined },
+        { text: "Install", href: "/install", note: isTrial(release) ? "trial" : undefined },
       ],
     },
   ];

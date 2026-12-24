@@ -10,7 +10,7 @@ export function ShareButton() {
   const [answer, setAnswer] = useState("");
 
   async function share() {
-    const url = new URL("#install", location.href).href;
+    const url = location.origin + location.pathname;
     try {
       if ("share" in navigator) {
         await navigator.share({ title: document.title, url });

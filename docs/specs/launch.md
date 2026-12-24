@@ -326,6 +326,7 @@ site is now the product and no longer a demo of it. What is written below about 
 | `/companies/{ticker}/financials` and `…/financials/quarterly` | All 18 metrics, a chart of one of them, a CSV file |
 | `/compare`, and one page for each other metric | The same comparison as on the dashboard, for one of six metrics |
 | `/filings/{accession}`, and one page for each other section | The newest 10-K and 10-Q of each company, whole sections, with a link to the original |
+| `/install` | The install command, what it does step by step, how to stop, start, update and remove the app, and what helps when it stops. A test compares it with `ops/install.sh` |
 | `/metrics`, `/how-it-is-built`, `/about` | The 18 metrics in plain words; the parts and what was measured; who made it, and what the browser stores |
 | `/data/{ticker}.json` | Not a page: the profile, 18 metrics by year and by quarter with everything a receipt needs, and the reports of one company. A page loads it from this site when it is needed |
 | `/share/{ticker}.jpg`, `sitemap.xml` | The picture for shared links, and the list of all pages |

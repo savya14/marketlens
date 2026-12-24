@@ -468,6 +468,7 @@ SITE_PAGES = (
     "metrics/index.html",
     "how-it-is-built/index.html",
     "about/index.html",
+    "install/index.html",
 )
 # The answers to an address that leads nowhere.
 NOT_LISTED = ("404.html", "404/index.html", "_not-found/index.html")

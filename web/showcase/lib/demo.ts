@@ -143,12 +143,11 @@ export function setting(name: "SHOWCASE_RELEASE"): string {
  * What a visitor types to install the app. A trial release is never GitHub's latest one, so its command
  * names it; for a real release the short command is enough, and it stays right after the next one.
  */
-export function installCommand(release: string): string {
-  if (!isTrial(release)) {
-    return `curl -fsSL ${REPOSITORY}/releases/latest/download/install.sh | bash`;
-  }
-  const script = `${REPOSITORY}/releases/download/${release}/install.sh`;
-  return `curl -fsSL ${script} | MARKETLENS_RELEASE=${release} bash`;
+export function installCommand(release: string, port?: number): string {
+  const trial = isTrial(release);
+  const script = `${REPOSITORY}/releases/${trial ? `download/${release}` : "latest/download"}/install.sh`;
+  const settings = [trial && `MARKETLENS_RELEASE=${release} `, port && `MARKETLENS_PORT=${port} `];
+  return `curl -fsSL ${script} | ${settings.filter(Boolean).join("")}bash`;
 }
 
 /** v0.2.0-rc.2 is a trial, v0.2.0 is not. */

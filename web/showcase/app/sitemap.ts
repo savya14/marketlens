@@ -20,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/metrics",
     "/how-it-is-built",
     "/about",
+    "/install",
     ...comparisonLinks(KEY_METRICS).map(({ href }) => href),
     ...inSectors(companies).flatMap(({ sector }) => (sector === null ? [] : [sectorPage(sector)])),
     ...companies.flatMap(({ ticker }) => [

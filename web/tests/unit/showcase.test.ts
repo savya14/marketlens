@@ -42,6 +42,9 @@ describe("installCommand", () => {
   });
 
   it("is the short one for a real release", () => {
+    expect(installCommand("v0.2.0", 9000)).toBe(
+      `curl -fsSL ${releases}/latest/download/install.sh | MARKETLENS_PORT=9000 bash`,
+    );
     expect(installCommand("v0.2.0")).toBe(
       `curl -fsSL ${releases}/latest/download/install.sh | bash`,
     );

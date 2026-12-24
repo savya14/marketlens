@@ -168,3 +168,28 @@ test("the first screen has the command that installs the app, and one click copi
   expect(copied).toMatch(/^curl -fsSL https:\/\/github\.com\/savya14\/marketlens\/releases\/.+ bash$/);
   expect(copied).toBe(await page.locator("#install pre").textContent());
 });
+
+test("Install in the sidebar opens its own page beside it, and every command there can be copied", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("dashboard/");
+  const places = page.getByRole("navigation", { name: "Main" });
+  await places.getByRole("link", { name: "Install" }).click();
+  await expect(page).toHaveURL(/\/install\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Install MarketLens");
+  await expect(places.getByRole("link", { name: "Install" })).toHaveAttribute("aria-current", "page");
+  const content = page.locator("main");
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  const install = await content.locator("pre").first().textContent();
+  for (const name of ["Copy the command", "Copy the install command"]) {
+    await content.getByRole("button", { name, exact: true }).click();
+    await expect.poll(copied).toBe(install);
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+  }
+  // Each of the others stands beside its command.
+  const others = content.locator("pre + button");
+  await expect(others).toHaveCount(4);
+  for (const button of await others.all()) {
+    await button.click();
+    await expect.poll(copied).toBe(await button.locator("xpath=preceding-sibling::pre").textContent());
+  }
+});

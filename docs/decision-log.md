@@ -1089,3 +1089,10 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **It answers with what was measured.** The load test wrote down three times for the pages: half had answered after 8 ms, 95 of 100 after 22 ms, 99 of 100 after 41 ms. Between them only "at least" is known, so it says that and does not estimate. A test compares the three with `launch.md` 10.1.
 - **The mark follows from left to right only.** With the exact place under the pointer it ran away from a pointer that rested on it.
 - **It is a slider for the keyboard and a screen reader,** because the two other times are not in the words of the card.
+
+## 2026-12-24: Installing has a page of its own
+
+- **Savya asked whether "Install" in the sidebar should lead to the start page.** No: every other place there is a page, and the jump lost the sidebar and the reader's place. "Install" in the sidebar and in the footer now opens `/install`.
+- **The start page keeps a short part** with the command, the video and the way to that page. "What it installs" under the command of the first screen still goes down to it.
+- **Nothing on the page is from memory.** The commands, the folder, the port and what it needs are in `web/showcase/lib/install.ts`, and a test compares them with `ops/install.sh`.
+- **Removing says that the images stay in Docker.** `docker compose down -v` does not delete them, and the one of Postgres takes 4.2 GB.

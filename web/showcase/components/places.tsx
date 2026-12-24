@@ -29,7 +29,7 @@ export const PLACES: Places = {
       places: [
         { href: "/how-it-is-built", label: "How it is built", icon: <CodeIcon /> },
         { href: "/about", label: "About", icon: <InfoIcon /> },
-        { href: "/#install", label: "Install", icon: <DownloadIcon /> },
+        { href: "/install", label: "Install", icon: <DownloadIcon /> },
       ],
     },
   ],

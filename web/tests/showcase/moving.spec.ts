@@ -182,7 +182,7 @@ test("no page asks another site for anything, or writes an error", async ({ page
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  for (const path of ["./", "dashboard/", "companies/", "companies/BRK-B/", "companies/JPM/financials/quarterly/", "compare/", "metrics/", "about/", "how-it-is-built/"]) {
+  for (const path of ["./", "dashboard/", "companies/", "companies/BRK-B/", "companies/JPM/financials/quarterly/", "compare/", "metrics/", "about/", "install/", "how-it-is-built/"]) {
     await page.goto(path, { waitUntil: "networkidle" });
   }
   expect(others).toEqual([]);
