@@ -374,21 +374,24 @@ the system. `/about` says who made it and what the browser stores. "Report a mis
 Thin lines, white faces and one blue, in isometric projection (`lib/iso.ts`), on a faint ground of lines at 30 degrees. **Each is made of its number:** the
 tower has a sheet for every 10,000 figures, the block has a drawer for every report in a hundred, the field has a door for every page that was opened.
 
-**A drawing is built once, in order, and then it stands still** (`Place` and `Slide` in `drawings/drawing.tsx`, `drawings.css`). It begins when half of its card is in view (`lib/enter.ts`) and is ready in less than two seconds. Nothing in it
-answers to the pointer, bounces, blinks or runs for ever. What was built is not taken apart again.
+**A drawing is built once, in order, and then it answers to the pointer** (`Place`, `Slide` and `Piece` in `drawings/drawing.tsx`, `drawings.css`). It begins when half of its card is in view (`lib/enter.ts`) and is ready in less than two seconds.
 
-| Drawing | How it is built |
-|---|---|
-| Tower of figures | bundle on bundle from below; then one sheet slides out, and then its callout appears |
-| Runway | the mark runs from 0 to 22 ms and brakes; then the time appears |
-| Cabinets | the drawers are filled column by column; then the empty ones run out on their rails |
-| Slabs of tests | three stacks grow slab by slab; then each gets its mark |
-| Doors | they open one row after the other |
-| Calendar | the mark of the day slides along its week to today |
-| Companies | block by block, sector by sector |
-| Reports | stack by stack, year by year |
-| Sections, metrics | column after column grows out of the plate |
+| Drawing | How it is built | The piece under the pointer |
+|---|---|---|
+| Tower of figures | bundle on bundle from below; then one sheet slides out, and then its callout appears | a bundle slides out of the stack; the blue sheet comes out further, with its callout |
+| Runway | the mark runs from 0 to 22 ms and brakes; then the time appears | the mark runs its way once more |
+| Cabinets | the drawers are filled column by column; then the empty ones run out on their rails | every drawer runs out |
+| Slabs of tests | three stacks grow slab by slab; then each gets its mark | a slab slides out of its stack |
+| Doors | they open one row after the other | the door falls to, and opens again |
+| Calendar | the mark of the day slides along its week to today | the day gets a frame |
+| Companies | block by block, sector by sector | the strip of a sector slides out |
+| Reports | stack by stack, year by year | both stacks of a year come forward |
+| Sections, metrics | column after column grows out of the plate | a column comes forward |
 
+- **The piece says what it is** in a small line below the drawing, for example "Capex · 45 of 50 companies" (`lib/point.ts`). It goes 300 ms along an edge of the room and back into its place, never only upwards. In the four drawings where no
+  piece lies on another one, the others step back to 35%. A finger keeps the piece out until it touches something else.
+- **The pointer meets the place and not the piece,** so a piece that slides away does not lose the pointer and flicker.
+- **Two things go on for ever,** in the first four drawings of the evidence: the dashes of a callout run, and a ring goes out from what is to be looked at. They stop out of view.
 - **A piece that is set down** comes from 18 px above in 420 ms with `--ease-lens` and is there after 180 ms. All need the same time, so a later piece is always above the one before it.
 - **A slide** goes along an edge of the room. What it slides out of hides it: only what lies within its block is drawn.
 - With less motion, and without a script, the drawings are complete from the beginning. The numbers and words of a card never wait for its drawing.

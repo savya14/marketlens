@@ -1031,3 +1031,11 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 - **A callout appears with the thing that it names.** The rule "labels are there from the start" holds for the number and the words of the card; the callouts are part of the drawing.
 - **They wait for half of the card and not for a fifth of it:** before, most of the motion was over when the drawing came into view.
 - **On `/how-it-is-built` no drawing had ever started,** because the script that watches for them was on the start page only. It is on both now, and a test looks at every drawing of both pages.
+
+## 2026-12-24: The pieces of the drawings come out under the pointer
+
+- **Savya: "But now nothing is moving at all. Please see Tessera's website properly."** The entry before this one went too far: with every answer to the pointer gone, a drawing was dead after two seconds. All ten drawings of Tessera were filmed again, at rest and with a
+  pointer on eleven places of each. Three things keep them alive: dashes that run, a ring that goes out from the important piece, and the piece under the pointer that stands out, is named, and lets the others fade.
+- **Now ours do the same, with one difference:** a piece does not only rise by 5 px. It slides out along an edge and goes back in, as Savya asked on Dec 23: a bundle out of its stack, a drawer out of its cabinet, a strip of companies out of its field.
+- **What made it weird before stays gone:** the pointer moves the one piece that it is on and not the whole drawing, the callout goes with its sheet, and nothing bounces.
+- **One listener for the page and not one for each piece** (`lib/point.ts`), and the drawers of a cabinet are one drawing that is used a hundred times.
