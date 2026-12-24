@@ -1010,3 +1010,15 @@ lines looked like a beehive, flat shapes like a ghost of an old game, dots lost 
 ## 2026-12-24: The first screen does not repeat the header
 
 - "Open the dashboard" and "See all 50 companies" are gone from the first screen: the header has both, and on a phone its menu. Savya asked for it. More of the table can be seen.
+
+## 2026-12-24: The arrangement of Tessera
+
+- **Savya asked for a one-to-one copy of the look of Tessera:** its fonts, the size of its window, its sidebar and its dashboard. The measures were taken from its pages at 1440 × 781, 768 and 375 px. The code, the words, the drawings, the
+  colour and the reader are ours.
+- **One serif less.** Tessera has Cal Sans, Figtree and a monospace. The text of a filing is in Figtree now, and the axes of the charts are in the monospace.
+- **Every page but the start page stands beside the sidebar.** So `/dashboard` moved into the frame of the other pages. The header of the showcase is the bar of the film only.
+- **Search takes the place of Tessera's GitHub button.** To find a company is what this site is for; GitHub is in the footer of the start page and on the about page.
+- **The two charts show what is true here:** the largest companies by revenue, and how the figures were obtained (reported, or derived from two longer periods). Tessera's show tasks that passed or failed; an equivalent would be the 240 refused
+  values, which have their own part on the start page.
+- **The comparison and the table of all companies stay below the overview,** so nothing that the dashboard could do is lost.
+- **The companies stand in the script of the layout and not in every page:** the sidebar on 470 pages had made the site 32 MB larger.

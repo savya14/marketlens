@@ -12,7 +12,7 @@ Before EDGAR went online, people read filings on microfiche: deep blue film with
 
 - **Film** is the mass of filings. It is shown in two places only: the showcase's hero and the share image.
 - **The lens** is what we do: it lands on one line, and that line becomes bright and readable. In the pages it is the receipt (section 8).
-- **Paper** is the source. A passage of a filing that is read as text is set in the serif. Everything else, and every number, is set in the sans.
+- **Paper** is the source. A passage of a filing is set larger and with more air than the rest, in the same face as everything else.
 
 **What is ours and what is not.** The order of the sections, their proportions, the pace and the way things follow the scroll are learned from the running
 site of Tessera, and written again in our own code. Its code, pictures, drawings, mascot, name and sentences are not used and not redrawn.
@@ -53,12 +53,11 @@ The visitor holds a few US stocks and does not trust AI stock tools. In ten seco
 | Face | For | File |
 |---|---|---|
 | Cal Sans, one weight | headlines and titles of pages | `web/lib/fonts/sans.ts` (`font-display`) |
-| Figtree, 300 to 900 | everything else, and **every number everywhere**: tables, the lens, receipts, charts, cards; also dates, tickers, XBRL concepts, accession numbers and names of forms | the same (`font-sans`) |
-| Source Serif 4 | passages of filing text that are read as text: the reader, the window "The text". Never a single value or a label | `web/lib/fonts/serif.ts`, imported and preloaded only where it is used |
-| the system's monospace | the install command and the JSON example | none |
+| Figtree, 300 to 900 | everything else, and **every number everywhere**: tables, receipts, cards; also the name beside the mark, dates, tickers, XBRL concepts, accession numbers, names of forms, and the text of a filing | the same (`font-sans`) |
+| the system's monospace | the install command, the JSON example, the numbers and names at the axis of a chart (10 px, `text-axis`), and the tile and the second line of a list on the dashboard | none |
 
-All are Latin subsets under the OFL, taken from the packages `@fontsource/cal-sans` 5.3.1, `@fontsource-variable/figtree` 5.3.1 and
-`@fontsource-variable/source-serif-4` 5.3.2, with their licences beside them. The digits of both sans faces have different widths: every number
+These are the faces of Tessera, at Savya's request. Both are Latin subsets under the OFL, taken from the packages `@fontsource/cal-sans` 5.3.1 and `@fontsource-variable/figtree` 5.3.1, with their licences beside them.
+Source Serif 4 is not on the site any more; its file stays, because `scripts/film.mjs` draws the pages of the film with it. The digits of both sans faces have different widths: every number
 is `tabular-nums`. So a value in the lens has the shapes that it has in the table, only larger.
 
 **No font changes in front of the reader:** `font-display: optional`, with fallbacks that have the same width. A font that is not there at the first paint is used
@@ -227,7 +226,8 @@ day. When the smallest company is under a tenth of the largest, "Own scale for e
 A tool, not a show: dense, calm, without anything that moves by itself. The frame, the panels and the density are learned from Tessera's dashboard.
 
 **The frame.** A sidebar of 256 px on `band` with a hairline: the mark, the theme, the button that makes it narrow; the search with its keys; "Research"
-with Dashboard, Filings and Compare; "Sectors" with every sector and its number of companies. Rows are 34 px high, the open one has a soft ground.
+with Dashboard, Filings and Compare; "Sectors" with every sector and its number of companies. Rows are 32 px high with 2 px between them, the open one has a soft ground, and the names of the groups are small capitals.
+**The public site has the same sidebar on every page but its start page** (`showcase/components/frame.tsx`): Search and Home, "Start here" (Dashboard, Compare, Companies, Metrics), "Behind it" (How it is built, About, Install) and "Sectors". It stays while the pages beside it change.
 
 - **Narrow** it is 56 px wide and keeps the icons, also those of the sectors; the name of a row is then its `title`. The choice stays in this browser and
   is set before the first paint, like the theme.
@@ -241,7 +241,7 @@ because beside the sidebar the two differ.
 
 | Page | What it is about |
 |---|---|
-| Dashboard | Four figures in one frame; the chart of up to five companies, 420 px high, with metric and companies in the address; all companies as a table in billions of dollars, with six metrics and a line of five years of revenue, sorted by revenue at first and missing values always last; the 10 newest reports. A click anywhere on a row opens the company, and the values stay links. On a phone a row has the name and one metric, chosen above. The public site has it at `/dashboard/` |
+| Dashboard | Four figures in one frame; the chart of up to five companies, 420 px high, with metric and companies in the address; all companies as a table in billions of dollars, with six metrics and a line of five years of revenue, sorted by revenue at first and missing values always last; the 10 newest reports. A click anywhere on a row opens the company, and the values stay links. On a phone a row has the name and one metric, chosen above. The public site has it at `/dashboard/`, with an overview above (below) |
 | A company | The readable name, ticker, sector and exchange. Two sentences from stored values and without a judgement (`yearSentence`, `quarterSentence`). Six metrics in one frame, by year or by quarter, each with its newest value in large type, and the same numbers as a table. The newest 10-K and 10-Q with their sections. "Company details" at the end has the SEC's name, the industry, the SIC code and the end of the fiscal year |
 | Financials | The table. The chart above it belongs to one of its rows and is low (17% of the window, 112 to 176 px), so that a laptop shows nine rows at 1440 × 900 without scrolling, and seven at 1440 × 790. The name of a row is a link that draws the metric (`?metric=`), so the choice has an address and works without JavaScript. The first column and the header stay. The pointer lights its row and its column (`cross-hair`). "Copy the table" gives every digit, and the addresses of the filings after them; "Download as CSV" makes a file with one line for each value. A metric that a company never has is one quiet row, "Not in our data for this company", and not a row of dashes |
 | Comparison | Companies as chips with the colour of their line, a search, a metric, a period; the lines; the table |
@@ -252,6 +252,13 @@ because beside the sidebar the two differ.
 is one row per filing and per company, because people and tests count them. The company is the head of its row, with its ticker on a small tile, where
 other sites have a logo. Column heads have an icon where it helps to tell them apart.
 
+**The overview of the public dashboard** (`showcase/components/overview.tsx`) has the arrangement and the measures of Tessera's: five figures in one frame, 34 px in Cal Sans; two cards with a chart, 16 px apart;
+two lists of five rows of 65 px. At the top are two files, made in the browser from the figures of the page (`rowsToCsv`, `rowsToJson`).
+
+**The two charts are made of squares of 2 px** (`lib/dither.ts`): the order of Bayer for 4 × 4 squares, dense at the foot of a bar and at the edge of the ring, sparse at the other end, where the squares are paler too. They are SVG
+paths made during the build, so they are in the page without a script. Each bar is a link to the filing of its value and has a receipt. The ring shows how the figures of this site were obtained: reported by the company, or derived from two
+longer periods. The bars come up out of their line one after the other, and the ring is uncovered clockwise; their numbers and names are there from the start. Under the pointer the others step back to 45%.
+
 **One search** (`lib/search.ts`) for the first screen, the palette, the dashboard, `/companies` and the window of the start page. It finds a ticker, the readable name, the SEC's name and other
 names that people use, without regard to case, spaces, dots, hyphens and apostrophes, and forgives one typing error in words of five letters or more. When another name matched, it says so:
 "Alphabet · Google". Before anything is typed it shows all companies by sector. On a phone it is a sheet with the field on top.
@@ -260,7 +267,7 @@ names that people use, without regard to case, spaces, dots, hyphens and apostro
 and Right through the views, Enter opens, Escape closes, and the focus returns to where it was. The key `/` can be switched off in it (WCAG 2.1.4). A list
 that a search opens is never a stop for the Tab key.
 
-**The text of a filing** is set in the serif, 18 px at 1.65, at most 68 characters. Its words are never changed. A line that looks like a heading is set
+**The text of a filing** is set in Figtree, 18 px at 1.65, about 70 characters to a line. Its words are never changed. A line that looks like a heading is set
 semibold, a bullet hangs, a page number is quiet. We do not know the structure of the original, so none of this is announced as a heading or a list. The
 rail beside the sections shows how much of the section is loaded (lighter) and how much has been on the screen (darker), with the same as a number. "Find in
 this section" searches the loaded part, says which part that was, and offers to load the rest. It marks with the browser's own highlights (CSS Custom
@@ -308,7 +315,9 @@ A part whose data is missing is left out, and the page still builds: the test da
 **The first screen**
 
 - **The headline types itself once in a session** (`lib/intro.ts`, about a second); any click, key, touch or scroll ends it. **It is CSS only, over the last state,** so the page is complete without a script.
-- **One command** (`components/hero-start.tsx`): the line that installs the app, with its end faded out and a button that copies all of it. No large search and no links to the dashboard or the companies: the header has all three.
+- **One command** (`components/hero-start.tsx`): the line that installs the app, 540 × 52 px, with its end faded out and a button that copies all of it; above it for whom it is, below it what it needs. No large search and no links to the companies.
+- **The window has the size and the place of Tessera's:** 92% of the width, at most 1180 px, a radius of 18 px, 537 px from the top at 1440 × 781. The tree is a pane of its own in the glass, the tabs are chips, and the ground of the figures is as pale as the glass.
+- **The bar on the film** (`.film-bar`) is measured by the size of the brand, 25 px on a phone to 44 px: Dashboard, search and theme are keys of 1.07 of it.
 - **The table is plain.** Nothing in it is marked or opened before the visitor points at a value.
 - **Nothing lies over the window.** It is sharp down to the end of the first screen. Only the film goes over into the page, behind the window and beside it (`.hero-fade`).
 - **The reader** (`components/reader.tsx`) is a small figure of dots, like the film of the dark theme: 11 wide and 8 high, the upper edge lighter, two slits for eyes. It sits at the left, in the middle above
@@ -340,8 +349,7 @@ can bring each to the front and enlarge it.
 **The video** has no sound; its captions are in the picture, and a text below says what it shows. It loads when it is played, and its first picture is
 58 KB. It exists in the light theme only, because the check before a commit lets one file be larger than 500 KB.
 
-**The other pages** have one header (mark, Dashboard, Companies, search, theme; on a phone mark, search and a menu) and one footer. The dashboard has the sidebar of the app below that
-header, with the places that exist here. In the header the mark is 32 px, the name 30 px (26 on a phone), the links 17 px, the icons 22 px in buttons of 44 px, and the search field 224 px wide. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
+**The other pages** have no bar at the top: the brand, the search, the theme and all places are in the sidebar (section 10), and below 1024 px in a bar with a drawer. Their footer is two lines. Only the start page has the large one. `/how-it-is-built` has "Measured, not promised": seven numbers with their day and conditions, each with its drawing (section 14), in rows of two, three and two, and the five parts of
 the system. `/about` says who made it and what the browser stores. "Report a mistake" there and on every company and filing page opens a GitHub issue with the page already filled in.
 
 ## 13. The pipeline
