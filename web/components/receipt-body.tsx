@@ -55,15 +55,22 @@ export function ReceiptBody({
             className="-my-1 shrink-0 text-ink-2 noscript:hidden"
           />
         </div>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-panel bg-well px-3 py-2.5 text-caption">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-panel bg-well px-3 py-2.5 text-caption">
           <dt className="text-ink-2">{period.name}</dt>
-          <dd className="text-right tabular-nums">{period.text}</dd>
+          <dd className="text-right tabular-nums">
+            {period.text.split(" to ").map((day, i) => (
+              <Fragment key={day}>
+                {i > 0 && " to "}
+                <span className="whitespace-nowrap">{day}</span>
+              </Fragment>
+            ))}
+          </dd>
           <dt className="text-ink-2">Concept</dt>
           <dd className="text-right wrap-anywhere">
             <Concept name={receipt.concept} />
           </dd>
           <dt className="text-ink-2">Accession number</dt>
-          <dd className="text-right tabular-nums">{receipt.accession}</dd>
+          <dd className="text-right whitespace-nowrap tabular-nums">{receipt.accession}</dd>
         </dl>
         <ul className="mt-3 space-y-1.5 px-0.5 text-caption text-ink-2">
           {receipt.notes.map((note) => (

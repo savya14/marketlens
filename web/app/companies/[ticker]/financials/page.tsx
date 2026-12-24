@@ -16,7 +16,7 @@ import {
   type Period,
 } from "@/lib/api/server";
 import { companyTabs, financialsUrl } from "@/lib/company";
-import { companyName } from "@/lib/company-names";
+import { nameAndTicker } from "@/lib/company-names";
 import { comparisonWith, peersOf } from "@/lib/compare";
 
 type Props = {
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
   const ticker = await knownTicker((await params).ticker);
   const { name } = await getFinancials(ticker, "annual");
-  return { title: `${companyName(ticker, name)} (${ticker}) financials` };
+  return { title: `${nameAndTicker(ticker, name)} financials` };
 }
 
 export default async function FinancialsPage({ params, searchParams }: Props) {

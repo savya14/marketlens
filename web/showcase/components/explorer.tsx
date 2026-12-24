@@ -422,7 +422,8 @@ function Leaves({
             className={cn(ROW, LEAF, "pl-9")}
           >
             <span className="w-12 shrink-0">{number}</span>
-            <span className="truncate">{name}</span>
+            {/* The tree is narrow, and the longest name says enough without its end. */}
+            <span className="truncate">{name.replace(" and analysis", "")}</span>
           </button>
         </li>
       ))}
@@ -487,9 +488,9 @@ function Figures({ entry: { metrics, annual, newer } }: { entry: Entry }) {
 function Beginning({ entry, section }: { entry: Entry; section: EntrySection }) {
   return (
     <div className="mx-auto max-w-reading">
-      <h3 className="font-display text-heading">
+      <h2 className="font-display text-heading">
         {section.number}: {section.name}
-      </h3>
+      </h2>
       <p className="mt-1 text-caption text-ink-2">
         {entry.name}, {entry.annual?.label}. {formatCount(section.characters)} characters.{" "}
         <TextLink href={section.href}>Read all of it</TextLink>

@@ -61,7 +61,7 @@ export function Desk({ papers }: { papers: Paper[] }) {
                   setLarge(paper);
                   if (dialogRef.current) openFrom(dialogRef.current);
                 }}
-                className={iconButton("relative z-1 order-last -mr-2 noscript:hidden")}
+                className={iconButton("relative z-1 order-last -mr-2 shrink-0 noscript:hidden")}
               >
                 <LargerIcon />
                 <span className="sr-only">Open “{paper.title}” larger</span>

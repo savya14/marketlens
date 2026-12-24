@@ -195,11 +195,11 @@ function Concepts({ metrics, from }: { metrics: Schemas["MetricSeries"][]; from:
       <h4 className="mt-3 border-t border-line pt-4 text-caption text-ink-2">
         Its figures, and the name in the filing that each was taken from
       </h4>
-      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 text-caption">
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 text-caption max-sm:grid-cols-2 max-sm:gap-x-4">
         {taken.map(({ metric, label, value }) => (
           <div key={metric} className="col-span-full grid grid-cols-subgrid items-baseline py-1">
             <dt>{label}</dt>
-            <dd className="truncate text-right text-ink-2">{value.source_concept}</dd>
+            <dd className="text-right wrap-anywhere text-ink-2">{value.source_concept}</dd>
           </div>
         ))}
       </dl>

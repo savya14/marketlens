@@ -5,7 +5,7 @@ import { Stale } from "@/components/company-table";
 import { FinancialsView } from "@/components/financials-view";
 import { Page } from "@/components/page";
 import { getElsewhere } from "@/lib/api/server";
-import { companyName } from "@/lib/company-names";
+import { companyName, nameAndTicker } from "@/lib/company-names";
 
 import { dataOf, financialsPath, staleSince, tabsOf } from "../lib/demo";
 import { described } from "../lib/site";
@@ -49,7 +49,7 @@ export async function describeFinancials(ticker: string, period: Period): Promis
   const by = period === "annual" ? "year" : "quarter";
   return described({
     path: financialsPath(ticker, period),
-    title: `${name} (${ticker}) financials by ${by}`,
+    title: `${nameAndTicker(ticker, company.name)} financials by ${by}`,
     description: `Revenue, income, cash flow, balance sheet and per-share figures of ${name} by fiscal ${by}, each with the SEC filing it came from.`,
     image: { path: `/share/${ticker}.jpg`, alt: `The newest yearly revenue of ${name}` },
   });

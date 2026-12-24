@@ -325,6 +325,10 @@
 
   .paper-title {
     border-radius: var(--radius-control);
+
+    @media (pointer: coarse) {
+      min-height: 2.75rem;
+    }
   }
 
   .paper-large {

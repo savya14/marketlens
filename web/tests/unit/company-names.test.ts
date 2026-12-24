@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { NOT_COVERED } from "@/lib/companies-not-covered";
-import { COMPANY_NAMES, companyName } from "@/lib/company-names";
+import { COMPANY_NAMES, companyName, nameAndTicker } from "@/lib/company-names";
 import { findCompanies } from "@/lib/search";
 
 const universe = [
@@ -106,6 +106,12 @@ describe("the names of the companies", () => {
     expect(companyName("ZZZ", "ZED CORP")).toBe("ZED CORP");
     expect(companyName("ZZZ", null)).toBe("ZZZ");
     expect(companyName("NVDA", "NVIDIA CORP")).toBe("NVIDIA");
+  });
+
+  it("stands with its ticker in a title, but is not said twice", () => {
+    expect(nameAndTicker("NVDA")).toBe("NVIDIA (NVDA)");
+    expect(nameAndTicker("AMD", "ADVANCED MICRO DEVICES INC")).toBe("AMD");
+    expect(nameAndTicker("ZZZ", "ZED CORP")).toBe("ZED CORP (ZZZ)");
   });
 });
 

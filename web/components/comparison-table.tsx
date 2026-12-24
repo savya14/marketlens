@@ -1,6 +1,6 @@
 import { coloursOf } from "@/components/comparison-chart";
 import { MarkLegend, ValueCell } from "@/components/financials-table";
-import { TextLink } from "@/components/text-link";
+import { ROOMY, TextLink } from "@/components/text-link";
 import {
   FIXED,
   Table,
@@ -53,7 +53,7 @@ export function ComparisonTable({
                   {ticker in slots && (
                     <span className={cn("size-2 rounded-full", coloursOf(slots, ticker).ground)} />
                   )}
-                  <TextLink href={`/companies/${ticker}`}>{name ?? ticker}</TextLink>
+                  <TextLink href={`/companies/${ticker}`} className={ROOMY}>{name ?? ticker}</TextLink>
                 </span>
                 <span className="block text-caption font-normal text-ink-3">{ticker}</span>
               </TableHead>

@@ -33,7 +33,7 @@ export function Unfold({
             !open && "invisible",
           )}
         >
-          <div className="mb-1 rounded-panel border border-line px-3 py-2.5">
+          <div className="my-1.5 rounded-panel border border-line px-3 py-2.5">
             <p className="text-caption font-semibold">{title}</p>
             <div className="mt-1 text-sm text-ink-2">{children}</div>
           </div>

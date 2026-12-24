@@ -62,3 +62,9 @@ export const COMPANY_NAMES: Readonly<Record<string, Names>> = {
 export function companyName(ticker: string, secName?: string | null): string {
   return COMPANY_NAMES[ticker]?.name ?? secName ?? ticker;
 }
+
+/** For the title of a page, "NVIDIA (NVDA)". Some companies are called by their ticker: "AMD" is said once. */
+export function nameAndTicker(ticker: string, secName?: string | null): string {
+  const name = companyName(ticker, secName);
+  return name === ticker ? name : `${name} (${ticker})`;
+}

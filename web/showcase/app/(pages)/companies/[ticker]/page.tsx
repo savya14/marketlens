@@ -8,7 +8,7 @@ import { Page } from "@/components/page";
 import { MoreLink } from "@/components/text-link";
 import { getCompanies } from "@/lib/api/server";
 import { plainText, yearSentence } from "@/lib/company";
-import { companyName } from "@/lib/company-names";
+import { companyName, nameAndTicker } from "@/lib/company-names";
 
 import { ReportMistake } from "../../../../components/report-mistake";
 import { dataOf, financialsPath, sectionHref, staleSince, tabsOf } from "../../../../lib/demo";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = companyName(ticker, company.name);
   return described({
     path: `/companies/${ticker}`,
-    title: `${name} (${ticker}) revenue and financials, with SEC sources`,
+    title: `${nameAndTicker(ticker, company.name)} revenue and financials, with SEC sources`,
     description: plainText(yearSentence(name, annual)) ?? `The figures of ${name}, each with its SEC filing.`,
     image: { path: `/share/${ticker}.jpg`, alt: `The newest yearly revenue of ${name}` },
   });

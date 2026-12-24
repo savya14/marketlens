@@ -18,7 +18,7 @@ import {
   orNotFound,
 } from "@/lib/api/server";
 import { companyTabs, financialsUrl, plainText, yearSentence } from "@/lib/company";
-import { companyName } from "@/lib/company-names";
+import { companyName, nameAndTicker } from "@/lib/company-names";
 import { comparisonWith, peersOf } from "@/lib/compare";
 
 type Props = { params: Promise<{ ticker: string }> };
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { metrics, name } = await getFinancials(ticker, "annual");
   const readable = companyName(ticker, name);
   return {
-    title: `${readable} (${ticker})`,
+    title: nameAndTicker(ticker, name),
     description: plainText(yearSentence(readable, metrics)) || undefined,
   };
 }
