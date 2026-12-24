@@ -15,14 +15,15 @@ import { cn } from "@/lib/utils";
 
 import { PLACES } from "./places";
 
+/** Frosted glass (app/hero.css): brighter under the pointer. */
+const GLASS =
+  "on-glass bg-(--glass) text-on-film-deep hover:bg-(--glass-lit) hover:text-on-film-deep active:bg-(--glass-lit)";
+
 /** The bar of the showcase, the same on every page. On the start page it lies on the film. */
 export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
   const path = usePathname() ?? "";
   const onFilm = path === "/";
-  const button = cn(
-    "size-11 [&>svg]:size-5.5",
-    onFilm && "text-on-film-deep hover:bg-on-film-deep/18 hover:text-on-film-deep",
-  );
+  const icon = cn("size-11 [&>svg]:size-5.5", onFilm && GLASS);
   return (
     <>
       <SkipLink />
@@ -35,7 +36,7 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
             : "sticky top-0 border-b border-line bg-bg low:static",
         )}
       >
-        <div className={cn("flex items-center gap-1 px-(--gutter)", onFilm ? "h-18 sm:h-22" : "h-(--bar)")}>
+        <div className={cn("flex items-center gap-2 px-(--gutter)", onFilm ? "h-18 sm:h-22" : "h-(--bar)")}>
           <Brand inverted={onFilm} className="mr-auto text-[1.625rem] sm:text-[1.875rem]" markClassName="size-8" />
           <nav aria-label="Pages" className="mr-1 flex gap-1 max-md:hidden">
             {PLACES.main.map((place) => (
@@ -45,27 +46,30 @@ export function ShowcaseHeader({ companies }: { companies: Listed[] }) {
                 prefetch={false}
                 aria-current={currentAt(place, path)}
                 className={iconButton(
-                  cn(button, "w-auto px-3.5 text-lead aria-[current]:text-ink aria-[current]:bg-well pointer-coarse:w-auto"),
+                  cn(
+                    "h-11 w-auto px-3.5 text-lead aria-[current]:bg-well aria-[current]:text-ink pointer-coarse:w-auto",
+                    onFilm && "text-on-film-deep hover:bg-on-film-deep/18 hover:text-on-film-deep",
+                  ),
                 )}
               >
                 {place.label}
               </Link>
             ))}
           </nav>
-          <SearchButton look="icon" className={cn("lg:hidden", button)} />
+          <SearchButton look="icon" className={cn("lg:hidden", icon)} />
           <SearchButton
             look="field"
             className={cn(
-              "mr-1 h-10 max-w-56 max-lg:hidden",
-              onFilm && "on-glass border-transparent bg-transparent text-on-film-deep hover:border-transparent hover:text-on-film-deep",
+              "max-w-56 max-lg:hidden",
+              onFilm ? cn(GLASS, "h-11 border-0") : "h-10",
             )}
           />
-          <ThemeSwitch className={cn("max-md:hidden noscript:hidden", button)} />
+          <ThemeSwitch className={cn("max-md:hidden noscript:hidden", icon)} />
           <Drawer
             places={PLACES}
             companies={companies}
             side="right"
-            className={cn("-mr-2 md:hidden noscript:hidden", button)}
+            className={cn("md:hidden noscript:hidden", icon, !onFilm && "-mr-2")}
           />
         </div>
       </header>

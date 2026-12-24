@@ -245,7 +245,7 @@ test("the refused values go on by themselves, and wait for a reader", async ({ p
   await expect.poll(() => mark(page)).toBe("none");
 });
 
-test("the search on the film is the same glass in both themes, and the bar has a name only while a page changes", async ({
+test("the search on the film is glass in the colour of each theme, and the bar has a name only while a page changes", async ({
   page,
 }) => {
   const looks = [];
@@ -253,19 +253,24 @@ test("the search on the film is the same glass in both themes, and the bar has a
     await page.emulateMedia({ colorScheme });
     await page.goto("./");
     looks.push(
-      await page.locator("header .on-glass").evaluate((field) => {
-        const [glass, key] = [getComputedStyle(field), getComputedStyle(field.querySelector("kbd")!)];
+      await page.locator("header .on-glass:has(kbd)").evaluate((field) => {
+        const glass = getComputedStyle(field);
         // A named element around it would leave the blur without effect.
         const names = [];
         for (let at = field.parentElement; at && at !== document.documentElement; at = at.parentElement)
           names.push(getComputedStyle(at).viewTransitionName);
-        return [glass.backgroundImage, glass.backdropFilter, glass.color, key.backgroundColor, key.color, ...new Set(names)];
+        const clear = Number(/([\d.]+)\)$/.exec(glass.backgroundColor)?.[1]);
+        return { blur: glass.backdropFilter, paint: glass.backgroundImage, clear, names: [...new Set(names)] };
       }),
     );
   }
-  expect(looks[0]).toEqual(looks[1]);
-  expect(looks[0]?.[1]).toBe("blur(14px)");
-  expect(looks[0]?.slice(5)).toEqual(["none"]);
+  // It blurs the film and hardly paints over it, so its colour is the one of the film.
+  for (const { blur, paint, clear, names } of looks) {
+    expect(blur).toMatch(/^blur\(18px\)/);
+    expect(paint).toBe("none");
+    expect(clear).toBeLessThan(0.15);
+    expect(names).toEqual(["none"]);
+  }
 
   await page.evaluate(() => {
     const start = document.startViewTransition.bind(document);
