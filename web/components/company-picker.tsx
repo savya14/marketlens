@@ -1,27 +1,34 @@
 "use client"; // It finds while the visitor types.
 
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import { SearchIcon } from "@/components/icons";
+import { NothingFound } from "@/components/nothing-found";
 import { Input } from "@/components/ui/field";
 import type { Schemas } from "@/lib/api/client";
+import { companyName } from "@/lib/company-names";
 import { useEarlyText } from "@/lib/early-text";
-import { bestFirst, nextRow } from "@/lib/search";
+import { nextRow, resultsOf } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-export type Listed = Pick<Schemas["CompanyItem"], "ticker" | "name">;
+export type Listed = Pick<Schemas["CompanyItem"], "ticker" | "name" | "sector">;
+
+export const PILL =
+  "inline-flex h-7 items-center rounded-full border border-line bg-card px-3 text-caption font-medium text-ink transition-colors hover:border-film hover:text-film active:bg-film-soft pointer-coarse:h-11 pointer-coarse:px-4";
 
 /**
- * A field that finds one of the given companies: the search of the palette, for choosing. A combobox
- * with a list as ARIA describes it: the focus stays in the field, and the arrow keys go through the list.
+ * A field that finds one of the given companies. All of them are there as soon as it has the focus, under their
+ * sectors. A combobox with a list as ARIA describes it: the focus stays in the field, and the arrow keys go through the
+ * list.
  */
 export function CompanyPicker({
   companies,
   label,
   placeholder,
   disabled,
-  none,
+  all,
   onChoose,
+  onNear,
   className,
   inputClassName,
 }: {
@@ -29,9 +36,11 @@ export function CompanyPicker({
   label: string;
   placeholder: string;
   disabled?: boolean;
-  /** What to do when nothing is found, if that is not to type something else. */
-  none?: string;
+  /** The way to all companies, for a text that finds nothing. */
+  all?: ReactNode;
   onChoose: (ticker: string) => void;
+  /** The pointer or the arrow keys are at a company: what comes next can be prepared. */
+  onNear?: (ticker: string) => void;
   className?: string;
   inputClassName?: string;
 }) {
@@ -40,8 +49,9 @@ export function CompanyPicker({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const found = bestFirst(companies, text);
+  const groups = resultsOf(companies, text);
+  const rows = groups.flatMap((group) => group.rows);
+  const at = (row: number) => rows[row]?.company.ticker;
 
   function type(next: string) {
     setText(next);
@@ -63,16 +73,18 @@ export function CompanyPicker({
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    const chosen = found[active];
+    const chosen = at(active);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      const row = open ? nextRow(active, event.key, found.length) : Math.max(active, 0);
+      const row = open ? nextRow(active, event.key, rows.length) : Math.max(active, 0);
+      const ticker = at(row);
       setOpen(true);
       setActive(row);
-      listRef.current?.children[row]?.scrollIntoView({ block: "nearest" });
-    } else if (event.key === "Enter" && open && chosen) {
+      if (ticker !== undefined) onNear?.(ticker);
+      document.getElementById(`${id}-${row}`)?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter" && open && chosen !== undefined) {
       event.preventDefault();
-      choose(chosen.ticker);
+      choose(chosen);
     } else if (event.key === "Escape" && (open || text !== "")) {
       event.preventDefault();
       if (!open) setText("");
@@ -81,7 +93,13 @@ export function CompanyPicker({
   }
 
   return (
-    <div className={cn("relative", className)}>
+    <div
+      className={cn("relative", className)}
+      // The way out of a message without results is in the list, so the focus may go there.
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (!currentTarget.contains(relatedTarget)) setOpen(false);
+      }}
+    >
       <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
       <Input
         ref={inputRef}
@@ -90,7 +108,7 @@ export function CompanyPicker({
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-activedescendant={open && found[active] ? `${id}-${active}` : undefined}
+        aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined}
         autoComplete="off"
         spellCheck={false}
         placeholder={placeholder}
@@ -99,44 +117,103 @@ export function CompanyPicker({
         onChange={(event) => type(event.target.value)}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
         className={cn("pl-9", inputClassName)}
       />
       <div
         hidden={!open}
-        // The field keeps the focus, so the next company can be typed at once.
-        onPointerDown={(event) => event.preventDefault()}
-        className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-panel border border-line bg-bg p-1.5 text-ink shadow-float @xl/main:right-auto @xl/main:w-80 @xl/main:min-w-full"
+        className="absolute inset-x-0 top-full z-30 mt-1.5 origin-top overflow-clip rounded-panel border border-line bg-card text-left text-ink shadow-float transition-[opacity,scale] duration-(--arrive) ease-lens starting:scale-97 starting:opacity-0 @xl/main:right-auto @xl/main:w-88 @xl/main:min-w-full"
       >
-        <ul
-          ref={listRef}
+        <div
           id={`${id}-list`}
           role="listbox"
           aria-label={label}
           // A browser stops with Tab at a list that scrolls, and this one closes when the field is left.
           tabIndex={-1}
-          className="max-h-72 overflow-y-auto overscroll-contain"
+          // The field keeps the focus, so the next company can be typed at once.
+          onPointerDown={(event) => event.pointerType === "mouse" && event.preventDefault()}
+          className={cn(
+            "max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain p-1.5",
+            rows.length === 0 && "hidden",
+          )}
         >
-          {found.map(({ ticker, name }, at) => (
-            <li
-              key={ticker}
-              id={`${id}-${at}`}
-              role="option"
-              aria-selected={at === active}
-              onPointerMove={() => at !== active && setActive(at)}
-              onClick={() => choose(ticker)}
-              className="flex h-9 cursor-pointer items-center gap-3 rounded-control px-2.5 text-sm aria-selected:bg-film-soft pointer-coarse:h-11"
-            >
-              <span className="w-14 shrink-0 font-semibold">{ticker}</span>
-              <span className="truncate text-ink-2">{name}</span>
-            </li>
-          ))}
-        </ul>
-        <p role="status" className={cn("px-2.5 py-2 text-sm text-ink-2", found.length > 0 && "sr-only")}>
-          {open && (found.length > 0 ? `${found.length} found` : `No company matches “${text.trim()}”. ${none ?? ""}`)}
-        </p>
+          {groups.map(({ name, rows: members }) => {
+            const first = rows.findIndex(({ company }) => company === members[0]?.company);
+            return (
+              <div key={name} role="group" aria-label={name ?? "Found"} className="pb-1 last:pb-0">
+                {name !== null && (
+                  <p aria-hidden className="sticky -top-1.5 z-1 bg-card px-2.5 pt-2 pb-1 text-micro text-ink-3">
+                    {name}
+                  </p>
+                )}
+                {members.map(({ company: { ticker, name: sec }, also }, member) => {
+                  const row = first + member;
+                  return (
+                    <div
+                      key={ticker}
+                      id={`${id}-${row}`}
+                      role="option"
+                      aria-selected={row === active}
+                      onPointerMove={() => {
+                        if (row === active) return;
+                        setActive(row);
+                        onNear?.(ticker);
+                      }}
+                      onClick={() => choose(ticker)}
+                      className="flex h-9 cursor-pointer items-center gap-3 rounded-control px-2.5 text-sm transition-colors active:bg-film-soft aria-selected:bg-film-soft pointer-coarse:h-11"
+                    >
+                      <span className="min-w-0 truncate font-medium">
+                        {companyName(ticker, sec)}
+                        {also && <span className="font-normal text-ink-2"> · {also}</span>}
+                      </span>
+                      <span className="ml-auto shrink-0 text-caption text-ink-3">{ticker}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+        {open && rows.length === 0 && (
+          <div className="p-4">
+            <NothingFound
+              text={text}
+              companies={companies}
+              all={all}
+              offer={({ ticker }, name) => (
+                <button type="button" onClick={() => choose(ticker)} className={PILL}>
+                  {name}
+                </button>
+              )}
+            />
+          </div>
+        )}
       </div>
+      <Counted open={open} text={text} found={rows.length} all={companies.length} />
     </div>
+  );
+}
+
+/** For a screen reader: how many companies the list has now. */
+export function Counted({
+  open,
+  text,
+  found,
+  all,
+}: {
+  open: boolean;
+  text: string;
+  found: number;
+  all: number;
+}) {
+  return (
+    <p role="status" className="sr-only">
+      {open &&
+        (text.trim() === ""
+          ? `${all} companies`
+          : found > 0
+            ? `${found} found`
+            : `Nothing found for “${text.trim()}”.`)}
+    </p>
   );
 }
