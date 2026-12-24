@@ -48,7 +48,7 @@ export function Pipeline({ phases }: { phases: Phase[] }) {
       <div data-part="stage" className="pipeline-stage">
         <div data-part="track" data-units={width} className="pipeline-track">
           <div className="pipeline-title">
-            <h2 id="how-title" className="font-display">
+            <h2 id="how-title" className="font-display [word-spacing:var(--word-space-head)]">
               How a number gets here
             </h2>
             <TextLink href="/how-it-is-built" className={cn(ALONE, "pipeline-more")}>

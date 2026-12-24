@@ -35,7 +35,6 @@
     font-size: var(--text-section);
     line-height: var(--text-section--line-height);
     letter-spacing: var(--text-section--letter-spacing);
-    word-spacing: var(--word-space-head);
   }
 
   .pipeline-more {
