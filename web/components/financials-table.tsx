@@ -62,7 +62,10 @@ export function MarkLegend({ values }: { values: Value[] }) {
   const used = new Set(values.flatMap(marksOf));
   return (
     <div className="space-y-0.5 border-t border-line px-4 py-3 text-caption text-ink-2">
-      <p>Every number links to its filing on sec.gov. Per-share values are split-adjusted.</p>
+      <p>
+        Every number links to its filing on sec.gov.
+        {values.some(({ unit }) => unit !== "USD") && " Per-share values are split-adjusted."}
+      </p>
       {(Object.keys(NOTES) as Mark[])
         .filter((mark) => used.has(mark))
         .map((mark) => (

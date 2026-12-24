@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import { FinancialsTable, ValueCell } from "@/components/financials-table";
 import { PeriodChart } from "@/components/period-chart";
+import { PrintedSources } from "@/components/printed-sources";
 import { Swap } from "@/components/swap";
 import { Panel, PanelHead } from "@/components/ui/panel";
 import { ButtonSegments } from "@/components/ui/segments";
@@ -62,12 +63,13 @@ export function KeyFinancials({
           )}
           <Panel aria-label="Key financials as a table" className="overflow-clip">
             <PanelHead level="h3" title={period === "annual" ? "The last five years" : "The quarters of two years"}>
-              {more[period]}
+              <span className="contents print:hidden">{more[period]}</span>
             </PanelHead>
             <FinancialsTable metrics={key} reports={known} />
           </Panel>
         </div>
       </Swap>
+      <PrintedSources metrics={key} />
     </section>
   );
 }

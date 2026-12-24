@@ -6,6 +6,7 @@ import { GroupedTable } from "@/components/financials-table";
 import { KeepInView } from "@/components/keep-in-view";
 import { PERIOD_NAMES } from "@/components/key-financials";
 import { MetricChart } from "@/components/metric-chart";
+import { PrintedSources } from "@/components/printed-sources";
 import { Panel } from "@/components/ui/panel";
 import { LinkSegments } from "@/components/ui/segments";
 import { setQuery, useQuery } from "@/lib/address";
@@ -89,6 +90,7 @@ export function FinancialsView({
           wide={period === "quarterly"}
         />
       </Panel>
+      <PrintedSources metrics={metrics} />
     </>
   );
 }

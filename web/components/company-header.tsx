@@ -36,7 +36,7 @@ export function CompanyHeader({
         }
         className="mb-1.5"
       />
-      <p className="page-line w-fit text-sm text-ink-2 @2xl/main:text-base">
+      <p className="page-line w-fit text-sm text-ink-2 @2xl/main:text-base print:mb-5">
         {[sector, exchange].filter(Boolean).join(" · ")}
       </p>
       {note}

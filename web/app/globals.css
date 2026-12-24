@@ -589,3 +589,69 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* On paper: black on white in either theme, every column in full, and nothing torn between two sheets. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root,
+  [data-theme] {
+    color-scheme: light;
+    --ink: #000;
+    --ink-2: #000;
+    --ink-3: #000;
+    --line: #bbb;
+  }
+
+  .panel,
+  tr,
+  li {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .sticky {
+    position: static !important;
+  }
+
+  [data-slot="table-container"] {
+    overflow: visible !important;
+    max-height: none !important;
+    background: none;
+  }
+
+  [data-slot="table"] {
+    font-size: 8pt;
+
+    & th,
+    & td {
+      width: auto !important;
+      min-width: 0 !important;
+      padding: 0.2rem 0.5rem !important;
+      font-size: 8pt;
+      white-space: normal;
+    }
+
+    & tr > :not(:first-child) {
+      padding-right: 1.1rem !important; /* for the marks beside a value */
+    }
+
+    & td {
+      white-space: nowrap;
+    }
+
+    & th a {
+      display: inline;
+      padding: 0;
+      color: inherit;
+      box-shadow: none;
+    }
+  }
+}

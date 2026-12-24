@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { packReceipt, placeReceipt, receiptOf, roomBeside, unpackReceipt } from "@/lib/receipt";
+import { packReceipt, placeReceipt, receiptOf, roomBeside, sourcesOf, unpackReceipt } from "@/lib/receipt";
 
 import { metricValue } from "./values";
 
@@ -9,6 +9,22 @@ function notes(changes: Parameters<typeof metricValue>[0]) {
   const receipt = receiptOf({ label: "Revenue", value: metricValue(changes) });
   return receipt.notes.map((note) => `${note.mark ?? "-"} ${note.word}${note.rest}`);
 }
+
+describe("the filings behind values, for paper", () => {
+  const from = (accession: string, fiscal_year: number) =>
+    metricValue({ source_accession: accession, source_url: `https://sec.example/${accession}`, fiscal_year, period_end: `${fiscal_year}-09-27` });
+
+  it("each stand once, the newest first, with all periods that were taken from them", () => {
+    expect(sourcesOf([from("a", 2023), from("b", 2025), from("a", 2024), from("b", 2025)])).toEqual([
+      { accession: "b", url: "https://sec.example/b", periods: ["FY2025"] },
+      { accession: "a", url: "https://sec.example/a", periods: ["FY2024", "FY2023"] },
+    ]);
+  });
+
+  it("are none without values", () => {
+    expect(sourcesOf([])).toEqual([]);
+  });
+});
 
 describe("the content of a receipt", () => {
   it("has every digit, the period, the concept and the filing of a reported value", () => {

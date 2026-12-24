@@ -70,7 +70,8 @@ export function ReportCard({
           </li>
         ))}
       </ul>
-      <div className="p-4">
+      <p className="hidden px-4 py-2.5 text-caption wrap-anywhere print:block">{report.sec_url}</p>
+      <div className="p-4 print:hidden">
         <a href={report.sec_url} target="_blank" rel="noreferrer" className={buttonStyle({}, "w-full")}>
           Open the original on sec.gov
           <OutIcon />

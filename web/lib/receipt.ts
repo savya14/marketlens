@@ -103,6 +103,17 @@ export function marksOf(value: Value): Mark[] {
   return notesOf(value).flatMap(({ mark }) => mark ?? []);
 }
 
+/** The filings that values were taken from, newest period first, and for which periods. */
+export function sourcesOf(values: Value[]): { accession: string; url: string; periods: string[] }[] {
+  const filings = new Map<string, { url: string; periods: Set<string> }>();
+  for (const value of [...values].sort((a, b) => b.period_end.localeCompare(a.period_end))) {
+    const filing = filings.get(value.source_accession) ?? { url: value.source_url, periods: new Set() };
+    filing.periods.add(periodLabel(value.fiscal_year, value.fiscal_period));
+    filings.set(value.source_accession, filing);
+  }
+  return [...filings].map(([accession, { url, periods }]) => ({ accession, url, periods: [...periods] }));
+}
+
 export function receiptOf({ label, value, company, here }: ReceiptSubject): Receipt {
   const end = formatDate(value.period_end);
   return {
