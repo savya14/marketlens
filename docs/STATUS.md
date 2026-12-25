@@ -15,12 +15,12 @@ For a session that knows nothing yet. Details are in the documents named here.
 | Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
 | Public read API and its contract tests | Built | `docs/specs/read-api.md` |
 | Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
-| Install command, images for Intel and Apple Silicon, database file | Built, trial release `v0.2.0-rc.2` is public | `docs/specs/launch.md` 2 to 4 |
+| Install command, images for Intel and Apple Silicon, database file | Built, released as `v0.2.0` | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
 | Showcase site and its daily refresh | Built and public since 2026-12-23: <https://savya14.github.io/marketlens/> | `launch.md` 7.2 |
 | Load test | Done: p95 22 ms (pages) and 16 ms (API) at 50 requests a second | `launch.md` 10.1 |
 | Video, licence, a test of every release | Built (PR #20) | `launch.md` 11.1 |
-| First release `v0.2.0` | Not started; the order of work is written down | `launch.md` 11.1 |
+| First release `v0.2.0` | Public, the latest release since 2026-12-25 | `launch.md` 11.1 |
 | Search over filings, Ask with cited answers, evaluation | Not started (stage 2) | TRD 12, W5 to W8 |
 | Accounts, prices, My stocks, Explore, calls, agents | Not started (stages 3 to 7) | PRD 8 |
 
@@ -42,11 +42,11 @@ For a session that knows nothing yet. Details are in the documents named here.
 
 **Step 7, the showcase site, is done and public (2026-12-23, PR #18):** <https://savya14.github.io/marketlens/>, on the plan approved that day (`launch.md` 7.2). `make showcase` restores the release's data into throwaway containers, asks the SEC for what is new of AAPL, AMZN, GOOGL, MSFT and NVDA, builds 25 pages with the components of `web/`, checks them and puts them into `dist/showcase/marketlens/`; with `ARGS=--no-update` it asks the SEC nothing. `showcase.yml` does the same every day and publishes from `main` only. **Checked on the laptop** with a stand-in for the SEC: one good run and five kinds of failure, each of which kept the old pages; every page in a browser, also at 375 pixels. 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. **Run on GitHub (2026-12-23, by hand on the branch):** green in 1 min 39 s; the SEC answered, there was no new filing, the same pages were built as on the laptop (compared by name), and the address is hidden in the log. **The live site, checked in a browser the same day:** 25 pages, no dead link, no error, also at 375 pixels. **Not checked:** a refresh started by the clock, the second start of a day, and a new filing on its way through.
 
-**Still to come for step 7:** three days in a row on which the site refreshes itself (`launch.md` 12). The first run by the clock is on 2026-12-24 at 05:17 UTC (10:47 am India time), and GitHub may start it late. Runs by hand do not count.
+**Still to come for step 7:** three days in a row on which the site refreshes itself (`launch.md` 12). **One is done:** 2026-12-24, started seven hours late by GitHub (12:23 UTC instead of 05:17); the second start of that day stopped early, as it should. Runs by hand do not count.
 
 **Step 8, the load test, is done (2026-12-23):** `make load-test` (`load/locustfile.py`), on the plan approved that day. **At 50 requests a second the p95 is 22 ms for the pages and 16 ms for the API; the target is 200 ms** (MacBook Air M4, Locust on the same machine, no network in between). None of 102,427 answers failed. The one fix is the setting `API_PROCESSES`, 1 by default: a second process only helps far above the target, and how much was not stable, so "from 200 to 8 ms" must not be quoted. Table and conditions: `launch.md` 10.1. Checked on the laptop: 2,696 Python tests pass (1 strict xfail), coverage 99%, 74 web unit tests, lint. The browser tests were not run again, because nothing in `web/` changed; CI runs them.
 
-**Step 9, the last one of W8b-1, is in progress:** the video and the first release `v0.2.0`, on the plan approved on 2026-12-23 (`launch.md` 11.1). **Its first PR is merged** (PR #20): the MIT licence, the video of the full app on the showcase's start page (57 s, 3.4 MB, made by a script), an install command that wraps, `release-check.yml`, which installs every published release on a clean Linux machine, and the version 0.2.0. Checked on the laptop: the start page at three widths in Chrome with the video playing, all 25 pages without a dead link, the steps of `release-check.yml` on the public `v0.2.0-rc.2`; 2,703 Python tests (1 strict xfail), coverage 99%, 76 Vitest, lint. **On GitHub (2026-12-23):** `release-check.yml` is green on `v0.2.0-rc.2`, installed on clean Linux amd64 in 69 s, and the video plays on the live site. **Rows 2 and 3 of the second table in 11.1 are done (2026-12-25):** the real update, and the database file. **Next is row 4,** the tag `v0.2.0` on `main` (Savya); then the pre-release, its test, the promotion, and a small second PR that moves the showcase to `v0.2.0`. Step 8 is merged (PR #19).
+**Step 9, the last one of W8b-1, is in progress:** the video and the first release `v0.2.0`, on the plan approved on 2026-12-23 (`launch.md` 11.1). **Its first PR is merged** (PR #20): the MIT licence, the video of the full app on the showcase's start page (57 s, 3.4 MB, made by a script), an install command that wraps, `release-check.yml`, which installs every published release on a clean Linux machine, and the version 0.2.0. Checked on the laptop: the start page at three widths in Chrome with the video playing, all 25 pages without a dead link, the steps of `release-check.yml` on the public `v0.2.0-rc.2`; 2,703 Python tests (1 strict xfail), coverage 99%, 76 Vitest, lint. **On GitHub (2026-12-23):** `release-check.yml` is green on `v0.2.0-rc.2`, installed on clean Linux amd64 in 69 s, and the video plays on the live site. **Rows 2 to 6 of the second table in 11.1 are done (2026-12-25):** the real update, the database file, the tag, the pre-release `v0.2.0`, and its test: installed from GitHub on the laptop (200 s, 152 of 152 pages, 9 of 9 browser tests) and on Linux amd64 (72 s, 9 of 9). **Row 7 is done too:** it is the latest release. **Next is row 8,** the second PR, which moves the showcase to `v0.2.0`; it is ready on the branch `week-8b1-v0.2.0`, and Savya pushes and merges it. Checked: 2,703 Python tests (1 strict xfail), coverage 99%, 76 Vitest, lint, and the start page in Chrome at three widths. **Not checked:** the update inside an installed `v0.2.0` with a real address for the SEC. Step 8 is merged (PR #19).
 
 **Step 2, checked on the laptop** with both images built for arm64, as a throwaway project with test data: the site is healthy without an SEC address, refused from the laptop's network address, all 8 browser tests pass; with `updates` and no address only `worker-io` fails; with an address both workers run and share documents in the volume. 2,515 tests pass, coverage 99%. The CI jobs `build` and `release-images` ran on GitHub with `v0.2.0-rc.2`.
 
@@ -118,11 +118,10 @@ What the old plan built, and what became of it:
 
 - **W8a (PR #11):** the data site's pages: landing with company search, company page, financials, compare and the filing viewer; paragraph starts (migration `0007`), `sic`, `industry` and `exchange`, and a rate limit of its own for `web`.
 
-## Open before the first release
+## Open after the first release
 
-- **The numbers and the release on the showcase's start page are written by hand:** `MEASURED` in `web/showcase/app/page.tsx` and `RELEASE` in `scripts/showcase.py`. The second PR of step 9 changes both. For a real release the page shows the short install command by itself.
+- **The numbers and the release on the showcase's start page are written by hand:** `MEASURED` in `web/showcase/app/page.tsx` and `RELEASE` in `scripts/showcase.py`. For a real release the page shows the short install command by itself.
 - **The SEC was asked from GitHub's machines at night in the US only** (10 of 10 answered). A run during the US working day is still to come; since step 7 a run by hand asks from one machine, as part of a whole refresh.
-- **The database file of `v0.2.0` is ready in `dist/`** (made and checked 2026-12-25, `launch.md` 11.1 row 3). If the release waits for more than a few days, make it again after an update: `make release-database`, then `make restore-check`.
 - **A job whose process is killed while its worker lives stays `running`, and no alert sees it.** For a facts job it also blocks the company, until the app is opened again: since step 5 a starting worker closes such rows. Proposed, small: `alert_jobs` also reports jobs that run for more than a day. The full crash-recovery design (`scratch/crash_ownership_design.md`, revision 9; tests of an earlier version in `scratch/crash_design.md`) is not approved and not part of this launch; recommended: a much smaller version.
 - **No new 10-K or 10-Q has come through the update chain from the live SEC yet** (on 2026-12-23 and 2026-12-25 there was none; the stand-in had one). When one comes, look at it on its page.
 - **Offline, the page says "Updating now…" for about four minutes** before it says that the update did not finish: discover is retried first.
@@ -164,11 +163,9 @@ Read every run of showcase.yml since 2026-12-23 07:17 UTC (`gh run list --workfl
 site refreshed itself by the clock (runs by hand do not count), did the second start of a day stop early, and did a new filing come
 through? If a run failed, find the cause first. Check the live site with `node scratch/step7/live.mjs scratch/step7/shots-live`. Add
 the results to launch.md 7.2, and to 7.1 if a run was made during the US working day (8 pm to 2 am India time).
-We are at step 9, the video and the first release v0.2.0, on the approved plan in launch.md section 11.1. Its first PR is merged. Go on
-with the table "Then, in this order" there, from row 4: check on GitHub and in the database which rows are done, and give me the commands
-of my rows one at a time. Work on the branch week-8b1-v0.2.0, which becomes the second PR. The text of the release is ready in
-scratch/step9/release.md, its database file in dist/. Never publish v0.2.0 as the latest release before it was installed from GitHub and tested on both kinds of computer. `RELEASE` in
-scripts/showcase.py changes only after v0.2.0 is public. The film of the app is made in scratch/step9/ (`film2.mjs` takes the pictures,
+We are at the end of step 9: v0.2.0 is the latest release. Check on GitHub whether the second PR (branch week-8b1-v0.2.0) is merged; if
+not, give me the commands one at a time. If it is, check that the live start page shows the short install command, and tell me what of
+launch.md section 12 is still open. The film of the app is made in scratch/step9/ (`film2.mjs` takes the pictures,
 `encode.swift` makes the video; `scratch/step8/stack.sh up` starts the copy it films); `start.mjs` there checks the start page.
 There is NO server and no paid service. Never ask me for a VM, Azure or a domain.
 README.md has my uncommitted rewrite: leave it alone, and never add it to a commit.
