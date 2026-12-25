@@ -38,7 +38,8 @@ const FRONT = 0.6;
 
 /**
  * The pipeline. On a stage the track moves sideways, and a second value draws the lines. As a list, one
- * value fills the line from top to bottom. The stylesheet decides which of the two it is (`--moves`).
+ * value fills the line from top to bottom. The stylesheet decides which of the two it is (`--moves`), and
+ * moves the track without this script where the browser can (pipeline.css).
  */
 function pipeline(section: HTMLElement): Part {
   const [stage, track, lines, list, rail, ends] = [
@@ -53,6 +54,7 @@ function pipeline(section: HTMLElement): Part {
   /** What reads `--front`: these few elements and not the whole section, which would have to be looked at again. */
   let drawn: (HTMLElement | null | undefined)[] = [];
   let sideways = false;
+  let movesItself = false;
   let [top, room, view, unit] = [0, 0, 1, 1];
 
   // The stage cuts off what is outside, and a browser cannot scroll it to the element that gets the focus.
@@ -74,6 +76,7 @@ function pipeline(section: HTMLElement): Part {
         view = section.offsetWidth;
         unit = (track?.getBoundingClientRect().width ?? 1) / Number(track?.dataset.units ?? 1);
         drawn = [lines, ends];
+        movesItself = !!track && getComputedStyle(track).animationName !== "none";
         return;
       }
       if (!list || !rail || !ends) return;
@@ -89,7 +92,7 @@ function pipeline(section: HTMLElement): Part {
       let front = y + FRONT * window.innerHeight - top;
       if (sideways) {
         const gone = goneThrough(y, top, room);
-        track?.style.setProperty("--shift", `${-gone}px`);
+        if (!movesItself) track?.style.setProperty("--shift", `${-gone}px`);
         front = revealAt(gone, room, view) / unit;
       }
       for (const element of drawn) element?.style.setProperty("--front", front.toFixed(2));

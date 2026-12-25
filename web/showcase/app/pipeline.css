@@ -2,7 +2,8 @@
  * The pipeline (components/pipeline.tsx) has two forms with the same elements: a list from top to bottom, and
  * on a large screen, and never on paper, a stage that stands still while its track moves sideways. lib/follow.ts writes two
  * variables while the page scrolls: `--shift`, how far the track has moved, and `--front`, how far the line is
- * drawn. Without them the track is at its start and every line is complete.
+ * drawn. Without them the track is at its start and every line is complete. Where the browser can tie an
+ * animation to the scroll, it moves the track itself: then a busy script cannot make it stutter.
  */
 
 @custom-variant sideways (@media screen and (width >= 48rem) and (height >= 35rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference));
@@ -12,6 +13,16 @@
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
+}
+
+/* The whole way of the track: what does not fit into the window. */
+@keyframes pipeline-along {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(min(0px, calc(100cqw - var(--p-track) * var(--u))));
+  }
 }
 
 @layer components {
@@ -215,6 +226,8 @@
       /* The way of the track: as long as what does not fit into the window, one pixel for one pixel. */
       height: max(100svh, calc(var(--p-track) * var(--u) - 100cqw + 100svh));
       padding: 0;
+      /* 0px: without it the room that the page keeps for its header (scroll-padding) would shift the track. */
+      view-timeline: --pipeline block 0px;
     }
 
     .pipeline-stage {
@@ -235,6 +248,13 @@
         calc(20 * var(--u));
       transform: translateX(var(--shift));
       will-change: transform;
+
+      /* From the moment the stage stands still until it moves on: one pixel for one pixel, as in lib/follow.ts. */
+      @supports (animation-timeline: view()) and (animation-range: contain) {
+        animation: pipeline-along linear both;
+        animation-timeline: --pipeline;
+        animation-range: contain;
+      }
     }
 
     .pipeline-title {
