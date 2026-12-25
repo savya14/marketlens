@@ -1,0 +1,285 @@
+/*
+ * The drawings of the start page (components/drawings): thin lines, white faces, one blue. They begin to move when their
+ * card comes into view: components/scroll-follower.tsx marks it with `data-seen`,
+ * and with `data-away` while it is out of view. What has to be read stands in the words of the card and is there from the
+ * beginning.
+ */
+@layer components {
+  .drawing {
+    position: relative;
+    isolation: isolate;
+
+    /* The faint ground: two sets of parallels at 30 degrees, which fade out towards the edges. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        repeating-linear-gradient(30deg, var(--line) 0 1px, transparent 1px 34px),
+        repeating-linear-gradient(150deg, var(--line) 0 1px, transparent 1px 34px);
+      mask-image: radial-gradient(closest-side, #000, transparent);
+      opacity: 0.55;
+    }
+
+    > svg {
+      position: absolute;
+      /* Below it is the line for the name of a piece. */
+      inset: 0 0 1rem;
+      margin: auto;
+      width: calc(100% - 3rem);
+      max-width: var(--wide);
+      height: calc(100% - 3.25rem);
+      max-height: var(--high);
+      overflow: visible;
+      fill: none;
+      stroke: var(--draw);
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    & :is(path, line, circle) {
+      vector-effect: non-scaling-stroke;
+    }
+
+    & text {
+      fill: var(--ink-2);
+      stroke: none;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+
+      &.strong {
+        fill: var(--ink);
+        font-weight: 600;
+      }
+      &.large {
+        font-size: 17px;
+      }
+      &.on-film {
+        fill: #fff;
+        font-weight: 600;
+      }
+    }
+
+    /* The pointer meets the places of the pieces, which stay where they are (lib/point.ts). */
+    > svg * {
+      pointer-events: none;
+    }
+    & .hit {
+      fill: transparent;
+      stroke: none;
+      pointer-events: all;
+    }
+
+    & [data-on] .moves {
+      translate: var(--way);
+    }
+    /* Also what they stand on, or its lines would show through them. */
+    &[data-fades][data-pointed] > svg > :not([data-on]) {
+      opacity: 0.35;
+    }
+
+    & [data-on] > .day {
+      stroke: var(--film-fill);
+      stroke-width: 1.5;
+    }
+
+    /* A drawer that is pulled out of the front. Shut, it is the front. */
+    & .drawer {
+      translate: var(--shut);
+      opacity: 0;
+    }
+    & [data-on] .drawer {
+      translate: none;
+      opacity: 1;
+    }
+
+    & .pulse {
+      opacity: 0;
+    }
+  }
+
+  .drawing-name,
+  .drawing-hint {
+    position: absolute;
+    inset: auto 0 0.125rem;
+    overflow: hidden;
+    padding-inline: 1rem;
+    color: var(--ink-2);
+    font-size: var(--text-micro);
+    line-height: 1.25rem;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .drawing-name {
+    opacity: 0;
+
+    [data-pointed] > & {
+      opacity: 1;
+    }
+  }
+
+  /* The track that a pointer or a finger can go along. A finger that goes up or down still scrolls the page. */
+  .drawing > svg:has(.runway) {
+    touch-action: pan-y;
+  }
+  .runway > .hit {
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .runway-time:focus-visible + .drawing {
+    outline: 2px solid var(--focus);
+    outline-offset: -6px;
+    border-radius: var(--radius-panel);
+  }
+}
+
+/*
+ * How the parts move (components/drawings/drawing.tsx). The drawing is built once, piece by piece: a piece is set down on
+ * what is there already, a drawer, a sheet and a mark slide along an edge, a door turns on its hinge. Then two small
+ * things go on: the dashes of a callout run, and a ring goes out from what it names. The piece under the pointer comes
+ * out of its place along an edge and goes back into it.
+ */
+@property --swing {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 90deg;
+}
+@property --shut-by {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawing {
+    & .placed {
+      animation:
+        part-shows 180ms var(--after) linear backwards,
+        part-lands 420ms var(--after) var(--ease-lens) backwards;
+    }
+
+    & .slides {
+      animation: part-slides var(--time) var(--after) var(--ease-lens) backwards;
+    }
+
+    & .doors {
+      animation: part-swings 600ms calc(200ms + var(--after)) var(--ease-lens) backwards;
+    }
+
+    /*
+     * A door that is open by `--swing`, seen in this projection: 0 degrees is shut, and 90 is how its path is drawn. The
+     * hinge is its right edge.
+     */
+    & .door {
+      --open: calc(var(--swing) - var(--shut-by));
+      transition: --shut-by 300ms var(--ease-lens);
+      transform-box: fill-box;
+      transform-origin: 100% 0;
+      transform: matrix(
+        calc(sin(var(--open)) - cos(var(--open))),
+        calc((1 - sin(var(--open)) - cos(var(--open))) / 1.7320508),
+        0,
+        1,
+        0,
+        0
+      );
+    }
+
+    & [data-on] .door {
+      --shut-by: 75deg;
+    }
+
+    & .moves {
+      transition: translate 300ms var(--ease-lens);
+    }
+    &[data-fades] > svg > * {
+      transition: opacity 300ms var(--ease-lens);
+    }
+    & .drawing-name {
+      transition: opacity 200ms var(--ease-lens);
+    }
+    & .drawer {
+      transition:
+        translate 300ms var(--ease-lens),
+        opacity 0s 300ms;
+    }
+    & [data-on] .drawer {
+      transition-delay: 0s;
+    }
+
+    & .march {
+      animation: dashes-run 1s linear infinite;
+    }
+    & .pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ring-goes-out 2.4s ease-out infinite;
+    }
+
+    /* A line that draws itself: its path has the length 1, which is only true if the line grows with the drawing. */
+    & .sweep {
+      stroke-dasharray: 1;
+      vector-effect: none;
+      animation: part-sweeps 400ms var(--after) var(--ease-lens) backwards;
+    }
+  }
+
+  @media (scripting: enabled) {
+    [data-enters]:not([data-seen]) .drawing *,
+    [data-away] .drawing :is(.march, .pulse) {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes part-shows {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes part-lands {
+  from {
+    translate: 0 calc(-1 * var(--drop));
+  }
+}
+
+@keyframes part-slides {
+  from {
+    translate: var(--from);
+  }
+}
+
+@keyframes part-swings {
+  from {
+    --swing: 0deg;
+  }
+}
+
+@keyframes part-sweeps {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes dashes-run {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@keyframes ring-goes-out {
+  from {
+    scale: 1;
+    opacity: 0.8;
+  }
+  70%,
+  to {
+    scale: 3.4;
+    opacity: 0;
+  }
+}

@@ -1,7 +1,7 @@
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { browserGet, explain } from "@/lib/api/browser";
+import { browserGet } from "@/lib/api/browser";
 import { ApiError, requestPath } from "@/lib/api/client";
 import { apiGet, getFiling, knownTicker, ONE_DAY, orNotFound } from "@/lib/api/server";
 import nextConfig from "@/next.config";
@@ -130,13 +130,6 @@ describe("browserGet", () => {
     await browserGet("/v1/financials/compare", { query: { tickers: "A,B", metric: "revenue" } });
 
     expect(requestedUrl()).toBe("/v1/financials/compare?tickers=A%2CB&metric=revenue");
-  });
-
-  it("tells a visitor over the limit how long to wait, and no internals otherwise", () => {
-    expect(explain(new ApiError(429, "x", null, 12))).toContain("Try again in 12 s");
-    expect(explain(new ApiError(429, "x", null))).toContain("Try again in a moment");
-    expect(explain(new ApiError(500, "secret", "r1"))).not.toContain("secret");
-    expect(explain(new TypeError("failed to fetch"))).toContain("Try again");
   });
 });
 

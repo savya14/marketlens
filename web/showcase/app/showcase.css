@@ -1,3 +1,89 @@
 @import "../../app/globals.css";
-/* Tailwind reads the files around this one only; the classes of the app's components are here too. */
+@import "./hero.css";
+@import "./sections.css";
+@import "./drawings.css";
+@import "./pipeline.css";
+/* Tailwind reads the files around this one only; the classes of these folders are used here too. */
 @source "../../components";
+@source "../components";
+
+/* The bar of the start page goes away with its first screen: a link to a part leads to the upper edge of that part. */
+:root:has(.hero) {
+  scroll-padding-block-start: 1rem;
+
+  & main > * {
+    scroll-margin-block-start: -1rem;
+  }
+}
+
+/* The space at the sides of every section, and the headline of the first screen as large as fits between it. */
+:root {
+  /* For the drawings and the lens: what arrives with a small jump, and what rises from behind something. */
+  --ease-rise: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --gutter: 1.25rem;
+  /* The headline type sets its words so close that two of them read as one. */
+  --word-space-head: 0.08em;
+  --text-hero: clamp(1.75rem, min(10cqw, 11svh), 6.25rem);
+
+  @media (width >= 40rem) {
+    --gutter: 2.5rem;
+    --text-hero: clamp(2rem, min(9cqw, 11svh), 6.25rem);
+  }
+  @media (width >= 64rem) {
+    --gutter: 4rem;
+  }
+}
+
+/* Paper: what the lens shows is bright in both themes. A test compares these with the light theme. */
+@utility ground-paper {
+  --bg: #ffffff;
+  --band: #fafafa;
+  --ink: #10131f;
+  --ink-2: #4a5064;
+  --ink-3: #676d82;
+  --line: #dfe2ea;
+  --control: #7f859c;
+  --film: #2a3fb8;
+  --film-soft: #e9ecfb;
+  --on-film: #ffffff;
+  --focus: #2a3fb8;
+  color: var(--ink);
+}
+
+/* Cards in one row that a thumb moves sideways. The next one looks in, so nothing else has to say that there is more. */
+@utility side-by-side {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+
+  > * {
+    scroll-snap-align: start;
+  }
+}
+
+/* The start page on paper: every part is drawn, and none waits for a scroll. */
+@media print {
+  video {
+    display: none;
+  }
+
+  .drawn-late {
+    content-visibility: visible;
+  }
+
+  .sentences {
+    height: auto !important;
+    padding-block: 3rem !important;
+
+    > .sentences-stage {
+      position: static !important;
+      height: auto !important;
+    }
+
+    & [data-sentence] {
+      opacity: 1 !important;
+    }
+  }
+}

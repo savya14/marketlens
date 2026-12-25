@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
+import { type Elsewhere, metricsWithValues } from "@/lib/company";
+import { DEFAULT_METRIC, MAX_COMPARED } from "@/lib/compare";
+import { newestOf } from "@/lib/periods";
+
 import { ApiError, type Body, type PublicPath, readAnswer, type Request, requestPath } from "./client";
 
 /**
@@ -64,6 +68,36 @@ export async function knownTicker(ticker: string): Promise<string> {
   return companies.find((company) => company.ticker === wanted)?.ticker ?? notFound();
 }
 
+/**
+ * The newest annual revenue of every company, for the first page. The API compares five at a time, so these are ten
+ * addresses, always the same. When one of them fails there are no revenues at all: a dash would say that a company
+ * has none.
+ */
+export const getRevenues = cache(async () => {
+  const tickers = (await getCompanies()).map(({ ticker }) => ticker);
+  const groups = Array.from({ length: Math.ceil(tickers.length / MAX_COMPARED) }, (_, at) =>
+    tickers.slice(at * MAX_COMPARED, (at + 1) * MAX_COMPARED),
+  );
+  try {
+    const answers = await Promise.all(
+      groups.map((group) =>
+        apiGet("/v1/financials/compare", {
+          query: { tickers: group.join(","), metric: DEFAULT_METRIC, period: "annual", years: 1 },
+        }),
+      ),
+    );
+    const newest = answers
+      .flatMap(({ series }) => series)
+      .flatMap(({ ticker, values }) => {
+        const value = newestOf(values);
+        return value ? [[ticker, value] as const] : [];
+      });
+    return Object.fromEntries(newest);
+  } catch {
+    return undefined;
+  }
+});
+
 export const getFiling = cache((accession: string) => {
   if (!/^\d{10}-\d{2}-\d{6}$/.test(accession)) notFound();
   return orNotFound(apiGet("/v1/filings/{accession}", { path: { accession } }));
@@ -72,6 +106,24 @@ export const getFiling = cache((accession: string) => {
 export type Period = "annual" | "quarterly";
 /** Five fiscal years, or the quarters of two: what fits a table. */
 export const YEARS: Record<Period, number> = { annual: 5, quarterly: 2 };
+
+/** More fiscal years than any company has here. */
+const ALL_YEARS = 10;
+
+/** Which metrics a company has in its other periods, or in older years of any period: an empty row of its table says so. */
+export const getElsewhere = cache(async (ticker: string, period: Period): Promise<Elsewhere> => {
+  const all = (each: Period) =>
+    apiGet("/v1/companies/{ticker}/financials", { path: { ticker }, query: { period: each, years: ALL_YEARS } });
+  const [other, ...older] = await Promise.all([
+    getFinancials(ticker, period === "annual" ? "quarterly" : "annual"),
+    all("annual"),
+    all("quarterly"),
+  ]);
+  return {
+    other: metricsWithValues(other.metrics),
+    older: [...new Set(metricsWithValues(older.flatMap(({ metrics }) => metrics)))],
+  };
+});
 
 export const getFinancials = cache((ticker: string, period: Period) =>
   apiGet("/v1/companies/{ticker}/financials", {

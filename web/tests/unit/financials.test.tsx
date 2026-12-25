@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { FinancialsTable, marksOf } from "@/components/financials-table";
+import { FinancialsTable } from "@/components/financials-table";
 import { columnsOf, periodEnd, periodLabel, valueAt } from "@/lib/periods";
+import { marksOf } from "@/lib/receipt";
 
 import { metricValue } from "./values";
 

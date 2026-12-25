@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { browserGet } from "@/lib/api/browser";
 import type { Schemas } from "@/lib/api/client";
 import { formatDate, formatMoment } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const WHILE_UPDATING_MS = 10_000;
 const OTHERWISE_MS = 60_000;
@@ -47,5 +48,19 @@ export function DataStatus() {
     };
   }, []);
 
-  return status && <p>{describeStatus(status)}</p>;
+  if (!status) return null;
+  return (
+    <p>
+      {status.state !== "idle" && (
+        <span
+          aria-hidden
+          className={cn(
+            "mr-2 inline-block size-2 rounded-[1px]",
+            status.state === "updating" ? "animate-wait bg-film" : "bg-note",
+          )}
+        />
+      )}
+      {describeStatus(status)}
+    </p>
+  );
 }

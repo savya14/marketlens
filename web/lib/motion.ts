@@ -1,0 +1,163 @@
+/** The motion of app/globals.css for the scripts: what leaves, arrives, slides, and answers a hand. */
+export const LEAVE = { duration: 120, easing: "cubic-bezier(0.4, 0, 1, 1)" } as const;
+export const ARRIVE = { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
+export const SLIDE = { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
+
+/** Whether the visitor asked for less motion: then everything changes at once. */
+export const wantsStillness = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The transition that runs now, between two pages or two themes. Not every browser tells of it. */
+export const running = () => (document as { activeViewTransition?: ViewTransition | null }).activeViewTransition;
+
+/** What a page plays when it is seen waits until the page has arrived: two motions at once would disturb each other. */
+export function whenArrived(play: () => void): void {
+  const change = running();
+  if (change) void change.finished.finally(play);
+  else play();
+}
+
+const RISES: Keyframe[] = [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }];
+
+/**
+ * A picture of an element as it is now, to lie over its place while the new content arrives. It is dead: no pointer,
+ * no focus and no reader finds it.
+ */
+export function pictureOf(element: HTMLElement): HTMLElement {
+  const picture = element.cloneNode(true) as HTMLElement;
+  picture.inert = true;
+  picture.ariaHidden = "true";
+  picture.removeAttribute("id");
+  for (const named of picture.querySelectorAll("[id]:not(pattern):not(clipPath)")) named.removeAttribute("id");
+  // Else the receipts would find the values of the picture too.
+  for (const value of picture.querySelectorAll("[data-receipt]")) value.removeAttribute("data-receipt");
+  return picture;
+}
+
+/** Whether the new content comes up a little, only fades in, or does so below the head of a table. */
+export type How = "rises" | "flat" | "rows";
+
+export type Before = { picture: HTMLElement; height: number; opacity: number };
+
+/** What `content` in `box` looks like before it changes. */
+export function remember(box: HTMLElement, content: HTMLElement): Before {
+  return {
+    picture: pictureOf(content),
+    height: box.offsetHeight,
+    opacity: Number(getComputedStyle(content).opacity),
+  };
+}
+
+/**
+ * The content of a box has changed: the old one leaves, the new one arrives, and the box slides to its new height.
+ * The new content is in its place from the first moment, so it can be used at once. A change on the way starts from
+ * what is seen. `rows` is for a table: its head stays, and only what is below it changes.
+ */
+export function crossFade(box: HTMLElement, content: HTMLElement, before: Before, how: How = "rises"): void {
+  const arriving = how === "rows" ? [...content.querySelectorAll("tbody")] : [content];
+  for (const animation of [box, ...arriving].flatMap((each) => each.getAnimations())) animation.cancel();
+  for (const left of box.querySelectorAll(":scope > [data-picture]")) left.remove();
+  if (wantsStillness()) return;
+  const { picture, height, opacity } = before;
+  for (const head of how === "rows" ? picture.querySelectorAll("thead") : []) head.style.visibility = "hidden";
+  picture.dataset.picture = "";
+  Object.assign(picture.style, { position: "absolute", inset: "0 0 auto", pointerEvents: "none" });
+  box.append(picture);
+  picture.animate([{ opacity }, { opacity: 0 }], { ...LEAVE, fill: "forwards" }).onfinish = () => picture.remove();
+  for (const each of arriving) each.animate(how === "rises" ? RISES : [{ opacity: 0 }, { opacity: 1 }], ARRIVE);
+  glideHeight(box, height);
+}
+
+/** A box has another height than `before`: it slides there, and what is below it glides along. */
+export function glideHeight(box: HTMLElement, before: number): void {
+  const now = box.offsetHeight;
+  if (now === before || wantsStillness()) return;
+  box.animate(
+    [
+      { height: `${before}px`, minHeight: 0, overflow: "clip" },
+      { height: `${now}px`, minHeight: 0, overflow: "clip" },
+    ],
+    SLIDE,
+  );
+}
+
+/**
+ * The mark of the chosen one of several tabs, which is a pseudo-element of it or `to` itself, slides over from the one
+ * before, or from the place where that was. Only a picture moves: the tabs are chosen already.
+ */
+export function slideMark(
+  from: Element | DOMRect | null | undefined,
+  to: Element | null | undefined,
+  pseudoElement: string | null = "::after",
+): void {
+  if (!from || !to || from === to || wantsStillness()) return;
+  const before = from instanceof Element ? from.getBoundingClientRect() : from;
+  const now = to.getBoundingClientRect();
+  if (before.width === 0 || now.width === 0) return;
+  const start = `translate(${before.left - now.left}px, ${before.top - now.top}px) scaleX(${before.width / now.width})`;
+  to.animate(
+    [
+      { transform: start, transformOrigin: "0 0" },
+      { transform: "none", transformOrigin: "0 0" },
+    ],
+    { ...SLIDE, pseudoElement },
+  );
+}
+
+/** Where on the screen something was clicked, for what opens from there. */
+let clicked: { x: number; y: number } | undefined;
+
+/** Follows the clicks. A key has no place, so there the button with the focus counts. */
+export function followClicks(signal: AbortSignal): void {
+  document.addEventListener(
+    "click",
+    ({ clientX, clientY, detail }) => {
+      const focused = document.activeElement?.getBoundingClientRect();
+      clicked =
+        detail > 0
+          ? { x: clientX, y: clientY }
+          : focused && { x: focused.x + focused.width / 2, y: focused.y + focused.height / 2 };
+    },
+    { capture: true, signal },
+  );
+}
+
+const small: Keyframe = { opacity: 0, transform: "scale(0.94)" };
+const large: Keyframe = { opacity: 1, transform: "none" };
+
+/** Opens a dialog out of the place that was clicked. */
+export function openFrom(dialog: HTMLDialogElement): void {
+  if (dialog.open) return;
+  dialog.showModal();
+  for (const animation of dialog.getAnimations({ subtree: false })) animation.cancel();
+  if (wantsStillness()) return;
+  const { x, y } = dialog.getBoundingClientRect();
+  dialog.style.transformOrigin = clicked ? `${clicked.x - x}px ${clicked.y - y}px` : "50% 0";
+  dialog.animate([small, large], ARRIVE);
+  dialog.animate([{ opacity: 0 }, { opacity: 1 }], { ...ARRIVE, pseudoElement: "::backdrop" });
+}
+
+/** The same way back. */
+export const closeBack = (dialog: HTMLDialogElement): void => leave(dialog, [large, small]);
+
+/** A drawer slides in from its side of the screen, and out again. `from` is what `translate()` takes. */
+export function slideIn(dialog: HTMLDialogElement, from: string): void {
+  if (wantsStillness()) return;
+  dialog.animate([{ transform: `translate(${from})` }, { transform: "none" }], SLIDE);
+  dialog.animate([{ opacity: 0 }, { opacity: 1 }], { ...ARRIVE, pseudoElement: "::backdrop" });
+}
+export const slideOut = (dialog: HTMLDialogElement, to: string): void =>
+  leave(dialog, [{ transform: "none" }, { transform: `translate(${to})` }]);
+
+/** The dialog is closed when it has gone. */
+function leave(dialog: HTMLDialogElement, frames: Keyframe[]): void {
+  if (!dialog.open || dialog.dataset.leaving !== undefined) return;
+  if (wantsStillness()) return dialog.close();
+  dialog.dataset.leaving = "";
+  dialog.animate([{ opacity: 1 }, { opacity: 0 }], { ...LEAVE, fill: "forwards", pseudoElement: "::backdrop" });
+  const leaving = dialog.animate(frames, { ...LEAVE, fill: "forwards" });
+  leaving.onfinish = leaving.oncancel = () => {
+    delete dialog.dataset.leaving;
+    dialog.close();
+    for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel();
+  };
+}

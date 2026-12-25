@@ -30,6 +30,36 @@ export function inFormOrder(codes: string[]): string[] {
   return codes.toSorted((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 }
 
+/** Where we know more than that an Item was not found (docs/status-archive.md). */
+const KNOWN: Record<string, string> = {
+  "JPM 10-Q I.2": "JPMorgan's quarterly reports have no title for it, so we do not have this section.",
+};
+
+/** What to know about a section that we have, but not all of it (docs/STATUS.md, "Known gaps in the data"). */
+export function cutShort(
+  { ticker, form_type, fiscal_year }: Pick<Schemas["FilingDetail"], "ticker" | "form_type" | "fiscal_year">,
+  code: string,
+): string | undefined {
+  return ticker === "DE" && form_type === "10-K" && code === "7" && fiscal_year !== null && fiscal_year >= 2022
+    ? "Our text of this section ends early. The original has all of it."
+    : undefined;
+}
+
+/** The Items of a report that have no text here, each with the reason. */
+export function missingItems({
+  ticker,
+  form_type,
+  item_statuses,
+  sections,
+}: Pick<Schemas["FilingDetail"], "ticker" | "form_type" | "item_statuses" | "sections">): { code: string; why: string }[] {
+  const statuses = item_statuses ?? {};
+  const here = new Set(sections.map(({ item_code }) => item_code));
+  return inFormOrder(Object.keys(statuses).filter((code) => NAMES.has(code) && !here.has(code))).flatMap((code) => {
+    const state = statuses[code];
+    return state ? [{ code, why: KNOWN[`${ticker} ${form_type} ${code}`] ?? whyNoText(code, state) }] : [];
+  });
+}
+
 /** Why a filing has no text for an Item, for the reader. */
 export function whyNoText(code: string, state: Schemas["ItemState"]): string {
   const item = itemNumber(code);

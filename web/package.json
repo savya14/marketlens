@@ -16,7 +16,8 @@
     "types": "openapi-typescript ../tests/contract/openapi.json -o lib/api/schema.d.ts",
     "types:check": "npm run types -- --check",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:showcase": "playwright test -c playwright.showcase.config.ts"
   },
   "dependencies": {
     "clsx": "2.1.1",

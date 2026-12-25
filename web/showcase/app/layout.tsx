@@ -1,31 +1,49 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { SiteHeader } from "@/components/site-header";
-import { apiGet } from "@/lib/api/server";
+import { CommandPalette } from "@/components/command-palette";
+import { ReceiptLayer } from "@/components/receipt-layer";
+import { SidebarScript } from "@/components/sidebar";
+import { ThemeScript } from "@/components/theme";
+import { BackScript, Travel } from "@/components/travel";
+import { AddressWatcher } from "@/lib/address";
+import { getCompanies } from "@/lib/api/server";
+import { sans } from "@/lib/fonts/sans";
 
-import { dataLine } from "../lib/demo";
+import { WithCompanies } from "../components/side-header";
+import { HOST } from "../lib/site";
 
 import "./showcase.css";
 
+/** Every page says its own title, sentence and address (lib/site.ts). */
 export const metadata: Metadata = {
-  title: { default: "MarketLens", template: "%s | MarketLens" },
-  description: "SEC filings and financials of US companies, each number with its source",
+  metadataBase: new URL(HOST),
+  title: { default: "MarketLens: see the filing behind every number", template: "%s | MarketLens" },
+  twitter: { card: "summary_large_image" },
 };
 
+const VIEWS = [
+  { label: "Overview", href: "/companies/TICKER" },
+  { label: "Financials", href: "/companies/TICKER/financials" },
+];
+
 export default async function ShowcaseLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { newest_filing } = await apiGet("/v1/status", {});
+  const companies = (await getCompanies()).map(({ ticker, name, sector }) => ({ ticker, name, sector }));
   return (
-    <html lang="en">
-      <body className="flex min-h-screen flex-col">
-        <SiteHeader />
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
-        <footer className="border-t">
-          <div className="mx-auto max-w-5xl space-y-1 px-4 py-6 text-sm text-muted-foreground">
-            {/* scripts/showcase.py looks for the first sentence on every page. */}
-            <p>Research only, not investment advice. Data from SEC EDGAR filings.</p>
-            <p>{dataLine(newest_filing, process.env.SHOWCASE_REFRESHED)}</p>
-          </div>
-        </footer>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+        <SidebarScript />
+        <BackScript />
+      </head>
+      <body className="flex min-h-dvh flex-col text-base">
+        <WithCompanies companies={companies}>{children}</WithCompanies>
+        <CommandPalette views={VIEWS} companies={companies} all="/companies" />
+        <ReceiptLayer />
+        <Suspense>
+          <AddressWatcher />
+          <Travel base="/marketlens" prepares="near" hasWindow />
+        </Suspense>
       </body>
     </html>
   );

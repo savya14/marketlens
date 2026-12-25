@@ -1,0 +1,39 @@
+import type { Listed } from "@/components/company-picker";
+
+import type { Entry } from "../lib/entry";
+import { INTRO_SCRIPT } from "../lib/intro";
+import { Explorer } from "./explorer";
+import { Film } from "./film";
+import { HeroStart } from "./hero-start";
+import { Typed } from "./typed";
+
+/**
+ * The first screen. The film is a layer that stands still while the words and the window move over it, and at the
+ * lower end it goes over into the page (app/hero.css).
+ */
+export function Hero({
+  companies,
+  first,
+}: {
+  companies: Listed[];
+  /** The company in the window at first. */
+  first: Entry;
+}) {
+  return (
+    // The script writes on this element before React knows it.
+    <section aria-labelledby="headline" className="hero" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
+      <Film />
+      <div className="hero-words px-(--gutter) text-center text-on-film-deep">
+        <h1 id="headline" className="hero-headline font-display text-hero">
+          <Typed lines={["See the filing", "behind every number."]} />
+        </h1>
+        <div className="hero-command-place">
+          <HeroStart />
+        </div>
+      </div>
+      <Explorer companies={companies} first={first} />
+      <div aria-hidden className="hero-fade" />
+    </section>
+  );
+}

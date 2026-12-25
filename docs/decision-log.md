@@ -678,3 +678,476 @@ Major architecture decisions also have a full ADR in `docs/adr/`.
 - **A release is a pre-release first, and the latest one only after its test.** `release-check.yml` starts when a release is published, and does what a visitor does: it installs with the public command before anything of the repository is on the machine. It runs the browser tests of that release, not those of the newest commit.
 - **`shell: bash` in that workflow is needed.** Without it GitHub does not use `pipefail`, and a failed download in `curl ... | bash` would count as a success.
 - **Not chosen:** a voice or music, a video that is made again by itself, and the video as a file of the release (the page would then depend on another site).
+
+## The redesign (2026-12-23)
+
+- Approved (Savya): the whole prompt, as the plan: a new look for the app and the showcase, the page `/filings`, charts drawn by hand, new files and folders inside `web/`. On the branch `web-redesign`, merged only after step 9. No new package, and nothing under `src/` changes.
+- **The branch starts from `main`.** Its PR #20 has the content of `week-8b1-release` (compared: no difference), although git does not list that branch as merged.
+- **Each colour is written once, with `light-dark()`.** Rejected: a block for `.dark` and the same block again for the system's setting, which would drift apart. The build turns it into variables, so browsers without `light-dark()` get it too (read in the compiled file).
+- **Two states for the theme, not three.** Switching back to the system's own theme forgets the choice, which means following the system again.
+- **A control's edge is `#7F859C` (light) and `#646B86` (dark):** 3.7:1 on the page and 3.4:1 on a band. The hairline colour of the prompt has 1.3:1 and stays decoration.
+- **Tailwind's own colours, sizes, radii and shadows are switched off,** so a class outside the design does nothing instead of slowly bending it.
+- **Source Serif 4 without its axis for optical size:** 51 KB instead of 122 KB, and it is used at 16 to 26 px only.
+- **The mark is one drawing in one colour pair.** Of four drafts, the two with a label and a number in each row looked like a face at 64 px, and the outline like a list icon.
+- **The receipt is one element, filled by events on the document.** Values carry a short JSON in `data-receipt` (about 200 bytes; what is usual is left out). Rejected: the native `popover` with one element per value, which a table of 150 values pays for 150 times, and which cannot stay open while the pointer goes into it.
+- **It follows `pointermove`, not `pointerover`.** `pointerover` also fires when a table scrolls under a resting mouse, and then receipts would pop up by themselves.
+- **The panel is above the value.** Below it would cover the rows that are read next.
+- **The words of a derived value count quarters, not months:** a quarter of Costco has 12 or 16 weeks. They also say that the filing has the longer period and not this figure, because that is what a reader finds there.
+- **Numbers are not blue.** They are in the colour of text, with a thin underline in the film colour; the accent is left for the one that is marked.
+- **"Read it here" depends on what the page has loaded.** The company page knows its filings; the comparison does not load any, so its receipts lead to sec.gov only.
+- **Charts place everything along the width in percent.** Rejected: a `viewBox`, which stretches the text with the chart, and measuring in the browser, which shows nothing without a script.
+- **The reports of a company are a small table, year by quarter.** All 50 companies have one report per fiscal period (checked: none twice, none without a period), so nine years fit in nine rows. The list before had 32.
+- **Amounts in words keep one decimal place:** "$19.0 billion", not "$19 billion" beside "$61.2 billion".
+- **The name of a unit is said once,** in the corner of a table ("In millions of dollars"). Only rows in another unit carry their own. This halved the height of the table.
+- **No `loading.tsx` around the first content.** It would send 200 before `notFound()`, and hide the content without JavaScript. Skeletons are only where the browser loads something.
+- **The metric of the financials page is chosen by links,** not by a click on the row. It works without JavaScript, has an address, and leaves the values their own links.
+- **"A scale for each" is offered only when it helps:** when the smallest company is under a tenth of the largest. It is a way to look and not a choice of data, so it is not in the address.
+- **The points of the comparison are named by the company's name,** not the ticker. Otherwise a screen reader's list of links has six times "NVDA", and so has a test that looks for the one link to the company.
+- **A 429 shows a countdown, but its button works at once.** A blocked button would be right for us and wrong for a visitor whose limit was lifted earlier.
+- **Lists have their day, sector or year at the left,** spanning the rows. The first try, a grey band per day, was more band than list: most days have one or two filings.
+- **The palette is a native `<dialog>`** (the browser keeps the focus inside and closes it on Escape) with a combobox and a grid. Rejected: a list of 150 entries, three for each company.
+- **The reader recognises headings by their look only** and says so to nobody: a short line without a digit or a full stop, with a sentence after it. It is set semibold and not announced as a heading, because it is a guess.
+- **Search in a filing marks with the CSS Custom Highlight API.** Rejected: wrapping each match in `<mark>`, which changes the text that React manages and is slow for 1,000 matches. A browser without it still jumps from match to match.
+- **"Around January 31".** The SEC has one day for the end of the fiscal year, but NVIDIA's year ends on the last Sunday of January. Next to "ended Jan 25, 2026" the plain date looked like a mistake of ours, so it says "around" when the years we have ended on other days.
+- **The five weakest points of the app's pages, found in the pictures and fixed:** the date above; the search of the reader was wider than its text; the details of a filing began lower than the sections; "(no text here)" broke in the middle; and the chips of the comparison took three rows on a phone.
+- **The film is anchored to the lens,** so the line in the lens and the place under it always agree. On a phone only the film moves; the lens would cover the search.
+- **The lens and the two views of the window are radio buttons with `:has(:checked)`.** They work without JavaScript.
+- **The lens shows a line only when its figure equals the stored value.** A report that is worded otherwise loses the place, and the page still builds.
+- **"Follow one number" ends in an open receipt.** Otherwise nobody sees one without pointing at a number.
+- **Known mistakes of Deere say "since fiscal 2022".** Found on the way: the 10-K for fiscal 2026 (`0001104659-26-138268`) ends at the same sentence, so the gap in `STATUS.md` has one more year (FY2022 to FY2026).
+- **The video is the new design,** filmed on a throwaway copy that was built from this branch: 63 s, 3.0 MB. Its first picture is an AVIF of 57 KB instead of the JPEG of 111 KB. It exists in the light theme only: a second file of 3 MB would need another exception in the check before a commit, and would double what every clone carries.
+- **The five weakest points of the showcase, found in the pictures and fixed:** half of a wide screen was empty under the five steps, and the first lacked the accession number; the mistakes were the quietest part; the window was 1,700 px tall on a phone; nothing showed the full app; the misses in the fields of 100 were too small.
+- **A mistake that only the production build showed:** a company and a metric chosen quickly after each other lost the company, because the second change started from an old address. Fixed.
+- **The controls of Financials are in the row of the tabs on a large screen.** They stood above the chart and pushed the table, which is the point of the page, to the lower edge of a laptop's screen. At 1440 × 790 six of its rows are now visible without scrolling. Rejected: the chart below the table, because then a row that is chosen changes something out of sight.
+- **A shade behind small text on the light film, and nowhere else.** Measured on the pixels, that text had a contrast of only 3.0 where a bright line of the film ran behind it. Rejected: a shade behind the whole column, which hid the film on a phone, and a shadow around the text, whose edge can be seen.
+- **In a low window the bars scroll away.** At 400% zoom three bars left 35% of the reader for its text; now it is 57%, and more on all other pages. The bar at the bottom stays, so every place can still be reached.
+- **A value with the keyboard's focus is scrolled into view by us.** Browsers are content with a part of it, and put a value that was out of sight behind the fixed first column. Gone through with the keyboard, both ways, on eight combinations of page and size (about 1,300 stops): every one is fully visible.
+- **The Tab key skips what cannot be seen,** such as the passages of the lens that are not chosen. Before that, the focus was lost after the first receipt of the start page, and most of the page could not be reached with the keyboard.
+- **The theme is also set by the switch.** Next.js builds the page for an unknown company in the browser, where the script in `<head>` never runs, so a visitor with the dark theme got a white page. The production build did it too.
+- **The comparison says that it needs JavaScript.** It showed grey boxes for ever. Its server may not ask for what a visitor chose (`web-pages.md` 2), so it leads to the pages of the companies.
+- **Points of the comparison that lie close together stay smaller than 24 px.** Their place is the information, which WCAG 2.5.8 allows, and the table below has the same links.
+- **A small loss takes only the room it needs.** The first rule let every axis end at a round number, so Amazon's loss of $2.7 billion in fiscal 2022 pulled the comparison of the start page down to -$50 billion, and a quarter of it was empty.
+- **Measured on the final build, 2026-12-23**
+
+| What | Result | Target |
+|---|---|---|
+| LCP of the start page (412 px, 1.6 Mbit/s, 150 ms, processor four times slower) | 0.80 s in both themes | under 2.5 s |
+| CLS | 0.009 light, 0.008 dark | under 0.05 |
+| JavaScript, compressed | 162 KB, of which at most 31 KB is ours (with Next's link and the helper for class names) | 60 KB of our own |
+| The finished showcase in a browser, all pages | 44 pages, 133 jumps inside pages, 42 links to other sites: no dead link, no console error, no request to another site | the same |
+| Contrast on the film, six widths from 320 to 1920 px, both themes, three places of the lens; the worst hundredth of the pixels around the letters | small text 4.56, headline 4.50 | 4.5 and 3 |
+| Values in tables that get the keyboard's focus | 1,304 stops, every value fully visible | all |
+| Sideways scrolling at 320, 375, 768, 1024 and 1440 px, with and without JavaScript | none, 18 addresses | none |
+| The start page in both themes and six pages of the app in WebKit, the engine of Safari (macOS 15.7), at 1440 and 390 px; used there: the receipt, the search, the find, the lens, the theme | the same as in Chromium, no script error | the same |
+| End-to-end tests | 27 of 27 through Caddy on the production build; 25 of 27 on `next dev`, without the two that need Caddy | |
+
+## The rebuild (2026-12-24)
+
+- Approved (Savya): a second prompt, as the plan: the same product with the structure, the pace and the scroll-driven pipeline of <https://tessera.atharv.site/>. It replaces the redesign above wherever they differ. Kept from it: the receipt, the charts, the reader, the palette, the tests. No new package, and nothing under `src/` changes.
+- **Learned from the running site, written in our own code.** Tessera's frontend is not public and its repository has no licence. Heights, timings and the way things follow the scroll were measured in a browser. Its code, pictures, drawings, mascot, name and sentences are not used. Cal Sans and Figtree are free under the OFL.
+
+**The first screen**
+
+- **The film is photographed by a camera in our own script.** A flat pattern of pages looked like wallpaper. The camera stands at an angle, is sharp in one band only and has a lamp behind the film. Bright pages lie only where no words stand.
+- **The window's film is CSS over the last state.** A script that builds the scene step by step would show an empty window until it runs, and for ever without JavaScript.
+- **The receipt in it is the real one,** also on a phone. A drawn receipt for the film gives way to it when the film ends.
+- **Glass with 17% to 10% white, not 36% to 26%.** Our film is darker than a sky: with more white, "Compare" on it has less than 4.5:1.
+- **The film is as high as the largest window** (`100lvh`), not `100svh`. On a phone the bar of the browser goes away while scrolling, and the ground showed below the film.
+- **An own sign for the code instead of GitHub's logo,** because the logo has rules of its own.
+- No strip of film in the footer: the prompt wants the film in the hero and the share image only.
+
+**The sections**
+
+- **Drawings are made of their number:** 72 sheets for 721,276 figures, 100 drawers, 152 doors. A filing cabinet of microfiche drawers instead of a plate with cubes, because it says what is counted.
+- **Four straight strips from the lens, at an angle.** Right-angled arms would be Tessera's.
+- **Numbers on the cards are set in Figtree.** The digits of Cal Sans that are equally wide have too much space between them.
+- **The fourth mistake is JPMorgan's quarterly reports,** whose discussion is missing in all 24. It is the largest gap in the sections.
+- **The lines that show a mistake are copied word for word into one dated file.** Three of the four companies are not on the site, so the build cannot ask for them.
+- **The list of mistakes has no timer.** The bar of the open entry is an animation, and its end opens the next one. So the bar and the change can never disagree, and a pause stops both.
+- **The papers on the desk are opaque,** not 80% white with a blur. Text through glass was hard to read. Below 1024 px they lie in a row to swipe.
+- **Sections are up to 1920 px wide,** because the original fills a wide screen too. **The large name is "marketlens"** with less negative spacing than the original's (-0.04em), and its size follows from its own width, so ten letters fit.
+- **Three columns of links, not four,** and no strip of figures twice: everything in the footer leads somewhere.
+- "Two ways in" shows operating cash flow, because revenue is already in the first screen and in the sentence.
+
+**The pipeline**
+
+- **One set of elements for both forms.** The stylesheet decides whether it is a stage or a list, and the script reads the answer. Rejected: two versions, of which one is hidden, which doubles the page and can drift apart.
+- **`--front` is written only on the few elements that draw.** On the whole section, the browser looked at all of its elements in every frame.
+- **Everything is a multiple of one unit** that follows the height of the window. With fixed sizes the cards were cut off on a small laptop and lost on a large screen.
+- **The prompt's list of steps was checked against the code and corrected:** an amended report is not listed, but its figures count; what is left out has its number and its reason. "We ask" and "See the rule" are our own words.
+- **An example stands on a card only as long as the stored value belongs to it.** What it is compared with is not in the API, so it was read in the filings and is written down with the number of the filing.
+
+**The app**
+
+- **A bar with a drawer below 1024 px,** also on a tablet: a sidebar of 256 px would take a third of it.
+- **The newest revenue of every company on the first page.** It was only a table of names. Ten comparisons with fixed addresses bring it, so the rule for the server holds (`web-pages.md` 2). No small charts there, because every chart needs its table on the page.
+- **Bars of sheets only where there is room for the names too.** At 1280 px, a common laptop, they cut the names of the companies.
+- **The older bars of a chart are stacks of sheets, the newest is solid.** The newest year is no longer known by its colour alone, and the charts look like ours.
+- **The controls of Financials are in the row of the tabs, and its chart is lower:** nine rows of the table are in the first view at 1440 × 900.
+- **Shared parts look at the width of the content, not of the window.** Beside a sidebar the two differ.
+- **No small charts, no logos, no scores.** The ticker stands on a tile where others have a logo.
+
+**Access**
+
+- **In a low window the receipt stands beside its value and is as wide as that side is free.** At 200% zoom it covered the value that had the focus. With a fixed share of the window it still did, for values in the middle.
+- **A list that a search opens is no stop for the Tab key.** Chrome makes every box that scrolls a stop when nothing in it can have the focus. The list closed at once, and the focus was nowhere. Found because the check now reports a lost focus instead of ending there.
+- **Text that is typed before the scripts arrive is kept** (`useEarlyText`). React would clear the field.
+- **What is cut off in the window and on the papers moves for the keyboard only,** so everything with the focus can be seen.
+
+**Speed**
+
+- **`content-visibility` only for "Measured, not promised" and the three sections after the pipeline.** Measured on a phone's page with a processor four times slower: the first paint takes 148 ms instead of 200, and the work until the page is loaded 399 ms instead of 580. For all sections (another run) it was 116 instead of 226, and 351 instead of 621. But Safari has no scroll anchoring: a wrong height above the reader moves the page under them. While scrolling it costs about 3 of 470 frames.
+
+**Laid beside pictures of the original, and fixed because of it.** Start page: the numbers on the cards were too heavy; the paper in front, "The check", was half empty, so it now lists the figures too, each with the name it was taken from; the window with the mistakes was too tall. App: the first page was only a table; the columns of the filings collided on a tablet; the focus ring of the search was too heavy; the titles in the reader had the wrong face; the company table and the smallest charts were cut off on a narrow screen.
+
+**A test that failed twice under load was not a fault of the reader.** Against `next dev`, all browsers of the tests are one visitor to the API, and a second run within a minute reaches its limit of 120 requests (`web-pages.md` 7).
+
+**Measured on the final build, 2026-12-24** (MacBook Air M4)
+
+| What | Result | Target |
+|---|---|---|
+| Frames while scrolling through the pipeline, 1440 × 900 | median 16.7 ms, slowest 16.8; processor four times slower: median 16.7, slowest 33.3, 0.8% over 20 ms | close to 60 a second |
+| Frames through the whole page on a phone's screen, processor four times slower | median 16.7 ms, 99 of 100 under 16.8, slowest 33.4 | the same |
+| LCP of the start page (412 px, 1.6 Mbit/s, 150 ms, processor four times slower) | 1.08 s in both themes; 0.80 s before the rebuild | under 2.5 s |
+| CLS | 0.000 | under 0.05 |
+| JavaScript, compressed | 172 KB, of which at most 40 KB is ours (with the helper for class names and parts of Next's link) | 60 KB of our own |
+| The whole start page | 499 KB light, 539 KB dark | |
+| The finished showcase in a browser | 44 pages, 133 jumps inside pages, 49 links to other sites: no dead link, no console error, no request to another site | the same |
+| Contrast on the real pixels, both themes, 1440 and 375 px; the first screen at five widths | about 5,400 texts of the showcase and 8,300 of the app: none below its limit. Not counted: the number under the lens, which the lens shows itself, and two lines in the faded end of a paper | 4.5 and 3 |
+| Places that get the keyboard's focus, at 1440 × 900, 375 × 812 and at 200% zoom | about 3,000, each with a visible outline, and every value in view | all |
+| Sideways scrolling at 320, 375, 768, 1440 px and at 200% zoom | none | none |
+| End-to-end tests | 32 of 32 through Caddy on the production build; 30 of 32 on `next dev`, without the two that need Caddy | |
+
+## The product (2026-12-24)
+
+Savya's third prompt for the branch `web-redesign`: "from a good-looking demo to a real product". Somebody who has never heard of MarketLens should find a company they know, read its newest
+figures at once, see where a number comes from and trust it, within a minute, without anything that jumps, flashes or loads visibly. The rules are in `web-design.md`, `web-pages.md` and
+`launch.md` 7.2; here is what was open, and what we chose.
+
+**The data of the public site**
+
+- **All 50 companies replace the five (Savya).** With five, the site was a demo of the app; with 50 it is the product, and installing the app is for those who want all reports since 2019. The size is
+  no reason against it: 223 MB of the 1 GB that GitHub Pages allows.
+- **A company that fails keeps yesterday's data, and the sixth failure stops the day.** With 50 companies one of them will fail sooner or later, and a site that then stays old for all of them would be worse than one
+  line that says "Not refreshed today". What the failed attempt had already stored is taken out again: a new report without its figures would look like a mistake of ours.
+- **A 403 stops everything at once.** It means that the SEC refuses the machine and not the company. Asking 49 more times would be rude and would not help.
+- **A report that was read in part is no failure.** JPM's quarterly reports are always `partial`; as a failure, JPM would never be refreshed.
+- **The companies are refreshed one after another.** Only so is it clear which one failed. It is slower than all at once; how much, only a real run will show.
+- **One data file for each company, loaded when it is needed.** With all figures in the page, `/` would have several megabytes. The file also has the first lines of each section of the annual report, for the window on
+  the first screen.
+- **`sitemap.xml` is compared with the finished pages** by `scripts/showcase.py`. A list that is made separately is wrong after the first new kind of page.
+
+**Finding a company**
+
+- **`/companies` exists on the public site only.** The app's first page is the same list already.
+- **"xyz" is the ticker of Block,** so the site answers with Block and not with "Nothing found".
+- **ConocoPhillips has no other name.** "Conoco" is the start of its own name and is found anyway.
+- **What is typed stands behind the `#` of the address** and is written there 0.3 s after the last key, or at once when something is clicked. In front of the `#` it would be sent to GitHub with every
+  reload. Next.js throws away a page change that has begun when the address is changed after it, so a quick click after typing was lost at first.
+- **No field has the focus by itself on `/companies`.** On a phone the keyboard would cover the list that the page is about.
+
+**The dashboard**
+
+- **The table is in billions of dollars, sorted by revenue.** So six metrics fit beside the names without sideways scrolling, and all numbers of a column have the same digits after the point.
+- **The metric is a part of the path on `/compare` and a parameter on `/dashboard`.** The first has a finished page for every metric, which the script checks and a search engine finds; the second is one page.
+- **"Remove all" beside the chips** was not in the prompt. As a stranger I wanted to compare Coca-Cola with Walmart, and had to remove five companies one by one.
+- **The pointer does not ask again for a file that failed.** The message with its button would go away from under it. A click asks again.
+- **The sidebar stands below the header there,** so that every page of the site has the same header in the same place.
+
+**Motion**
+
+- **View Transitions through React's `<ViewTransition>`,** which the React inside Next.js 16.5.3 has. Next.js's own switch for it is not needed. Browsers without it change the page at once.
+- **The new page begins 70 ms after the old one begins to leave.** With both at once the texts can be read on top of each other; one after the other takes twice as long.
+- **Back is handled by us.** React animates a page change only when it begins it, and Next.js takes Back from the browser at once. A line of script in the page hears the event first and hands it on inside a transition. The
+  places of the pages are kept in `sessionStorage`, one for each entry of the history.
+- **A click during a page change goes to what lies under the pointer.** The browser shows pictures of the page for that time, and no click reaches anything behind them. So a press ends the change, and its click is sent
+  again to what is there. Ending it with `skipTransition()` would be simpler, but React writes that into the console as an error.
+- **Charts glide by script and not by CSS.** Lines, names and the axis have to arrive together, and the points of a line are no property that CSS can animate.
+- **The theme is kept at the click.** It was written in the first frame of the fade, so somebody who left the page at once lost it. Found by a test on the production build.
+- **Fonts are `optional`.** With `swap` the text changes in front of the reader on every first visit. The price: on a slow first visit the page keeps the fallback, which has the same width.
+
+**The receipt**
+
+- **It stands beside its value.** Above and below are the rows that people read next.
+- **Where it must cover something, it covers the labels of other values.** At 1280 × 720 every place around a value of a company page has something in it. All of it counted the same, and 42 of 108 receipts lay on
+  the sentences or on their own label, in the app also on the name of the company. Now the name, the sentences and the value's own label come first: 0 of 108 on the site, 0 of 108 in the app, in six window sizes.
+- **In the window of the first screen, on a phone, it has no "What is this?".** With it the buttons were below the edge of the window. The full receipt has it.
+- **Numbers per share keep the digits of their row** (0.30, 0.375): cutting them to two would change them.
+
+**What people see of us**
+
+- **The pictures for shared links are JPEG,** made with `sharp`, which Next.js brings along. As PNG such a picture has 820 KB; as JPEG the largest of the 50 has 78.
+- **A company that is known by its ticker is named once in titles:** "AMD", not "AMD (AMD)".
+- **A printed page lists its filings with their addresses.** A link cannot be clicked on paper.
+- **"Report a mistake" is a link to a GitHub issue,** because a form would need a server.
+
+**Found late: the app's health check asked the API for data.** Docker asks `/healthcheck` every ten seconds and takes any answer, also a 404. Since the not-found page has a search, that 404 loaded the list of companies. In
+CI the server runs before the database has data. In a rehearsal it remembered an empty list of companies for five minutes, and 20 of 34 browser tests failed. The address has an answer of its own now (`web/app/healthcheck/route.ts`). It was
+found only by a rehearsal of the CI job with its small test data; `next dev` with all 50 companies never showed it.
+
+**The review.** A separate agent got the prompt, the checklist and the running site, and had not seen the work. It found no wrong value, period, unit or accession number, but 17 other things. All
+are fixed. The most important ones:
+
+- **`/companies/APPLE` said that we do not have Apple.** An address may be a name as well, so the not-found page now asks the same search and says "Did you mean: Apple". "aple" is found too, and "-" or "..." find nothing instead of everything.
+- **On a phone, the table of all 18 metrics had its own frame to scroll in,** and more than half of it was out of sight. It has its full height now. The fixed header is gone there, so each group repeats the periods.
+- **The video showed the old app.** It is filmed again, with a script, on the production build with all 50 companies.
+- **Two of the five colours for lines were too dark on the dark theme.** They have a contrast of 3 to 1 or more now, against the page and against a card, and the test for readers with a colour deficiency still passes.
+- **An address with six companies, or with one that we do not have, lost them without a word.** A line says now what is left out and why.
+- **The lens of the first screen lay over the table without JavaScript,** where nobody can move it away. There it is hidden.
+
+Two wishes of the reviewer as a stranger are built as well: "Newer: Q3 FY2027" beside the switch for years and quarters, and an answer when the CSV file is saved.
+
+**Not done, and why**
+
+- **"apple revenue" and "health care" find nothing.** The search finds companies by ticker and by name. The names of metrics and sectors in it would be a second kind of search; the sectors have their own filter.
+- **The browser tests of the public site do not run in CI yet** (`npm run e2e:showcase`). They expect all 50 companies, and the test data of CI has seven, so their place is `showcase.yml`, between the check of the
+  pages and publishing. Left for the next step, because a test that fails there by chance would stop the site from refreshing: first they should pass on GitHub's machine a few times.
+- **The daily run with 50 companies was not measured on GitHub.** Only a real run shows its time.
+
+**Measured, 2026-12-24** (MacBook Air M4; before: the rebuild with five companies)
+
+| What | Before | After | Target |
+|---|---|---|---|
+| Pages; files; size | 47; 303; 22 MB | 473; 2,498; 223 MB | under 300 MB |
+| Building the pages | 38 s | 42 s; 16 to 24 s with the cache | under 5 minutes |
+| `/`: HTML compressed (and not) | 105 KB (770) | 82 KB (637) | under 150 KB |
+| `/`: JavaScript, fonts, pictures, compressed | 175, 91, 202 KB | 206, 91, 189 KB | |
+| `/`: height on a phone, 375 × 812 | 24.3 screens | 13.9 screens | 14 |
+| `/companies/NVDA/`: HTML, JavaScript, fonts | 24, 160, 41 KB | 24, 187, 41 KB | |
+| `/compare/`: HTML, JavaScript, fonts | 15, 166, 41 KB | 19, 192, 41 KB | |
+| `/dashboard/`: HTML, JavaScript | | 52, 196 KB | |
+| LCP on a simulated phone (1.6 Mbit/s, 150 ms, processor four times slower): `/`, a company, the dashboard | | 1,072, 700, 784 ms | 2.5 s |
+| CLS, the same three pages | | 0.0000 | 0.05 |
+| First picture after a refresh, the same three pages, also with a processor four times slower | values behind grey boxes for 4 to 5 s | equal to the finished page, to the pixel | all values readable |
+| Layout shift after a click, the largest of all rows of the table in `web-design.md` 5 | | 0.0028 | 0.02 |
+| Longest task after a click | | none over 50 ms | 50 ms |
+| `/` of the app, empty and full cache | | 118 to 420 ms, 24 to 34 ms | |
+| 470 pages in a browser | | no error, no dead link, no request to another site | the same |
+| Tests | 235 unit, 32 browser | 360 unit, 34 browser (app), 28 browser (public site); 2,729 Python | |
+
+The JavaScript has grown by 26 to 31 KB: the search with its names, the chart that changes in place and the page changes are new.
+
+## 2026-12-24: What the site says about itself
+
+Savya looked at the finished start page and asked for these changes.
+
+- **"What it does not do yet" is gone, and nothing takes its place.** It spoke of things that nobody had asked for, and made a finished product look unfinished. The advice line stays in the footer.
+- **"What it gets wrong" became "What we refuse to show".** The old section listed four errors that are still in our data. A visitor who reads that first doubts every number. The new one shows what the checks
+  stop. It covers all 240 values that are left out, by rule: 62 differences of two figures that do not fit, 28 below their own quarters, 148 with a tag that means something else, 2 below zero.
+- **The cases were read in the data and not in our notes.** The resolver ran over the stored facts of all 50 companies, read-only, and gave the same 26,345 values and the same 240. GE's fourth quarter of 2022 at
+  minus 12.1 billion, which `xbrl-facts.md` names, is no longer such a case: a later filing has that quarter. Its research spending is one (808 for the year, 1,269 for nine months, in millions).
+- **Known errors are not hidden, they moved.** They stand where somebody would rely on the value: in the receipt of Visa's dividend of fiscal 2021, above Deere's Item 7, at JPMorgan's quarterly reports.
+  "Known mistakes" is gone from both dashboards, the sidebar, the footer, the about page and the pipeline.
+- **"Compare them all" is one chart.** Choosing companies and sorting is the work of the dashboard. The table beside the chart also showed other companies than the chart did.
+- **Three measurements are on the start page,** because nobody found the page with all seven.
+- **The seventh card was missing in builds that do not ask the SEC:** their `SHOWCASE_REFRESHED` is an empty text, and `??` lets that through.
+- **The test count is the number that passed,** 2,728, without the one that is known to fail.
+- **The frosted search blurred nothing, in either theme.** The name of the header for page changes switched it off. The film of the light theme is out of focus anyway, so only the dark one showed it.
+- **One test of the app pressed Tab before the page was there.** The chart below the field arrives 70 to 100 ms after it, and on a fast run there was nothing to go to. The test waits for the chart now.
+
+**Measured again:** the start page has 13.2 phone screens (13.9 before), 86 KB of HTML (82) and 202 KB of JavaScript (206), compressed; LCP on a simulated phone 1,080 ms, the dashboard 772, a company 700; CLS 0.
+13,619 values on 473 pages equal the API's answers, 0 wrong; 470 pages opened in a browser without a problem; 108 receipts, none covers what it must not.
+
+## 2026-12-24: The reader on the first screen
+
+- **The opening plays on every visit again.** The brief had asked for its last state after a refresh, so the number was marked and its receipt open from the first moment. Savya found the earlier way better:
+  a plain table, and then the lens comes. The values are still there in the first picture. The headline types itself only once in a session, because a text that vanishes at every refresh is in the way.
+- **A character, but our own.** Savya likes the small creature on Tessera's page that looks at the pointer. Ours is the logo with a magnifying glass: it says what the product does, and the lens comes out of its hand.
+- **At the right end of the window,** so it looks across the table at the number that it shows.
+- **It moves only when the visitor does.** An endless movement would need a pause button.
+- **Found by its test:** the empty places of the text above lay over it and took its clicks.
+
+**Later the same day: the first reader was wrong, and the lens is gone.** With a smile, paws and a magnifying glass it was a cartoon, and it did too much. Savya wants it to appear from behind the
+window and nothing else, and no number marked. So the lens, the receipt that opened by itself and the button "Play it again" are removed. The new figure was chosen from twelve drawings on the real film:
+lines looked like a beehive, flat shapes like a ghost of an old game, dots lost their eyes on the dark film. Frosted glass belongs to the window it stands behind. Only its eyes still move, with the pointer.
+
+## 2026-12-24: A ruler instead of the strip of film
+
+- **Savya did not like the strip of film in "What we refuse to show"** and asked for exactly the ruler and the movement of Tessera's "What we threw away". So the measures and times are the ones measured on that
+  page: 8 lines for each entry, a mark of 26 px, 5 seconds, words that move 8 px in 250 ms. The code, the words, the colour and the slip of paper are ours. The likeness is wanted.
+- **Two differences stay:** the list waits while the pointer is on the slip, and it has a pause button, because WCAG 2.2.2 asks for a way to stop what moves by itself.
+- **The dimmed words are a little darker than there** (62% and not 55%), so that they have 5.1:1 in the light theme.
+- **Found on the way:** the light on the strip of film never filled. Its animation changed the size of a background picture that it did not have, and the test only asked whether an animation runs. The test
+  measures the width of the mark now.
+
+## 2026-12-24: The dotted reader, and a chosen company that nobody could see
+
+- **The reader is made of dots now, and sits at the left above the search of the window.** Savya chose "L big dots" from the twelve drawings, instead of the glass one that Claude had picked. It is drawn from
+  the number of dots in each row (`components/reader.tsx`). A thin ring in the colour of the dots goes around each eye: on the dark film the gaps between the dots are as dark as the eyes.
+- **The arrow keys put a company behind the title of its sector.** The title stays at the top of the list while it scrolls, and `scrollIntoView` takes a row below it for visible. Both lists of companies had
+  the fault, in the app too. They have a `scroll-padding` of the height of the title now, so the first company of a sector also shows the title.
+- **Its test goes through the whole list, down and up,** and asks what lies on top of the chosen row. It fails on the build of before, at Alphabet.
+
+## 2026-12-24: Less haze, and drawings that move as things do
+
+- **The first screen has no white veil over its window any more.** Savya: "too much haze". The film still goes over into the page, but behind the window.
+- **"Compare them all" is gone from the start page.** The dashboard opens with the same chart. In its place are five measured cards of `/how-it-is-built`, "Computed from filings, not typed by hand"; "Measured, not
+  promised" at the end of the page went away, because it showed three of the same cards. The headline follows the one that Savya named from Tessera, and says "from filings", because that is what is true here.
+- **The case in "What we refuse to show" is a window that runs out of the page** and no slip of paper in the middle of it. The values moved to its left, because the right side fades.
+- **Every drawing moves in its own way.** Before, all parts dropped or grew on arrival and went up 5 px under the pointer, also a drawer, which can only slide. Rejected: a library for motion or physics. The curve of
+  a free fall is a cubic Bézier exactly, and the rest is a way along an edge of the room.
+- **What is hidden is cut off by the outline of the part's own block.** That is exact for a part that goes along one of its edges, and needs no second drawing.
+- **The comparison lost its small form** (`small`, `address="none"`), which only the start page used.
+
+## 2026-12-24: One search on the first screen, the command, and real glass
+
+- **The large search is gone from the first screen, and the command that installs the app is in its place.** The search in the header finds the same 50 companies. Savya asked for the command as Tessera shows it: one
+  line, its end faded out, a button that copies it. The search inside the window stays, because it filters the tree there.
+- **It says for whom it is:** macOS and Linux, with Docker. "What it installs" leads to the whole command, the script and the needs. Windows has no command, because it is not supported (`launch.md`).
+- **"The same frosted look in both themes" meant the same material and not the same colour.** Claude had painted one blue over the film in both. The glass now takes its colour from the film.
+- The soft dark patches behind the small words on the film are gone too; the letters have a dark edge instead.
+
+## 2026-12-24: No double exposure between two pages
+
+- **Filmed frame by frame, the page changes had four faults:** both pages could be read at once, the mark in the bar was seen twice, a page with another frame (the dashboard) and the footer cut without any fade, and a link to a
+  far place jumped 13 screens in one frame.
+- **Now the old page is gone before the new one begins** (140 ms, then 360 ms). It takes 0.5 s and not 0.3 s, but the new page can be used from the first moment.
+- **React animates only the outermost of what comes or goes.** So `(pages)/layout.tsx` and `dashboard/layout.tsx` are a `<Page>` too.
+- **The ticker does not fly any more:** it stands before the name in a table and behind it in a title, so the two crossed on the way.
+- **A far place on the same page is shown like another page.** Scrolling there would run through the pipeline and all drawings.
+- **The list of a search slides open and does not grow.** While it grew from 97%, an arrow key measured a smaller list and scrolled a few pixels short: 1 of 12 runs of the test for the arrow keys showed it.
+
+## 2026-12-24: The first screen does not repeat the header
+
+- "Open the dashboard" and "See all 50 companies" are gone from the first screen: the header has both, and on a phone its menu. Savya asked for it. More of the table can be seen.
+
+## 2026-12-24: The arrangement of Tessera
+
+- **Savya asked for a one-to-one copy of the look of Tessera:** its fonts, the size of its window, its sidebar and its dashboard. The measures were taken from its pages at 1440 × 781, 768 and 375 px. The code, the words, the drawings, the
+  colour and the reader are ours.
+- **One serif less.** Tessera has Cal Sans, Figtree and a monospace. The text of a filing is in Figtree now, and the axes of the charts are in the monospace.
+- **Every page but the start page stands beside the sidebar.** So `/dashboard` moved into the frame of the other pages. The header of the showcase is the bar of the film only.
+- **Search takes the place of Tessera's GitHub button.** To find a company is what this site is for; GitHub is in the footer of the start page and on the about page.
+- **The two charts show what is true here:** the largest companies by revenue, and how the figures were obtained (reported, or derived from two longer periods). Tessera's show tasks that passed or failed; an equivalent would be the 240 refused
+  values, which have their own part on the start page.
+- **The comparison and the table of all companies stay below the overview,** so nothing that the dashboard could do is lost.
+- **The companies stand in the script of the layout and not in every page:** the sidebar on 470 pages had made the site 32 MB larger.
+
+## 2026-12-24: The drawings are built once and then stand still
+
+- **Savya: "the motion graphics are really weird. Can't you just do a simple thing?"** Filmed beside Tessera's, ours had two faults. They were complete from the start and then squashed or wobbled, while his begin with an empty ground and are filled piece by
+  piece. And the pointer undid them: with the mouse on the first card the sheet went back into the tower, and its callout pointed at nothing.
+- **Now one rule for all nine:** piece by piece, in order, once. The falls, the bounce, the dashes that ran for ever, the blinking dot and all answers to the pointer are gone, about half of the code with them.
+- **A callout appears with the thing that it names.** The rule "labels are there from the start" holds for the number and the words of the card; the callouts are part of the drawing.
+- **They wait for half of the card and not for a fifth of it:** before, most of the motion was over when the drawing came into view.
+- **On `/how-it-is-built` no drawing had ever started,** because the script that watches for them was on the start page only. It is on both now, and a test looks at every drawing of both pages.
+
+## 2026-12-24: The pieces of the drawings come out under the pointer
+
+- **Savya: "But now nothing is moving at all. Please see Tessera's website properly."** The entry before this one went too far: with every answer to the pointer gone, a drawing was dead after two seconds. All ten drawings of Tessera were filmed again, at rest and with a
+  pointer on eleven places of each. Three things keep them alive: dashes that run, a ring that goes out from the important piece, and the piece under the pointer that stands out, is named, and lets the others fade.
+- **Now ours do the same, with one difference:** a piece does not only rise by 5 px. It slides out along an edge and goes back in, as Savya asked on Dec 23: a bundle out of its stack, a drawer out of its cabinet, a strip of companies out of its field.
+- **What made it weird before stays gone:** the pointer moves the one piece that it is on and not the whole drawing, the callout goes with its sheet, and nothing bounces.
+- **One listener for the page and not one for each piece** (`lib/point.ts`), and the drawers of a cabinet are one drawing that is used a hundred times.
+
+## 2026-12-24: Every sector has a page
+
+- **Savya: "The individual sector page should open something more useful compared to this, just a small div box."** A click on a sector only filtered the table at the end of the dashboard. On the public site it now opens a page of its own, `/sectors/[sector]`.
+- **Towers and a list, and not a second table:** the drawing shows the sizes at a glance, the list has every value with its receipt, and they mark each other. A loss has no tower but an empty place.
+- **No sum for a sector and no share of it:** the companies' fiscal years end on different days, and ours are not all companies of the sector.
+- **Texts about the companies are new here.** They say what a company does and how to read figures, never how a company is doing. Each product was looked up in the newest annual report.
+- **A value from an earlier year is not compared.** It is one of 300: Broadcom's net income ends with FY2024 in our data, while its other figures are from FY2026. The cause is in the data code and is not looked into yet.
+- **The app keeps its filter:** it has the same sidebar, but its dashboard is made on request, and 11 more pages would ask the API for more.
+
+## 2026-12-24: The sidebar glides, the search has no remnant, and the graphs move as on Tessera
+
+- **Savya: "solve this properly, the transition too", "the search bar leaves a shadow behind", "the graphs should exactly replicate tessera website, the motion graphics and everything".**
+- **The narrow sidebar was 80 px too short for its icons,** so one was cut in half, and it changed its width in one frame. It is 48 px wide now, because then an icon stands at the same place as in the whole one: nothing but the edge has to move. A name appears beside an icon at once; before, only the slow `title` of the browser had it.
+- **The remnant in the search was the title of the sector before,** pushed half out by the next one. That happens with every title that stays at the top, so they scroll with their companies now, also in the field of a page.
+- **The graphs are drawn on a canvas, square by square.** His were measured: 60 frames of the start, and the strength of the squares in each row. The SVG of before could only be moved as a whole or uncovered; his bars are shaded anew at every height.
+- **Not taken over:** his blue, because indigo is our colour in every chart and drawing; and that his bars start again when the sidebar is folded, which looks like a mistake.
+- **Two tests changed:** "nothing moves" counts only what moves in time, because the soft edges of the sidebar follow the scroll position; and the test of the app's sidebar waits until it has arrived.
+
+## 2026-12-24: The ends of the lines in the comparison
+
+- **Savya, with a picture of the names beside the lines: "fix these issues properly, make the website look poorly build".** The way from a line to its name was made of pieces that did not meet: dots, a gap, and a short dash that could be bent. The points cut their own line with an edge in the colour of the card. The grid ran on behind the names.
+- **Now one unbroken thin way from the last point to the name.** It is pale and has no point at the end, so it does not look like a value. The plot is wider too: half of the last period counts as room for the names.
+- **Names in a crowd move as little as possible together** (`spread` in `lib/chart.ts`): before, all of them were pushed down and the last one lay on the line of zero. The test of that function has the new places.
+- **New colours for the five lines,** green instead of olive. Every pair is still far enough apart for the common kinds of colour blindness (9.1 dark, 9.6 light; 8 is the aim), a little less than before (12.4 and 13.5). The names at the lines say it without colour.
+
+## 2026-12-24: Logos
+
+- **Savya: "I think we should also add the company logos", then "Download and add them".** This replaces the rule "no logos" of the first design.
+- **The 50 files come from Wikimedia Commons,** which lists 49 as free of copyright and NVIDIA's under the Apache licence. They are still trademarks. We use them only beside the name of the company, say on the about page that we are not connected with it, and leave them out of our licence (`web/lib/logos/SOURCES.md`).
+- **Copies on our own site,** because no page asks another site for anything. They are cleaned: no scripts, comments or links in them, and a test checks that.
+- **White tiles in both themes.** Coloured versions for dark mode would change the logos, and many owners do not allow that.
+- **Long words become a letter in small tiles** (six companies), not the ticker as first planned: the ticker stands beside the tile already.
+- **The largest net incomes and the newest reports of the dashboard** have the symbol where a rank and the form stood. The form now stands in the line below the name.
+
+## 2026-12-24: The window of the start page becomes the dashboard
+
+- **Savya: "Make the home page-to-dashboard transition even smoother."** Filmed frame by frame it had three faults: the screen was empty for a moment between the two pages, which is hard to miss from a dark film to a white page; the mark was seen twice, because it has other proportions on the two pages; and the theme button flew across the headline.
+- **Now it is one movement.** The window grows until it is the next page, and on the way back the page becomes the window again. That is also what it means: the window is a look into the dashboard. It counts for every page that is opened from the start page.
+- **Nothing flies over it.** The bar of the film, the sidebar and the foot belong to their pages and are covered or uncovered with them. This replaces the gliding parts of the bar.
+- **The still moment after the click went from 117 to 50 ms** (with a processor four times slower from 433 to 200 ms). For a change of pages the browser styles every element again, and most of the 10,000 of the start page are far below the screen: they are left out while the page goes. The place of the window is written only for the pictures of the change, because on the root of the page it cost another 35 ms.
+- **The graphs of the dashboard begin when the page has arrived.** Before, the first bars had risen before anyone could see them.
+- **Two tests changed.** "Each page goes before the next one comes" begins far below the window now, where that still holds, and the name of the sidebar is checked between two pages that both have it. A new test measures the way out and back.
+
+## 2026-12-24: The track of the response times can be explored
+
+- **Savya, with a picture of the track: "make this more interactive".** Before, pointing at it only played its beginning again.
+- **It answers with what was measured.** The load test wrote down three times for the pages: half had answered after 8 ms, 95 of 100 after 22 ms, 99 of 100 after 41 ms. Between them only "at least" is known, so it says that and does not estimate. A test compares the three with `launch.md` 10.1.
+- **The mark follows from left to right only.** With the exact place under the pointer it ran away from a pointer that rested on it.
+- **It is a slider for the keyboard and a screen reader,** because the two other times are not in the words of the card.
+
+## 2026-12-24: Installing has a page of its own
+
+- **Savya asked whether "Install" in the sidebar should lead to the start page.** No: every other place there is a page, and the jump lost the sidebar and the reader's place. "Install" in the sidebar and in the footer now opens `/install`.
+- **The start page keeps a short part** with the command, the video and the way to that page. "What it installs" under the command of the first screen still goes down to it.
+- **Nothing on the page is from memory.** The commands, the folder, the port and what it needs are in `web/showcase/lib/install.ts`, and a test compares them with `ops/install.sh`.
+- **Removing says that the images stay in Docker.** `docker compose down -v` does not delete them, and the one of Postgres takes 4.2 GB.
+
+## 2026-12-24: A new set of icons
+
+- **Savya: "Redesign each and every icon that is present in the dashboard so that it looks aesthetically pleasing", then, after a preview, "check the homepage too and redesign the icons there too".** The old ones were thin empty outlines with sharp corners, and looked as if they came from different sets.
+- **A dark line with one soft part in the colour of the film.** The colour ties them to the mark and to the graphs of the dashboard. A set that is all filled was too heavy for a list of 19 places, and a set of lines alone is what we had.
+- **All at once, in the site and in the app,** because they share the icons and two styles beside each other look like a mistake. The ten steps of the pipeline are drawn new too.
+- **They keep their sizes.** The empty edge of the grid is cut off, so the drawings are larger without moving a word.
+- **Places and figures have different icons now:** bars for the metrics, a table for the figures of a company.
+- **The test of the sidebar's button** looks at the direction of its arrow, because the new icon has no pane that changes its width.
+
+## 2026-12-24: A new mark, the lens among the pages
+
+The old mark, three lines in a blue tile, looked like a menu button and showed neither a lens nor a report. Savya chose the new one from eighteen
+drawings: three pages that make room for a round lens. It has one colour and no tile, like the name beside it, and four pieces, so it is still clear
+at 16 px. The colour is lighter in dark mode, because without a tile the old blue could not be seen there. Nobody has checked it against registered
+trademarks.
+
+## 2026-12-24: The icons are only lines
+
+Savya: "remove the colour inside all of the icons". The soft part is gone from all of them, in the site and in the app; the drawings stay. The icon of the
+open place in the sidebar was bright through that part, so now its line takes the colour of the film.
+
+## 2026-12-24: A report to read in place of a CSV file
+
+- **Savya: "How can a user tell what the thing is that is written in the CSV file?"** Nobody can: it was 300 rows without a word about them. "Download report" gives a PDF that says what it shows, how to check a number and what each figure means, and then has the figures by sector. Every number is a link to its filing. Each sector has a report of its own.
+- **It is made with the pages, not in the browser** (`web/showcase/lib/pdf.ts`, `report.ts`, `app/report/`). So it needs no JavaScript, and visitors load nothing for it. We write the PDF ourselves, about 300 lines, because a package for it would be a new dependency.
+- **A value of an older year says so below the number,** as on the dashboard.
+- **"Download JSON" stays** for programs, and "Download as CSV" stays on the financials of a company, where the table beside it says what is in it.
+
+## 2026-12-24: The dark film shows the filings too
+
+- **Savya: "When I am changing it to dark mode, those appear just as mere dots. That isn't good."** The dots were larger than the lines of the reports, so the headline promised filings and the picture had none. The dark film is now the negative of the light one: the same camera, the same pages, and letters that glow. Savya saw it as a preview first.
+- **It gets its light by a curve, not by darkening the light picture:** darkening made the pages grey and hid the lines. Behind the headline, the command and the small words below it the light is lower.
+- **The picture of the other theme is loaded after the page.** Filmed on a slow connection, the first change of the theme showed an empty ground for about 0.4 s. It costs at most 146 KB on a computer and 47 KB on a phone, when nothing else is loading.
+
+## 2026-12-24: One blue for the mark
+
+- **Savya: "use this shade of blue rather than the one that you have. The one that you have right now looks like a lighter shade of purple."** The mark had a lighter blue in the tab and on dark pages, first `#aab6ff` and then `#5b74ff`. Now it is `#2a3fb8` everywhere.
+- **In the tab and on dark pages this blue is a tile, with the mark in white.** The bare mark in this blue has a contrast of 1.3 on a dark tab and 1.9 on a darker one, so it would hardly be seen.
+
+## 2026-12-25: A new video, with sound
+
+- **Savya: "Get an aesthetic-looking video with the necessary sound effects … Do not show the subtitles as a bar on the bottom."** The old one was a silent walk through the app with a line of text at the bottom, and it still had the old mark. The new one tells one story: a number, the page it comes from, and the way between them.
+- **It shows this site and not the installed app.** The site is what a visitor can open at once. The app appears as its command.
+- **The site in it is real.** The built pages run in a browser whose clock is moved by a sixtieth of a second for each picture, so the search, the receipt and the charts move as they do for a visitor. The page of the report is NVIDIA's text from our database, set anew, with its table in columns.
+- **The sound is made by a script,** music and effects, from sine waves and noise. Nothing is borrowed, so there is no licence to keep. It has -16 LUFS and a true peak of -1.5 dB. It was checked by measuring only.
+- **7.5 MB instead of 2.8.** It has 60 pictures a second, and hundreds of small pages move in it. It loads only when somebody plays it.
+- The scripts stay in `scratch/video/` as before, so they are not in the repository.
+
+## 2026-12-25: A voice for the video
+
+- **Savya chose the version with the voice.** The picture is the same; only the sound changed. The file has 7.7 MB.
+- **The voice is made on the laptop** with Kokoro-82M (Apache-2.0, so it may be used in public), voice `af_heart`: American, because most visitors are expected from the US, and the one with the best grade in the model's own list. Nobody had to record anything.
+- **Each line ends before its scene does.** The voice is at least 12 dB above the music while it speaks; together they have -16 LUFS. It was checked by measuring only.
+- **The tools are not in the repository** and the app does not need them. They are on Savya's laptop in `~/Desktop/marketlens-video`: `voice/narrate.py` speaks the lines, `mix.sh` puts them into the film.

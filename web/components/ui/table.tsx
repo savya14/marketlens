@@ -1,113 +1,74 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import type { ComponentProps } from "react";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+import { cn } from "@/lib/utils";
+
+/**
+ * shadcn/ui's table with our hairlines, for a panel. Its frame scrolls sideways, never the page, and the first column
+ * stays (`FIXED`). Borders are separate, because a collapsed one stays behind when a cell is fixed. The padding keeps
+ * a link that gets the focus out of that column and out of the shade at the right. `frameClassName` is for the frame.
+ */
+export function Table({
+  className,
+  frameClassName,
+  ...props
+}: ComponentProps<"table"> & { frameClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn(
+        "more-aside relative w-full scroll-pr-4 scroll-pl-36 overflow-x-auto @2xl/main:scroll-pl-56",
+        frameClassName,
+      )}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full border-separate border-spacing-0 text-sm", className)}
         {...props}
       />
     </div>
-  )
+  );
 }
 
-function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
-  return (
-    <thead
-      data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
-      {...props}
-    />
-  )
+/** For the first cell of every row in a table that can be wider than its frame. Its text may wrap. */
+export const FIXED =
+  "sticky left-0 z-10 w-36 min-w-36 border-r bg-bg whitespace-normal @2xl/main:w-56 @2xl/main:min-w-56";
+
+export function TableHeader(props: ComponentProps<"thead">) {
+  return <thead data-slot="table-header" {...props} />;
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
-  return (
-    <tbody
-      data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
-      {...props}
-    />
-  )
+export function TableBody(props: ComponentProps<"tbody">) {
+  return <tbody data-slot="table-body" {...props} />;
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-        className
-      )}
-      {...props}
-    />
-  )
+export function TableRow({ className, ...props }: ComponentProps<"tr">) {
+  return <tr data-slot="table-row" className={cn("*:border-b", className)} {...props} />;
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
-  return (
-    <tr
-      data-slot="table-row"
-      className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+/** `numeric`: digits stand below each other, and there is room at the right for the marks of a value. */
+type Numeric = { numeric?: boolean };
+const NUMERIC = "pr-6 text-right tabular-nums";
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+export function TableHead({ className, numeric, ...props }: ComponentProps<"th"> & Numeric) {
   return (
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
-        className
+        "px-4 py-2.5 text-left align-middle text-caption font-medium whitespace-nowrap text-ink-2",
+        numeric && NUMERIC,
+        className,
       )}
       {...props}
     />
-  )
+  );
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+export function TableCell({ className, numeric, ...props }: ComponentProps<"td"> & Numeric) {
   return (
     <td
       data-slot="table-cell"
-      className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
-        className
-      )}
+      className={cn("px-4 py-2.5 align-baseline whitespace-nowrap", numeric && NUMERIC, className)}
       {...props}
     />
-  )
-}
-
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
-  return (
-    <caption
-      data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
+  );
 }

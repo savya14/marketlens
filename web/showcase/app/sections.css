@@ -1,0 +1,698 @@
+/* The parts of the start page between the first screen and the pipeline. */
+@layer components {
+  /* A part that is drawn when it comes near: less to do before the first screen is there. */
+  .drawn-late {
+    contain-intrinsic-height: auto var(--tall);
+    content-visibility: auto;
+  }
+
+  /* Two sentences on a stage that stands still while the page goes on for more than another window. */
+  .sentences {
+    border-top: 1px solid var(--line);
+    padding: 6rem var(--gutter);
+    text-align: center;
+
+    & [data-sentence] {
+      opacity: var(--lit, 1);
+      transition: opacity var(--touch) linear;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+      height: 220svh;
+      padding-block: 0;
+
+      /* A thumb goes a shorter way. */
+      @media (width < 48rem) {
+        height: 125svh;
+      }
+
+      > .sentences-stage {
+        position: sticky;
+        top: 0;
+        display: grid;
+        height: 100svh;
+        place-items: center;
+      }
+    }
+  }
+
+  /* A card with a drawing, a number and what it means. */
+  .result {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-window);
+    background: var(--card);
+
+    > .drawing {
+      flex: 1;
+      min-height: 15.5rem;
+    }
+  }
+
+  .result-words {
+    padding: 0 1.5rem 1.5rem;
+  }
+
+  /* Two in the first row, three in the second, two in the third. */
+  .evidence {
+    display: grid;
+    gap: 0.875rem;
+    margin-top: 2.75rem;
+
+    > .result > .drawing {
+      min-height: 16.5rem;
+    }
+
+    @media (width >= 40rem) {
+      grid-template-columns: 1fr 1fr;
+
+      > .evidence-wide {
+        grid-column: span 2;
+      }
+    }
+
+    @media (width >= 72rem) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      margin-top: 3.25rem;
+
+      > * {
+        grid-column: span 2;
+      }
+      > .evidence-half {
+        grid-column: span 3;
+      }
+    }
+  }
+
+  /* The words beside the drawing. */
+  .evidence-wide {
+    @media (width >= 40rem) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+
+      > .drawing {
+        align-self: stretch;
+      }
+      > .result-words {
+        padding: 1.5rem 1.5rem 1.5rem 0;
+      }
+    }
+    @media (width >= 72rem) {
+      .evidence > & {
+        grid-column: span 4;
+      }
+    }
+  }
+
+  /* On the start page they lie side by side on a phone. */
+  .evidence-aside {
+    @media (width < 40rem) {
+      @apply side-by-side;
+      grid-auto-flow: column;
+      grid-auto-columns: min(18.5rem, 84%);
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+    }
+  }
+
+  /* A list beside a ruler, and a window that runs out of the page to the right and to the bottom. */
+  .refused {
+    display: grid;
+    gap: 2rem;
+
+    @media (width >= 64rem) {
+      grid-template-columns: 5fr 8fr;
+      gap: 3rem;
+    }
+  }
+
+  .refused-tabs {
+    display: grid;
+    grid-auto-rows: 4.6875rem;
+    margin-top: 2.25rem;
+  }
+
+  .refused-tab {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    align-items: center;
+    border-radius: var(--radius-control);
+    text-align: left;
+    color: var(--ink);
+  }
+
+  /*
+   * A piece of the ruler: eight lines, the first one longer and every other one a little. The fifth belongs to the
+   * entry; it is darker, and makes room for the mark while the entry is open.
+   */
+  .refused-ruler {
+    --tick: color-mix(in srgb, var(--ink) 28%, transparent);
+    --step: 0.5859375rem;
+    position: relative;
+    align-self: stretch;
+    background:
+      linear-gradient(var(--tick), var(--tick)) 0 calc(0 * var(--step)) / 16px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(1 * var(--step)) / 11px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(2 * var(--step)) / 13px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(3 * var(--step)) / 11px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(5 * var(--step)) / 11px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(6 * var(--step)) / 13px 1px no-repeat,
+      linear-gradient(var(--tick), var(--tick)) 0 calc(7 * var(--step)) / 11px 1px no-repeat;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: calc(4 * var(--step));
+      left: 0;
+      width: 18px;
+      height: 1px;
+      background: color-mix(in srgb, var(--ink) 55%, transparent);
+    }
+    [aria-selected="true"] > &::before {
+      width: 0;
+    }
+  }
+
+  .refused-mark {
+    position: absolute;
+    top: calc(50% - 1px);
+    left: 4px;
+    width: 26px;
+    height: 2px;
+    overflow: clip;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--film) 30%, transparent);
+    opacity: 0;
+    scale: 0 1;
+    transform-origin: left;
+
+    [aria-selected="true"] & {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  .refused-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--film);
+    transform-origin: left;
+  }
+
+  .refused-words {
+    opacity: 0.62;
+
+    [role="tablist"]:has(> :hover) > :not(:hover, [aria-selected="true"]) > & {
+      opacity: 0.35;
+    }
+    [role="tab"]:hover > & {
+      opacity: 1;
+      translate: 6px;
+    }
+    [role="tab"][aria-selected="true"] > & {
+      opacity: 1;
+      translate: 8px;
+    }
+  }
+
+  .refused-count {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+
+    [aria-selected="true"] & {
+      color: var(--ink-2);
+    }
+  }
+
+  /*
+   * All windows lie in the same place, so the page is as high as the largest and never jumps. This box fades and not the
+   * windows, because it has room for their shadow. The words end before the fade begins.
+   */
+  .refused-windows {
+    --fade: 94%;
+    --words: 2.25rem;
+    --shade: 1rem;
+    display: grid;
+    min-width: 0;
+    margin: calc(-1 * var(--shade)) calc(-1 * var(--gutter)) 0 calc(-1 * var(--shade));
+    padding: var(--shade) 0 0 var(--shade);
+
+    @media (width >= 48rem) {
+      --fade: 74%;
+      --words: 26%;
+      --shade: 3rem;
+    }
+    @media (scripting: enabled) {
+      mask-image:
+        linear-gradient(to right, #000 var(--fade), transparent),
+        linear-gradient(to top, transparent, #000 8rem);
+      mask-composite: intersect;
+
+      > * {
+        grid-area: 1 / 1;
+
+        &:not([data-open]) {
+          visibility: hidden;
+        }
+      }
+    }
+    @media (scripting: none) {
+      gap: 1rem;
+    }
+  }
+
+  .refused-window {
+    --values: 6.25rem;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: var(--radius-window) 0 0 0;
+    background: var(--card);
+    box-shadow: 0 1.5rem 3.5rem -0.75rem light-dark(rgb(16 20 50 / 0.2), rgb(0 0 0 / 0.7));
+
+    @media (scripting: enabled) {
+      padding-bottom: 7rem;
+    }
+    @media (width >= 48rem) {
+      --values: 8.25rem;
+    }
+
+    > :not(table) {
+      border-bottom: 1px solid var(--line);
+      padding: 1.25rem var(--words) 1.25rem 1.5rem;
+    }
+    > .refused-path {
+      padding-block: 0.875rem;
+    }
+
+    /* The values stand at the left, as the numbers of lines, where nothing fades. */
+    table {
+      width: 100%;
+      margin-top: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+    td {
+      width: var(--values);
+      border-right: 1px solid var(--line);
+      padding: 0.4375rem 1rem 0.4375rem 0;
+      text-align: right;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    th {
+      padding: 0.4375rem var(--words) 0.4375rem 1rem;
+      text-align: left;
+      font-weight: 400;
+    }
+  }
+
+  /* The number that does not go on the page. */
+  .refused-value {
+    background: var(--note-soft);
+    color: var(--note);
+
+    a {
+      color: inherit;
+    }
+    td {
+      border-color: var(--note);
+    }
+    /* Crossed out from corner to corner: a level line would hide the minus. */
+    s {
+      padding-inline: 0.25rem;
+      margin-right: -0.25rem;
+      background: linear-gradient(
+        to bottom right,
+        transparent calc(50% - 1px),
+        currentColor calc(50% - 0.5px) calc(50% + 0.5px),
+        transparent calc(50% + 1px)
+      );
+      text-decoration: none;
+    }
+  }
+
+  /*
+   * Papers on a desk. The desk goes from edge to edge of the page and fades out at both sides, but not at the side
+   * where the paper in front lies.
+   */
+  .desk {
+    --fade-left: 9%;
+    --fade-right: 9%;
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    margin: 2.5rem calc(-1 * var(--gutter)) 0;
+    padding: 0.5rem var(--gutter) 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+    mask-image: linear-gradient(to bottom, #000 78%, transparent);
+  }
+
+  .paper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: min(34rem, 100cqw - 3.5rem);
+    height: 31rem;
+    scroll-snap-align: start;
+    border-radius: var(--radius-window);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    overflow: clip;
+
+    &:nth-child(even) {
+      margin-top: 1.25rem;
+    }
+  }
+
+  .paper-content {
+    --bg: var(--card);
+    flex: 1;
+    min-height: 0;
+    padding: 1.125rem 1rem 1rem;
+    /* Its end is cut and fades out. Only the keyboard moves it: what has the focus comes out of there. */
+    overflow: hidden;
+    scroll-padding-block: 1rem 42%;
+  }
+
+  .paper-title {
+    border-radius: var(--radius-control);
+
+    @media (pointer: coarse) {
+      min-height: 2.75rem;
+    }
+  }
+
+  .paper-large {
+    margin: auto;
+    width: min(46rem, 100vw - 1rem);
+    max-width: none;
+    max-height: min(52rem, 100dvh - 2rem);
+    overflow: clip;
+    border-radius: var(--radius-window);
+    background: var(--card);
+    color: var(--ink);
+    padding: 0;
+
+    .paper-content {
+      padding: 1.5rem 1.5rem 2rem;
+      overflow: visible;
+    }
+  }
+
+  /* The value that the receipt below belongs to. */
+  .paper-page tbody tr:first-child td:first-of-type a {
+    @apply under-lens;
+  }
+
+  .paper-check {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.875rem;
+
+    & + & {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  @media (width >= 64rem) {
+    .desk {
+      display: block;
+      height: 46.25rem;
+      margin-bottom: -3rem;
+      padding: 0;
+      overflow: visible;
+      mask-image:
+        linear-gradient(
+          to right,
+          transparent,
+          #000 var(--fade-left) calc(100% - var(--fade-right)),
+          transparent
+        ),
+        linear-gradient(to bottom, #000 62%, transparent 98%);
+      mask-composite: intersect;
+
+      &[data-front="0"] {
+        --fade-left: 0%;
+      }
+      &[data-front="3"] {
+        --fade-right: 0%;
+      }
+    }
+
+    .paper {
+      position: absolute;
+      top: var(--top);
+      left: var(--left);
+      z-index: var(--layer);
+      width: 45.5%;
+      height: 38.75rem;
+      margin: 0;
+
+      &:nth-child(1) {
+        --left: var(--gutter);
+        --top: 11%;
+        --layer: 1;
+      }
+      &:nth-child(2) {
+        --left: 18.2%;
+        --top: 0%;
+        --layer: 2;
+        margin-top: 0.5rem;
+      }
+      &:nth-child(3) {
+        --left: 36.4%;
+        --top: 15%;
+        --layer: 3;
+      }
+      &:nth-child(4) {
+        --left: calc(54.5% - var(--gutter));
+        --top: 4%;
+        --layer: 2;
+      }
+      &[data-front] {
+        z-index: 5;
+        box-shadow: var(--shadow-window);
+      }
+
+      /* The first click on a paper further back only brings it to the front. */
+      &:not([data-front]) .paper-title::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+    }
+
+    .paper-content {
+      padding: 1.25rem 1.25rem 0;
+    }
+  }
+
+  /* The end of every page. The name fills the width and sinks into the page. */
+  .site-end {
+    container-type: inline-size;
+    overflow: clip;
+  }
+
+  .site-name {
+    margin-top: 3.5rem;
+    font-family: var(--font-display);
+    font-size: calc((100cqw - 2 * var(--gutter)) / 4.62);
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    /* Its letters are lower than the line: what hangs out of it at the top and the bottom is painted too. */
+    padding-block: 0.12em 0.02em;
+    color: transparent;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--ink) 14%, transparent),
+        color-mix(in srgb, var(--ink) 6%, transparent) 55%,
+        transparent
+      )
+      text;
+  }
+
+  /* Four cards around the lens. On a large screen they fill the window together. */
+  .four {
+    display: grid;
+    gap: 0.875rem;
+    max-width: var(--container-show);
+    margin-inline: auto;
+    padding: 3.5rem var(--gutter);
+
+    /* On a phone side by side; the next one looks in, so that it is seen that there are more. */
+    @media (width < 40rem) {
+      @apply side-by-side;
+      grid-auto-flow: column;
+      grid-auto-columns: min(18.5rem, 84%);
+      padding-block: 2.5rem;
+
+      > .result > .drawing {
+        min-height: 13rem;
+      }
+    }
+
+    @media (width >= 40rem) {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (width >= 64rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 21.25rem) minmax(0, 1fr);
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 2rem 0;
+      height: 100svh;
+      min-height: 47rem;
+      padding-block: 2rem;
+
+      > .result:nth-of-type(even) {
+        grid-column: 3;
+      }
+
+      > .result > .drawing {
+        min-height: 0;
+      }
+    }
+  }
+
+  .four-middle {
+    --strip: var(--film-fill);
+    display: none;
+
+    @media (width >= 64rem) {
+      display: grid;
+      grid-area: 1 / 2 / 3 / 3;
+    }
+  }
+
+  .four-figure {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .four-strips {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    stroke: var(--strip);
+    stroke-width: 13;
+  }
+
+  .four-frames {
+    stroke: rgb(255 255 255 / 0.3);
+    stroke-width: 6;
+    stroke-dasharray: 9 5;
+  }
+
+  /* It holds the edge of a card: open to the side of the card, and over its edge. */
+  .four-bracket {
+    position: absolute;
+    width: 1.375rem;
+    height: 3.75rem;
+    translate: 0 -50%;
+    border: 0.5rem solid var(--strip);
+
+    &[data-side="left"] {
+      left: -0.875rem;
+      border-left: 0;
+    }
+    &[data-side="right"] {
+      right: -0.875rem;
+      border-right: 0;
+    }
+  }
+
+  /* Its ground hides the strips between the pieces, and has the outline of the mark, so each strip ends at its piece. */
+  .four-mark {
+    position: relative;
+    width: 10.5rem;
+    height: 10.5rem;
+    border-radius: 21.3% 21.3% 35.1%;
+    background: var(--bg);
+    fill: var(--strip);
+  }
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* The strips open out of the middle. */
+  .four-figure {
+    clip-path: inset(40% 50%);
+    transition: clip-path 900ms 350ms var(--ease-lens);
+
+    [data-seen] > & {
+      clip-path: inset(-5% -8%);
+    }
+  }
+
+  .refused-ruler::before {
+    transition: width 200ms var(--ease-lens);
+  }
+  .refused-mark {
+    transition:
+      scale 300ms var(--ease-lens),
+      opacity 300ms var(--ease-lens);
+  }
+  .refused-words {
+    transition:
+      opacity 250ms var(--ease-lens),
+      translate 250ms var(--ease-lens);
+  }
+
+  /* It fills while the list goes on by itself, and waits while someone reads the window or is here with the keys. */
+  .refused[data-playing] .refused-fill {
+    animation: mark-fills 5s linear;
+  }
+  .refused[data-playing] .refused-mark[data-by-hand] > .refused-fill {
+    animation-duration: 10s;
+  }
+
+  .refused:is(:not([data-seen]), [data-away], :has(.refused-window:hover), :has(:focus-visible)) .refused-fill {
+    animation-play-state: paused;
+  }
+
+  .refused-window[data-open] {
+    animation: window-opens var(--arrive) var(--ease-lens);
+  }
+
+  .four-frames {
+    animation: frames-travel 1.6s linear infinite;
+
+    [data-enters]:is(:not([data-seen]), [data-away]) & {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes frames-travel {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+@keyframes mark-fills {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes window-opens {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

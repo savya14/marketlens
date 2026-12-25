@@ -1,101 +1,1054 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * The design system (docs/specs/web-design.md). Every colour, size and curve of both frontends is
+ * named here once; components use the names. `light-dark()` holds the light and the dark value side by
+ * side, and `color-scheme` decides which one counts: the system's, until the visitor chooses
+ * (`data-theme` on <html>, components/theme.tsx).
+ */
 
-@theme inline {
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+/* A window with little height: a phone held sideways, or a laptop at 200% zoom and more. */
+@custom-variant low (@media (height < 30rem));
+/*
+ * The app's sidebar shows only its icons (lib/sidebar.ts). A small screen has a bar and a drawer in its place, which
+ * always have their words.
+ */
+@custom-variant narrow {
+  @media (width >= 64rem) {
+    &:where([data-sidebar="narrow"] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+  color-scheme: light dark;
+
+  --bg: light-dark(#ffffff, #0c0e17);
+  --band: light-dark(#fafafa, #121523);
+  /* What lies on the page or on a band: a card, a window. */
+  --card: light-dark(#ffffff, #151929);
+  /* A box inside of it. */
+  --well: light-dark(#f4f5f7, #1e2338);
+  /* A box inside of it that must not be overlooked. */
+  --well-deep: light-dark(#e8eaef, #2a3049);
+  --ink: light-dark(#10131f, #eceef6);
+  --ink-2: light-dark(#4a5064, #a9afc4);
+  --ink-3: light-dark(#676d82, #858ba3);
+  --line: light-dark(#dfe2ea, #262b3d);
+  /* The edge of a control: at least 3:1 on `bg` and `band`. */
+  --control: light-dark(#7f859c, #646b86);
+  --film: light-dark(#2a3fb8, #93a3ff);
+  --film-soft: light-dark(#e9ecfb, #1b2350);
+  /* A filled area in a drawing, and its thin lines. */
+  --film-fill: light-dark(#2a3fb8, #4567e1);
+  --draw: light-dark(#343a50, #a0a7c0);
+  /* The points of a ground that a part lies on. */
+  --dot: light-dark(#e3e5eb, #232940);
+  --focus: var(--film);
+  /* The place in the sidebar that is open. */
+  --chosen: light-dark(#eef0fd, #1f2750);
+  --on-film: light-dark(#ffffff, #0c0e17);
+  --note: light-dark(#8a5200, #f0b45a);
+  --note-soft: light-dark(#fff1d6, #33240b);
+  --negative: light-dark(#b3261e, #ff8a80);
+  /* The charts of small squares: their colour, and that of the second part of something. */
+  --dots: light-dark(#3d5af1, #7286ff);
+  --dots-pale: light-dark(#a9b8ff, #bcc6ff);
+  /* The older periods of a chart. */
+  --mute: light-dark(#8a90a5, #5f6680);
+
+  /* Several companies in one chart: any two stay apart for colour-blind readers (web-design.md 9). */
+  --series-1: light-dark(#2a3fb8, #4f6df0);
+  --series-2: light-dark(#d9731f, #e07a22);
+  --series-3: light-dark(#0f9fae, #1fb0c9);
+  --series-4: light-dark(#b0206f, #c43a90);
+  --series-5: light-dark(#2f6f12, #1f7a3a);
+
+  /*
+   * Motion, and there is no other: what leaves, what arrives, what changes its size or slides, what answers a hand.
+   * The curves are `ease-leave` and `ease-lens`. Only the drawings and the pipeline of the showcase have their own.
+   */
+  --leave: 120ms;
+  --arrive: 220ms;
+  --slide: 280ms;
+  --touch: 120ms;
+  /* From page to page more changes than anywhere else, so it takes a little longer: the old one goes, then the new one comes. */
+  --turn-out: 140ms;
+  --turn-in: 360ms;
+  /* A page that grows out of the window of the first page, or goes back into it. */
+  --grow: 520ms;
+
+  /* The microfilm of the hero and the share image. */
+  --film-deep: light-dark(#1a2578, #080a14);
+  --film-lit: light-dark(#2a3fb8, #141b45);
+  --on-film-deep: #ffffff;
+  --on-film-quiet: #c3cbff;
+  /* The mark on a page. On the film it is white, and on a dark page white on a tile of its blue. */
+  --mark: light-dark(#2a3fb8, #ffffff);
+  --mark-tile: #2a3fb8;
+
+  /*
+   * Soft layers, for what floats. `card` is for one that lies on a ground of its own, `window` and `float` for
+   * what is above everything; `float` has an edge already, so it has no ring.
+   */
+  --ring-edge: 0 0 0 1px light-dark(rgb(16 19 31 / 0.08), rgb(255 255 255 / 0.1));
+  --float: 0 1px 2px light-dark(rgb(16 19 31 / 0.05), rgb(0 0 0 / 0.4)),
+    0 4px 8px -2px light-dark(rgb(16 19 31 / 0.05), rgb(0 0 0 / 0.4)),
+    0 16px 32px -12px light-dark(rgb(16 19 31 / 0.1), rgb(0 0 0 / 0.5)),
+    0 40px 80px -32px light-dark(rgb(16 19 31 / 0.18), rgb(0 0 0 / 0.7));
+  --card-shadow: var(--ring-edge), 0 1px 2px light-dark(rgb(16 19 31 / 0.06), rgb(0 0 0 / 0.4)),
+    0 10px 20px -10px light-dark(rgb(16 19 31 / 0.14), rgb(0 0 0 / 0.6));
+
+  /* Behind a sheet or the palette. */
+  --scrim: light-dark(rgb(16 19 31 / 0.4), rgb(0 0 0 / 0.6));
+
+  /*
+   * What sticks to the top: the bar, and below it the tabs of a company. In a low window both scroll away,
+   * so that at 400% zoom more than half of it is for the content.
+   */
+  --bar: 3.5rem;
+  --tabs: 2.75rem;
+  --below-bar: var(--bar);
+  --below-tabs: calc(var(--bar) + var(--tabs));
+  @media (height < 30rem) {
+    --below-bar: 0px;
+    --below-tabs: 0px;
+  }
+
+  /* shadcn/ui's names, for its components. */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card-foreground: var(--ink);
+  --popover: var(--bg);
+  --popover-foreground: var(--ink);
+  --primary: var(--film);
+  --primary-foreground: var(--on-film);
+  --secondary: var(--band);
+  --secondary-foreground: var(--ink);
+  --muted: var(--band);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--film-soft);
+  --accent-foreground: var(--ink);
+  --destructive: var(--negative);
+  --border: var(--line);
+  --input: var(--control);
+  --ring: var(--film);
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+/* A page with a sidebar has no bar where there is room for it. The start page of the showcase has no sidebar. */
+:root:has(.has-sidebar),
+.has-sidebar {
+  @media (width >= 64rem) {
+    --bar: 0px;
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Only what the design system has: a class such as `text-red-500` does nothing here. */
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-band: var(--band);
+  --color-well: var(--well);
+  --color-well-deep: var(--well-deep);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-film: var(--film);
+  --color-film-soft: var(--film-soft);
+  --color-film-fill: var(--film-fill);
+  --color-draw: var(--draw);
+  --color-on-film: var(--on-film);
+  --color-note: var(--note);
+  --color-note-soft: var(--note-soft);
+  --color-negative: var(--negative);
+  --color-mute: var(--mute);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-film-deep: var(--film-deep);
+  --color-film-lit: var(--film-lit);
+  --color-on-film-deep: var(--on-film-deep);
+  --color-on-film-quiet: var(--on-film-quiet);
+  --color-mark: var(--mark);
+  --color-mark-tile: var(--mark-tile);
+  --color-scrim: var(--scrim);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  /* Headlines and titles. It has one weight, so no other class for the weight belongs beside it. */
+  --font-display: var(--font-cal-sans), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --shadow-*: initial;
+  --shadow-card: var(--card-shadow);
+  --shadow-float: var(--float);
+  --shadow-window: var(--ring-edge), var(--float);
+
+  --container-app: 82.5rem;
+  /* A section of the showcase, with the space at its sides. */
+  --container-show: 120rem;
+  --container-text: 42.5rem;
+  /* Lines of about 70 characters at 18 px. */
+  --container-reading: 38rem;
+
+  /* What is there after 200 ms is never seen: a placeholder that flashes is worse than none. */
+  --animate-wait: late 1ms 200ms backwards, wait 1.6s 200ms ease-in-out infinite;
+
+  --ease-*: initial;
+  /* What moves or arrives, and what leaves. */
+  --ease-lens: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+  --ease-side: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-grow: cubic-bezier(0.5, 0, 0.1, 1);
+  /* A change of colour: `--touch`. */
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/*
+ * Sizes. These stay variables in the page: a part that is drawn to scale, such as the pipeline of the showcase,
+ * gives them other values and all classes in it follow.
+ */
+@theme {
+  --text-*: initial;
+  /* The numbers and names at the axis of a chart, in the monospace. */
+  --text-axis: 0.625rem;
+  --text-axis--line-height: 1.5;
+  /* For the tags of the pipeline and the tiles of a list: nothing else that is read is smaller than `micro`. */
+  --text-tag: 0.6875rem;
+  --text-tag--line-height: 1.3;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.45;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.4;
+  --text-filing: 1.125rem;
+  --text-filing--line-height: 1.65;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.25;
+  --text-figure: 1.875rem;
+  --text-figure--line-height: 1.1;
+  /* What was counted, on a dashboard. */
+  --text-count: 2.125rem;
+  --text-count--line-height: 1;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.01em;
+  /* What was counted, on the start page of the showcase. */
+  --text-number: clamp(2.5rem, 3.6vw, 3.25rem);
+  --text-number--line-height: 1;
+  --text-sentence: clamp(1.75rem, 4.2vw, 3.75rem);
+  --text-sentence--line-height: 1.08;
+  --text-sentence--letter-spacing: -0.01em;
+  --text-section: clamp(2rem, 4.4vw, 3.5rem);
+  --text-section--line-height: 1.02;
+  --text-section--letter-spacing: -0.01em;
+  /* Against the width of its container and the height of the window, so that it never pushes the rest out. */
+  --text-hero: clamp(2rem, min(7.5cqw, 11svh), 6.25rem);
+  --text-hero--line-height: 0.93;
+  --text-hero--letter-spacing: -0.01em;
+
+  --radius-*: initial;
+  --radius-control: 6px;
+  /* A row of the sidebar. */
+  --radius-row: 8px;
+  --radius-panel: 10px;
+  --radius-window: 14px;
+}
+
+/*
+ * From page to page (lib/travel.ts, components/page.tsx). What has a name here is on both pages and moves or stays;
+ * the content leaves, and the new content arrives. The page can be used while it still moves.
+ */
+/*
+ * The bar has its name only while a page changes: a named element cuts the glass in it (`backdrop-filter`) off from
+ * what lies behind, and the glass would blur nothing. A browser that cannot ask for that keeps the name.
+ */
+:root:active-view-transition:not([data-bar-away]) {
+  & .site-bar {
+    view-transition-name: site-bar;
+  }
+  /* The sidebar on a large screen is something else than the bar of a small one. */
+  & .site-side {
+    @media (width >= 64rem) {
+      view-transition-name: site-side;
+    }
+  }
+}
+/* What two pages have in common, such as the title of a report over each of its sections: `--stays` is its name. */
+:root:active-view-transition .stays {
+  view-transition-name: var(--stays);
+  view-transition-class: stays;
+}
+
+/* The end of the page stands somewhere else on every page: it goes in one place and comes in the other. */
+:root:active-view-transition .site-foot {
+  view-transition-name: foot-before;
+}
+:root:active-view-transition[data-turned] .site-foot {
+  view-transition-name: foot-after;
+}
+@supports not selector(:active-view-transition) {
+  .site-bar {
+    view-transition-name: site-bar;
+  }
+}
+.page-name {
+  display: inline-block;
+  view-transition-name: page-name;
+}
+.page-ticker {
+  view-transition-name: page-ticker;
+}
+.page-line {
+  view-transition-name: page-line;
+}
+.page-tabs {
+  view-transition-name: page-tabs;
+}
+.tab-line {
+  view-transition-name: tab-line;
+}
+
+/*
+ * The window of the first page becomes the next page, which covers everything as it grows: the bar, the sidebar and the
+ * foot are parts of their pages then. Only the name of a company still flies, if it was clicked.
+ */
+:root[data-grows] :is(.site-bar, .stays, .site-foot, .page-ticker, .page-line, .page-tabs, .tab-line),
+:root[data-grows="out"]:not([data-flies]) .page-name {
+  view-transition-name: none !important;
+}
+
+/* The theme changes the page as one picture. */
+[data-motion="theme"] * {
+  view-transition-name: none !important;
+}
+
+/* Between the two pages lies the ground of the site. */
+::view-transition {
+  background: var(--bg);
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--turn-in);
+  animation-timing-function: var(--ease-lens);
+}
+/* What is on both pages: two pictures that fade in the same time add up to one that never turns pale. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--turn-in);
+}
+[data-motion="theme"] {
+  &::view-transition-old(*),
+  &::view-transition-new(*) {
+    animation-duration: var(--arrive);
+  }
+}
+/* What is only on the new page is painted last, and would lie over what stays. */
+::view-transition-group(.stays),
+::view-transition-group(page-name),
+::view-transition-group(page-ticker),
+::view-transition-group(page-line),
+::view-transition-group(page-tabs) {
+  z-index: 1;
+}
+::view-transition-group(tab-line) {
+  z-index: 2;
+}
+::view-transition-group(site-bar),
+::view-transition-group(site-side) {
+  z-index: 3;
+}
+::view-transition-old(.page),
+::view-transition-old(*):only-child {
+  animation: leave var(--turn-out) var(--ease-leave) both;
+}
+/* The old page cannot be read any more when the new one begins. */
+::view-transition-new(.page),
+::view-transition-new(*):only-child {
+  animation: arrive var(--turn-in) var(--turn-out) var(--ease-lens) both;
+}
+:root:not([data-motion="theme"]) {
+  &::view-transition-old(root) {
+    animation: leave var(--turn-out) var(--ease-leave) both;
+  }
+  &::view-transition-new(root) {
+    animation: arrive var(--turn-in) var(--turn-out) var(--ease-lens) both;
+  }
+}
+
+/* The large page is one sheet with the ground of the site. Its edge moves; what is on it stays where it will be. */
+:root[data-grows="out"] {
+  &::view-transition-old(.goes) {
+    animation: none;
+  }
+  &::view-transition-group(.comes) {
+    z-index: 1;
+    background: var(--bg);
+    animation:
+      grow var(--grow) var(--ease-grow) both,
+      shows 80ms linear both;
+  }
+  &::view-transition-new(.comes) {
+    animation: arrive var(--turn-in) var(--leave) var(--ease-lens) both;
+  }
+}
+:root[data-grows="in"] {
+  &::view-transition-old(.goes) {
+    animation: leave var(--arrive) var(--turn-out) linear both;
+  }
+  &::view-transition-group(.goes) {
+    z-index: 1;
+    background: var(--bg);
+    animation:
+      shrink var(--grow) var(--ease-grow) both,
+      leave var(--turn-out) calc(var(--grow) - var(--turn-out)) var(--ease-leave) both;
+  }
+  &::view-transition-new(.comes) {
+    animation: none;
+  }
+}
+
+/* From the window (`--window-*`, on the screen) to the whole screen. A page can have been scrolled: `--page-top`. */
+@keyframes grow {
+  from {
+    clip-path: inset(
+      calc(var(--page-top) + var(--window-top)) calc(100% - var(--window-right))
+        calc(100% - var(--page-top) - var(--window-bottom)) var(--window-left) round 18px 18px 0 0
+    );
+  }
+  to {
+    clip-path: inset(var(--page-top) 0 calc(100% - var(--page-top) - 100lvh) 0 round 0 0 0 0);
+  }
+}
+@keyframes shrink {
+  from {
+    clip-path: inset(var(--page-top) 0 calc(100% - var(--page-top) - 100lvh) 0 round 0 0 0 0);
+  }
+  to {
+    clip-path: inset(
+      calc(var(--page-top) + var(--window-top)) calc(100% - var(--window-right))
+        calc(100% - var(--page-top) - var(--window-bottom)) var(--window-left) round 18px 18px 0 0
+    );
+  }
+}
+@keyframes shows {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* A page that takes longer than 150 ms: the line says that the click was heard. How long it takes, nobody knows. */
+.waiting-line {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 2px;
+  background: var(--film);
+  box-shadow: 0 0 0 1px var(--bg);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-waits] .waiting-line {
+  visibility: visible;
+  animation: wait-for 10s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@keyframes wait-for {
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/*
+ * The sidebar, whole and narrow (lib/sidebar.ts). Between the two every icon stays in its column: only the edge moves,
+ * the words fade, and the rows close up. The narrow one is as wide as an icon with its room. Its switch and the theme go
+ * from the end of the first line to below the mark.
+ */
+@property --above {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --below {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@media (width >= 64rem) {
+  .site-side {
+    /* A large part starts gently: the page beside it moves too. */
+    --moves: var(--slide) var(--ease-side);
+    width: 16rem;
+    transition: width var(--moves);
+
+    & .side-top {
+      height: 3rem;
+      transition: height var(--moves);
+    }
+    & .bar-theme {
+      top: 0.75rem;
+      right: 2.75rem;
+    }
+    & .side-switch {
+      top: 0.75rem;
+      right: 0.5rem;
+    }
+    & .bar-theme,
+    & .side-switch {
+      transition:
+        top var(--moves),
+        right var(--moves),
+        color var(--touch),
+        background-color var(--touch);
+    }
+    & .side-word {
+      transition:
+        opacity var(--arrive) 60ms,
+        height var(--moves);
+    }
+    & .side-row {
+      transition:
+        height var(--moves),
+        background-color var(--touch);
+    }
+    & .side-group {
+      transition: margin var(--moves);
+    }
+    & .side-list > * {
+      transition: margin var(--moves);
+    }
+    /* What goes on above or below fades out there, so that no icon is cut. */
+    & .side-places {
+      scroll-padding-block: 1.5rem;
+      scrollbar-width: none;
+      mask-image: linear-gradient(transparent, #000 var(--above) calc(100% - var(--below)), transparent);
+
+      @supports (animation-timeline: scroll()) {
+        animation:
+          goes-on-above 1s linear both,
+          goes-on-below 1s linear both;
+        animation-timeline: scroll(self);
+        animation-range:
+          0 1.5rem,
+          calc(100% - 1.5rem) 100%;
+      }
+    }
+  }
+  [data-sidebar="narrow"] .site-side {
+    width: calc(3rem + 1px);
+
+    & .side-top {
+      height: 7.25rem;
+    }
+    & .side-switch {
+      top: 3rem;
+    }
+    & .side-switch .icon-way {
+      scale: -1 1;
+    }
+    & .bar-theme {
+      top: 5.125rem;
+      right: 0.5rem;
+    }
+    & .side-word {
+      opacity: 0;
+      transition:
+        opacity 90ms,
+        height var(--moves);
+    }
+    & .side-title {
+      height: 0;
+    }
+    & .side-group {
+      margin-top: 0.75rem;
+    }
+    & .side-list > * {
+      margin-block: 0;
+    }
+    @media (pointer: fine) {
+      & .side-row {
+        height: 1.75rem;
+      }
+    }
+  }
+}
+@keyframes goes-on-above {
+  from {
+    --above: 0px;
+  }
+  to {
+    --above: 1.5rem;
+  }
+}
+@keyframes goes-on-below {
+  from {
+    --below: 1.5rem;
+  }
+  to {
+    --below: 0px;
+  }
+}
+
+/* A skeleton. */
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wait {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* A frame on the page. What lies in it and covers something else has its ground. */
+@utility panel {
+  --bg: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+
+/*
+ * The charts of the dashboard: shapes of small squares (lib/dither.ts, lib/dots.ts). A canvas draws them, with the two
+ * colours given here. The page has the same shapes as SVG: they are seen without JavaScript, and when the script has not
+ * come after some time.
+ */
+[data-dots] canvas {
+  color: var(--dots);
+  fill: var(--dots-pale);
+}
+.dotted-bars {
+  display: grid;
+  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
+
+  & [data-mark]:focus-visible {
+    border-radius: var(--radius-control);
+    outline: 2px solid var(--focus);
+  }
+}
+.dotted-dots {
+  fill: none;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.dotted-still {
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    animation: waits 3s step-end backwards;
+  }
+  [data-drawn] & {
+    visibility: hidden;
+    animation: none;
+  }
+}
+@keyframes waits {
+  from {
+    visibility: hidden;
+  }
+}
+/* The small label of such a chart. */
+.chart-tip {
+  padding: 0.25rem 0.5rem 0.3125rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  font-family: var(--font-mono);
+  font-size: var(--text-axis);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity var(--touch);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* The symbol of a company (company-logo.tsx), or its first letter. White in both themes, as the logos were drawn for paper. */
+.logo-tile {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 24%;
+  background: #fff url("../lib/logos/symbols.webp") 0 0 / auto 100% no-repeat;
+  box-shadow: 0 0 0 1px light-dark(var(--line), transparent);
+  print-color-adjust: exact;
+}
+
+.logo-letter {
+  container-type: size;
+  background-image: none;
+  color: #3a4165;
+  line-height: 1;
+  font-weight: 700;
+
+  > span {
+    font-size: 50cqh;
+  }
+}
+
+/* A whole logo at the top of a company's page. */
+.logo-plate {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-panel);
+  background: #fff;
+  box-shadow: 0 0 0 1px light-dark(var(--line), transparent);
+
+  > img {
+    width: calc(var(--width) * 0.8px);
+    height: auto;
+  }
+
+  @container main (width >= 36rem) {
+    height: 3.5rem;
+    padding-inline: 0.875rem;
+
+    > img {
+      width: calc(var(--width) * 1px);
+    }
+  }
+}
+
+/*
+ * The plot of several companies (comparison-chart.tsx). Its last period ends in its middle, where the names begin, so half
+ * of a period counts as room for them.
+ */
+.comparison-plot {
+  --names: 4.25rem;
+  --axis: 3rem;
+  padding-left: var(--axis);
+  padding-right: max(
+    0px,
+    calc((var(--names) * var(--halves) - (100cqw - var(--axis))) / (var(--halves) - 1))
+  );
+
+  @container plot (width >= 36rem) {
+    --names: var(--room);
+    --axis: 3.5rem;
+  }
+}
+
+/* A bar that lies down: the edges of a stack of sheets, as in the charts (period-chart.tsx). */
+@utility sheets {
+  background: repeating-linear-gradient(90deg, var(--mute) 0 3px, transparent 3px 4px);
+}
+
+/* The icon of the place that is open. */
+.side-row[aria-current] > svg {
+  color: var(--film);
+}
+
+/* The arrow in the icon of the sidebar. */
+.icon-way {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale var(--slide) var(--ease-side);
+}
+[aria-expanded="false"] .icon-way {
+  scale: -1 1;
+}
+
+/* A tick that draws itself. Its path has the length 1. */
+@utility draws {
+  stroke-dasharray: 1;
+  animation: draw var(--slide) var(--ease-lens) backwards;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* The value whose receipt is open: the lens has landed on it. 2 px and a ring of 4 are the 6 px of a control. */
+@utility under-lens {
+  border-radius: 2px;
+  background: var(--film-soft);
+  color: var(--film);
+  text-decoration-color: transparent;
+  box-shadow:
+    0 0 0 3px var(--film-soft),
+    0 0 0 4px var(--film);
+}
+
+/* The words that the reader looks for, and the place they are at (lib/find-marks.ts). */
+::highlight(found) {
+  background: var(--film-soft);
+  color: var(--ink);
+}
+::highlight(found-here) {
+  background: var(--film);
+  color: var(--on-film);
+}
+
+/* What is new in a list or a drawing fades in. What was there already, and the page as it opens, does not. */
+@utility arrives {
+  transition: opacity var(--arrive) var(--ease-lens);
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* A line that is new in a chart draws itself from its first year to its last. */
+@utility line-draws {
+  clip-path: inset(-9px);
+  transition: clip-path var(--slide) var(--ease-lens);
+  @starting-style {
+    clip-path: inset(-9px 100% -9px -9px);
+  }
+}
+
+/* Details whose height slides, where the browser can do that; elsewhere they are open at once. */
+@utility unfolds {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--slide) var(--ease-lens),
+      content-visibility var(--slide) allow-discrete;
+  }
+  &[open]::details-content {
+    height: auto;
+  }
+}
+
+/*
+ * A shade at the right edge of a frame while there is more to scroll to. The first layer has the colour of
+ * the page and moves with the content, so at the end it covers the second, which stays at the edge.
+ */
+@utility more-aside {
+  background:
+    linear-gradient(to left, var(--bg) 40%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent) right /
+      1rem 100% no-repeat scroll;
+}
+
+/*
+ * The row and the column of the cell that the pointer is on. A column has no element of its own, so each
+ * has a rule: a table has nine at most, the names and the quarters of two years.
+ */
+@utility cross-hair {
+  @media (hover: hover) {
+    & tr:not([data-group]):has(> [data-slot="table-cell"]:nth-child(n + 2)):hover > *,
+    &:has(tbody > tr > :nth-child(2):hover) tr > :nth-child(2),
+    &:has(tbody > tr > :nth-child(3):hover) tr > :nth-child(3),
+    &:has(tbody > tr > :nth-child(4):hover) tr > :nth-child(4),
+    &:has(tbody > tr > :nth-child(5):hover) tr > :nth-child(5),
+    &:has(tbody > tr > :nth-child(6):hover) tr > :nth-child(6),
+    &:has(tbody > tr > :nth-child(7):hover) tr > :nth-child(7),
+    &:has(tbody > tr > :nth-child(8):hover) tr > :nth-child(8),
+    &:has(tbody > tr > :nth-child(9):hover) tr > :nth-child(9) {
+      background: var(--well);
+    }
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
+    border-color: var(--line);
+  }
+
   html {
-    @apply font-sans;
+    font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+    /* Every number has digits of one width, wherever it stands. */
+    font-variant-numeric: tabular-nums;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    accent-color: var(--film);
+    /* A focused control is never hidden behind the bars (WCAG 2.4.11). */
+    scroll-padding-block: calc(var(--below-bar) + var(--tabs) + 1rem) 5rem;
+  }
+
+  /* The page behind a dialog does not scroll, and does not move when its scrollbar goes. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  /* The type of the headlines has its spaces as wide as its digits otherwise. It never has a value. */
+  .font-display {
+    font-variant-numeric: normal;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--film-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* On paper: black on white in either theme, every column in full, and nothing torn between two sheets. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root,
+  [data-theme] {
+    color-scheme: light;
+    --ink: #000;
+    --ink-2: #000;
+    --ink-3: #000;
+    --line: #bbb;
+  }
+
+  .panel,
+  tr,
+  li {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .sticky {
+    position: static !important;
+  }
+
+  [data-slot="table-container"] {
+    overflow: visible !important;
+    max-height: none !important;
+    background: none;
+  }
+
+  [data-slot="table"] {
+    font-size: 8pt;
+
+    & th,
+    & td {
+      width: auto !important;
+      min-width: 0 !important;
+      padding: 0.2rem 0.5rem !important;
+      font-size: 8pt;
+      white-space: normal;
     }
+
+    & tr > :not(:first-child) {
+      padding-right: 1.1rem !important; /* for the marks beside a value */
+    }
+
+    & td {
+      white-space: nowrap;
+    }
+
+    & th a {
+      display: inline;
+      padding: 0;
+      color: inherit;
+      box-shadow: none;
+    }
+  }
 }

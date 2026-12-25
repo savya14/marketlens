@@ -14,10 +14,10 @@ For a session that knows nothing yet. Details are in the documents named here.
 |---|---|---|
 | Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
 | Public read API and its contract tests | Built | `docs/specs/read-api.md` |
-| Website: landing, company, financials, compare, filing viewer | Built | `docs/specs/web-pages.md` |
+| Website: dashboard, all filings, company, financials with charts, compare, filing viewer | Built; new design prepared as `v0.2.1` (`launch.md` 11.2) | `docs/specs/web-pages.md`, `web-design.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, released as `v0.2.0` | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site and its daily refresh | Built and public since 2026-12-23: <https://savya14.github.io/marketlens/> | `launch.md` 7.2 |
+| Showcase site and its daily refresh | Built and public since 2026-12-23 with five companies: <https://savya14.github.io/marketlens/>; with all 50 from `v0.2.1` on | `launch.md` 7.2 |
 | Load test | Done: p95 22 ms (pages) and 16 ms (API) at 50 requests a second | `launch.md` 10.1 |
 | Video, licence, a test of every release | Built (PR #20) | `launch.md` 11.1 |
 | First release `v0.2.0` | Public, the latest release since 2026-12-25 | `launch.md` 11.1 |
@@ -105,7 +105,7 @@ What the old plan built, and what became of it:
 
 - **v0.2 is split in two (2026-12-20):** v0.2a "Data site", released by 2027-01-25: W5a, W7b and W8a (done), **W8b-1 (in progress)**. v0.2b "Filing answers", before the midsems on 2027-03-03: W5, W6, W7, W8, W8b-2. These are stages 1 and 2. Stage 3 (v0.3), before the campus drive in July 2027: prices and the stock page (W13a, W21), risk changes (W9, W10), about 500 companies (W20), the full eval (W19). After that: My stocks (4), Explore (5), calls and agents (6), the whole market and paid plans (7). The classifier is a side track. Order: TRD section 12; reasons: decision log.
 - **Data in the database:** 50 companies; 1,593 10-K and 10-Q documents, all parsed into 3,915 sections; 5,268 8-Ks (listed, not downloaded); 721,276 XBRL facts; 26,345 `metrics_resolved` rows. 462 MB in all.
-- **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2025 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
+- **Item parser frozen** (Savya, 2026-10-08): no more parser changes. Coverage: 10-K 99.0%, 10-Q 98.0% (the only 10-Q miss is JPM, no MD&A title); now a SQL query (`read-api.md` 3.4). Known misses inside found sections: DE FY2022 to FY2026 Item 7 (cut at the MD&A's own forward-looking statements heading, about 30,000 characters short), INTC 10-Q I.2 (12 of 23 end early), MCD FY2023 Item 7 (+2,144). Details and scopes: archive.
 
 ## Done
 
@@ -144,6 +144,7 @@ What the old plan built, and what became of it:
 
 - Sum-to-year check fails for 13 company-years of 2,454 (mixed vintages after recasts at GE, MS, MCD, MPC, MRK, PM, BAC; rounded sources at CSCO). A later filing re-printing only some periods of a year is the main cause. The recast test (`RECAST_TOLERANCE` 5%) is a heuristic.
 - Dividends per share: Visa FY2021 (0.32) is wrong and unchecked; the floor rule wrongly drops NEE FY2019 (1.25) and FY2020 (1.40); LLY and COP 2019 pass only because they are no longer checked.
+- Sections: management's discussion ends too early in Deere's 10-Ks for FY2022 to FY2026 (the last one found on 2026-12-23), and it is missing in all 24 10-Qs of JPM, which have no such title. The item parser is frozen.
 - Rounded sources with no override possible: CSCO dividends paid, PG R&D, NVDA dividends paid (immaterial).
 - Coverage per metric is complete (50 of 50) for revenue, net income, operating cash flow, total assets, equity and cash; the thinnest are R&D (29) and gross profit (24). `uv run python scripts/facts_coverage.py` lists who is missing.
 - Not handled: co-registrant filings, predecessor CIKs, 10-K/A amendments (their facts are stored, the filings are not discovered); by-reference filers (RTX, VZ) have no MD&A until Exhibit 13 is fetched; 8-K use in v1 is an open PRD question (5,267 discovered, not downloaded).
@@ -151,7 +152,7 @@ What the old plan built, and what became of it:
 - Follow-up, not built: let a series use two concepts where they agree within 0.5% on two shared periods, to win back rows lost to one concept per company.
 - The filing viewer shows plain text: tables keep one line per row but lose their columns, some headings of several cells break, and page numbers and "Table of Contents" lines stay in the text. The page links to the original.
 - The SEC's industry names can be dated (Netflix is "Services-Video Tape Rental"), so the page says "SEC industry" and shows our sector first.
-- Not built, left out of W8a on purpose: a chart on the financials page (PRD "Screens"; the library needs approval) and margins, growth and free cash flow (FR-4.2, a later step in the API).
+- Not built, left out of W8a on purpose: margins, growth and free cash flow (FR-4.2, a later step in the API).
 
 ## Next prompt
 
@@ -174,4 +175,75 @@ Never ask for a secret in chat, and never print or read out the contact address 
 and the real database (volume marketlens_pgdata) is only ever read. Throwaway checks in scratch/<n>.py, no inline
 heredocs, no sed -i. Do not build ahead of W8b-1: no Ask, no auth, no chunking, no prices, no crash recovery, no
 CIK mapping.
+```
+
+## The new design and the 50 companies (branch `web-redesign`, 2026-12-24)
+
+**Built and checked, not pushed.** On Savya's three prompts: the redesign of 2026-12-23, its rebuild with the structure and the motion of <https://tessera.atharv.site/>, and "from a
+good-looking demo to a real product". Step 9 is done (`v0.2.0` is the latest release, PR #21 is merged), and `main` is merged into the branch since 2026-12-25.
+
+**What the public site is now:** all 50 companies (it had five), each with 18 metrics by year and by quarter and its newest 10-K and 10-Q; a dashboard; a list of all companies; a search that knows "Google", "BofA" and
+typing errors; pages about the metrics, how it is built, and who made it.
+
+| What | Where |
+|---|---|
+| The design and the motion: colours, fonts, the receipt of every number, charts, page changes | `web/app/globals.css`, `web/components/`, `web/lib/`; the rules are in `docs/specs/web-design.md` 1 to 9 |
+| The app: `/` is a dashboard; a company has two sentences, years and quarters, CSV | `web/app/`; `web-design.md` 10, `docs/specs/web-pages.md` 6 |
+| The public site | `web/showcase/`; `web-design.md` 11 to 15, `docs/specs/launch.md` 7.2 |
+| Names that people use, and well-known companies that we do not have | `web/lib/company-names.ts`, `web/lib/companies-not-covered.ts` |
+| The data of all 50, a company that fails, the check of the pages | `scripts/showcase.py`; `launch.md` 7.2 |
+
+**Checked on the laptop, 2026-12-24:** 2,729 Python tests (1 strict xfail), coverage 99%; 431 unit tests of the pages; 103 browser tests: 34 of the app and 69 of the public site (`npm run e2e:showcase`). The 34
+ran behind Caddy on the production build with the small test data of CI; two of them need Caddy ("every kind of answer carries the security headers" and "one origin serves the site and the API, and never
+the admin routes"). `make showcase ARGS=--no-update` makes 484 pages, 261 MB, in 35 s and finds nothing wrong. Every page of the sitemap was opened in a browser: no error, no request to another site.
+A separate agent, which had not seen the work, tested the finished site: 17 findings, no wrong number. All are fixed.
+Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild", "The product" and "What the site says about itself".
+
+**Checked again after `main` was merged in, 2026-12-25:** 2,728 Python tests (1 strict xfail), coverage 99%, 431 unit tests, lint, 34 browser tests of the app and 69 of the public site.
+`make showcase ARGS=--no-update` on the files of `v0.2.0`: 485 pages, 234 MB, 46 s; no page names the trial release. All 482 pages of the sitemap opened in a browser, phone and desk in
+turn: no problem. Compared with `v0.2.0` nothing changes in `src/`, the migrations, the Compose files or the install command: `v0.2.1` is a release of `web/` only.
+
+**First run of `showcase.yml` with 50 companies, 2026-12-25** (by hand on the branch, run 51697302988): **failed at the check of the pages**, which published nothing. The data was fine: 50 of 50
+companies refreshed in 5 min 10 s, about 255 requests to the SEC (counted from the log), no new filing; the whole run took 6 min 23 s of its 20. The fault: `data/` in `.gitignore` also hid
+`web/showcase/app/data/[file]/route.ts`, which makes the data files, so it was never committed and existed only on the laptop. Now only `/data/` at the top is ignored and the file is
+in git. A fresh clone with this fix builds 485 pages and 50 data files, the same as here (52 s).
+**The second run, with the fix, is green** (2026-12-25, run 51700778430): 5 min 6 s in all, 4 min 3 s of it for the data; 50 of 50 companies refreshed, about 255 requests, no new filing;
+the site is 56 MB packed. It published nothing, as planned on a branch.
+
+**Not checked:** a real iPhone, a screen reader, GitHub Pages itself with the new design, and Safari's and Firefox's page changes.
+
+**Companies with gaps in our data,** found by comparing all 50 data files with the lists in the archive. The pages say so in one quiet row for each metric.
+
+| Gap | Companies |
+|---|---|
+| No operating income | BAC, BRK-B, COP, CVX, GE, GS, JNJ, JPM, LLY, MRK, MS, NEM, WELL; ETN and TJX only until 2019 |
+| No capex | BAC, JPM, MS, NEE, WELL; COP only until 2022; LLY only in quarters until 2022 |
+| No management's discussion in the newest 10-Q | JPM: its quarterly reports have no title for it |
+| Many metrics missing | BRK-B (10 of 18), V (7), JPM (6), GS and MS (5) |
+| Quarters end with Q1 2026, although the report of Sep 30, 2026 is there | NEE, SO |
+
+**To know before the merge**
+
+0. **`v0.2.1` is prepared:** the version is set, all tests pass, and the update from `v0.2.0` was rehearsed (`launch.md` 11.2, with the order of the day).
+1. **A release with the new design must follow at once.** The start page shows the new app, and its command installs the published release. As long as that is
+   `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
+2. **The numbers about the engineering** are in `web/showcase/lib/measured.ts`, the number of tests too (`TESTS`). After `v0.2.1` is installed and opened, `OPENED` there gets its number and day.
+3. **What is known to be wrong is said at its place:** `DOUBTFUL` in `web/lib/receipt.ts` (Visa's dividend of fiscal 2021), `cutShort` in `web/lib/items.ts` (Deere's Item 7) and
+   `KNOWN` there (JPMorgan's quarterly reports). When one of them is fixed, its note goes too. The four cases of "What we refuse to show" and their counts are in `web/showcase/lib/refused.ts`.
+4. **A new company in `config/universe.yaml`** needs its name in `web/lib/company-names.ts`, and must leave `companies-not-covered.ts` if it is there. Tests say so.
+5. **Your own words on `/about`:** the place is marked in `web/showcase/app/(pages)/about/page.tsx` ("SAVYA: YOUR OWN WORDS GO HERE"). Nothing is shown there until you fill it.
+6. **The browser tests of the public site are not in a workflow yet.** Their place is `showcase.yml`, after the check of the pages; the decision log says why they wait.
+
+**Sector pages (2026-12-24):** `/sectors/[sector]` on the public site, 11 pages (`web-pages.md`, `lib/sectors.ts`, `lib/sector-page.ts`, `components/sector-stage.tsx`). Open: Broadcom's net income is missing for FY2025 and FY2026 in the data.
+
+### Next prompt for the new design
+
+```
+Read CLAUDE.md, then "The new design and the 50 companies" at the end of docs/STATUS.md and "The product" in docs/decision-log.md on the branch
+`web-redesign` (or on `main`, if it is merged), and docs/specs/launch.md 11.2, the release v0.2.1. Look on GitHub which rows of its table are done
+(PR, tag, CI, release, release-check.yml, showcase.yml) and tell me. Then go on with the next row. Rows 2 to 7 belong to one day, after that day's refresh of the
+site: if the PR is merged and the release is not the latest one yet, that comes first. The texts of the PR and of the release are in scratch/v021/ of the main folder.
+After row 7: write the results into launch.md 11.2 and STATUS.md, set OPENED in web/showcase/lib/measured.ts to v0.2.1 and its day, and RELEASE in
+scripts/showcase.py to v0.2.1, as one small PR.
+Never push, open a PR or create a tag: give me the commands, one per block. No new npm package. README.md in the main folder is mine: leave it alone.
 ```
