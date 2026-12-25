@@ -192,8 +192,8 @@ export function Evidence({
           label="Pages answer after a fresh install"
           link={{ href: EVIDENCE.release, text: "The release check" }}
         >
-          Every company, its financials and its newest report, in the trial release {OPENED.release}. A
-          door for each.
+          Every company, its financials and its newest report, in {OPENED.release} on <Day>{OPENED.on}</Day>. A door
+          for each.
         </ResultCard>
         {day && (
           <ResultCard

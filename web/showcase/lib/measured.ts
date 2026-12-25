@@ -107,7 +107,7 @@ export const SPEED = {
 } as const;
 
 /** Pages of a fresh install that were opened: every company, its financials and its newest report. */
-export const OPENED = { pages: 152, answered: 152, release: "v0.2.0-rc.2" };
+export const OPENED = { pages: 152, answered: 152, release: "v0.2.0", on: "2026-12-25" };
 
 /**
  * Tests that passed in the last full run (docs/STATUS.md): those of the data and the API, one more is a known failure
