@@ -411,7 +411,9 @@ after the merge, and then three days in a row by itself (section 12). **Not test
 
 GitHub lets browsers keep a page for 10 minutes, so a refresh can show up that much later.
 
-**Still open:** a refresh started by the clock, the second start of a day, and a new filing on its way through this command from the live SEC (there was none that day).
+**The first refresh by the clock** (2026-12-24): GitHub started it at 12:23 UTC, seven hours late. Green in 2 min 23 s, published, no new filing. The second start of the day, at 14:22 UTC, saw that the site was of that day and stopped after 6 s, as it should.
+
+**Still open:** two more days in a row by the clock, and a new filing on its way through this command from the live SEC (there was none yet).
 The 30 links to sec.gov were not opened.
 
 2,672 Python tests (1 strict xfail), 74 Vitest and 6 browser tests pass, coverage 99%. To look at the pages: `make showcase ARGS=--no-update`,
@@ -554,7 +556,7 @@ launch: the app then updates by a command.
 
 ### 11.1 Step 9: the video and the first release
 
-**Status: approved by Savya on 2026-12-23. The first PR is merged (PR #20) and row 1 of the second table is done; the release itself has not begun.**
+**Status: approved by Savya on 2026-12-23. The first PR is merged (PR #20). `v0.2.0` passed its test on both kinds of computer and is the latest release since 2026-12-25 (rows 1 to 7 of the second table); row 8, the second PR, is ready.**
 
 **Found first** [Measured on the laptop, 2026-12-23, on a throwaway copy; `scratch/step9/`]
 
@@ -604,11 +606,11 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 | 1 | **Done 2026-12-23.** Merge the first PR; try `release-check.yml` by hand on `v0.2.0-rc.2`: `gh workflow run release-check.yml -f release=v0.2.0-rc.2` | Savya |
 | 2 | **Done 2026-12-25.** One real update of the development copy: `make run-task TASK=update_if_due`. 50 of 50 companies answered in 82 s; no new filing; the figures of DE and MU were fetched again and are as many as before | Savya |
 | 3 | **Done 2026-12-25.** `make release-database` (52.8 MB, 758,448 rows, newest filing 2026-12-21, nothing private in it, 44 s) and `make restore-check` (passed, 11 s). The numbers of the start page are the same: 1,593 reports, 721,276 figures, 99.0% (394 of 398 10-Ks) and 98.0% (1,171 of 1,195 10-Qs) | Claude |
-| 4 | The tag `v0.2.0`; CI tests everything and builds the images | Savya |
-| 5 | The release with its six files, as a pre-release. The text is prepared by Claude | Savya |
-| 6 | Install it from GitHub on the laptop, in a folder of its own: all pages, the browser tests, how long it took. `release-check.yml` does the same on Linux | Claude |
-| 7 | Make it the latest release | Savya |
-| 8 | **Second PR:** the showcase names `v0.2.0`, new numbers if they changed, the results in the documents | Claude, Savya |
+| 4 | **Done 2026-12-25.** The tag `v0.2.0`; all CI jobs passed and both images are there for both kinds of computer | Savya |
+| 5 | **Done 2026-12-25.** The release with its six files, as a pre-release. The files on GitHub are the same as here (SHA-256) | Savya |
+| 6 | **Done 2026-12-25.** Installed with its public command, without an address for the SEC. Laptop (arm64): running after 200 s, with the images of Postgres, Redis and Caddy already there; every table has the rows of the file; 152 of 152 pages; 9 of 9 browser tests; refused at the laptop's network address; `/v1/admin/jobs` is 404; installed again it restores nothing (97 s); stop, start (22 s) and delete work. GitHub's Linux (amd64), `release-check.yml`: running after 72 s, the pages of 50 companies, 9 of 9 browser tests | Claude |
+| 7 | **Done 2026-12-25.** Make it the latest release. The short command gets the `install.sh` of `v0.2.0` | Savya |
+| 8 | **Ready 2026-12-25, not merged.** **Second PR:** the showcase names `v0.2.0`, the results in the documents. The numbers of the start page did not change. `make showcase ARGS=--no-update` on the files of `v0.2.0`: 35 s, no page names the trial release; the start page in Chrome at 1280, 768 and 375 pixels: the short command fits and the video plays | Claude, Savya |
 
 **Approved with it:** MIT as the licence, in the name "Savya Raj"; the video made by a script, silent, and in the repository; the new workflow `release-check.yml`.
 
