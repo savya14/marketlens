@@ -24,8 +24,8 @@ htmlcov/
 # Throwaway checks (CLAUDE.md, Working habits)
 scratch/
 
-# Runtime data
-data/
+# Runtime data, only at the top: web/showcase/app/data/ is source code
+/data/
 
 
 # Editors and OS
