@@ -180,7 +180,7 @@ CIK mapping.
 ## The new design and the 50 companies (branch `web-redesign`, 2026-12-24)
 
 **Built and checked, not pushed.** On Savya's three prompts: the redesign of 2026-12-23, its rebuild with the structure and the motion of <https://tessera.atharv.site/>, and "from a
-good-looking demo to a real product". It is merged only after step 9.
+good-looking demo to a real product". Step 9 is done (`v0.2.0` is the latest release, PR #21 is merged), and `main` is merged into the branch since 2026-12-25.
 
 **What the public site is now:** all 50 companies (it had five), each with 18 metrics by year and by quarter and its newest 10-K and 10-Q; a dashboard; a list of all companies; a search that knows "Google", "BofA" and
 typing errors; pages about the metrics, how it is built, and who made it.
@@ -199,6 +199,10 @@ the admin routes"). `make showcase ARGS=--no-update` makes 484 pages, 261 MB, in
 A separate agent, which had not seen the work, tested the finished site: 17 findings, no wrong number. All are fixed.
 Choices, measured values and what was found: `docs/decision-log.md`, "The redesign", "The rebuild", "The product" and "What the site says about itself".
 
+**Checked again after `main` was merged in, 2026-12-25:** 2,728 Python tests (1 strict xfail), coverage 99%, 431 unit tests, lint, 34 browser tests of the app and 69 of the public site.
+`make showcase ARGS=--no-update` on the files of `v0.2.0`: 485 pages, 234 MB, 46 s; no page names the trial release. All 482 pages of the sitemap opened in a browser, phone and desk in
+turn: no problem. Compared with `v0.2.0` nothing changes in `src/`, the migrations, the Compose files or the install command: `v0.2.1` is a release of `web/` only.
+
 **Not checked:** a real iPhone, a screen reader, GitHub Pages itself, the daily run with 50 companies on GitHub (its time, and what the SEC says to more questions), and Safari's and Firefox's page changes.
 
 **Companies with gaps in our data,** found by comparing all 50 data files with the lists in the archive. The pages say so in one quiet row for each metric.
@@ -215,8 +219,7 @@ Choices, measured values and what was found: `docs/decision-log.md`, "The redesi
 
 1. **A release with the new design must follow at once.** The start page shows the new app, and its command installs the published release. As long as that is
    `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
-2. **The numbers about the engineering** are in `web/showcase/lib/measured.ts`, the number of tests too (`TESTS`). What row 8 of step 9 changes in `web/showcase/app/page.tsx` must
-   be carried over by hand; git will show a conflict.
+2. **The numbers about the engineering** are in `web/showcase/lib/measured.ts`, the number of tests too (`TESTS`). After `v0.2.1` is installed and opened, `OPENED` there gets its number and day.
 3. **What is known to be wrong is said at its place:** `DOUBTFUL` in `web/lib/receipt.ts` (Visa's dividend of fiscal 2021), `cutShort` in `web/lib/items.ts` (Deere's Item 7) and
    `KNOWN` there (JPMorgan's quarterly reports). When one of them is fixed, its note goes too. The four cases of "What we refuse to show" and their counts are in `web/showcase/lib/refused.ts`.
 4. **A new company in `config/universe.yaml`** needs its name in `web/lib/company-names.ts`, and must leave `companies-not-covered.ts` if it is there. Tests say so.
@@ -229,14 +232,8 @@ Choices, measured values and what was found: `docs/decision-log.md`, "The redesi
 
 ```
 Read CLAUDE.md, then "The new design and the 50 companies" at the end of docs/STATUS.md and "The product" in docs/decision-log.md on the branch
-`web-redesign`. The branch is in the worktree ../marketlens-redesign, built and checked, and not pushed. Look on GitHub whether v0.2.0 is the latest
-release and whether the second PR of step 9 is merged (row 8 of the table in docs/specs/launch.md 11.1). If not, stop and tell me what is missing.
-If both are done: bring the branch up to date with `main` in the worktree. The start page conflicts: keep the new page, and carry the new numbers and
-their day over to web/showcase/lib/measured.ts. The video was made anew on 2026-12-25 with the new site, and has a voice since the same day
-(`web-design.md`, "The video"; its tools are in ~/Desktop/marketlens-video): check that its
-command is the one on the page, and that its numbers (1,593 reports, 8,705 figures, 50 companies, and "nearly sixteen hundred" in the voice) still hold. Then run lint, typecheck, types:check and test in web/, both sets of
-end-to-end tests, and `make showcase ARGS=--no-update`, and look at the start page, the dashboard and one company at 1440 and 375 px in both themes.
-Then give me the command for one run of showcase.yml by hand on the branch (it publishes nothing). Read its log with me: how long it took with 50
+`web-redesign`. The branch is in the worktree ../marketlens-redesign. `main` with v0.2.0 is merged into it, and everything was checked again on 2026-12-25.
+Look on GitHub whether it is pushed. Give me the command for one run of showcase.yml by hand on the branch (it publishes nothing). Read its log with me: how long it took with 50
 companies, how many requests the SEC got, and which companies were not refreshed. It must stay well inside its 20 minutes.
 Then plan the release that brings the new design to the people who install it (v0.2.1): what must happen on the same day, in which order, so that
 the start page never shows a design that its command does not install. Wait for my yes.
