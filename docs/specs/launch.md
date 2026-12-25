@@ -681,7 +681,7 @@ its command still installs the old one. So the day starts after that day's refre
 |---|---|---|
 | 1 | **Done 2026-12-25.** The trial of the refresh with 50 companies, the version 0.2.1, and the rehearsal below | Claude, Savya |
 | 2 | After the day's refresh: the PR, merged with `--merge`. The branch contains a merge of `main`, which `--rebase` leaves out, so its conflict could come back | Savya |
-| 3 | The tag `v0.2.1` on `main`; wait for CI, which builds the images (13 minutes for `v0.2.0`) | Savya |
+| 3 | The tag `v0.2.1` on `main`; wait for CI, which builds the images (13 minutes for `v0.2.0`). The first try, 2026-12-25, stopped before anything was published: CI still expected a 404 from `/healthcheck`, which the new design answers with 200. Repaired, and tagged again | Savya |
 | 4 | The release with its six files, as a pre-release. `release-check.yml` starts by itself and tests it on Linux (amd64) | Savya |
 | 5 | Installed from GitHub on the laptop: as an update of `v0.2.0`, and new | Claude |
 | 6 | Make it the latest release, then `gh workflow run showcase.yml` on `main`: the new site is public | Savya |

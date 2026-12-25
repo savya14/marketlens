@@ -168,8 +168,8 @@ jobs:
           - { arch: amd64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
           - { name: app, context: ., url: "localhost:8000/health", answer: "200" }
-          # The web server's health check too: any answer will do, and this page does not exist.
-          - { name: web, context: web, url: "localhost:3000/healthcheck", answer: "404" }
+          # The page that Docker asks too (web/app/healthcheck): it answers without the API.
+          - { name: web, context: web, url: "localhost:3000/healthcheck", answer: "200" }
     env:
       NAME: ${{ matrix.name }}
       ARCH: ${{ matrix.arch }}
