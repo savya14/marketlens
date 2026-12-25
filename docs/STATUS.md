@@ -203,7 +203,12 @@ Choices, measured values and what was found: `docs/decision-log.md`, "The redesi
 `make showcase ARGS=--no-update` on the files of `v0.2.0`: 485 pages, 234 MB, 46 s; no page names the trial release. All 482 pages of the sitemap opened in a browser, phone and desk in
 turn: no problem. Compared with `v0.2.0` nothing changes in `src/`, the migrations, the Compose files or the install command: `v0.2.1` is a release of `web/` only.
 
-**Not checked:** a real iPhone, a screen reader, GitHub Pages itself, the daily run with 50 companies on GitHub (its time, and what the SEC says to more questions), and Safari's and Firefox's page changes.
+**First run of `showcase.yml` with 50 companies, 2026-12-25** (by hand on the branch, run 51697302988): **failed at the check of the pages**, which published nothing. The data was fine: 50 of 50
+companies refreshed in 5 min 10 s, about 255 requests to the SEC (counted from the log), no new filing; the whole run took 6 min 23 s of its 20. The fault: `data/` in `.gitignore` also hid
+`web/showcase/app/data/[file]/route.ts`, which makes the data files, so it was never committed and existed only on the laptop. Now only `/data/` at the top is ignored and the file is
+in git. A fresh clone with this fix builds 485 pages and 50 data files, the same as here (52 s). To do: run it on GitHub again.
+
+**Not checked:** a real iPhone, a screen reader, GitHub Pages itself, a green daily run with 50 companies on GitHub, and Safari's and Firefox's page changes.
 
 **Companies with gaps in our data,** found by comparing all 50 data files with the lists in the archive. The pages say so in one quiet row for each metric.
 
