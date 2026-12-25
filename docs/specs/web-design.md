@@ -400,7 +400,9 @@ the system. `/about` says who made it and what the browser stores. "Report a mis
 
 - **A stage that stands still, and a track that moves sideways,** one pixel for one pixel. The section is as high as the track is wider than the window, plus one
   window. The page scrolls as always, so every wheel, key and finger works as usual.
-- **Two values are written:** `--shift`, how far the track has moved, and `--front`, how far the lines are drawn. `--front` starts a quarter of the window in and
+- **The browser moves the track itself** where it can tie an animation to the scroll (`view-timeline` in `pipeline.css`; not yet in Firefox). The move then runs beside the page's scripts, so a busy
+  script cannot make it stutter. Elsewhere the script writes `--shift`, with the same result.
+- **Two values are written:** `--shift`, how far the track has moved (only where the browser does not move it itself), and `--front`, how far the lines are drawn. `--front` starts a quarter of the window in and
   is at its right edge at the end. It is written only on the elements that read it, because every element that inherits a changed variable is
   looked at again.
 - **Everything in it is a multiple of one unit** (`--u`: the height of the window / 848, between 0.9 and 1.3 px). So it fills a small laptop and a large screen
