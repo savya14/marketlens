@@ -68,7 +68,7 @@ from marketlens.ingestion.sections import parse_sections  # noqa: E402
 from marketlens.ingestion.xbrl import ingest_company_facts  # noqa: E402
 
 # The release whose database file is the start, and whose install command the site shows.
-RELEASE = "v0.2.0-rc.2"
+RELEASE = "v0.2.0"
 RELEASE_FILES = f"https://github.com/savya14/marketlens/releases/download/{RELEASE}"
 DUMP = "marketlens-db.dump"
 UNIVERSE = ROOT / "config" / "universe.yaml"
