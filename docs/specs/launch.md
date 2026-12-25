@@ -595,7 +595,7 @@ launch: the app then updates by a command.
 
 ### 11.1 Step 9: the video and the first release
 
-**Status: approved by Savya on 2026-12-23. The first PR is merged (PR #20). `v0.2.0` passed its test on both kinds of computer and is the latest release since 2026-12-25 (rows 1 to 7 of the second table); row 8, the second PR, is ready.**
+**Status: approved by Savya on 2026-12-23. The first PR is merged (PR #20). `v0.2.0` passed its test on both kinds of computer and is the latest release since 2026-12-25 (rows 1 to 7 of the second table); row 8, the second PR, is merged (PR #21).**
 
 **Found first** [Measured on the laptop, 2026-12-23, on a throwaway copy; `scratch/step9/`]
 
@@ -651,7 +651,7 @@ files gets an exception for it. The script that makes it stays in `scratch/`.
 | 5 | **Done 2026-12-25.** The release with its six files, as a pre-release. The files on GitHub are the same as here (SHA-256) | Savya |
 | 6 | **Done 2026-12-25.** Installed with its public command, without an address for the SEC. Laptop (arm64): running after 200 s, with the images of Postgres, Redis and Caddy already there; every table has the rows of the file; 152 of 152 pages; 9 of 9 browser tests; refused at the laptop's network address; `/v1/admin/jobs` is 404; installed again it restores nothing (97 s); stop, start (22 s) and delete work. GitHub's Linux (amd64), `release-check.yml`: running after 72 s, the pages of 50 companies, 9 of 9 browser tests | Claude |
 | 7 | **Done 2026-12-25.** Make it the latest release. The short command gets the `install.sh` of `v0.2.0` | Savya |
-| 8 | **Ready 2026-12-25, not merged.** **Second PR:** the showcase names `v0.2.0`, the results in the documents. The numbers of the start page did not change. `make showcase ARGS=--no-update` on the files of `v0.2.0`: 35 s, no page names the trial release; the start page in Chrome at 1280, 768 and 375 pixels: the short command fits and the video plays | Claude, Savya |
+| 8 | **Done 2026-12-25 (PR #21).** **Second PR:** the showcase names `v0.2.0`, the results in the documents. The numbers of the start page did not change. `make showcase ARGS=--no-update` on the files of `v0.2.0`: 35 s, no page names the trial release; the start page in Chrome at 1280, 768 and 375 pixels: the short command fits and the video plays | Claude, Savya |
 
 **Approved with it:** MIT as the licence, in the name "Savya Raj"; the video made by a script, silent, and in the repository; the new workflow `release-check.yml`.
 
@@ -668,6 +668,36 @@ trial release until row 8, and that command works. So the site is shown to peopl
 SEC. For the second one Savya installs the release with their own address and opens it again some days later.
 
 **Not in it:** a voice or music, a video that is made again by itself, a check for new releases inside the app, Windows, signing the images, and everything of W8b-2.
+
+### 11.2 The release v0.2.1: the new design
+
+**Status: prepared on 2026-12-25 on the branch `web-redesign`, not merged.** It changes `web/`, the public site and its script. `src/`, the migrations, the Compose files, the Caddyfile and
+`install.sh` are those of `v0.2.0`, so it takes the same database file.
+
+**Everything from row 2 on happens on one day.** The daily refresh builds the public site from `main`. If it runs between the merge and row 6, the site shows the new design while
+its command still installs the old one. So the day starts after that day's refresh has finished, and leaves until 05:17 UTC of the next day.
+
+| # | What | Who |
+|---|---|---|
+| 1 | **Done 2026-12-25.** The trial of the refresh with 50 companies, the version 0.2.1, and the rehearsal below | Claude, Savya |
+| 2 | After the day's refresh: the PR, merged with `--merge`. The branch contains a merge of `main`, which `--rebase` leaves out, so its conflict could come back | Savya |
+| 3 | The tag `v0.2.1` on `main`; wait for CI, which builds the images (13 minutes for `v0.2.0`) | Savya |
+| 4 | The release with its six files, as a pre-release. `release-check.yml` starts by itself and tests it on Linux (amd64) | Savya |
+| 5 | Installed from GitHub on the laptop: as an update of `v0.2.0`, and new | Claude |
+| 6 | Make it the latest release, then `gh workflow run showcase.yml` on `main`: the new site is public | Savya |
+| 7 | Look at the live site: the command, a few pages, the video | Claude |
+
+**If row 4 or 5 finds a fault,** the release stays a pre-release, so nobody installs it. Then either the fault is repaired as `v0.2.2` on the same day, or the merge is reverted before
+the next refresh.
+
+**Rehearsed on the laptop (arm64), 2026-12-25,** with the public `v0.2.0` and with images of this branch under the name `v0.2.1`:
+
+| What | Result |
+|---|---|
+| Update of an installed `v0.2.0` | 17 s without downloads. Nothing is restored, every table keeps its rows, and a row that was changed by hand stays changed |
+| First install | 30 s without downloads |
+| The steps of `release-check.yml` on both | Three pages of each of the 50 companies open; refused at the laptop's network address; `/v1/admin/jobs` is 404 |
+| The browser tests on the data of the release | 34 of 34 |
 
 ## 12. Acceptance
 

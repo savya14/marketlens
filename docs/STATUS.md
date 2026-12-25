@@ -14,10 +14,10 @@ For a session that knows nothing yet. Details are in the documents named here.
 |---|---|---|
 | Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
 | Public read API and its contract tests | Built | `docs/specs/read-api.md` |
-| Website: dashboard, all filings, company, financials with charts, compare, filing viewer | Built; new design on the branch `web-redesign` | `docs/specs/web-pages.md`, `web-design.md` |
+| Website: dashboard, all filings, company, financials with charts, compare, filing viewer | Built; new design prepared as `v0.2.1` (`launch.md` 11.2) | `docs/specs/web-pages.md`, `web-design.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, released as `v0.2.0` | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site and its daily refresh | Built and public since 2026-12-23 with five companies: <https://savya14.github.io/marketlens/>; with all 50 on the branch `web-redesign` | `launch.md` 7.2 |
+| Showcase site and its daily refresh | Built and public since 2026-12-23 with five companies: <https://savya14.github.io/marketlens/>; with all 50 from `v0.2.1` on | `launch.md` 7.2 |
 | Load test | Done: p95 22 ms (pages) and 16 ms (API) at 50 requests a second | `launch.md` 10.1 |
 | Video, licence, a test of every release | Built (PR #20) | `launch.md` 11.1 |
 | First release `v0.2.0` | Public, the latest release since 2026-12-25 | `launch.md` 11.1 |
@@ -224,6 +224,7 @@ the site is 56 MB packed. It published nothing, as planned on a branch.
 
 **To know before the merge**
 
+0. **`v0.2.1` is prepared:** the version is set, all tests pass, and the update from `v0.2.0` was rehearsed (`launch.md` 11.2, with the order of the day).
 1. **A release with the new design must follow at once.** The start page shows the new app, and its command installs the published release. As long as that is
    `v0.2.0`, people would see the new design and install the old one. The site refreshes itself at 05:17 UTC (10:47 am India time) from `main`.
 2. **The numbers about the engineering** are in `web/showcase/lib/measured.ts`, the number of tests too (`TESTS`). After `v0.2.1` is installed and opened, `OPENED` there gets its number and day.
@@ -239,10 +240,10 @@ the site is 56 MB packed. It published nothing, as planned on a branch.
 
 ```
 Read CLAUDE.md, then "The new design and the 50 companies" at the end of docs/STATUS.md and "The product" in docs/decision-log.md on the branch
-`web-redesign`. The branch is in the worktree ../marketlens-redesign. `main` with v0.2.0 is merged into it, and everything was checked again on 2026-12-25.
-The branch is pushed, and showcase.yml ran green on it with 50 companies (run 51700778430), so skip that part and go on to the release v0.2.1. What was asked before: give me the command for one run of showcase.yml by hand on the branch (it publishes nothing). Read its log with me: how long it took with 50
-companies, how many requests the SEC got, and which companies were not refreshed. It must stay well inside its 20 minutes.
-Then plan the release that brings the new design to the people who install it (v0.2.1): what must happen on the same day, in which order, so that
-the start page never shows a design that its command does not install. Wait for my yes.
+`web-redesign` (or on `main`, if it is merged), and docs/specs/launch.md 11.2, the release v0.2.1. Look on GitHub which rows of its table are done
+(PR, tag, CI, release, release-check.yml, showcase.yml) and tell me. Then go on with the next row. Rows 2 to 7 belong to one day, after that day's refresh of the
+site: if the PR is merged and the release is not the latest one yet, that comes first. The texts of the PR and of the release are in scratch/v021/ of the main folder.
+After row 7: write the results into launch.md 11.2 and STATUS.md, set OPENED in web/showcase/lib/measured.ts to v0.2.1 and its day, and RELEASE in
+scripts/showcase.py to v0.2.1, as one small PR.
 Never push, open a PR or create a tag: give me the commands, one per block. No new npm package. README.md in the main folder is mine: leave it alone.
 ```
