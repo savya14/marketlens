@@ -1,37 +1,127 @@
 # MarketLens
 
-MarketLens is a research assistant for US equities built on SEC filings. It is being built to answer questions about a company with citations to the exact filing, section and passage, to take financial figures from SEC XBRL data rather than from an LLM, to detect new, removed and modified risk factors between consecutive 10-Ks, and to track price and news signals for a watchlist. It is in early development. Built so far: the local stack (Postgres with pgvector and TimescaleDB, Redis, the API, Celery workers); EDGAR ingestion for a 50-company universe (1,541 10-K and 10-Q filings); an Item parser that splits filings into sections (99.0% of 10-Ks, 98.0% of 10-Qs); SEC XBRL financial facts resolved into 18 standard metrics; and a public read API for companies, filings, the text of their sections, and financials with their sources. Next: the public data site (company pages, a financials table and a filing viewer), then chunks, embeddings and search. Not built yet: question answering with citations, risk-factor change detection and watchlists.
+**Financial figures and reports of 50 large US companies, taken from their SEC filings. Every value shows the filing it comes from.**
 
-> Research and portfolio use only. MarketLens gives no investment advice.
+[**Open the live site**](https://savya14.github.io/marketlens/) · [Install it](#install) · [How it works](#how-it-works) · [Known limits](#known-limits)
 
-## Run locally
+[![A figure from NVIDIA's 10-K, marked in the text of the filing](web/showcase/app/opengraph-image.jpg)](https://savya14.github.io/marketlens/)
 
-Requires [Docker](https://docs.docker.com/get-docker/) (with Compose) and [uv](https://docs.astral.sh/uv/).
+MarketLens downloads 10-K and 10-Q filings from the SEC, splits them into their sections, and turns the SEC's raw financial data into 18 standard metrics. You can look up a company, compare several, and read the reports themselves.
 
-```bash
-cp .env.example .env   # the placeholder passwords are fine for a local stack
-make up                # builds and starts Postgres, Redis, the API and two workers
-make migrate           # creates the database schema
-curl localhost:8000/health
-```
+> For research and portfolio use only. MarketLens gives no investment advice.
 
-To fetch filings, set a real contact address in `SEC_USER_AGENT` (SEC requires one), then:
+## Install
+
+You need macOS or Linux with [Docker](https://docs.docker.com/get-docker/) running, about 2 GB of memory for Docker and 7 GB of free disk space.
 
 ```bash
-make sync-companies     # the 50 companies in config/universe.yaml
-make discover-filings
-make download-filings ARGS="--limit 20"
-make parse-sections     # split the downloaded filings into their Items
-curl 'localhost:8000/v1/filings?limit=5'
+curl -fsSL https://github.com/savya14/marketlens/releases/latest/download/install.sh | bash
 ```
 
-The read API is documented at `localhost:8000/docs` and in [its spec](docs/specs/read-api.md).
+Then open <http://localhost:8080>. The data of all 50 companies is included. The app can also fetch new filings by itself: for that, the installer asks for a contact email address, because the SEC wants one with every request. You can leave it empty.
 
-`make down` stops the stack; the data stays in Docker volumes.
+The same command updates an installed app and keeps its data.
 
-## Tests
+## How it works
+
+```mermaid
+flowchart LR
+    SEC[SEC EDGAR] --> IO["worker-io<br/>find and download filings,<br/>load financial data"]
+    IO --> FILES[(Filing documents)]
+    FILES --> CPU["worker-cpu<br/>split filings into sections"]
+    IO --> PG[(PostgreSQL)]
+    CPU --> PG
+    PG --> API["FastAPI<br/>read API"]
+    API --> WEB["Next.js<br/>pages"]
+    API --> CADDY[Caddy]
+    WEB --> CADDY
+    CADDY --> USER([Browser])
+    REDIS[(Redis<br/>queues, locks, rate limits)] -.- IO
+    REDIS -.- CPU
+    REDIS -.- API
+```
+
+| Part | How it is built | Why |
+|---|---|---|
+| **SEC client** | One token bucket in Redis, shared by all workers: 8 requests a second. Failed requests are tried again with growing waits. A 403 stops all SEC requests for an hour. | The SEC allows 10 requests a second and can block a client that ignores this. |
+| **Background jobs** | Celery with two queues, one for network work and one for parsing. Tasks are acknowledged after they finish, protected by a lock, and recorded in a table. | This work is too slow for a web request and can fail halfway. Tasks are designed so that running one again does no harm. |
+| **Filing parser** | Finds sections such as Risk Factors by their headings, then by their titles and the filing's own index. | Filings have no common format. |
+| **Financial data** | One source per metric and company. Missing quarters are calculated from longer periods and marked as calculated. Stock splits are adjusted. | Companies report the same thing in different ways. |
+| **Read API** | FastAPI with nine public routes, cursor pagination, ETags for section text, a rate limit for each address, and an OpenAPI schema that the tests check. | The web app uses the same API as everybody else. |
+| **Website** | Next.js and TypeScript. The API types are generated from the OpenAPI schema. | A changed API breaks the build and not the page. |
+| **Releases** | A tag starts all tests, then builds images for Intel and ARM. Each release is installed and tested on a clean Linux machine. | What users install is what was tested. |
+
+The live site is a static copy of the app. GitHub Actions gets new filings and builds it again every day.
+
+## Numbers
+
+| What | Result |
+|---|---|
+| Companies | 50 |
+| 10-K and 10-Q filings | 1,593, split into 3,915 stored sections |
+| Financial facts from the SEC | 721,276, turned into 26,345 metric values |
+| Filings where the parser found the expected sections | 99.0% of 10-Ks and 98.0% of 10-Qs |
+| Response time at 50 requests a second (p95) | 16 ms for the API, 22 ms for the pages |
+| Tests | 2,728 Python tests, 431 web unit tests and 103 browser tests |
+
+- The data counts are those of the database that comes with `v0.2.1`.
+- The parser was measured on 1,541 filings. The result says that a section was found, not that its text is complete.
+- The response times come from a [load test](docs/specs/launch.md#101-result) on one MacBook Air M4. The load generator ran on the same machine, and the rate limits were raised for it.
+
+## Known limits
+
+- **50 companies**, not the whole market.
+- **Some values are wrong or missing.** For 13 of 2,454 yearly values, the four quarters do not add up to the year, mostly because a company later restated its figures. The known cases are [listed here](docs/STATUS.md#known-gaps-in-the-data-full-list-with-causes-in-the-archive).
+- **Some sections are incomplete.** Management's discussion ends too early in Deere's 10-Ks from fiscal 2022 on, and is missing in JPMorgan's 10-Qs.
+- **A killed task is not repeated at once.** If one task's process dies while its worker keeps running, its lock stays until it expires or the worker restarts.
+- **The shared SEC limit** has not been tested against the live SEC with several worker processes at full speed.
+- **No accounts and no hosted server.** The app runs on your own computer, and other computers cannot reach it.
+
+Search inside filings, answers with citations and tracking of changed risk factors are ideas from the [first plan](docs/PRD.md). They are not built.
+
+## Run from source
+
+You need Docker and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make test   # needs Docker: the integration tests start a throwaway Postgres
-make lint
+git clone https://github.com/savya14/marketlens.git
+cd marketlens
+cp .env.example .env   # the placeholder passwords are fine on your own computer
+make up                # PostgreSQL, Redis, the API, the website and two workers
+make migrate           # the database schema
 ```
+
+The website is at <http://localhost:3000> and the API documentation at <http://localhost:8000/docs>. The database is empty at first. To fill it, set your contact address in `SEC_USER_AGENT` in `.env`, then run:
+
+```bash
+make up                                     # again, so the worker gets your address
+make sync-companies                         # the 50 companies
+make discover-filings                       # the list of their filings
+make download-filings ARGS="--limit 20"     # the first 20 documents
+make parse-sections                         # split them into sections
+make run-task TASK=refresh_company_facts KWARGS='{"full": true}'   # the financial figures
+```
+
+`make down` stops everything and keeps the data.
+
+```bash
+make test   # needs Docker: the tests start their own PostgreSQL
+make lint   # ruff and mypy --strict
+```
+
+## Design decisions
+
+| Decision | Reason in short |
+|---|---|
+| [An SEC client of our own](docs/adr/008-own-edgar-client.md) | Full control over the request limit, retries and the file cache |
+| [A filing parser of our own](docs/adr/013-own-item-parser.md) | Compared with an existing library on hand-labelled filings |
+| [Next.js for the website](docs/adr/014-nextjs-frontend.md) | It talks only to the public API |
+| [One PostgreSQL for everything](docs/adr/002-postgres-for-vectors.md) | One system to run, back up and migrate |
+
+All others are in the [decision log](docs/decision-log.md). The details are in the specs for the [SEC client](docs/specs/edgar-client.md), the [parser](docs/specs/item-parser.md), the [financial data](docs/specs/xbrl-facts.md), the [API](docs/specs/read-api.md) and the [releases](docs/specs/launch.md).
+
+**Built with** Python 3.12, FastAPI, Celery, Redis, PostgreSQL 16, SQLAlchemy, Next.js, TypeScript, Caddy, Docker Compose and GitHub Actions.
+
+## License
+
+[MIT](LICENSE). The company logos belong to their owners.
