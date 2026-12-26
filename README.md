@@ -6,7 +6,7 @@
 
 **Financial figures and reports of 50 large US companies, taken from their SEC filings. Every value shows the filing it comes from.**
 
-[**Open the live site**](https://savya14.github.io/marketlens/) · [Watch the 45-second film](https://savya14.github.io/marketlens/tour.mp4) · [Install it](#install) · [How it works](#how-it-works) · [The API](#the-api) · [Numbers](#numbers) · [Known limits](#known-limits)
+[**Open the live site**](https://savya14.github.io/marketlens/) · [Watch the 90-second film](https://savya14.github.io/marketlens/tour.mp4) · [Install it](#install) · [How it works](#how-it-works) · [The API](#the-api) · [Numbers](#numbers) · [Known limits](#known-limits)
 
 [![The home page: "See the filing behind every number", the install command, and NVIDIA's figures in the app](docs/images/home.jpg)](https://savya14.github.io/marketlens/)
 
