@@ -16,8 +16,7 @@ describe("the logos", () => {
   it("are there for every company, and for no other", () => {
     expect(universe).toHaveLength(50);
     expect(Object.keys(FULL_LOGOS).sort()).toEqual([...universe].sort());
-    for (const ticker of SYMBOLS) expect(universe).toContain(ticker);
-    expect(new Set(SYMBOLS).size).toBe(SYMBOLS.length);
+    expect([...SYMBOLS].sort()).toEqual([...universe].sort());
   });
 
   it("are only pictures: no script, and nothing from another site", () => {
@@ -41,11 +40,11 @@ describe("the logos", () => {
     expect(logoSize(14)).toEqual({ width: 148, height: 11 });
   });
 
-  it("stand on a tile, and a company with a long word has its first letter", () => {
+  it("stand on a tile, and a company without a symbol has its first letter", () => {
     const tile = (ticker: string) => renderToStaticMarkup(<CompanyTile ticker={ticker} />);
     expect(tile(SYMBOLS[0]!)).toContain("background-position-x:0%");
     expect(tile(SYMBOLS.at(-1)!)).toContain("background-position-x:100%");
-    expect(tile("JPM")).toContain("<span>J</span>");
+    expect(tile("JPM")).not.toContain("<span>J</span>");
     expect(tile("JPM")).toContain('aria-hidden="true"');
     expect(renderToStaticMarkup(<CompanyTile ticker="ZZZZ" name="Zebra Corp" />)).toContain("<span>Z</span>");
     expect(renderToStaticMarkup(<FullLogo ticker="ZZZZ" />)).toBe("");

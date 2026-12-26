@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * The symbol of a company on a small white tile, the same in both themes: many of them are black. All symbols are one
- * picture, so a list of fifty companies loads one file. A logo that is a short word stands
- * there whole; a company with a long one has its first letter, because that word could not be read. Its name always stands beside the tile, so a screen reader does not hear it twice.
+ * picture, so a list of fifty companies loads one file. A logo that is a short word stands there whole; for a long one
+ * the tile has another symbol of the company (SOURCES.md). A company without a symbol has its first letter. Its name
+ * always stands beside the tile, so a screen reader does not hear it twice.
  */
 export function CompanyTile({ ticker, name, className }: { ticker: string; name?: string | null; className?: string }) {
   const at = SYMBOLS.indexOf(ticker);
