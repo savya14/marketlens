@@ -68,15 +68,20 @@ test("the table is plain, and nothing in it is marked or opened before the visit
   await expect(page.locator('[aria-label="Where this number comes from"]:not([inert])')).toBeVisible();
 });
 
-test("the headline types itself once in a session, and is there at once after the first click", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("[data-intro]")).toHaveCount(1);
-  await page.mouse.move(2, 200);
-  await page.mouse.down();
-  await expect(page.locator("[data-intro]")).toHaveCount(0);
-  await page.mouse.up();
-  await page.reload();
-  await expect(page.locator(".hero")).not.toHaveAttribute("data-intro");
+test("before its picture has arrived, the first screen has its headline and a rough ground", async ({ page }) => {
+  await page.route(/\/(?:desktop|phone)-(?:light|dark)[^/]*\.avif/, (route) => route.abort());
+  const grounds = new Set<string>();
+  for (const width of [1280, 390]) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto("./", { waitUntil: "commit" });
+      await expect(page.getByRole("heading", { level: 1, name: "See the filing behind every number." })).toBeVisible();
+      const ground = await page.locator(".hero-film").evaluate((film) => getComputedStyle(film).backgroundImage);
+      grounds.add(/"(data:image\/webp[^"]+)"/.exec(ground)![1]!);
+    }
+  }
+  expect(grounds.size).toBe(4); // Each picture has its own.
 });
 
 test("the reader comes up behind the window on every visit, follows the pointer and takes no clicks", async ({ page }) => {

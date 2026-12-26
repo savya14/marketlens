@@ -162,7 +162,6 @@ test.describe("with less motion", () => {
 
   test("nothing moves, and everything is where it ends", async ({ page }) => {
     await page.goto("./");
-    expect(await page.locator("[data-intro]").count()).toBe(0);
     await expect(page.locator(".reader-body")).toBeVisible();
     expect(await page.locator(".hero").evaluate((hero) => hero.getAnimations({ subtree: true }).length)).toBe(0);
     // The reader stands there, and its eyes stay where they are.
