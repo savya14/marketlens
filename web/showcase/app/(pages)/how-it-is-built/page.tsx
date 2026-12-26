@@ -18,7 +18,7 @@ export const metadata: Metadata = described({
     "The parts of MarketLens and what was measured: figures, sections, a load test, a release check and tests, each with its date and conditions.",
 });
 
-/** "How the parts fit" of docs/STATUS.md, in five sentences. */
+/** How the parts fit, in five sentences. */
 const PARTS: [part: string, sentence: string][] = [
   ["Workers", "Celery workers find the reports of each company at SEC EDGAR, download them, cut out their sections and take their figures."],
   ["Database", "Postgres keeps the text, every reported figure, and the filing that each of them came from."],
@@ -30,7 +30,7 @@ const PARTS: [part: string, sentence: string][] = [
 const LINKS: [text: string, href: string][] = [
   ["The code", REPOSITORY],
   ["The specs", `${REPOSITORY}/tree/main/docs/specs`],
-  ["The decision log", `${REPOSITORY}/blob/main/docs/decision-log.md`],
+  ["The decisions", `${REPOSITORY}/tree/main/docs/adr`],
 ];
 
 export default async function HowItIsBuiltPage() {

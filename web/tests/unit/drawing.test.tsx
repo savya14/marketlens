@@ -34,7 +34,7 @@ describe("a piece that is set down", () => {
   it("is ready within two seconds", () => {
     for (const html of [
       renderToStaticMarkup(<TowerDrawing figures={721_276} words={[]} />),
-      renderToStaticMarkup(<SlabsDrawing tests={2_728} />),
+      renderToStaticMarkup(<SlabsDrawing tests={2_681} />),
     ])
       expect(Math.max(...beginnings(html)) + 420).toBeLessThan(2000);
   });
