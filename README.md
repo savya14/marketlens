@@ -2,13 +2,24 @@
 
 **Financial figures and reports of 50 large US companies, taken from their SEC filings. Every value shows the filing it comes from.**
 
-[**Open the live site**](https://savya14.github.io/marketlens/) · [Install it](#install) · [How it works](#how-it-works) · [Known limits](#known-limits)
+[**Open the live site**](https://savya14.github.io/marketlens/) · [Install it](#install) · [How it works](#how-it-works) · [The API](#the-api) · [Known limits](#known-limits)
 
 [![The dashboard: 50 companies, the largest by revenue, and where the figures come from](docs/images/dashboard.png)](https://savya14.github.io/marketlens/dashboard/)
 
 MarketLens downloads 10-K and 10-Q filings from the SEC, splits them into their sections, and turns the SEC's raw financial data into 18 standard metrics. You can look up a company, compare several, and read the reports themselves.
 
 > For research and portfolio use only. MarketLens gives no investment advice.
+
+## The problem
+
+Finance sites show you a number, but often not where it came from. Checking it means searching a long SEC filing yourself. Companies also report the same figure under different names, and the filings often give no separate value for the fourth quarter.
+
+## What makes it different
+
+- **Every number has a source.** Point at a value to see its filing.
+- **Calculated values are marked.** A quarter worked out from longer periods never looks like a reported one.
+- **No AI-made numbers.** All figures come from the SEC's own data, through fixed rules.
+- **Doubtful values are left out.** If the rules find that a calculation cannot be trusted, the app shows nothing instead of a guess.
 
 ## Install
 
@@ -52,6 +63,41 @@ flowchart LR
 | **Releases** | A tag starts all tests, then builds images for Intel and ARM. Each release is installed and tested on a clean Linux machine. | What users install is what was tested. |
 
 The live site is a static copy of the app. GitHub Actions gets new filings and builds it again every day.
+
+## The API
+
+The website reads its data from this API, and you can use it too. With the app installed, ask for NVIDIA's revenue by quarter:
+
+```bash
+curl "http://localhost:8080/v1/companies/NVDA/financials?metrics=revenue&period=quarterly"
+```
+
+Two of the values in the answer, with their most important fields:
+
+```json
+[
+  {
+    "fiscal_year": 2026,
+    "fiscal_period": "Q3",
+    "value": "57006000000",
+    "derivation": "reported",
+    "source_concept": "us-gaap:Revenues",
+    "source_accession": "0001045810-25-000230",
+    "source_url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000230/0001045810-25-000230-index.htm"
+  },
+  {
+    "fiscal_year": 2026,
+    "fiscal_period": "Q4",
+    "value": "68127000000",
+    "derivation": "fy_minus_9m",
+    "source_concept": "us-gaap:Revenues",
+    "source_accession": "0001045810-26-000021",
+    "source_url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm"
+  }
+]
+```
+
+The third quarter is a reported value. The SEC data has no separate value for the fourth quarter, so MarketLens takes the year minus the first nine months and says so: `fy_minus_9m`. The [API spec](docs/specs/read-api.md) lists all routes.
 
 ## Numbers
 
