@@ -15,8 +15,11 @@
    * It stands still until the hero ends. As high as the window can become on a phone, where the bar of the
    * browser goes away: with less, the ground would show below it.
    *
-   * Below each picture lies a tiny copy of it, 20 or 32 pixels wide and part of this file: a rough ground from the
-   * first moment, until the picture has arrived. Made with sharp: `resize(32).webp({ quality: 50 })`.
+   * Three pictures lie on each other, so that the ground is never empty (components/film.tsx):
+   * - a tiny copy, 20 or 32 pixels wide and part of this file (sharp: `resize(32).webp({ quality: 50 })`);
+   * - `first-…`, 9 to 20 KB instead of 40 to 150. The page asks for it before anything else, so it is there
+   *   when the page appears (sharp: `resize(1280).avif({ quality: 40 })`, 640 on a phone);
+   * - the real one, `--sharp`, when everything else has arrived.
    */
   .hero-film {
     position: sticky;
@@ -24,20 +27,29 @@
     z-index: -1;
     height: 100lvh;
     margin-bottom: -100lvh;
-    background-image: url("../film/phone-light.avif"), url("data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAADQBgCdASoUACsAPtFaokyoJSMiMBVaqQAaCWMAuKgLN0beP0LJW7QRv+/tvN65tl9JzIc11PTssNDAorQECAAA/uWLHIvc8H6i+3nmt7TgZTk/WNozE7OMUqGwv0ZUMG29GYnckkvmPW8YjU3iBLbG8FGNKYYcee6keVwkjBMWoeqWsfXfJ+zdjpuiIh5SvCFVqPqVyCpkeWoATvmLHPH9bSy92xEAAAA=");
+    --sharp: url("../film/phone-light.avif");
+    --first: url("../film/first-tall-light.avif"), url("data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAADQBgCdASoUACsAPtFaokyoJSMiMBVaqQAaCWMAuKgLN0beP0LJW7QRv+/tvN65tl9JzIc11PTssNDAorQECAAA/uWLHIvc8H6i+3nmt7TgZTk/WNozE7OMUqGwv0ZUMG29GYnckkvmPW8YjU3iBLbG8FGNKYYcee6keVwkjBMWoeqWsfXfJ+zdjpuiIh5SvCFVqPqVyCpkeWoATvmLHPH9bSy92xEAAAA=");
+    background-image: var(--first);
     background-position: 50% 0;
     background-size: cover;
 
     @variant dark {
-      background-image: url("../film/phone-dark.avif"), url("data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAAAwBQCdASoUACsAPrlQnUunJSKhurZoAOAXCWVmQFseDTnE1bNdjBcaOhqghLDsrCa/GAD+8jpEovlXIwttk/voW0EMIUJIf9vqrRe9FFPuAb+/CY1GiilP/Q8OyTDHnLoN6JwDAmm0gx6BFPNSZgovGY7xkdtmCyLgoOgP8Tx/0RmzPA/j8WNg8x/TLdkanAAbwwDklTmgiwAA");
+      --sharp: url("../film/phone-dark.avif");
+      --first: url("../film/first-tall-dark.avif"), url("data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAAAwBQCdASoUACsAPrlQnUunJSKhurZoAOAXCWVmQFseDTnE1bNdjBcaOhqghLDsrCa/GAD+8jpEovlXIwttk/voW0EMIUJIf9vqrRe9FFPuAb+/CY1GiilP/Q8OyTDHnLoN6JwDAmm0gx6BFPNSZgovGY7xkdtmCyLgoOgP8Tx/0RmzPA/j8WNg8x/TLdkanAAbwwDklTmgiwAA");
     }
 
     @media (width >= 48rem), (orientation: landscape) {
-      background-image: url("../film/desktop-light.avif"), url("data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADQBACdASogABQAPtFep0+oJKMiKAgBABoJYwC7AA9gsumMRnUlLUnjnD286poNUAD+3L54kRxa5yk4aSHUHKDUudJpipYH8XeyDdwMZQfFrzRfR40Al/QyeC8iLotlex0KJL8NazmYsbsyD1c3eALtmog8Ki/YuO4UP1Y7MhTHHqbdMEuhYXCzh42FaDXfCA6YfXqLUDh+FA5YAAA=");
+      --sharp: url("../film/desktop-light.avif");
+      --first: url("../film/first-wide-light.avif"), url("data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADQBACdASogABQAPtFep0+oJKMiKAgBABoJYwC7AA9gsumMRnUlLUnjnD286poNUAD+3L54kRxa5yk4aSHUHKDUudJpipYH8XeyDdwMZQfFrzRfR40Al/QyeC8iLotlex0KJL8NazmYsbsyD1c3eALtmog8Ki/YuO4UP1Y7MhTHHqbdMEuhYXCzh42FaDXfCA6YfXqLUDh+FA5YAAA=");
 
       @variant dark {
-        background-image: url("../film/desktop-dark.avif"), url("data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAADwBACdASogABQAPs1QokunpKMht/VYAPAZiWMALv/ATYQMXA82fVWNzuHYR4g8xwAA/vDcv1sSUhiscpq6Vf/XC2Nhywp5elOCm88bovZsJu3W4OMLffJXLtpC1RY0DMz680WMxoBBJVdgikMj+11ppgG0H+6ZVSxc/S/LQzBp/iWY914v2tI1n4ED5kQV2qwp6FcAAAA=");
+        --sharp: url("../film/desktop-dark.avif");
+        --first: url("../film/first-wide-dark.avif"), url("data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAADwBACdASogABQAPs1QokunpKMht/VYAPAZiWMALv/ATYQMXA82fVWNzuHYR4g8xwAA/vDcv1sSUhiscpq6Vf/XC2Nhywp5elOCm88bovZsJu3W4OMLffJXLtpC1RY0DMz680WMxoBBJVdgikMj+11ppgG0H+6ZVSxc/S/LQzBp/iWY914v2tI1n4ED5kQV2qwp6FcAAAA=");
       }
+    }
+
+    &[data-sharp] {
+      background-image: var(--sharp), var(--first);
     }
 
     /* The picture of the other theme, which nobody sees: so it is there when the theme changes (components/film.tsx). */

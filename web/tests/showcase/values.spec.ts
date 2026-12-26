@@ -68,20 +68,26 @@ test("the table is plain, and nothing in it is marked or opened before the visit
   await expect(page.locator('[aria-label="Where this number comes from"]:not([inert])')).toBeVisible();
 });
 
-test("before its picture has arrived, the first screen has its headline and a rough ground", async ({ page }) => {
+test("before the real picture has arrived, the first screen has its headline and a small version of it", async ({ page }) => {
   await page.route(/\/(?:desktop|phone)-(?:light|dark)[^/]*\.avif/, (route) => route.abort());
-  const grounds = new Set<string>();
-  for (const width of [1280, 390]) {
+  for (const [width, shape] of [[1280, "wide"], [390, "tall"]] as const) {
     for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 800 });
       await page.emulateMedia({ colorScheme });
-      await page.goto("./", { waitUntil: "commit" });
+      await page.goto("./");
       await expect(page.getByRole("heading", { level: 1, name: "See the filing behind every number." })).toBeVisible();
       const ground = await page.locator(".hero-film").evaluate((film) => getComputedStyle(film).backgroundImage);
-      grounds.add(/"(data:image\/webp[^"]+)"/.exec(ground)![1]!);
+      expect(ground).toMatch(new RegExp(`first-${shape}-${colorScheme}[^"]*\\.avif"\\), url\\("data:image/webp`));
+      // The page asks for it itself, before the stylesheet can, and only for the one that fits.
+      const asked = await page.evaluate(() =>
+        performance
+          .getEntriesByType("resource")
+          .filter(({ name }) => name.includes("/first-"))
+          .map((entry) => [/first-\w+-\w+/.exec(entry.name)![0], (entry as PerformanceResourceTiming).initiatorType]),
+      );
+      expect(asked).toEqual([[`first-${shape}-${colorScheme}`, "link"]]);
     }
   }
-  expect(grounds.size).toBe(4); // Each picture has its own.
 });
 
 test("the reader comes up behind the window on every visit, follows the pointer and takes no clicks", async ({ page }) => {
