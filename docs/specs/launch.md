@@ -319,7 +319,7 @@ site is now the product and no longer a demo of it. What is written below about 
 
 | Page | Shows |
 |---|---|
-| `/` | What MarketLens is, in ten parts: `web-design.md` 12 |
+| `/` | What MarketLens is, in ten parts |
 | `/dashboard` | A comparison of up to five companies, a table of all 50 with six metrics, the 10 newest reports |
 | `/companies` | All 50 by sector, each with its newest yearly revenue; a search and a filter by sector |
 | `/companies/{ticker}` | Two sentences, six metrics by year and by quarter, the newest reports, the details |
@@ -614,7 +614,7 @@ launch: the app then updates by a command.
 - **The showcase moves to `v0.2.0` in a second, small PR.** It downloads the database file of the release it names, so naming one that does not exist
   yet would break the daily refresh, and with it the three days in a row.
 
-**The video was made anew on 2026-12-25** (45 s, 60 pictures a second, with a voice, music and sound effects, 7.7 MB): see "The video" in `web-design.md` and the decision log. What follows describes the first one.
+**The video was made anew on 2026-12-25** (45 s, 60 pictures a second, with a voice, music and sound effects, 7.7 MB). What follows describes the first one.
 
 **The video**, 57 seconds, silent, with a line of text at the bottom that says what is seen: search a company, its key figures and their sources, all
 metrics by quarter, a comparison, the risk factors of a report, the same data from the API, and the install command. It does not start by itself, and the page

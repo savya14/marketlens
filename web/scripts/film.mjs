@@ -1,5 +1,5 @@
 /**
- * Makes the microfilm of the hero and the share image (docs/specs/web-design.md 11): hundreds of tiny pages
+ * Makes the microfilm of the hero and the share image: hundreds of tiny pages
  * with the real text of the five companies' annual reports. The pages are laid out flat in a browser, and a
  * small camera in this file takes a picture of them: from the side, sharp in one band only, with a lamp
  * behind the film. The images are committed, so this runs only when the film should look different:
