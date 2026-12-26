@@ -2,7 +2,7 @@
 
 Status: plan approved by Savya and built, 2026-12-20. Measurements: `docs/decision-log.md`, "W8a". Changed by the redesign and its rebuild, 2026-12-23
 and 24: a page for all filings, charts, a sidebar with the sectors, and the search on every page. Changed again on 2026-12-24: `/` is a dashboard, a company
-page has two sentences and quarters, and one search finds a company by the names that people use. How it looks and behaves is in `docs/specs/web-design.md`; this file says what each page has and who asks for it.
+page has two sentences and quarters, and one search finds a company by the names that people use. This file says what each page has and who asks for it.
 Source: PRD F4 and "Screens", TRD sections 7 ("UI"), 8 and 12, `docs/specs/read-api.md` sections 4 and 5, `docs/specs/web-setup.md`.
 
 ## 1. Scope
@@ -109,7 +109,7 @@ is (`launch.md` 5.1).
 - **The texts of these pages** are in `web/showcase/lib/sectors.ts`, written by us. Every product that they name is in the newest annual report of its company. A test fails if a sector or a company has no text.
 - **Columns are matched by fiscal year and period, never by position**: a metric can lack a year that another has. In a comparison the
   companies' years end on different days, so each value shows its period end.
-- **Every value links to its source filing,** opens a receipt with where it comes from (`web-design.md` 8), and carries a mark when it is derived (a quarter computed from longer periods), restated,
+- **Every value links to its source filing,** opens a receipt with where it comes from, and carries a mark when it is derived (a quarter computed from longer periods), restated,
   or a share count taken on another date (PRD F4, acceptance).
 - **Numbers** are handed to `Intl.NumberFormat` as strings, which formats decimals exactly; they are never parsed to a float. Dollars and
   shares are shown in millions, per-share values with 2 to 4 decimals.

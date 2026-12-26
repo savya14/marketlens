@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * The design system (docs/specs/web-design.md). Every colour, size and curve of both frontends is
+ * The design system. Every colour, size and curve of both frontends is
  * named here once; components use the names. `light-dark()` holds the light and the dark value side by
  * side, and `color-scheme` decides which one counts: the system's, until the visitor chooses
  * (`data-theme` on <html>, components/theme.tsx).
@@ -68,7 +68,7 @@
   /* The older periods of a chart. */
   --mute: light-dark(#8a90a5, #5f6680);
 
-  /* Several companies in one chart: any two stay apart for colour-blind readers (web-design.md 9). */
+  /* Several companies in one chart: any two stay apart for colour-blind readers. */
   --series-1: light-dark(#2a3fb8, #4f6df0);
   --series-2: light-dark(#d9731f, #e07a22);
   --series-3: light-dark(#0f9fae, #1fb0c9);
