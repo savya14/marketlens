@@ -1,11 +1,9 @@
 import type { Listed } from "@/components/company-picker";
 
 import type { Entry } from "../lib/entry";
-import { INTRO_SCRIPT } from "../lib/intro";
 import { Explorer } from "./explorer";
 import { Film } from "./film";
 import { HeroStart } from "./hero-start";
-import { Typed } from "./typed";
 
 /**
  * The first screen. The film is a layer that stands still while the words and the window move over it, and at the
@@ -20,13 +18,13 @@ export function Hero({
   first: Entry;
 }) {
   return (
-    // The script writes on this element before React knows it.
-    <section aria-labelledby="headline" className="hero" suppressHydrationWarning>
-      <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
+    <section aria-labelledby="headline" className="hero">
       <Film />
       <div className="hero-words px-(--gutter) text-center text-on-film-deep">
         <h1 id="headline" className="hero-headline font-display text-hero">
-          <Typed lines={["See the filing", "behind every number."]} />
+          {/* On a phone the lines break where they fit. */}
+          See the filing <br className="max-sm:hidden" />
+          behind every number.
         </h1>
         <div className="hero-command-place">
           <HeroStart />

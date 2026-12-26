@@ -5,7 +5,6 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
-  useEffect,
   useRef,
   useState,
 } from "react";
@@ -39,7 +38,6 @@ import { findCompanies } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 import { type Entry, type EntryData, entryOf, type EntrySection, rowOfLeaf } from "../lib/entry";
-import { markPlayed } from "../lib/intro";
 import { FILES } from "../lib/site";
 import { Reader } from "./reader";
 import { panelOf, TabList } from "./tab-list";
@@ -61,8 +59,6 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
   const [code, setCode] = useState(FIRST_SECTION);
   const [view, setView] = useState<View>("figures");
   const [treeOpen, setTreeOpen] = useState(false);
-
-  useEffect(markPlayed, []);
 
   const state = useFigures(ticker === first.ticker ? [] : [ticker], FILES).get(ticker);
   if (ticker !== entry.ticker) {

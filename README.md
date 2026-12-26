@@ -117,7 +117,7 @@ The third quarter is a reported value. The SEC data has no separate value for th
 | Financial facts from the SEC | 721,276, turned into 26,345 metric values | Many raw facts become 18 metrics that can be compared |
 | Filings where the parser found the expected sections | 99.0% of 10-Ks and 98.0% of 10-Qs | Filings have no common format, and the parser still finds its way |
 | Response time at 50 requests a second (p95) | 16 ms for the API, 22 ms for the pages | 95 of 100 requests were answered within this time |
-| Tests | 2,681 Python tests, 431 web unit tests and 103 browser tests | All run before every change to `main`, except the 69 browser tests of the live site |
+| Tests | 2,681 Python tests, 427 web unit tests and 103 browser tests | All run before every change to `main`, except the 69 browser tests of the live site |
 
 - The data counts are those of the database that comes with `v0.2.1`.
 - The parser was measured on 1,541 filings. The result says that a section was found, not that its text is complete.

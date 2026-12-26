@@ -1,8 +1,6 @@
 /*
  * The first screen: the film, what is said on it, and the window that rises out of it (components/hero.tsx,
- * explorer.tsx). Everything here is the last state. On the first visit the headline types itself, which is
- * only CSS over it: it plays while `data-intro` stands on the hero (lib/intro.ts), and any touch of the visitor takes
- * that away.
+ * explorer.tsx).
  */
 @layer components {
   .hero {
@@ -16,6 +14,9 @@
   /*
    * It stands still until the hero ends. As high as the window can become on a phone, where the bar of the
    * browser goes away: with less, the ground would show below it.
+   *
+   * Below each picture lies a tiny copy of it, 20 or 32 pixels wide and part of this file: a rough ground from the
+   * first moment, until the picture has arrived. Made with sharp: `resize(32).webp({ quality: 50 })`.
    */
   .hero-film {
     position: sticky;
@@ -23,17 +24,19 @@
     z-index: -1;
     height: 100lvh;
     margin-bottom: -100lvh;
-    background: url("../film/phone-light.avif") 50% 0 / cover;
+    background-image: url("../film/phone-light.avif"), url("data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAADQBgCdASoUACsAPtFaokyoJSMiMBVaqQAaCWMAuKgLN0beP0LJW7QRv+/tvN65tl9JzIc11PTssNDAorQECAAA/uWLHIvc8H6i+3nmt7TgZTk/WNozE7OMUqGwv0ZUMG29GYnckkvmPW8YjU3iBLbG8FGNKYYcee6keVwkjBMWoeqWsfXfJ+zdjpuiIh5SvCFVqPqVyCpkeWoATvmLHPH9bSy92xEAAAA=");
+    background-position: 50% 0;
+    background-size: cover;
 
     @variant dark {
-      background-image: url("../film/phone-dark.avif");
+      background-image: url("../film/phone-dark.avif"), url("data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAAAwBQCdASoUACsAPrlQnUunJSKhurZoAOAXCWVmQFseDTnE1bNdjBcaOhqghLDsrCa/GAD+8jpEovlXIwttk/voW0EMIUJIf9vqrRe9FFPuAb+/CY1GiilP/Q8OyTDHnLoN6JwDAmm0gx6BFPNSZgovGY7xkdtmCyLgoOgP8Tx/0RmzPA/j8WNg8x/TLdkanAAbwwDklTmgiwAA");
     }
 
     @media (width >= 48rem), (orientation: landscape) {
-      background-image: url("../film/desktop-light.avif");
+      background-image: url("../film/desktop-light.avif"), url("data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADQBACdASogABQAPtFep0+oJKMiKAgBABoJYwC7AA9gsumMRnUlLUnjnD286poNUAD+3L54kRxa5yk4aSHUHKDUudJpipYH8XeyDdwMZQfFrzRfR40Al/QyeC8iLotlex0KJL8NazmYsbsyD1c3eALtmog8Ki/YuO4UP1Y7MhTHHqbdMEuhYXCzh42FaDXfCA6YfXqLUDh+FA5YAAA=");
 
       @variant dark {
-        background-image: url("../film/desktop-dark.avif");
+        background-image: url("../film/desktop-dark.avif"), url("data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAADwBACdASogABQAPs1QokunpKMht/VYAPAZiWMALv/ATYQMXA82fVWNzuHYR4g8xwAA/vDcv1sSUhiscpq6Vf/XC2Nhywp5elOCm88bovZsJu3W4OMLffJXLtpC1RY0DMz680WMxoBBJVdgikMj+11ppgG0H+6ZVSxc/S/LQzBp/iWY914v2tI1n4ED5kQV2qwp6FcAAAA=");
       }
     }
 
@@ -103,7 +106,6 @@
     margin-top: max(1.5rem, 5svh);
   }
 
-  /* One shadow for all of it: the letters are elements of their own, and would throw theirs on each other. */
   .hero-headline {
     filter: drop-shadow(0 1px 2px rgb(10 14 60 / 0.3)) drop-shadow(0 10px 28px rgb(10 14 60 / 0.4));
   }
@@ -398,13 +400,6 @@
       /* Closes the gaps between the dots around an eye, which are as dark as the eye on the dark film. */
       box-shadow: 0 0 0 calc(0.22 * var(--dot)) #93a3ff;
     }
-  }
-}
-
-/* The headline of the first visit. Nothing here changes the layout. */
-@media (prefers-reduced-motion: no-preference) {
-  .hero[data-intro] .typed {
-    animation: shows 1ms calc(80ms + var(--at) * 27ms) backwards;
   }
 }
 
