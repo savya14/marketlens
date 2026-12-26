@@ -4,7 +4,7 @@
 
 [**Open the live site**](https://savya14.github.io/marketlens/) · [Install it](#install) · [How it works](#how-it-works) · [The API](#the-api) · [Known limits](#known-limits)
 
-[![The dashboard: 50 companies, the largest by revenue, and where the figures come from](docs/images/dashboard.png)](https://savya14.github.io/marketlens/dashboard/)
+[![The home page: "See the filing behind every number", the install command, and NVIDIA's figures in the app](docs/images/home.jpg)](https://savya14.github.io/marketlens/)
 
 MarketLens downloads 10-K and 10-Q filings from the SEC, splits them into their sections, and turns the SEC's raw financial data into 18 standard metrics. You can look up a company, compare several, and read the reports themselves.
 
