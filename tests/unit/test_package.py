@@ -7,19 +7,8 @@ PACKAGES = [
     "db",
     "ingestion",
     "ingestion.parsers",
-    "retrieval",
-    "qa",
-    "changes",
-    "market",
-    "news",
-    "ml",
-    "ml.risk_classifier",
-    "ml.anomaly",
-    "alerts",
-    "llm",
     "api",
     "workers",
-    "mcp_server",
 ]
 
 
