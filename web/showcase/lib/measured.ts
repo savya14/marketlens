@@ -110,24 +110,22 @@ export const SPEED = {
 export const OPENED = { pages: 152, answered: 152, release: "v0.2.0", on: "2026-12-25" };
 
 /**
- * Tests that passed in the last full run (docs/STATUS.md): those of the data and the API, one more is a known failure
+ * Tests that passed in the last full run: those of the data and the API, one more is a known failure
  * and not counted; the units of the pages; and the pages in a browser, of the app and of this site.
  */
-export const TESTS = { python: 2_728, unit: 431, browser: 103 };
-
-const STATUS = `${REPOSITORY}/blob/main/docs/STATUS.md`;
+export const TESTS = { python: 2_681, unit: 431, browser: 103 };
 
 /** Where each number is written down. */
 export const EVIDENCE = {
   companies: `${REPOSITORY}/blob/main/config/universe.yaml`,
   metrics: `${REPOSITORY}/blob/main/config/concept_map.yaml`,
-  state: `${STATUS}#where-the-plan-stands`,
-  release: `${STATUS}#now`,
-  counted: `${REPOSITORY}/blob/main/docs/status-archive.md#w5a-report-moved-from-statusmd-on-2026-12-20`,
+  state: `${REPOSITORY}#numbers`,
+  release: `${REPOSITORY}/actions/workflows/release-check.yml`,
+  counted: `${REPOSITORY}/blob/main/docs/specs/item-parser.md#7-coverage-metric`,
   load: `${REPOSITORY}/blob/main/docs/specs/launch.md#101-result`,
   tests: `${REPOSITORY}/actions/workflows/ci.yml`,
   refresh: `${REPOSITORY}/actions/workflows/showcase.yml`,
 };
 
-/** "99.0%", as docs/status-archive.md has it. */
+/** "99.0%", as the README has it. */
 export const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(1)}%`;

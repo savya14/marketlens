@@ -19,9 +19,12 @@ htmlcov/
 .env
 .env.*
 !.env.example
-.claude/settings.local.json
 
-# Throwaway checks (CLAUDE.md, Working habits)
+# Notes and settings for AI assistants, kept on the developer's computer
+/.claude/
+/CLAUDE.md
+
+# Throwaway checks
 scratch/
 
 # Runtime data, only at the top: web/showcase/app/data/ is source code

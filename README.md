@@ -62,7 +62,7 @@ The live site is a static copy of the app. GitHub Actions gets new filings and b
 | Financial facts from the SEC | 721,276, turned into 26,345 metric values |
 | Filings where the parser found the expected sections | 99.0% of 10-Ks and 98.0% of 10-Qs |
 | Response time at 50 requests a second (p95) | 16 ms for the API, 22 ms for the pages |
-| Tests | 2,728 Python tests, 431 web unit tests and 103 browser tests |
+| Tests | 2,681 Python tests, 431 web unit tests and 103 browser tests |
 
 - The data counts are those of the database that comes with `v0.2.1`.
 - The parser was measured on 1,541 filings. The result says that a section was found, not that its text is complete.
@@ -71,13 +71,13 @@ The live site is a static copy of the app. GitHub Actions gets new filings and b
 ## Known limits
 
 - **50 companies**, not the whole market.
-- **Some values are wrong or missing.** For 13 of 2,454 yearly values, the four quarters do not add up to the year, mostly because a company later restated its figures. The known cases are [listed here](docs/STATUS.md#known-gaps-in-the-data-full-list-with-causes-in-the-archive).
+- **Some values are wrong or missing.** For 13 of 2,454 yearly values, the four quarters do not add up to the year, mostly because a company later restated its figures. Visa's dividend per share for fiscal 2021 is wrong, and some companies lack a metric, such as gross profit.
 - **Some sections are incomplete.** Management's discussion ends too early in Deere's 10-Ks from fiscal 2022 on, and is missing in JPMorgan's 10-Qs.
 - **A killed task is not repeated at once.** If one task's process dies while its worker keeps running, its lock stays until it expires or the worker restarts.
 - **The shared SEC limit** has not been tested against the live SEC with several worker processes at full speed.
 - **No accounts and no hosted server.** The app runs on your own computer, and other computers cannot reach it.
 
-Search inside filings, answers with citations and tracking of changed risk factors are ideas from the [first plan](docs/PRD.md). They are not built.
+Search inside filings, answers with citations and tracking of changed risk factors were planned at first. They are not built.
 
 ## Run from source
 
@@ -118,7 +118,9 @@ make lint   # ruff and mypy --strict
 | [Next.js for the website](docs/adr/014-nextjs-frontend.md) | It talks only to the public API |
 | [One PostgreSQL for everything](docs/adr/002-postgres-for-vectors.md) | One system to run, back up and migrate |
 
-All others are in the [decision log](docs/decision-log.md). The details are in the specs for the [SEC client](docs/specs/edgar-client.md), the [parser](docs/specs/item-parser.md), the [financial data](docs/specs/xbrl-facts.md), the [API](docs/specs/read-api.md) and the [releases](docs/specs/launch.md).
+The details are in the specs for the [SEC client](docs/specs/edgar-client.md), the [parser](docs/specs/item-parser.md), the [financial data](docs/specs/xbrl-facts.md), the [API](docs/specs/read-api.md) and the [releases](docs/specs/launch.md).
+
+Some comments and specs name a PRD, a TRD, a STATUS file or a decision log. Those were working notes and are not part of the repository any more.
 
 **Built with** Python 3.12, FastAPI, Celery, Redis, PostgreSQL 16, SQLAlchemy, Next.js, TypeScript, Caddy, Docker Compose and GitHub Actions.
 
