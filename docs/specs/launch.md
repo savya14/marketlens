@@ -614,7 +614,10 @@ launch: the app then updates by a command.
 - **The showcase moves to `v0.2.0` in a second, small PR.** It downloads the database file of the release it names, so naming one that does not exist
   yet would break the daily refresh, and with it the three days in a row.
 
-**The video was made anew on 2026-12-25** (45 s, 60 pictures a second, with a voice, music and sound effects, 7.7 MB). What follows describes the first one.
+**The video on the site is the third one, of 2026-12-26** (89 s, full HD, 60 pictures a second, with a voice, music and sound effects, 9.7 MB). It tells
+one story: somebody reads NVIDIA's yearly revenue and wants to know where it comes from. The app leads from the number to the line in the report, calculates
+the missing fourth quarter, and shows nothing where a calculation cannot be trusted. Then one diagram says how it is built. The second one, of 2026-12-25,
+had 45 s and listed features. What follows describes the first one.
 
 **The video**, 57 seconds, silent, with a line of text at the bottom that says what is seen: search a company, its key figures and their sources, all
 metrics by quarter, a comparison, the risk factors of a report, the same data from the API, and the install command. It does not start by itself, and the page
