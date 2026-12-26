@@ -3,9 +3,21 @@
 The logos of the companies in `config/universe.yaml`. They only say which company is meant. **They are trademarks of their owners and are
 not covered by the licence of this repository.** MarketLens is not connected with these companies.
 
-The files come from Wikimedia Commons (fetched on 2026-12-24). The words in the third column are what Commons says about the copyright; a
+The whole logos come from Wikimedia Commons (fetched on 2026-12-24). The words in the third column are what Commons says about the copyright; a
 trademark is another right. Changed here: comments, editor data and empty space around a logo were removed, and PNG files were made smaller.
-`symbols.webp` has the symbol of each logo that has one, 96 px each, in the order of `symbols.ts`.
+`symbols.webp` has one symbol for each company, 96 px each, in the order of `symbols.ts`. Most are a part of the whole logo, or all of it.
+Six whole logos are one long word that cannot be read so small. These companies have another symbol:
+
+| Company | Symbol | Where it comes from (2026-12-26) |
+|---|---|---|
+| BRK-B | The letters B and H | The company has no symbol. The two letters are cut from its whole logo below and put together here |
+| JNJ | J&J | The icon of [jnj.com](https://www.jnj.com/) |
+| JPM | JPMC | The icon of [jpmorganchase.com](https://www.jpmorganchase.com/) |
+| MS | Morgan Stanley in two lines | The icon of [morganstanley.com](https://www.morganstanley.com/) |
+| PM | The coat of arms | The icon of [pmi.com](https://www.pmi.com/) |
+| UNH | The letter U in a square | The icon of [unitedhealthgroup.com](https://www.unitedhealthgroup.com/), drawn again in a larger size with the U of its whole logo |
+
+The whole logos:
 
 | Company | File on Wikimedia Commons | Copyright, as Commons says |
 |---|---|---|
