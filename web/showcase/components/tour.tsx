@@ -15,8 +15,8 @@ export function Tour({ id }: { id: string }) {
         className="h-auto w-full rounded-window bg-card shadow-window"
       />
       <figcaption id={id} className="mt-4 max-w-text text-caption text-ink-2">
-        45 seconds, with a voice and music: one number, the page it comes from, and how you get from one to the other.
-        Then a comparison, the dashboard, a sector, and the command that installs the app.
+        90 seconds, with a voice and music: where does NVIDIA&apos;s revenue come from? From the number to the line in the
+        report, how a missing quarter is calculated, when the app shows nothing, and how it is built.
       </figcaption>
     </figure>
   );
