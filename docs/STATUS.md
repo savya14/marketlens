@@ -2,6 +2,18 @@
 
 Where we are now. Read this first in every session; update it at the end of every step. The long history (parser rounds, scores, W3b build notes, every known gap in full) is in `docs/status-archive.md`; read that only when a task needs it.
 
+## Closed on 2026-12-26
+
+**`v0.2.1` is the latest release, and no more features are planned** (Savya, 2026-12-25). Everything below was written before that. It explains the code; its
+"Next prompt" sections and open steps are not a plan any more.
+
+- **Released:** PR 22 (the new design with 50 companies) and PR 23 (the release build, and a pipeline section that the browser moves by itself).
+- **Tested as a visitor gets it:** GitHub's release check passed on Linux. On a MacBook Air M4, `v0.2.0` was installed from GitHub (154 s) and updated to `v0.2.1`
+  (135 s): the five counted tables kept their row counts, all 50 companies open, 34 of 34 browser tests pass, and the app is refused from the laptop's network address.
+- **The public site** shows the new design and refreshes itself every day.
+- **Known and left as it is:** when one task's process is killed and its worker lives on, the task is not repeated at once and its lock stays until it expires
+  or the worker restarts.
+
 ## The project in short
 
 For a session that knows nothing yet. Details are in the documents named here.
@@ -14,10 +26,10 @@ For a session that knows nothing yet. Details are in the documents named here.
 |---|---|---|
 | Ingestion: filings, sections, XBRL figures for 50 companies | Built | `docs/specs/item-parser.md`, `xbrl-facts.md` |
 | Public read API and its contract tests | Built | `docs/specs/read-api.md` |
-| Website: dashboard, all filings, company, financials with charts, compare, filing viewer | Built; new design prepared as `v0.2.1` (`launch.md` 11.2) | `docs/specs/web-pages.md`, `web-design.md` |
+| Website: dashboard, all filings, company, financials with charts, compare, filing viewer | Built; new design released as `v0.2.1` (`launch.md` 11.2) | `docs/specs/web-pages.md`, `web-design.md` |
 | Install command, images for Intel and Apple Silicon, database file | Built, released as `v0.2.0` | `docs/specs/launch.md` 2 to 4 |
 | Updates when the app opens, and the age of the data on every page | Built | `launch.md` 5 |
-| Showcase site and its daily refresh | Built and public since 2026-12-23 with five companies: <https://savya14.github.io/marketlens/>; with all 50 from `v0.2.1` on | `launch.md` 7.2 |
+| Showcase site and its daily refresh | Built and public since 2026-12-23 with five companies: <https://savya14.github.io/marketlens/>; with all 50 since 2026-12-25 | `launch.md` 7.2 |
 | Load test | Done: p95 22 ms (pages) and 16 ms (API) at 50 requests a second | `launch.md` 10.1 |
 | Video, licence, a test of every release | Built (PR #20) | `launch.md` 11.1 |
 | First release `v0.2.0` | Public, the latest release since 2026-12-25 | `launch.md` 11.1 |
