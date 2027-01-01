@@ -20,6 +20,7 @@ export function Hero({
   return (
     <section aria-labelledby="headline" className="hero">
       <Film />
+      <div aria-hidden className="hero-soft" />
       <div className="hero-words px-(--gutter) text-center text-on-film-deep">
         <h1 id="headline" className="hero-headline font-display text-hero">
           {/* On a phone the lines break where they fit. */}

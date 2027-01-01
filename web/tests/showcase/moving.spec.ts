@@ -446,6 +446,33 @@ test("nothing lies over the window of the first screen, down to its end", async 
   expect(over.every((name) => name?.includes("explorer"))).toBe(true);
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the film and the window are gone where the first screen ends, without a line: ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("./");
+    await expect(page.locator(".hero-film[data-both]")).toHaveCount(1);
+    const end = await page.evaluate(() => {
+      const top = document.querySelector(".hero")!.getBoundingClientRect().bottom + window.scrollY - innerHeight / 2;
+      window.scrollTo({ top: Math.round(top), behavior: "instant" });
+      return Math.round(document.querySelector(".hero")!.getBoundingClientRect().bottom);
+    });
+    // The last rows of the first screen and the first ones after it, over the whole width.
+    const clip = { x: 0, y: end - 6, width: page.viewportSize()!.width, height: 12 };
+    const picture = (await page.screenshot({ clip })).toString("base64");
+    const colours = await page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (sign) => sign.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      canvas.drawImage(image, 0, 0);
+      const seen = canvas.getImageData(0, 0, image.width, image.height).data;
+      const all = new Set<string>();
+      for (let at = 0; at < seen.length; at += 4) all.add(`rgb(${seen[at]}, ${seen[at + 1]}, ${seen[at + 2]})`);
+      return { all: [...all], page: getComputedStyle(document.body).backgroundColor };
+    }, picture);
+    expect(colours.all).toEqual([colours.page]);
+  });
+}
+
 /** Writes down for each change of a page what goes, what comes, and when. */
 const watchChanges = (page: Page) =>
   page.addInitScript(() => {

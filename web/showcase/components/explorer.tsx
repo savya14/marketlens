@@ -82,6 +82,7 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
       aria-label="A look into the app"
       className="explorer"
     >
+      <div aria-hidden className="explorer-shade" />
       <Reader />
       {/* The other pages grow out of it (lib/travel.ts). */}
       <div data-window="" className="explorer-glass">
@@ -163,8 +164,11 @@ export function Explorer({ companies, first }: { companies: Listed[]; first: Ent
   );
 }
 
-/** The window ends with the first screen. Only the keyboard moves a panel: what has the focus comes into view. */
-const PANEL = "h-full scroll-pt-14 scroll-pb-6 overflow-hidden";
+/**
+ * The window settles in the page at its end (app/hero.css). Only the keyboard moves a panel: what has the focus comes into
+ * view, above that.
+ */
+const PANEL = "h-full scroll-pt-14 scroll-pb-[calc(var(--settle)+0.5rem)] overflow-hidden pb-(--settle)";
 
 const ROW =
   "relative flex h-(--row) w-full items-center gap-2 rounded-control px-2 text-left text-caption transition-colors hover:bg-ink/5 active:bg-ink/10";
