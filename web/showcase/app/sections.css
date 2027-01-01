@@ -8,7 +8,6 @@
 
   /* Two sentences on a stage that stands still while the page goes on for more than another window. */
   .sentences {
-    border-top: 1px solid var(--line);
     padding: 6rem var(--gutter);
     text-align: center;
 

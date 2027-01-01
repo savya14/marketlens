@@ -9,6 +9,9 @@
     isolation: isolate;
     overflow: clip;
     background: var(--film-deep);
+    /* How long the film takes to become the page, and how long the window takes to settle in it. */
+    --dissolve: clamp(26rem, 58svh, 42rem);
+    --settle: clamp(6rem, 13svh, 9rem);
   }
 
   /*
@@ -130,15 +133,91 @@
       0 1px 2px rgb(6 9 40 / 0.6);
   }
 
-  /* The film goes over into the page behind the window. The window itself stays clear and ends with the first screen. */
+  /*
+   * The film goes over into the page as an exposure fades on a light table:
+   * - its lines get out of focus: a blurred copy of the picture comes up over it (`.hero-soft`). Four of them are part
+   *   of this file, 0.5 KB each (sharp: `blur(width / 50)`, then `resize(128).webp({ quality: 70 })`, 64 on a phone);
+   * - then the light comes up (`.hero-fade`), from the blue of the film over a pale one to the page. White alone would
+   *   turn the blue grey.
+   */
+  .hero-soft {
+    --soft: url("data:image/webp;base64,UklGRhACAABXRUJQVlA4IAQCAAAQFgCdASpAAIkAPp1GnEslo6KhqPGsALATiWdpzlsHHbq2gADytpugP4/pbLzCqq6z7Lam80cxzoMP5xytPvk1jUYUTV4F38iuXQlGVjcnzguetSQm8D7iqZeFpv5VzxKzrwrC0srSx4hiYizGEqDd38IPM1CHf/z8selcKIw+FYEgsgsv5kGDg9jGvLxFencAixlCtz7VO6ly1HE87/NO0om6sBo20jAOd8lt/Rd3leDIidqeE+VPWAD+8Akv08QJ/f22+pPysJ7Ex27WcsaH4PM6d/kr15VsluGzeZyEcviLZGLg65I38mvwAAlVKkxk4Qfh6MzVs7OghyCauCyCkfpYZJNk5fBWn2Y+m3ob+nfxdj/loq2zS7W7IIgAuJSrv5dcY1WBLZauUjIajJDGDWU63yFi87rfKL0UZRtAUWsThx5eoCVgPpLtjbMvVk+3ZZuIKlbPQcIOqEyA55cjXE7puPv0FHUTOyi08n+InbmcJrnMgWynZcx3LD5ytdBbadhu55VC0hvwToEO6+04HKmhe/HiLmIEX3fC1e6LQd2uBeqNtXXf6trZ0tY32AB5PXStdyNJMxYPR4ogSDw0Fm24uaf9p0sA85HstJOd+FzqxqACc9JAYHTmv2Y3HmGe+66SKtv2HE1N3Z6cNGupc54aCm6+YmH54vIqduTz8pwAAAA=");
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --way: to bottom;
+    --gone: calc(100% - 1.5 * var(--dissolve));
+    --clear: calc(100% - 1.08 * var(--dissolve));
+
+    @variant dark {
+      --soft: url("data:image/webp;base64,UklGRhwCAABXRUJQVlA4IBACAADwFACdASpAAIkAPp0+mkooIyIhq5xKGQATiWUAzXyvC03QF+PpPH8Zn6RhfGCaXk9teoYqlkr7OylQbsCsKpq3utAGMKWM1YkNlko6mRJp2OW8EzsefyeiWByrKkcLDnoPnUf7s9IVDk6sRuxaMhSWTKHAdFuQskzIapl+nO/gGeWq2WEv8r2kwAEehZl85ZfsAcLt2y99moKiYzzZTVZaiLjrKhB6iTibM97DylNVIAD+9QbEDok8C7Lv/1fAlhIf3AE+kSm8/XkiTHxNhxlYIMnSc6y0AqJ20Ksl2zXTQ5atWV+kfXsw0/ObGSZnmCvPpaWOPTA55PBvjFOxhrjojev8xPE1FZTPtpdojcFsHOCL1GjIMCaRX9BHMci7oUmCXdOlKC1OJEH6dfTM4VTgxt5OBLeoVnHhKmtRWpMRnQ8WASk3wKcaJCj5M4+htVnCAV2firN52Lo6qrN8auqN++kyU99881UH6IXAjSq88mhfOLE1GQNWiBO5E1EVVzH4yJiJ5328DOAWYqdSQrRUyDWJZ04yILZvdGH7irBVFpkbo3+my/5YM2dsOXtJ/vGlFG1htCRs3lrb4+Tn/76FwjTrxy806G8FhyKnX5bfHXr0BSrzpb+RX1G5oAdB3Q99axBqzga7nnhtaY9VAmWNGbuy9cdl+pToLKRCdjx9mmDVBYQSvAwnwU0SiiAAAAA=");
+    }
+
+    @media (width >= 48rem), (orientation: landscape) {
+      --soft: url("data:image/webp;base64,UklGRs4BAABXRUJQVlA4IMIBAAAwEwCdASqAAFAAPp1EnUulo6yspnILwZATiWcAzrbY/kvT9gV7Y17GGUsrock3cJg1WlhPi73J6KwL7tDmYKBmZ5oe6WLchy60ZJdz+kCAKzoGUUiNGW5ymk3D/e1FePKs9GxQCO6zBJeUJBM8lrb1l42V0rArAiXGkngaq+TTHbmDEAHPI5I71ym9aejMx3IhH062iWvEO0A2Opt+wuQ8CgAA/u5/91OL91sQ/1E+Vnmsoi5P1cJ2BO7OQOug9V+ZO9XFev8tuq7yKvnPsMe6VAStbCxx+odwkj6IM7wMkZi0sSXnneW8CS8R/qmuaXeMbs6yONjW9cwtqAelUzQArDJSUGUqm5Y+i3ASsxyV1nMBMvzR6oQ+OW6MFrHtZ/WhBsGar7KIArCXUbYC9mbgpXj1kehXrHFOVAv7J7LOefVXn/2Jh7Mqm9sLDo4B8Rrww8rSR9hDbRL8HzGMdRczYRZhmOokeVyQ5auNPfW4dRqdmGOUFBuziQdX9CVh7fsN3GeeSffsGasNVxpy7k4NSqLv2lNz3UqP1g5YOoy0Tl7zjrytOl8EPsU2ScgBIeI4+ci1NSpZ/ebvT8BImnyQgAA=");
+
+      @variant dark {
+        --soft: url("data:image/webp;base64,UklGRtABAABXRUJQVlA4IMQBAADQEQCdASqAAFAAPp1Cm0klpyKkLzUaSOATiWcDsB1d9vqX/o30u7OkwGFIdXQFUTdUYt7m4XUx2D6e25z13XrvVJgPgCdRs03RkrSrPPA3vB3aEtS83lZRq6uU4ftQ0/QtTbMvywWMLtTu9G1icVHxvlc1e/siGsazdsC+y3RguIYrC4rFP5HZzZK6fQMuq3jqaghIQUQAAP70LLQ7FaR4I8zzwJKxuhYQV7rdoXknOs5HT9omyxU60Xhql7zbpZJ7otiZPCTZZRne849JjthYTs3sSrVC2PRzZPyffzK4TA7dtgCQxWVioPYDauFOmDATw8XmB5YOWyguDc4jXkHOFbwyfP74EkzB/zG6GMqkx5L4M8a+9ZuzeMYxC7czWCvbOkWeuiZ8TCRrNFcC6qsePi9n7r9ZVb9oBlP5NvAFVG7bVhgWOTQdJsaJO1cSaZVZOfSA01Z7NEpfWLMoV0FLmkE0UcXo8xyg5yuyowtaTaZWpVi87NOull5K4BHROvrSh5oQFEcHCqfrkPsesCXDiw1j4wWpNZ+1JpbC2uFA6NRzIMQE/TQ9b0M92BB7o2vMC4BHKxtsRCqHMszuEbgafwAAAA==");
+      }
+    }
+
+    /* It stands still with the film. */
+    &::before {
+      content: "";
+      position: sticky;
+      top: 0;
+      display: block;
+      height: 100lvh;
+      background: var(--soft) 50% 0 / cover;
+    }
+  }
   .hero-fade {
+    --lit: light-dark(color-mix(in srgb, var(--dots) 45%, var(--film-lit)), var(--film-lit));
+    --pale: light-dark(var(--dots-pale), color-mix(in srgb, var(--film-lit) 45%, var(--bg)));
+    --way: to bottom;
+    --gone: 0px;
+    --clear: calc(0.46 * var(--dissolve));
     position: absolute;
     inset-inline: 0;
     bottom: 0;
     z-index: 0;
-    height: clamp(140px, 24svh, 240px);
-    background: linear-gradient(to bottom, transparent, var(--bg) 80%);
+    height: calc(1.38 * var(--dissolve));
+    background: linear-gradient(
+      to top,
+      var(--bg) 1.4%,
+      color-mix(in srgb, var(--bg) 94%, var(--pale)) 7.2%,
+      color-mix(in srgb, var(--bg) 82%, var(--pale)) 13.0%,
+      color-mix(in srgb, var(--bg) 64%, var(--pale)) 18.8%,
+      color-mix(in srgb, var(--bg) 41%, var(--pale)) 24.6%,
+      color-mix(in srgb, var(--bg) 6%, var(--pale)) 30.4%,
+      color-mix(in srgb, var(--pale) 74%, var(--lit)) 36.2%,
+      color-mix(in srgb, var(--pale) 44%, var(--lit)) 42.0%,
+      color-mix(in srgb, var(--pale) 18%, var(--lit)) 47.8%,
+      var(--lit) 53.6%,
+      color-mix(in srgb, var(--lit) 29%, var(--film-lit)) 59.4%,
+      var(--film-lit) 72.5%
+    );
     pointer-events: none;
+  }
+
+  /* The curve of all that comes up or goes away here: nothing at `--gone`, all of it at `--clear`. */
+  .hero-soft,
+  .hero-fade,
+  .explorer::before,
+  .explorer-shade,
+  .explorer-glass {
+    --step: calc((var(--clear) - var(--gone)) / 6);
+    mask-image: linear-gradient(
+      var(--way, to top),
+      transparent var(--gone),
+      rgb(0 0 0 / 0.07) calc(var(--gone) + var(--step)),
+      rgb(0 0 0 / 0.26) calc(var(--gone) + 2 * var(--step)),
+      rgb(0 0 0 / 0.5) calc(var(--gone) + 3 * var(--step)),
+      rgb(0 0 0 / 0.74) calc(var(--gone) + 4 * var(--step)),
+      rgb(0 0 0 / 0.93) calc(var(--gone) + 5 * var(--step)),
+      #000 var(--clear)
+    );
   }
 
   /*
@@ -185,8 +264,44 @@
     z-index: 1;
     width: 92%;
     max-width: 73.75rem;
-    height: clamp(560px, 78svh, 780px);
+    height: calc(clamp(560px, 78svh, 780px) + var(--settle));
     margin-inline: auto;
+
+    /* So that the charts are above its end, with their years. */
+    @media (width >= 64rem) {
+      height: calc(clamp(650px, 78svh, 780px) + var(--settle));
+    }
+
+    /* Its rim, which goes away with the film. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -6px -6px 0;
+      border: 6px solid var(--rim);
+      border-bottom: 0;
+      border-radius: 24px 24px 0 0;
+      pointer-events: none;
+      --gone: calc(0.3 * var(--dissolve));
+      --clear: calc(0.96 * var(--dissolve));
+    }
+  }
+
+  /* Its shadow. It is gone where the film starts to lift: on a pale ground it would be a grey band beside the window. */
+  .explorer-shade {
+    position: absolute;
+    inset: -4rem -8rem 0;
+    overflow: clip;
+    pointer-events: none;
+    --gone: var(--dissolve);
+    --clear: calc(1.36 * var(--dissolve));
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 4rem 8rem 0;
+      border-radius: 18px;
+      box-shadow: 0 40px 80px -24px rgb(6 9 40 / 0.7);
+    }
   }
 
   .explorer-glass {
@@ -198,9 +313,9 @@
     overflow: clip;
     border-radius: 18px 18px 0 0;
     background: light-dark(rgb(247 248 255 / 0.9), rgb(14 17 30 / 0.86));
-    box-shadow:
-      0 0 0 6px var(--rim),
-      0 40px 80px -24px rgb(6 9 40 / 0.7);
+    /* Its end settles in the page. What is in it can be scrolled up to where it is clear. */
+    --gone: calc(0.24 * var(--settle));
+    --clear: var(--settle);
 
     @media (width >= 64rem) {
       grid-template-columns: 17.875rem minmax(0, 1fr);
@@ -225,12 +340,9 @@
     }
     /* With the high rows for a finger it is longer than the window. */
     overflow: hidden auto;
-    scroll-padding-block-end: 1.5rem;
+    padding-bottom: var(--settle);
+    scroll-padding-block-end: calc(var(--settle) + 0.5rem);
     scrollbar-width: none;
-
-    @media (pointer: coarse) {
-      padding-bottom: 1rem;
-    }
 
     @media (width < 64rem) {
       position: absolute;
