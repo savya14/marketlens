@@ -2337,10 +2337,11 @@
             "enum": [
               "reported",
               "ytd_difference",
-              "fy_minus_9m"
+              "fy_minus_9m",
+              "sum_of_quarters"
             ],
             "title": "Derivation",
-            "description": "`reported`, or how a quarter was computed from longer periods"
+            "description": "`reported`, or how a quarter was computed from longer periods, or a year from its quarters"
           },
           "restated": {
             "type": "boolean",
@@ -2354,6 +2355,19 @@
             "examples": [
               "1"
             ]
+          },
+          "unit_scale": {
+            "type": "string",
+            "title": "Unit Scale",
+            "description": "What a share count was multiplied by because the company filed it in thousands or in millions",
+            "examples": [
+              "1"
+            ]
+          },
+          "mixed_basis": {
+            "type": "boolean",
+            "title": "Mixed Basis",
+            "description": "The company restated only a part of this fiscal year, so its four quarters do not add up to it"
           },
           "source_concept": {
             "type": "string",
@@ -2412,6 +2426,8 @@
           "derivation",
           "restated",
           "split_factor",
+          "unit_scale",
+          "mixed_basis",
           "source_concept",
           "source_accession",
           "source_url",
