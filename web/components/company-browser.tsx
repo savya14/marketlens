@@ -4,11 +4,10 @@ import { useRef, useState } from "react";
 
 import { CompaniesBySector, CompanyTable } from "@/components/company-table";
 import { PILL } from "@/components/company-picker";
-import { SearchIcon } from "@/components/icons";
 import { NothingFound } from "@/components/nothing-found";
 import { Swap } from "@/components/swap";
 import { Button } from "@/components/ui/button";
-import { Input, NativeSelect } from "@/components/ui/field";
+import { NativeSelect, SearchInput } from "@/components/ui/field";
 import { setQuery, useQuery, useTypedText } from "@/lib/address";
 import type { CompanyRow } from "@/lib/company-rows";
 import { useEarlyChoice, useEarlyText } from "@/lib/early-text";
@@ -74,8 +73,7 @@ export function CompanyBrowser({
     <>
       <div className="flex flex-wrap items-center gap-2 px-4 pt-1 pb-3 noscript:hidden print:hidden">
         <div className="relative min-w-52 flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-          <Input
+          <SearchInput
             ref={inputRef}
             type="search"
             aria-label="Search companies"
@@ -86,7 +84,6 @@ export function CompanyBrowser({
             disabled={loading}
             value={text}
             onChange={({ target }) => type(target.value)}
-            className="pl-9"
           />
         </div>
         <NativeSelect

@@ -2,9 +2,9 @@
 
 import { type RefObject, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
-import { ChevronIcon, SearchIcon } from "@/components/icons";
+import { ChevronIcon } from "@/components/icons";
 import { Button, iconButton } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { SearchInput } from "@/components/ui/field";
 import { useEarlyText } from "@/lib/early-text";
 import { findAll, matchFrom, MOST_MATCHES, SHORTEST_QUERY } from "@/lib/find";
 import { clearMarks, markMatches, paragraphInView, showMatch } from "@/lib/find-marks";
@@ -66,8 +66,7 @@ export function FindBar({
     // Its parts lie in the row of tools itself, so on a phone what comes with a search gets whole lines.
     <search className="contents noscript:hidden">
       <div className="relative min-w-40 flex-1">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-        <Input
+        <SearchInput
           ref={inputRef}
           type="search"
           aria-label="Find in this section"
@@ -86,7 +85,6 @@ export function FindBar({
               ask("");
             }
           }}
-          className="pl-9"
         />
       </div>
       {searching && (
