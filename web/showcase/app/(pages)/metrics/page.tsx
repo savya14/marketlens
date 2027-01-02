@@ -37,12 +37,12 @@ export default function MetricsPage() {
           </TableHeader>
           {METRIC_GROUPS.map(({ name, metrics }) => (
             <TableBody key={name} aria-label={name} className="last:[&>tr:last-child>*]:border-b-0">
-              <TableRow>
-                <TableCell colSpan={2} className="bg-band py-1.5 text-caption font-medium text-ink-2">
+              <TableRow className="bg-band">
+                <TableCell colSpan={2} className="py-1.5 text-caption font-medium text-ink-2">
                   {name}
                 </TableCell>
                 {/* Two columns on a phone: a cell over three would add an empty one there. */}
-                <TableCell className="bg-band @max-2xl/main:hidden" />
+                <TableCell className="@max-2xl/main:hidden" />
               </TableRow>
               {metrics.map(({ metric, label, short, sentence }) => {
                 const count = HAVE.get(metric) ?? 0;

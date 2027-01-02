@@ -333,8 +333,8 @@ export function CompaniesBySector({
       </TableHeader>
       {inSectors(rows).map(({ sector, companies }) => (
         <TableBody key={sector} onClick={openRow} className="last:[&>tr:last-child>*]:border-b-0">
-          <TableRow className={NARROW}>
-            <TableHead scope="rowgroup" colSpan={2} className="bg-band py-1.5">
+          <TableRow className={cn(NARROW, "bg-band")}>
+            <TableHead scope="rowgroup" colSpan={2} className="py-1.5">
               <SectorName sector={sector} href={hrefOf(sector)} />
             </TableHead>
           </TableRow>
@@ -344,7 +344,7 @@ export function CompaniesBySector({
                 <TableHead
                   scope="rowgroup"
                   rowSpan={companies.length}
-                  className={cn(WIDE, "cursor-auto border-r pt-3.5 align-top whitespace-normal")}
+                  className={cn(WIDE, "cursor-auto border-r bg-bg pt-3.5 align-top whitespace-normal")}
                 >
                   {/* It stays beside its companies while they go by. */}
                   <span className="sticky top-[calc(var(--below-bar)+3.5rem)] block">
