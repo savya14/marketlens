@@ -564,8 +564,8 @@ After the values of a year are chosen, for an additive flow:
    - *Newer differences*: a quarter last printed before both cumulative figures around it were revised is their difference, and the first
      quarter is the six months minus the second. Taken only if the year then adds up. McDonald's revenue of 2019, Morgan Stanley's of
      2020, Merck's R&D of 2020.
-3. **If none applies**, the five values stay, each the latest filed, with `mixed_basis`, and the pages say so. Five company-years: General
-   Electric's revenue and net income of 2021 and 2022, and Morgan Stanley's revenue of 2019. The year was restated and its quarters
+3. **If none applies**, the five values stay, each the latest filed, with `mixed_basis`, and the pages say so. Six company-years: General
+   Electric's revenue and net income of 2021 and 2022 and its capital expenditure of 2021, and Morgan Stanley's revenue of 2019. The year was restated and its quarters
    were not printed again. Hiding either would lose a figure that is right on its own basis.
 
 A year refused as below its quarters (6.7) also goes through this: *one filing* brings NextEra's years 2019 and 2020 back with the fourth
@@ -574,6 +574,11 @@ company equal their own first quarter, its other reported years without four qua
 is Visa's 0.32 for 2021. A value is better missing than wrong.
 
 The proof of each way is that the result adds up, so a wrong set of figures is not taken for a right one.
+
+**A company that changes its tag** and restates older years under the new one has its newest figures under a concept that comes later in
+the map. General Electric did so with capital expenditure in July 2023: its 10-K of 2025 prints 662, 862 and 1,032 M for 2022 to 2024
+under `PaymentsToAcquireProductiveAssets`, and the map's first concept still had 1,371 M for 2022. An override puts the new tag first for
+GE. No other company and metric had a newer figure under another concept (all 50 companies, 2027-01-02).
 
 ### 6.13 Share counts filed in thousands or millions (added 2027-01-02)
 
