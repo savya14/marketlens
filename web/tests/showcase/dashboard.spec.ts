@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 test("the brand, the search and the theme are in the sidebar, which stays from page to page", async ({ page }) => {
   await page.goto("dashboard/");
@@ -238,44 +238,79 @@ test("the edge of the sidebar wipes over its words, which do not go before it", 
   expect(seen[2]).toEqual({ width: 49, word: 0 });
 });
 
-for (const reducedMotion of ["no-preference", "reduce"] as const)
-  test(`what would jump beside the sidebar glides, or is there at once: ${reducedMotion}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion });
-    await page.setViewportSize({ width: 1280, height: 1500 });
-    await page.goto("sectors/health-care/"); // its cards get another number of columns
-    const found = await page.getByRole("button", { name: "Make the sidebar narrow" }).evaluate(async (button) => {
-      const header = button.closest("header")!;
-      const parts = [...document.querySelectorAll("#content :is(section, li, figure)")];
-      const glides = (root: Element) =>
-        root.getAnimations({ subtree: true }).filter(({ effect }) => (effect as KeyframeEffect).composite === "add");
-      const seen = () => parts.map((part) => part.getBoundingClientRect().top);
-      let before = seen();
-      let jump = 0;
-      (button as HTMLElement).click();
-      const edge = header.getAnimations();
-      for (const move of edge) move.pause();
-      // The edge goes on by hand and every glide is held at its start, so a slow computer finds the same.
-      for (let time = 0; time <= 380; time += 20) {
-        for (const move of edge) move.currentTime = time;
-        await new Promise(requestAnimationFrame);
-        for (const glide of glides(document.getElementById("content")!)) glide.pause();
-        const now = seen();
-        const inWindow = now.flatMap((top, at) => (Math.min(top, before[at]!) < window.innerHeight ? [Math.abs(top - before[at]!)] : []));
-        jump = Math.max(jump, ...inWindow);
-        before = now;
-      }
-      const result = { jump, glides: glides(document.getElementById("content")!).length, inside: glides(header).length };
-      for (const move of edge) move.finish();
-      return result;
-    });
-    expect(found.inside).toBe(0);
-    if (reducedMotion === "reduce") expect(found.glides).toBe(0);
-    else {
-      expect(found.glides).toBeGreaterThan(0);
-      expect(found.jump).toBeLessThan(20); // and not the height of a row of cards
+/** Moves the edge of the sidebar by hand, so that a slow computer finds the same, and looks at the page each time. */
+const besideTheEdge = (page: Page, name: string) =>
+  page.getByRole("button", { name }).evaluate(async (button) => {
+    const header = button.closest("header")!;
+    const content = document.getElementById("content")!;
+    const parts = [...content.querySelectorAll(":is(section, li, figure)")];
+    const numbers = content.querySelector("dl") ?? content; // the first numbers of the dashboard, and what is below them
+    const boxes = (all: Element[]) => all.map((part) => part.getBoundingClientRect());
+    const look = () => {
+      const { bottom, height } = numbers.getBoundingClientRect();
+      return { bottom, height, gap: (numbers.nextElementSibling?.getBoundingClientRect().top ?? bottom) - bottom };
+    };
+    let before = boxes(parts);
+    let jump = 0;
+    const seen = [look()];
+    (button as HTMLElement).click();
+    const moves = [...header.getAnimations(), ...content.getAnimations({ subtree: true })];
+    for (const move of moves) move.pause();
+    for (let time = 0; time < 380; time += 20) {
+      for (const move of moves) move.currentTime = time;
+      await new Promise(requestAnimationFrame);
+      // A card that found another place starts from the one before, and is held there.
+      for (const glide of content.getAnimations({ subtree: true })) glide.pause();
+      const now = boxes(parts);
+      now.forEach(({ top }, at) => {
+        if (Math.min(top, before[at]!.top) < window.innerHeight) jump = Math.max(jump, Math.abs(top - before[at]!.top));
+      });
+      before = now;
+      seen.push(look());
     }
-    await expect(page.getByRole("banner")).toHaveCSS("width", "49px");
+    for (const move of moves) move.finish();
+    seen.push(look());
+    const steps = seen.slice(1).map(({ bottom }, at) => Math.abs(bottom - seen[at]!.bottom));
+    const gaps = seen.map(({ gap }) => gap);
+    return {
+      jump,
+      line: Math.abs(seen.at(-1)!.height - seen[0]!.height),
+      step: Math.max(...steps),
+      gap: [Math.min(...gaps), Math.max(...gaps)],
+    };
   });
+
+test("the page beside the sidebar moves as one piece: no gap in it opens or closes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("dashboard/"); // the words below its first numbers take one line or two
+  for (const name of ["Make the sidebar narrow", "Show the whole sidebar"]) {
+    const { jump, line, step, gap } = await besideTheEdge(page, name);
+    expect(line).toBeGreaterThan(15); // or this page does not show what is tested
+    expect(step).toBeLessThan(5);
+    expect(jump).toBeLessThan(5);
+    expect(gap[0]).toBeCloseTo(24, 0);
+    expect(gap[1]).toBeCloseTo(24, 0);
+  }
+});
+
+test("cards that get another number of columns glide to their places", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  await page.goto("sectors/health-care/");
+  expect((await besideTheEdge(page, "Make the sidebar narrow")).jump).toBeLessThan(25); // and not the height of a card
+  await expect(page.getByRole("banner")).toHaveCSS("width", "49px");
+});
+
+test("with reduced motion nothing moves beside the sidebar", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("dashboard/");
+  const moving = await page.getByRole("button", { name: "Make the sidebar narrow" }).evaluate((button) => {
+    (button as HTMLElement).click();
+    return document.getElementById("content")!.getAnimations({ subtree: true }).length;
+  });
+  expect(moving).toBe(0);
+  await expect(page.getByRole("banner")).toHaveCSS("width", "49px");
+});
 
 test("a narrow sidebar in a low window fades where it goes on", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });

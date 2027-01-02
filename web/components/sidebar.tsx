@@ -28,10 +28,10 @@ export function SidebarSwitch({ className }: { className?: string }) {
       type="button"
       onClick={({ currentTarget }) => {
         const root = document.documentElement;
+        const change = () => setSidebar(root, root.dataset.sidebar === undefined);
         const side = currentTarget.closest("header");
-        const page = document.getElementById("content");
-        if (side && page) glideBeside(side, page);
-        setSidebar(root, root.dataset.sidebar === undefined);
+        if (side) glideBeside(side, change);
+        else change();
       }}
       className={iconButton(className)}
     >
