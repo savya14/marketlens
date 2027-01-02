@@ -8,7 +8,7 @@ import { Mark } from "@/components/mark";
 import { NavLinks, type Places } from "@/components/nav-links";
 import { ThemeSwitch } from "@/components/theme";
 import { iconButton } from "@/components/ui/button";
-import { slideIn, slideOut } from "@/lib/motion";
+import { glideBeside, slideIn, slideOut } from "@/lib/motion";
 import { setSidebar, SIDEBAR_SCRIPT, sidebarIsNarrow } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -26,8 +26,11 @@ export function SidebarSwitch({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      onClick={() => {
+      onClick={({ currentTarget }) => {
         const root = document.documentElement;
+        const side = currentTarget.closest("header");
+        const page = document.getElementById("content");
+        if (side && page) glideBeside(side, page);
         setSidebar(root, root.dataset.sidebar === undefined);
       }}
       className={iconButton(className)}

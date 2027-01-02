@@ -218,6 +218,65 @@ test("the narrow sidebar shows every icon whole, and gets there without a jump",
   await expect(page.locator("[data-side-name]")).toHaveCount(0);
 });
 
+test("the edge of the sidebar wipes over its words, which do not go before it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("dashboard/");
+  const side = page.getByRole("banner");
+  const seen = await side.getByRole("button", { name: "Make the sidebar narrow" }).evaluate((button) => {
+    const header = button.closest("header")!;
+    (button as HTMLElement).click();
+    const moves = header.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline);
+    for (const move of moves) move.pause();
+    return [0, 80, 380].map((time) => {
+      for (const move of moves) move.currentTime = time;
+      return { width: header.offsetWidth, word: Number(getComputedStyle(header.querySelector(".side-row .side-word")!).opacity) };
+    });
+  });
+  expect(seen[0]).toEqual({ width: 256, word: 1 });
+  expect(seen[1]!.width).toBeLessThan(230);
+  expect(seen[1]!.word).toBeGreaterThan(0.5);
+  expect(seen[2]).toEqual({ width: 49, word: 0 });
+});
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`what would jump beside the sidebar glides, or is there at once: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    await page.goto("sectors/health-care/"); // its cards get another number of columns
+    const found = await page.getByRole("button", { name: "Make the sidebar narrow" }).evaluate(async (button) => {
+      const header = button.closest("header")!;
+      const parts = [...document.querySelectorAll("#content :is(section, li, figure)")];
+      const glides = (root: Element) =>
+        root.getAnimations({ subtree: true }).filter(({ effect }) => (effect as KeyframeEffect).composite === "add");
+      const seen = () => parts.map((part) => part.getBoundingClientRect().top);
+      let before = seen();
+      let jump = 0;
+      (button as HTMLElement).click();
+      const edge = header.getAnimations();
+      for (const move of edge) move.pause();
+      // The edge goes on by hand and every glide is held at its start, so a slow computer finds the same.
+      for (let time = 0; time <= 380; time += 20) {
+        for (const move of edge) move.currentTime = time;
+        await new Promise(requestAnimationFrame);
+        for (const glide of glides(document.getElementById("content")!)) glide.pause();
+        const now = seen();
+        const inWindow = now.flatMap((top, at) => (Math.min(top, before[at]!) < window.innerHeight ? [Math.abs(top - before[at]!)] : []));
+        jump = Math.max(jump, ...inWindow);
+        before = now;
+      }
+      const result = { jump, glides: glides(document.getElementById("content")!).length, inside: glides(header).length };
+      for (const move of edge) move.finish();
+      return result;
+    });
+    expect(found.inside).toBe(0);
+    if (reducedMotion === "reduce") expect(found.glides).toBe(0);
+    else {
+      expect(found.glides).toBeGreaterThan(0);
+      expect(found.jump).toBeLessThan(20); // and not the height of a row of cards
+    }
+    await expect(page.getByRole("banner")).toHaveCSS("width", "49px");
+  });
+
 test("a narrow sidebar in a low window fades where it goes on", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("dashboard/");

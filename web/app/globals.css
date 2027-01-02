@@ -82,6 +82,8 @@
   --leave: 120ms;
   --arrive: 220ms;
   --slide: 280ms;
+  /* The sidebar, and a drawer: large parts, so they take longer and are never fast. */
+  --side: 380ms;
   --touch: 120ms;
   /* From page to page more changes than anywhere else, so it takes a little longer: the old one goes, then the new one comes. */
   --turn-out: 140ms;
@@ -239,7 +241,7 @@
   /* What moves or arrives, and what leaves. */
   --ease-lens: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-leave: cubic-bezier(0.4, 0, 1, 1);
-  --ease-side: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-side: cubic-bezier(0.3, 0.1, 0.2, 1);
   --ease-grow: cubic-bezier(0.5, 0, 0.1, 1);
   /* A change of colour: `--touch`. */
   --default-transition-duration: 120ms;
@@ -528,8 +530,8 @@
 
 /*
  * The sidebar, whole and narrow (lib/sidebar.ts). Between the two every icon stays in its column: only the edge moves,
- * the words fade, and the rows close up. The narrow one is as wide as an icon with its room. Its switch and the theme go
- * from the end of the first line to below the mark.
+ * and it wipes over the words, which fade no faster than it comes. The rows close up. The narrow one is as wide as an
+ * icon with its room. Its switch and the theme go from the end of the first line to below the mark.
  */
 @property --above {
   syntax: "<length>";
@@ -543,8 +545,8 @@
 }
 @media (width >= 64rem) {
   .site-side {
-    /* A large part starts gently: the page beside it moves too. */
-    --moves: var(--slide) var(--ease-side);
+    /* A large part starts gently: the page beside it moves too (`glideBeside` in lib/motion.ts). */
+    --moves: var(--side) var(--ease-side);
     width: 16rem;
     transition: width var(--moves);
 
@@ -570,13 +572,16 @@
     }
     & .side-word {
       transition:
-        opacity var(--arrive) 60ms,
+        opacity 240ms 40ms,
         height var(--moves);
     }
     & .side-row {
       transition:
         height var(--moves),
         background-color var(--touch);
+    }
+    & .side-switch .icon-way {
+      transition-duration: var(--side);
     }
     & .side-group {
       transition: margin var(--moves);
@@ -620,7 +625,7 @@
     & .side-word {
       opacity: 0;
       transition:
-        opacity 90ms,
+        opacity 220ms cubic-bezier(0.4, 0, 0.6, 1),
         height var(--moves);
     }
     & .side-title {
