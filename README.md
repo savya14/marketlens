@@ -20,9 +20,14 @@ MarketLens downloads 10-K and 10-Q filings from the SEC, splits them into their 
 
 Finance sites show you a number, but often not where it came from. Checking it means searching a long SEC filing yourself. Companies also report the same figure under different names, and the filings often give no separate value for the fourth quarter.
 
-<a href="https://youtu.be/euL-kfdBa3o"><img src="docs/images/video.jpg" width="640" alt="Watch the video on YouTube: Where's Q4? NVIDIA's first three quarters of fiscal 2026 have a number, the fourth has none"></a>
+<p align="center">
+  <a href="https://youtu.be/euL-kfdBa3o"><img src="docs/images/video.jpg" width="640" alt="Watch the video on YouTube: Where's Q4? NVIDIA's first three quarters of fiscal 2026 have a number, the fourth has none"></a>
+</p>
 
-[Watch the video on YouTube](https://youtu.be/euL-kfdBa3o) (2 min 40 s): NVIDIA's fourth quarter is missing from the SEC's data, and MarketLens works it out.
+<p align="center">
+  <a href="https://youtu.be/euL-kfdBa3o">Watch the video on YouTube</a> (2 min 40 s)<br>
+  NVIDIA's fourth quarter is missing from the SEC's data, and MarketLens works it out.
+</p>
 
 ## What makes it different
 
