@@ -14,6 +14,7 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from marketlens.db.base import Base
 
-DERIVATIONS = ("reported", "ytd_difference", "fy_minus_9m")
+DERIVATIONS = ("reported", "ytd_difference", "fy_minus_9m", "sum_of_quarters")
 
 
 class MetricResolved(Base):
@@ -37,7 +38,8 @@ class MetricResolved(Base):
             "fiscal_period in ('Q1', 'Q2', 'Q3', 'Q4', 'FY')", name="fiscal_period_known"
         ),
         CheckConstraint(
-            "derivation in ('reported', 'ytd_difference', 'fy_minus_9m')", name="derivation_known"
+            "derivation in ('reported', 'ytd_difference', 'fy_minus_9m', 'sum_of_quarters')",
+            name="derivation_known",
         ),
         CheckConstraint("unit in ('USD', 'shares', 'USD/shares')", name="unit_known"),
         CheckConstraint(
@@ -45,6 +47,7 @@ class MetricResolved(Base):
         ),
         CheckConstraint("cardinality(source_fact_ids) >= 1", name="has_source"),
         CheckConstraint("split_factor > 0", name="split_factor_positive"),
+        CheckConstraint("unit_scale > 0", name="unit_scale_positive"),
         Index(
             "ix_metrics_resolved_metric_fiscal_year_fiscal_period",
             "metric",
@@ -76,6 +79,13 @@ class MetricResolved(Base):
     split_factor: Mapped[Decimal] = mapped_column(
         Numeric(20, 10), server_default="1", default=Decimal(1)
     )
+    # What a share count was multiplied by because the company filed it in thousands or in
+    # millions (spec 6.13); 1 for every other value.
+    unit_scale: Mapped[Decimal] = mapped_column(
+        Numeric(20, 0), server_default="1", default=Decimal(1)
+    )
+    # The company restated only a part of this year: its quarters do not add up to it (spec 6.12).
+    mixed_basis: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     resolver_version: Mapped[str] = mapped_column(String)
     resolved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

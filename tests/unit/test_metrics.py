@@ -17,6 +17,7 @@ from marketlens.ingestion.metrics import (
     classify,
     latest,
     resolve_company,
+    with_share_scale,
 )
 from marketlens.ingestion.xbrl import Fact
 
@@ -1050,3 +1051,347 @@ def test_derived_quarters_add_up_to_the_year() -> None:
     rows = by_period(resolve(full_year()))
 
     assert sum(rows[p].value for p in ("Q1", "Q2", "Q3", "Q4")) == rows["FY"].value
+
+
+# --------------------------------------------------------------------------------------
+# A year and its quarters (spec 6.12)
+# --------------------------------------------------------------------------------------
+
+M = 1_000_000
+STARTS = {
+    "Q1": START,
+    "Q2": Q1 + timedelta(days=1),
+    "Q3": Q2 + timedelta(days=1),
+    "Q4": Q3 + timedelta(days=1),
+    "FY": START,
+}
+ENDS = {"Q1": Q1, "Q2": Q2, "Q3": Q3, "Q4": FY, "FY": FY}
+LATER = date(2025, 11, 1)  # the 10-K of the next year
+
+
+def printed(
+    accession: str, filed: date, concept: str = "Revenues", unit: str = "USD", **values: int | str
+) -> list[Fact]:
+    """What one filing prints of fiscal 2024: a period each, and M6 and M9 for the longer ones."""
+    longer = {"M6": Q2, "M9": Q3}
+    return [
+        fact(concept, STARTS.get(p, START), ENDS.get(p) or longer[p], v, accession, filed, unit)
+        for p, v in values.items()
+    ]
+
+
+def first_half(second: int, six_months: int) -> list[Fact]:
+    """1,520 M in the first quarter, and a year, without which its start is not known."""
+    return [
+        *printed(ACC["Q1"], FILED["Q1"], Q1=1520 * M),
+        *printed(ACC["Q2"], FILED["Q2"], Q2=second, M6=six_months),
+        *printed(ACC["FY"], FILED["FY"], FY=6163 * M),
+    ]
+
+
+def values_of(result: Any, metric: str = "revenue") -> dict[str, Decimal]:
+    return {p: row.value for p, row in by_period(result, metric).items()}
+
+
+def test_a_quarter_printed_rounded_gives_way_to_the_exact_difference() -> None:
+    # Cisco's dividends: 1,500 M for the second quarter, but 1,520 M and 3,041 M around it.
+    second = by_period(resolve(first_half(1500 * M, 3041 * M)))["Q2"]
+
+    assert second.value == 1521 * M and second.derivation == "ytd_difference"
+    assert second.source_accession == ACC["Q2"] and len(second.source_fact_ids) == 2
+
+
+@pytest.mark.parametrize("six_months", [3020 * M, 3120 * M, 3220 * M])
+def test_a_round_quarter_stays_if_the_difference_agrees_is_round_too_or_is_far(
+    six_months: int,
+) -> None:
+    rows = by_period(resolve(first_half(1500 * M, six_months)))
+
+    assert "Q1" in rows and rows["Q2"].derivation == "reported"
+
+
+def test_the_filing_that_prints_the_whole_year_again_replaces_older_quarters() -> None:
+    # Marathon Petroleum: the later 10-K has all of the year, under another concept.
+    old = [
+        *printed(ACC["FY"], FILED["FY"], Q1=282 * M, Q2=335 * M, Q3=310 * M, Q4=311 * M),
+        *printed(ACC["FY"], FILED["FY"], "SalesRevenueNet", FY=1111 * M),
+    ]
+    new = printed(
+        ACC["LATER"],
+        LATER,
+        "SalesRevenueNet",
+        Q1=253 * M,
+        Q2=302 * M,
+        Q3=276 * M,
+        Q4=280 * M,
+        FY=1111 * M,
+    )
+
+    result = resolve([*old, *new])
+
+    assert values_of(result) == {
+        "Q1": 253 * M,
+        "Q2": 302 * M,
+        "Q3": 276 * M,
+        "Q4": 280 * M,
+        "FY": 1111 * M,
+    }
+    assert {r.source_concept for r in result.rows} == {"us-gaap:SalesRevenueNet"}
+    sources = {p: row.source_accession for p, row in by_period(result).items()}
+    assert sources.pop("FY") == ACC["FY"]  # the first filing that printed this value
+    assert set(sources.values()) == {ACC["LATER"]} and result.warnings["mixed_basis"] == 0
+
+
+def test_a_whole_year_that_was_changed_again_later_is_not_used() -> None:
+    # It adds up, but it is not the company's latest word about the year.
+    whole: dict[str, Any] = {
+        "Q1": 200 * M,
+        "Q2": 200 * M,
+        "Q3": 200 * M,
+        "Q4": 200 * M,
+        "FY": 800 * M,
+    }
+    facts = [
+        *printed(ACC["FY"], FILED["FY"], **whole),
+        *printed(ACC["LATER"], LATER, FY=500 * M),
+    ]
+
+    result = resolve(facts)
+
+    assert values_of(result) == {**whole, "FY": 500 * M}
+    assert all(r.mixed_basis for r in result.rows) and result.warnings["mixed_basis"] == 1
+
+
+def test_a_fourth_quarter_older_than_the_figures_around_it_is_their_difference() -> None:
+    # McDonald's: the year and the nine months were revised, the fourth quarter was not.
+    facts = [
+        *printed(ACC["FY"], FILED["FY"], Q1=500 * M, Q2=530 * M, Q3=540 * M, Q4=534 * M),
+        *printed(ACC["FY"], FILED["FY"], M9=1570 * M, FY=2104 * M),
+        *printed(ACC["LATER"], LATER, Q1=504 * M, Q2=534 * M, Q3=555 * M, M9=1593 * M, FY=2136 * M),
+    ]
+
+    result = resolve(facts)
+    rows = by_period(result)
+
+    assert rows["Q4"].value == 543 * M and rows["Q4"].derivation == "fy_minus_9m"
+    assert rows["Q4"].restated and rows["Q4"].source_accession == ACC["LATER"]
+    assert rows["Q1"].derivation == "reported" and result.warnings["mixed_basis"] == 0
+
+
+def test_a_first_quarter_older_than_the_figures_around_it_is_their_difference() -> None:
+    # Merck: the six months and the second quarter were printed again, the first quarter was not.
+    facts = [
+        *printed(ACC["Q1"], FILED["Q1"], Q1=2209 * M),
+        *printed(ACC["FY"], FILED["FY"], FY=13558 * M),
+        *printed(ACC["LATER"], LATER, Q2=2085 * M, M6=4260 * M, Q3=3300 * M, Q4=5837 * M),
+        *printed(ACC["LATER"], LATER, FY=13397 * M),
+    ]
+
+    first = by_period(resolve(facts))["Q1"]
+
+    assert first.value == 2175 * M and first.derivation == "ytd_difference"
+    assert (first.period_start, first.period_end) == (START, Q1)
+
+
+def test_a_year_older_than_its_four_quarters_is_their_sum() -> None:
+    # General Electric's costs: the later 10-K prints the quarters again and not the year.
+    facts = [
+        *printed(ACC["FY"], FILED["FY"], Q1=150 * M, Q2=150 * M, Q3=150 * M, Q4=154 * M),
+        *printed(ACC["FY"], FILED["FY"], FY=604 * M),
+        *printed(ACC["LATER"], LATER, Q1=140 * M, Q2=141 * M, Q3=142 * M, Q4=155 * M),
+    ]
+
+    result = resolve(facts)
+    year = by_period(result)["FY"]
+
+    assert year.value == 578 * M and year.derivation == "sum_of_quarters"
+    assert year.source_accession == ACC["LATER"] and len(year.source_fact_ids) == 4
+    assert (year.period_start, year.period_end, year.restated) == (START, FY, True)
+    assert result.warnings["mixed_basis"] == 0
+
+
+def test_quarters_under_another_concept_are_not_summed_into_the_year() -> None:
+    facts = [
+        *printed(ACC["FY"], FILED["FY"], "SalesRevenueNet", FY=604 * M),
+        *printed(ACC["LATER"], LATER, Q1=140 * M, Q2=141 * M, Q3=142 * M, Q4=155 * M),
+    ]
+
+    rows = by_period(resolve(facts))
+
+    assert rows["FY"].value == 604 * M and rows["FY"].derivation == "reported"
+    assert all(r.mixed_basis for r in rows.values())
+
+
+def test_a_year_restated_alone_is_kept_and_marked_with_its_quarters() -> None:
+    # General Electric's revenue: nothing on the new basis adds up to the new year.
+    facts = [
+        *printed(ACC["FY"], FILED["FY"], Q1=170 * M, Q2=180 * M, Q3=190 * M, Q4=200 * M),
+        *printed(ACC["FY"], FILED["FY"], FY=740 * M),
+        *printed(ACC["LATER"], LATER, FY=565 * M),
+    ]
+
+    result = resolve(facts)
+    rows = by_period(result)
+
+    assert rows["FY"].value == 565 * M and rows["Q4"].value == 200 * M
+    assert all(r.mixed_basis for r in rows.values()) and result.warnings["mixed_basis"] == 1
+
+
+def test_a_year_that_adds_up_is_not_touched_or_marked() -> None:
+    result = resolve(full_year(scale=M))
+
+    assert values_of(result)["Q4"] == 150 * M
+    assert not any(r.mixed_basis for r in result.rows) and result.warnings["mixed_basis"] == 0
+
+
+def dividends(year: str | None, **quarters: str) -> list[Fact]:
+    values: dict[str, int | str] = {**quarters, **({"FY": year} if year else {})}
+    return printed(ACC["FY"], FILED["FY"], DPS, "USD/shares", **values)
+
+
+def test_a_refused_year_is_the_sum_of_the_four_quarters_beside_it() -> None:
+    # Visa: 0.25 a quarter, and 0.25 for the year.
+    rows, result = dividend_rows(dividends("0.25", Q1="0.25", Q2="0.25", Q3="0.25", Q4="0.25"))
+
+    assert rows["FY"].value == Decimal("1.00") and rows["FY"].derivation == "sum_of_quarters"
+    assert result.warnings["cumulative_refused"] == 1  # the figure of the filing stays refused
+
+
+def test_a_refused_year_comes_back_with_the_filing_whose_quarters_fit_it() -> None:
+    # NextEra: a later 10-Q tags the new dividend as the old fourth quarter.
+    later = printed(ACC["LATER"], LATER, DPS, "USD/shares", Q4="0.35")
+    whole = dividends("1.25", Q1="0.3125", Q2="0.3125", Q3="0.3125", Q4="0.3125")
+
+    rows, result = dividend_rows([*whole, *later])
+
+    assert rows["FY"].value == Decimal("1.25") and rows["Q4"].value == Decimal("0.3125")
+    assert {r.derivation for r in rows.values()} == {"reported"}
+    assert result.cumulative_refusals == [] and result.warnings["cumulative_refused"] == 0
+
+
+def years_of_rates(*with_quarters: int) -> tuple[list[FilingRow], list[Fact]]:
+    """Fiscal 2021 to 2024, each tagged with one quarter's dividend; only some have the quarters."""
+    rows, facts = [], []
+    for year in range(2021, 2025):
+        ends = [date(year, 3, 31), date(year, 6, 30), date(year, 9, 30), date(year, 12, 31)]
+        starts = [date(year, 1, 1), *(end + timedelta(days=1) for end in ends[:3])]
+        for number, (start, end) in enumerate(zip(starts, ends, strict=True), start=1):
+            period, form = ("FY", "10-K") if number == 4 else (f"Q{number}", "10-Q")
+            accession, filed = f"0000000001-{year % 100}-00001{number}", end + timedelta(days=30)
+            rows.append(FilingRow(accession, form, filed, end, year, period))
+            about = (accession, filed, "USD/shares")
+            if year in with_quarters and number < 4:
+                facts.append(fact(DPS, start, end, "0.25", *about, form=form))
+            if number == 4:
+                facts.append(fact(DPS, starts[0], end, "0.25", *about, form=form))
+    return rows, facts
+
+
+def test_after_two_years_that_are_a_quarters_rate_a_year_alone_is_not_believed() -> None:
+    # Visa's 0.32 for fiscal 2021, which has no quarters to compare it with.
+    rows, facts = years_of_rates(2022, 2023)
+
+    result = resolve(facts, concept_map(dps=PER_SHARE_DIVIDEND), rows)
+
+    assert [r for r in result.rows if r.fiscal_period == "FY"] == []
+    assert result.warnings["quarterly_rate_refused"] == 2  # 2021 and 2024
+
+
+def test_one_such_year_says_nothing_about_the_others() -> None:
+    rows, facts = years_of_rates(2022)
+
+    result = resolve(facts, concept_map(dps=PER_SHARE_DIVIDEND), rows)
+
+    years = [r.fiscal_year for r in result.rows if r.fiscal_period == "FY"]
+    assert years == [2021, 2023, 2024] and result.warnings["quarterly_rate_refused"] == 0
+
+
+# --------------------------------------------------------------------------------------
+# Share counts filed in thousands or millions (spec 6.13)
+# --------------------------------------------------------------------------------------
+
+
+def resolved(metric: str, value: str, year: int = 2024, period: str = "FY") -> ResolvedRow:
+    return ResolvedRow(
+        metric=metric,
+        fiscal_year=year,
+        fiscal_period=period,
+        period_start=date(year, 1, 1),
+        period_end=date(year, 12, 31),
+        value=Decimal(value),
+        unit="shares" if metric == "diluted_shares" else "USD",
+        source_concept="us-gaap:Any",
+        source_accession=ACC["FY"],
+        source_fact_ids=(1,),
+        derivation="reported",
+        restated=False,
+    )
+
+
+def shares(*rows: ResolvedRow) -> tuple[list[tuple[Any, Any]], Counter[str]]:
+    warnings: Counter[str] = Counter()
+    done = with_share_scale(list(rows), warnings)
+    return [(r.value, r.unit_scale) for r in done if r.metric == "diluted_shares"], warnings
+
+
+@pytest.mark.parametrize(
+    ("filed", "income", "eps", "count", "scale"),
+    [
+        ("751.8", "7545200000", "10.04", 751_800_000, 1_000_000),  # McDonald's, 2021
+        ("1123536", "7189000000", "6.40", 1_123_536_000, 1_000),  # ConocoPhillips, 2019
+        ("751800000", "7545200000", "10.04", 751_800_000, 1),  # in shares, as it should be
+    ],
+)
+def test_a_share_count_in_thousands_or_millions_is_moved_to_shares_if_eps_proves_it(
+    filed: str, income: str, eps: str, count: int, scale: int
+) -> None:
+    done, warnings = shares(
+        resolved("diluted_shares", filed),
+        resolved("net_income", income),
+        resolved("eps_diluted", eps),
+    )
+
+    assert done == [(count, scale)] and warnings["share_count_rescaled"] == (scale != 1)
+
+
+@pytest.mark.parametrize(
+    ("later", "restated"), [("751.8", False), ("751800", False), ("700.1", True)]
+)
+def test_the_same_share_count_at_another_scale_is_no_restatement(
+    later: str, restated: bool
+) -> None:
+    def count(value: str, accession: str, filed: date) -> Fact:
+        return fact("Shares", START, FY, value, accession, filed, unit="shares")
+
+    facts = [count("751800000", ACC["FY"], FILED["FY"]), count(later, ACC["LATER"], LATER)]
+
+    pick = latest(identified(*facts), unit="shares")
+
+    assert pick.value == Decimal(later) and pick.restated is restated
+
+
+def test_a_small_share_count_that_eps_does_not_prove_stays() -> None:
+    # Income / EPS is 500 million, and no scale makes 751.8 that.
+    done, _ = shares(
+        resolved("diluted_shares", "751.8"),
+        resolved("net_income", "5000000000"),
+        resolved("eps_diluted", "10"),
+    )
+
+    assert done == [(Decimal("751.8"), 1)]
+
+
+def test_without_eps_the_proved_year_beside_it_decides() -> None:
+    # ConocoPhillips, 2018: no EPS in the data, but 2019 is proved and has about as many shares.
+    proved = (
+        resolved("diluted_shares", "1123536", 2019),
+        resolved("net_income", "7189000000", 2019),
+        resolved("eps_diluted", "6.40", 2019),
+    )
+
+    near, warnings = shares(resolved("diluted_shares", "1175538", 2018), *proved)
+    far, _ = shares(resolved("diluted_shares", "2175538", 2018), *proved)
+    alone, _ = shares(resolved("diluted_shares", "1175538", 2018))
+
+    assert near[0] == (1_175_538_000, 1_000) and warnings["share_count_rescaled"] == 2
+    assert far[0] == (2_175_538, 1) and alone == [(1_175_538, 1)]

@@ -210,6 +210,7 @@ async def test_a_metric_round_trips_and_is_unique_per_period(db_session: AsyncSe
         {"period_start": date(2026, 1, 1)},
         {"split_factor": Decimal(0)},
         {"split_factor": Decimal(-4)},
+        {"unit_scale": Decimal(0)},
     ],
 )
 async def test_metric_checks(db_session: AsyncSession, overrides: dict[str, Any]) -> None:
@@ -231,6 +232,28 @@ async def test_a_metric_has_no_split_unless_it_says_so_and_keeps_a_reverse_split
     await db_session.refresh(reverse)
 
     assert (plain.split_factor, reverse.split_factor) == (Decimal(1), Decimal("0.125"))
+
+
+async def test_a_metric_is_as_filed_and_adds_up_unless_it_says_so(
+    db_session: AsyncSession,
+) -> None:
+    company_id = await add_company(db_session)
+    plain = metric(company_id)
+    other = metric(
+        company_id,
+        metric="diluted_shares",
+        unit="shares",
+        derivation="sum_of_quarters",
+        unit_scale=Decimal(1_000_000),
+        mixed_basis=True,
+    )
+    db_session.add_all([plain, other])
+    await db_session.flush()
+    await db_session.refresh(plain)
+    await db_session.refresh(other)
+
+    assert (plain.unit_scale, plain.mixed_basis) == (Decimal(1), False)
+    assert (other.unit_scale, other.mixed_basis) == (Decimal(1_000_000), True)
 
 
 async def test_a_stock_has_no_start(db_session: AsyncSession) -> None:

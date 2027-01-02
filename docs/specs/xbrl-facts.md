@@ -122,10 +122,12 @@ A table, not the TRD's view (section 3.7 says why).
 | `unit` | text | |
 | `source_concept` | text | `us-gaap:Revenues`: which candidate won |
 | `source_accession` | text | the filing of the chosen fact (the 10-K for a derived Q4) |
-| `source_fact_ids` | bigint[] | `financial_facts.id` of every fact used: one for a reported value, two for a derived one. Not enforceable as a foreign key |
-| `derivation` | text | `reported`, `ytd_difference` (Q2, Q3), `fy_minus_9m` (Q4) |
+| `source_fact_ids` | bigint[] | `financial_facts.id` of every fact used: one for a reported value, two for a difference, four for a sum. Not enforceable as a foreign key |
+| `derivation` | text | `reported`, `ytd_difference` (Q2, Q3, and Q1 in 6.12), `fy_minus_9m` (Q4), `sum_of_quarters` (FY, 6.12) |
 | `restated` | boolean | the chosen value differs by more than 0.1% from the earliest filing's (6.5) |
 | `split_factor` | numeric(20, 10), > 0, default 1 | what a share count was multiplied by and a per-share figure divided by to reach today's basis (6.11); 1 for money and for a figure printed after every split. For a derived value, the later figure's. Migration `0005` |
+| `unit_scale` | numeric(20, 0), > 0, default 1 | what a share count was multiplied by because the company filed it in thousands or millions (6.13). Migration `0008` |
+| `mixed_basis` | boolean, default false | the company restated only a part of this year, so its quarters do not add up to it (6.12); set on all five rows. Migration `0008` |
 | `resolver_version` | text | `RESOLVER_VERSION`, so `make reprocess` can find stale rows |
 | `resolved_at` | timestamptz | |
 
@@ -480,7 +482,7 @@ the reported one for `derivation_conflict`. A value is better missing than wrong
 period, the value and the sum. Visa tags its quarterly rate (0.25) for the year and the nine months, so its years and derived fourth
 quarters go; CVX's six-month figure (1.19 against 2.38) goes; NEE's years 2019 and 2020 (1.25 against 1.2875) go because a fourth
 quarter taken from a later 10-Q is 0.35 where the 10-K says 0.31, which the rule cannot tell from a wrong year. It cannot see a year
-with no reported quarter to compare (Visa 2021, 0.32).
+with no reported quarter to compare (Visa 2021, 0.32). Section 6.12 settles all three.
 
 ### 6.8 Fiscal years that are not calendar years
 
@@ -492,7 +494,7 @@ chooses later.
 
 ### 6.9 Units
 
-`USD` for money, `shares`, `USD/shares`. Values are in base units already (measured), so nothing is scaled. Signs are as reported (capex
+`USD` for money, `shares`, `USD/shares`. Values are in base units already (measured), so nothing is scaled, except some share counts (6.13). Signs are as reported (capex
 positive). A metric accepts only its `unit`; foreign-currency units (`EUR`) are ignored the same way. `pure` is not accepted for any metric
 in W3b.
 
@@ -500,7 +502,8 @@ in W3b.
 
 Counters in `job_runs.stats.warnings`: `odd_period`, `shape_conflict`, `unit_mismatch`, `concept_conflict`, `derivation_conflict`,
 `duplicate_label`, `restated` (a count, not a fault), `no_calendar` (a company whose filings have no fiscal labels yet),
-`derived_basis`, `derived_impossible`, `cumulative_refused` and `cumulative_below_quarters` (figures and derived quarters refused, 6.7), `periods_lost` and `concept_choice_changed` (6.6). None
+`derived_basis`, `derived_impossible`, `cumulative_refused` and `cumulative_below_quarters` (figures and derived quarters refused, 6.7), `periods_lost` and `concept_choice_changed` (6.6),
+`mixed_basis` and `quarterly_rate_refused` (6.12), `share_count_rescaled` (6.13). None
 raises; the task succeeds with warnings, and the coverage script lists them.
 
 ### 6.11 Stock splits (added 2026-10-09)
@@ -527,7 +530,7 @@ For a metric whose unit is `shares` or `USD/shares`, the resolver moves each cho
 - Rounding: a per-share figure printed to the cent and divided by a split is not the figure a later filing prints (NVIDIA 0.17 against
   1.74 / 10 = 0.174). The resolver picks one value for a slot and does not average them, so the choice of filing decides the digits.
 
-`RESOLVER_VERSION` is "2". `restated` ignores a split (6.5) and the citation is the first filing of the final run (6.4).
+`RESOLVER_VERSION` is "3" since 6.12 and 6.13. `restated` ignores a split (6.5) and the citation is the first filing of the final run (6.4).
 
 **A split the table lacks fails the run (2026-10-09).** After the resolve and before any row is replaced, `ingest_company_facts` runs
 the detection on the company's own facts (`metrics.detect`, the same code as the script). If it finds a split with no entry in the
@@ -542,7 +545,48 @@ Two hand-run checks sit next to `scripts/facts_coverage.py`: `scripts/detect_spl
 directions) and fails if they disagree with `config/splits.yaml`, or an ex-date is not between the last filing at the old basis and
 the first at the new one; `scripts/check_invariants.py` also lists dollar series with three or more values that are exact multiples of 100 M (a figure printed rounded to 0.1 bn is wrong and no sum check sees it); each flagged series is read once and its verdict kept in the script, and an unread one fails the check. It checks that Q1 + Q2 + Q3 + Q4 = FY for additive flows (reported quarters
 only, then derived ones included), lists every failure by company-year, and counts stored Q4 rows of balance-sheet metrics (none: the
-API serves the FY balance as Q4, W5).
+API serves the FY balance as Q4, W5). It also lists share counts at the wrong scale (6.13).
+
+### 6.12 A year and its quarters (added 2027-01-02)
+
+A filing often prints some periods of a year again and not the others. The latest value of each period (6.4) can then be from two
+bases, and the four quarters are not the year. In the data of `v0.2.1` this was so for 11 of 2,502 company-years with all five values.
+
+After the values of a year are chosen, for an additive flow:
+
+1. **A quarter printed rounded to 0.1 bn** gives way to the exact difference of the cumulative figures around it (6.7), if the two are
+   at most 50 M apart and the difference is not round too. Cisco prints 1,500 M, and 1,520 M and 3,041 M around it: 1,521 M.
+2. **If the four quarters are not the year** (by more than 0.05% and 3 M, or 2 cents a share), the first of these that applies is taken:
+   - *The sum of the quarters*, if one filing prints all four with their latest values, and later than any figure for the year, under the
+     same concept. General Electric's cost of revenue of 2020: 57,871 M, not 60,421 M. `sum_of_quarters`, cited to that filing.
+   - *One filing*, the newest that prints the four quarters and the year so that they add up, if its year is still the latest one. All five
+     values then come from its concept. Marathon Petroleum's revenue of 2019 in the 10-K of 2021.
+   - *Newer differences*: a quarter last printed before both cumulative figures around it were revised is their difference, and the first
+     quarter is the six months minus the second. Taken only if the year then adds up. McDonald's revenue of 2019, Morgan Stanley's of
+     2020, Merck's R&D of 2020.
+3. **If none applies**, the five values stay, each the latest filed, with `mixed_basis`, and the pages say so. Five company-years: General
+   Electric's revenue and net income of 2021 and 2022, and Morgan Stanley's revenue of 2019. The year was restated and its quarters
+   were not printed again. Hiding either would lose a figure that is right on its own basis.
+
+A year refused as below its quarters (6.7) also goes through this: *one filing* brings NextEra's years 2019 and 2020 back with the fourth
+quarter of the same 10-K, and the *sum of the quarters* gives Visa's 2019 and 2020. **A habit is believed:** if two refused years of a
+company equal their own first quarter, its other reported years without four quarters are left out too (`quarterly_rate_refused`), which
+is Visa's 0.32 for 2021. A value is better missing than wrong.
+
+The proof of each way is that the result adds up, so a wrong set of figures is not taken for a right one.
+
+### 6.13 Share counts filed in thousands or millions (added 2027-01-02)
+
+McDonald's tags 751.8 diluted shares for 2021, because its statement is in millions; 17 of its 33 counts are so, and 4 of
+ConocoPhillips' 32 are in thousands. `diluted_shares` is multiplied by 1,000 or 1,000,000 only on proof, and `unit_scale` says by what:
+
+- net income / diluted EPS of the same period is within 5% of the multiplied count; or
+- there is no EPS for the period, and the year beside it has the same scale proved and a count within 25% (ConocoPhillips, 2018).
+
+The same count in shares in one filing and in millions in the next is no restatement (6.5).
+
+A count that nothing proves stays as filed. `scripts/check_invariants.py` lists each one that is a hundred times or more away from net
+income / diluted EPS, or, without an EPS, from the middle value of the company's own counts.
 
 ## 7. Fiscal year and period on `filings`
 

@@ -29,7 +29,7 @@ def query(url: str, sql: str) -> list[tuple[Any, ...]]:
     return asyncio.run(run())
 
 
-def test_upgrade_creates_the_tables_at_revision_0007(
+def test_upgrade_creates_the_tables_at_revision_0008(
     fresh_database_url: str, make_alembic_config: MakeConfig
 ) -> None:
     command.upgrade(make_alembic_config(fresh_database_url), "head")
@@ -43,7 +43,7 @@ def test_upgrade_creates_the_tables_at_revision_0007(
         "job_runs",
     ):
         assert query(fresh_database_url, f"select to_regclass('public.{table}')") == [(table,)]
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0008",)]
 
 
 def test_downgrading_0006_drops_the_sections_and_the_parse_columns_and_keeps_filings(
@@ -68,7 +68,7 @@ def test_downgrading_0006_drops_the_sections_and_the_parse_columns_and_keeps_fil
     assert query(fresh_database_url, parse_columns) == [(0,)]
     assert query(fresh_database_url, parse_checks) == [(0,)]
     command.upgrade(config, "head")  # and it can come back
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0008",)]
 
 
 def test_downgrading_to_0003_drops_the_new_tables_and_the_fiscal_checks(
@@ -120,7 +120,31 @@ def test_0005_adds_a_positive_split_factor_that_downgrading_removes(
     ) == [(0,)]
     assert query(fresh_database_url, "select version_num from alembic_version") == [("0004",)]
     command.upgrade(config, "head")  # and it can come back
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0008",)]
+
+
+def test_0008_adds_the_scale_and_the_mark_that_downgrading_removes(
+    fresh_database_url: str, make_alembic_config: MakeConfig
+) -> None:
+    config = make_alembic_config(fresh_database_url)
+    command.upgrade(config, "head")
+    columns = (
+        "select column_name from information_schema.columns where table_name = 'metrics_resolved'"
+        " and column_name in ('unit_scale', 'mixed_basis') order by 1"
+    )
+    derivations = (
+        "select pg_get_constraintdef(oid) like '%sum_of_quarters%' from pg_constraint"
+        " where conname = 'ck_metrics_resolved_derivation_known'"
+    )
+    assert query(fresh_database_url, columns) == [("mixed_basis",), ("unit_scale",)]
+    assert query(fresh_database_url, derivations) == [(True,)]
+
+    command.downgrade(config, "0007")
+
+    assert query(fresh_database_url, columns) == []
+    assert query(fresh_database_url, derivations) == [(False,)]
+    command.upgrade(config, "head")  # and it can come back
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0008",)]
 
 
 def test_downgrading_to_0002_drops_the_error_column_and_keeps_filings(
@@ -237,4 +261,4 @@ def test_0007_adds_the_paragraph_starts_that_downgrading_removes(
         ("filing_sections",)
     ]
     command.upgrade(config, "head")  # and it can come back
-    assert query(fresh_database_url, "select version_num from alembic_version") == [("0007",)]
+    assert query(fresh_database_url, "select version_num from alembic_version") == [("0008",)]
