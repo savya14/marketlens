@@ -34,7 +34,10 @@ test("the search opens with a key, and leads to a view of a company", async ({ p
 
 test("the search says so when no company fits, and / stays a letter in a field", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("searchbox", { name: "Search companies" }).pressSequentially("a/b");
+  const field = page.getByRole("searchbox", { name: "Search companies" });
+  // Until the values are there, the field is a disabled one, and what is typed goes to the page.
+  await expect(field).toBeEnabled();
+  await field.pressSequentially("a/b");
   await expect(finder(page)).toBeHidden();
 
   await page.getByRole("banner").getByRole("button", { name: "Search", exact: true }).click();
