@@ -41,8 +41,9 @@ export function TableBody(props: ComponentProps<"tbody">) {
   return <tbody data-slot="table-body" {...props} />;
 }
 
+/** The line is in the cells, and once more in the row: while the page moves, the cells come apart. */
 export function TableRow({ className, ...props }: ComponentProps<"tr">) {
-  return <tr data-slot="table-row" className={cn("*:border-b", className)} {...props} />;
+  return <tr data-slot="table-row" className={cn("row-line *:border-b", className)} {...props} />;
 }
 
 /** `numeric`: digits stand below each other, and there is room at the right for the marks of a value. */

@@ -51,8 +51,8 @@ export function FilingsTable({ filings }: { filings: Schemas["FilingItem"][] }) 
       </TableHeader>
       {groupByDay(filings).map(({ day, filings: filed }) => (
         <TableBody key={day} className="last:[&>tr:last-child>*]:border-b-0">
-          <TableRow className="@2xl/main:hidden">
-            <TableHead scope="rowgroup" colSpan={2} className="bg-band py-1.5 text-ink-2">
+          <TableRow className="bg-band @2xl/main:hidden">
+            <TableHead scope="rowgroup" colSpan={2} className="py-1.5 text-ink-2">
               {formatDate(day)}
             </TableHead>
           </TableRow>

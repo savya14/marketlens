@@ -95,8 +95,8 @@ export function FinancialsTable({
   if (columns.length === 0) return <NoData />;
   return (
     <>
-      <Table className="cross-hair">
-        <Periods columns={columns} series={series} className="[&_th]:border-t" />
+      <Table className="cross-hair border-t">
+        <Periods columns={columns} series={series} />
         <TableBody className="[&>tr:last-child>*]:border-b-0">
           {metrics.map((metric) => (
             <MetricRow
@@ -170,11 +170,11 @@ export function GroupedTable({
         />
         {groupMetrics(metrics).map(({ name, metrics: members }, group) => (
           <TableBody key={name} aria-label={name} className="last:[&>tr:last-child>*]:border-b-0">
-            <TableRow data-group="">
+            <TableRow data-group="" className="bg-band">
               {/* A cell and not a heading of rows: the metrics are the rows. */}
               <TableCell className={cn(FIXED, "bg-band py-1.5 text-caption font-medium text-ink-2")}>{name}</TableCell>
               {columns.map((column) => (
-                <TableCell key={column.key} aria-hidden numeric className="bg-band py-1.5 pl-3 text-caption text-ink-2">
+                <TableCell key={column.key} aria-hidden numeric className="py-1.5 pl-3 text-caption text-ink-2">
                   {/* The first group stands right below the header. */}
                   {group > 0 && (
                     <span className={wide ? "@min-[68rem]/main:hidden" : "@min-[54rem]/main:hidden"}>{column.label}</span>
@@ -221,14 +221,14 @@ function Periods({
 }) {
   return (
     <TableHeader className={className}>
-      <TableRow>
+      <TableRow className="bg-bg">
         <TableHead className={cn(FIXED, "font-normal text-ink-3")}>
           {unitLabel("USD")}
         </TableHead>
         {columns.map((column) => {
           const end = periodEnd(series, column);
           return (
-            <TableHead key={column.key} numeric data-period={column.label} className="bg-bg pl-3 text-ink">
+            <TableHead key={column.key} numeric data-period={column.label} className="pl-3 text-ink">
               {column.label}
               {end && (
                 <span className="block font-normal text-ink-2">{formatDate(end)}</span>

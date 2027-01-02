@@ -912,6 +912,13 @@
  * The row and the column of the cell that the pointer is on. A column has no element of its own, so each
  * has a rule: a table has nine at most, the names and the quarters of two years.
  */
+@utility row-line {
+  background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
+  tbody:last-child > &:last-child {
+    background-image: none;
+  }
+}
+
 @utility cross-hair {
   @media (hover: hover) {
     & tr:not([data-group]):has(> [data-slot="table-cell"]:nth-child(n + 2)):hover > *,
