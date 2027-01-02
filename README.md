@@ -37,7 +37,7 @@ curl -fsSL https://github.com/savya14/marketlens/releases/latest/download/instal
 
 Then open <http://localhost:8080>. The data of all 50 companies is included. The app can also fetch new filings by itself: for that, the installer asks for a contact email address, because the SEC wants one with every request. You can leave it empty.
 
-The same command updates an installed app and keeps its data.
+The same command updates an installed app and keeps its data. If you installed it before `v0.2.2`, the [release notes](https://github.com/savya14/marketlens/releases/tag/v0.2.2) say how to get the corrected values.
 
 ## How it works
 
@@ -114,19 +114,20 @@ The third quarter is a reported value. The SEC data has no separate value for th
 |---|---|---|
 | Companies | 50 | Large US companies from 11 sectors |
 | 10-K and 10-Q filings | 1,593, split into 3,915 stored sections | You can open one part, such as Risk Factors, without the whole report |
-| Financial facts from the SEC | 721,276, turned into 26,345 metric values | Many raw facts become 18 metrics that can be compared |
+| Financial facts from the SEC | 721,276, turned into 26,347 metric values | Many raw facts become 18 metrics that can be compared |
 | Filings where the parser found the expected sections | 99.0% of 10-Ks and 98.0% of 10-Qs | Filings have no common format, and the parser still finds its way |
 | Response time at 50 requests a second (p95) | 16 ms for the API, 22 ms for the pages | 95 of 100 requests were answered within this time |
-| Tests | 2,681 Python tests, 427 web unit tests and 103 browser tests | All run before every change to `main`, except the 69 browser tests of the live site |
+| Tests | 2,711 Python tests, 430 web unit tests and 105 browser tests | All run before every change to `main`, except the 71 browser tests of the live site |
 
-- The data counts are those of the database that comes with `v0.2.1`.
-- The parser was measured on 1,541 filings. The result says that a section was found, not that its text is complete.
+- The data counts are those of the database that comes with `v0.2.2`.
+- The parser was measured on all 1,593 filings. The result says that a section was found, not that its text is complete.
 - The response times come from a [load test](docs/specs/launch.md#101-result) on one MacBook Air M4. The load generator ran on the same machine, and the rate limits were raised for it.
 
 ## Known limits
 
 - **50 companies**, not the whole market.
-- **Some values are wrong or missing.** For 13 of 2,454 yearly values, the four quarters do not add up to the year, mostly because a company later restated its figures. Visa's dividend per share for fiscal 2021 is wrong, and some companies lack a metric, such as gross profit.
+- **Some quarters do not add up to their year.** This is so for 6 of 2,506 yearly values, five of General Electric and one of Morgan Stanley. The company restated the year and did not publish its quarters again. The app shows both as filed, with a note.
+- **Some values are missing.** Visa's data gives one quarter's dividend per share for the whole of fiscal 2021, so that year is left out. Some companies lack a metric, such as gross profit.
 - **Some sections are incomplete.** Management's discussion ends too early in Deere's 10-Ks from fiscal 2022 on, and is missing in JPMorgan's 10-Qs.
 - **A killed task is not repeated at once.** If one task's process dies while its worker keeps running, its lock stays until it expires or the worker restarts.
 - **The shared SEC limit** has not been tested against the live SEC with several worker processes at full speed.
