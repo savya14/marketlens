@@ -2,9 +2,9 @@
 export const LEAVE = { duration: 120, easing: "cubic-bezier(0.4, 0, 1, 1)" } as const;
 export const ARRIVE = { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
 export const SLIDE = { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
-/** The sidebar, and a drawer. It goes a little sooner than it comes. */
-export const SIDE = { duration: 380, easing: "cubic-bezier(0.3, 0.1, 0.2, 1)" } as const;
-const SIDE_LEAVES = { ...SIDE, duration: 280 } as const;
+/** The sidebar, and a drawer, which goes a little sooner than it comes. It starts at once, and no frame has a big step. */
+export const SIDE = { duration: 320, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" } as const;
+const SIDE_LEAVES = { ...SIDE, duration: 260 } as const;
 
 /** Whether the visitor asked for less motion: then everything changes at once. */
 export const wantsStillness = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -81,92 +81,6 @@ export function glideHeight(box: HTMLElement, before: number): void {
     ],
     SLIDE,
   );
-}
-
-/**
- * What stands on lines of its own and starts in the window, or soon below it. The rows of a table stay with it. What
- * starts above the window is left alone: there the browser keeps the place that is read.
- */
-function partsOf(page: HTMLElement): HTMLElement[] {
-  return [...page.querySelectorAll<HTMLElement>(":not(svg, svg *, table *)")].filter((part) => {
-    const { top } = part.getBoundingClientRect();
-    return (
-      top >= 0 &&
-      top < 2 * window.innerHeight &&
-      /^(block|flow-root|flex|grid|list-item|table)$/.test(getComputedStyle(part).display)
-    );
-  });
-}
-
-const cardsOf = (grid: HTMLElement) => [...grid.children].filter((card) => card instanceof HTMLElement);
-/** How many cards stand in a row. The columns do not tell: a card can take several of them. */
-const inFirstRow = (grid: HTMLElement) =>
-  cardsOf(grid).filter((card, _, [first]) => card.offsetTop === first!.offsetTop).length;
-
-let heights: Animation[] = [];
-
-/**
- * `change` gives `side` another width, and the page beside it gets one too. Where a line or a row of cards breaks
- * anew, a box would have another height at once, and all below it would jump. So each box goes from its height before to
- * its height after in step with the edge of `side`: the page moves as one piece, and no gap in it opens or closes.
- */
-export function glideBeside(side: HTMLElement, change: () => void): void {
-  const page = side.nextElementSibling;
-  if (wantsStillness() || !(page instanceof HTMLElement)) return change();
-  const parts = partsOf(page);
-  const grids = parts.filter((part) => getComputedStyle(part).display === "grid");
-  const measure = () => parts.map((part) => part.getBoundingClientRect().height);
-
-  // It may be on its way already: then it turns back from what is seen.
-  const before = measure();
-  for (const each of heights) each.cancel();
-  heights = [];
-  const inRow = grids.map(inFirstRow);
-  change();
-
-  const edge = side.getAnimations().find((each) => (each as CSSTransition).transitionProperty === "width");
-  const width = parseFloat(getComputedStyle(side).getPropertyValue("--side-width"));
-  if (!edge?.effect || Number.isNaN(width)) return;
-  page.style.flex = `0 0 ${(page.parentElement ?? page).clientWidth - width}px`; // as it will be: nobody sees this
-  const after = measure();
-  const turning = grids.filter((grid, at) => inFirstRow(grid) !== inRow[at]);
-  page.style.flex = "";
-
-  const { duration, easing } = edge.effect.getTiming();
-  heights = parts.flatMap((part, at) => {
-    if (Math.abs(after[at]! - before[at]!) < 0.5) return [];
-    // A grid that has a row too many or too few on the way would stretch its cards to fill its height.
-    const keeps = turning.includes(part) ? { alignContent: "start" } : {};
-    const frames = [before[at]!, after[at]!].map((height) => ({ height: `${height}px`, ...keeps }));
-    return [part.animate(frames, { duration, easing })];
-  });
-  if (turning.length > 0) glideCards(side, turning);
-}
-
-let following = 0;
-
-/** When a row of a grid has room for more cards or for fewer, they glide to their new places. */
-function glideCards(side: HTMLElement, grids: HTMLElement[]): void {
-  const turn = ++following;
-  const look = (grid: HTMLElement) => ({
-    inRow: inFirstRow(grid),
-    cards: cardsOf(grid).map((card) => ({ card, x: card.offsetLeft, y: card.offsetTop })),
-  });
-  let before = grids.map(look);
-  requestAnimationFrame(function step() {
-    if (turn !== following) return; // it was asked to turn back on the way
-    const now = grids.map(look);
-    now.forEach(({ inRow, cards }, at) => {
-      if (inRow === before[at]!.inRow) return;
-      cards.forEach(({ card, x, y }, each) => {
-        const from = before[at]!.cards[each]!;
-        const start = `translate(${from.x - x}px, ${from.y - y}px)`;
-        card.animate([{ transform: start }, { transform: "none" }], { ...SIDE, composite: "add" });
-      });
-    });
-    before = now;
-    if (side.getAnimations().length > 0) requestAnimationFrame(step);
-  });
 }
 
 /**

@@ -173,7 +173,7 @@ function Details({ filing, className }: { filing: Report; className?: string }) 
           rel="noreferrer"
           className={buttonStyle({ variant: "primary" }, "w-full")}
         >
-          Open the original on sec.gov
+          <span>Open the original on sec.gov</span>
           <OutIcon />
         </a>
       </div>

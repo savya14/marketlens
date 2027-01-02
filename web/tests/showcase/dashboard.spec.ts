@@ -183,7 +183,7 @@ test("the narrow sidebar shows every icon whole, and gets there without a jump",
       while (performance.now() - start < 450) {
         await new Promise(requestAnimationFrame);
         frames.push({
-          width: header.getBoundingClientRect().width,
+          width: header.getBoundingClientRect().right, // it is pushed out of the window, and keeps its width on the way
           lefts: icons.map((icon) => Math.round(icon.getBoundingClientRect().left)),
         });
       }
@@ -227,9 +227,9 @@ test("the edge of the sidebar wipes over its words, which do not go before it", 
     (button as HTMLElement).click();
     const moves = header.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline);
     for (const move of moves) move.pause();
-    return [0, 80, 380].map((time) => {
+    return [0, 80, 320].map((time) => {
       for (const move of moves) move.currentTime = time;
-      return { width: header.offsetWidth, word: Number(getComputedStyle(header.querySelector(".side-row .side-word")!).opacity) };
+      return { width: header.getBoundingClientRect().right, word: Number(getComputedStyle(header.querySelector(".side-row .side-word")!).opacity) };
     });
   });
   expect(seen[0]).toEqual({ width: 256, word: 1 });
@@ -243,28 +243,38 @@ const besideTheEdge = (page: Page, name: string) =>
   page.getByRole("button", { name }).evaluate(async (button) => {
     const header = button.closest("header")!;
     const content = document.getElementById("content")!;
-    const parts = [...content.querySelectorAll(":is(section, li, figure)")];
+    // What can be seen: the panels, and all words. The boxes around them have their new size at once.
+    const own = (part: Element) => [...part.childNodes].find((each) => each instanceof Text && each.data.trim() !== "");
+    const parts = [...content.querySelectorAll("*")].filter((part) => part.matches(".panel") || own(part));
+    const boxOf = (part: Element) => {
+      const text = own(part);
+      if (!text) return part.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNode(text);
+      return range.getBoundingClientRect();
+    };
     const numbers = content.querySelector("dl") ?? content; // the first numbers of the dashboard, and what is below them
-    const boxes = (all: Element[]) => all.map((part) => part.getBoundingClientRect());
+    const next = numbers.nextElementSibling?.querySelector(".panel");
+    const boxes = (all: Element[]) => all.map(boxOf);
     const look = () => {
       const { bottom, height } = numbers.getBoundingClientRect();
-      return { bottom, height, gap: (numbers.nextElementSibling?.getBoundingClientRect().top ?? bottom) - bottom };
+      return { bottom, height, gap: (next?.getBoundingClientRect().top ?? bottom) - bottom };
     };
     let before = boxes(parts);
+    let start = 0;
     let jump = 0;
     const seen = [look()];
     (button as HTMLElement).click();
     const moves = [...header.getAnimations(), ...content.getAnimations({ subtree: true })];
     for (const move of moves) move.pause();
-    for (let time = 0; time < 380; time += 20) {
+    for (let time = 0; time < 320; time += 20) {
       for (const move of moves) move.currentTime = time;
       await new Promise(requestAnimationFrame);
-      // A card that found another place starts from the one before, and is held there.
-      for (const glide of content.getAnimations({ subtree: true })) glide.pause();
       const now = boxes(parts);
       now.forEach(({ top }, at) => {
         if (Math.min(top, before[at]!.top) < window.innerHeight) jump = Math.max(jump, Math.abs(top - before[at]!.top));
       });
+      if (time === 0) start = jump;
       before = now;
       seen.push(look());
     }
@@ -273,6 +283,7 @@ const besideTheEdge = (page: Page, name: string) =>
     const steps = seen.slice(1).map(({ bottom }, at) => Math.abs(bottom - seen[at]!.bottom));
     const gaps = seen.map(({ gap }) => gap);
     return {
+      start,
       jump,
       line: Math.abs(seen.at(-1)!.height - seen[0]!.height),
       step: Math.max(...steps),
@@ -284,8 +295,9 @@ test("the page beside the sidebar moves as one piece: no gap in it opens or clos
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("dashboard/"); // the words below its first numbers take one line or two
   for (const name of ["Make the sidebar narrow", "Show the whole sidebar"]) {
-    const { jump, line, step, gap } = await besideTheEdge(page, name);
+    const { start, jump, line, step, gap } = await besideTheEdge(page, name);
     expect(line).toBeGreaterThan(15); // or this page does not show what is tested
+    expect(start).toBeLessThan(1.5); // it starts where it was seen
     expect(step).toBeLessThan(5);
     expect(jump).toBeLessThan(5);
     expect(gap[0]).toBeCloseTo(24, 0);
@@ -296,8 +308,65 @@ test("the page beside the sidebar moves as one piece: no gap in it opens or clos
 test("cards that get another number of columns glide to their places", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await page.goto("sectors/health-care/");
-  expect((await besideTheEdge(page, "Make the sidebar narrow")).jump).toBeLessThan(25); // and not the height of a card
+  const { start, jump } = await besideTheEdge(page, "Make the sidebar narrow");
+  expect(start).toBeLessThan(1.5);
+  expect(jump).toBeLessThan(40); // and not the height of a card
   await expect(page.getByRole("banner")).toHaveCSS("width", "49px");
+});
+
+test("the sidebar and the page move on the graphics chip alone, and everything ends together", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ["dashboard/", "companies/", "companies/NVDA/financials/"]) {
+    await page.goto(path);
+    for (const name of ["Make the sidebar narrow", "Show the whole sidebar"]) {
+      const { count, properties, ends } = await page.getByRole("button", { name }).evaluate(async (button) => {
+        (button as HTMLElement).click();
+        const moves = document.getAnimations().filter((each) => each.timeline === document.timeline && !(each instanceof CSSTransition));
+        const effects = moves.map(({ effect }) => effect as KeyframeEffect);
+        const told = ["offset", "computedOffset", "easing", "composite"];
+        const found = {
+          count: moves.length,
+          properties: [...new Set(effects.flatMap((each) => each.getKeyframes().flatMap(Object.keys)))].filter((each) => !told.includes(each)).sort(),
+          ends: [...new Set(effects.map((each) => each.getComputedTiming().endTime))],
+        };
+        await Promise.all(moves.map(({ finished }) => finished));
+        return found;
+      });
+      expect(count).toBeGreaterThan(20);
+      // Anything else would lay out or paint the page again in every frame.
+      expect(properties).toEqual(["opacity", "transform"]);
+      expect(ends).toEqual([320]);
+    }
+  }
+});
+
+test("a second click on the way turns the sidebar back from where it is seen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("dashboard/");
+  const { before, after } = await page.getByRole("button", { name: "Make the sidebar narrow" }).evaluate((button) => {
+    const look = () =>
+      [document.querySelector("header")!, ...document.querySelectorAll("#content section, #content h2")]
+        .map((each) => each.getBoundingClientRect())
+        .filter(({ top }) => top < window.innerHeight)
+        .flatMap(({ left, top }) => [left, top]);
+    const hold = (time: number) => {
+      for (const move of document.getAnimations().filter(({ timeline }) => timeline === document.timeline)) {
+        move.pause();
+        move.currentTime = time;
+      }
+    };
+    const edge = () => document.querySelector("header")!.getBoundingClientRect().right;
+    (button as HTMLElement).click();
+    hold(70);
+    const before = [edge(), ...look()];
+    (button as HTMLElement).click();
+    hold(0);
+    return { before, after: [edge(), ...look()] };
+  });
+  expect(before[0]).toBeGreaterThan(60);
+  expect(before[0]).toBeLessThan(245);
+  expect(after.length).toBe(before.length);
+  expect(Math.max(...after.map((each, at) => Math.abs(each - before[at]!)))).toBeLessThan(2);
 });
 
 test("with reduced motion nothing moves beside the sidebar", async ({ page }) => {

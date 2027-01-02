@@ -50,7 +50,7 @@ export function SiteHeader({
           <ThemeSwitch className="bar-theme size-8 rounded-row noscript:hidden max-lg:size-9 lg:absolute" />
           <SidebarSwitch className="side-switch absolute size-8 rounded-row max-lg:hidden noscript:hidden" />
         </div>
-        <div className="shrink-0 px-2 pt-1 max-lg:hidden">
+        <div className="side-search shrink-0 px-2 pt-1 max-lg:hidden">
           <SearchButton look="row">Search</SearchButton>
         </div>
         <NavLinks
