@@ -50,7 +50,7 @@ from marketlens.ingestion.metrics import (
 
 log = structlog.get_logger()
 
-METRIC_BATCH_ROWS = 2_000  # a metrics_resolved row binds 14 parameters
+METRIC_BATCH_ROWS = 1_900  # a metrics_resolved row binds 17 parameters
 
 DEFAULT_START_YEAR = 2019  # the year `filings` discovery starts (filings.DISCOVER_FROM)
 STORE_BATCH_ROWS = 2_000  # asyncpg binds at most 32,767 parameters; a row binds 13
@@ -376,6 +376,8 @@ async def replace_metrics(
                     "derivation": r.derivation,
                     "restated": r.restated,
                     "split_factor": r.split_factor,
+                    "unit_scale": r.unit_scale,
+                    "mixed_basis": r.mixed_basis,
                     "resolver_version": RESOLVER_VERSION,
                 }
                 for r in batch

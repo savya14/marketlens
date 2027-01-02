@@ -7,7 +7,7 @@ which says which concepts make up each metric, and, from step S5, the resolution
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
@@ -23,7 +23,7 @@ from marketlens.db.models.financial_fact import FACT_TAXONOMIES
 if TYPE_CHECKING:  # xbrl.py imports this module; the cycle is for the type checker only
     from marketlens.ingestion.xbrl import Fact
 
-RESOLVER_VERSION = "2"  # recorded on every metrics_resolved row; bump it when the output changes
+RESOLVER_VERSION = "3"  # recorded on every metrics_resolved row; bump it when the output changes
 
 _CONCEPT = re.compile(r"(?P<taxonomy>[a-z][a-z-]*):(?P<name>[A-Za-z][A-Za-z0-9]*)")
 
@@ -400,11 +400,20 @@ START_TOLERANCE_DAYS = 0  # measured: 844 of 844 starts are exact (6.2)
 CUMULATIVE_TOLERANCE = Decimal("0.01")  # a year-to-date figure may be this far below its quarters
 CUMULATIVE_ROUNDING = Decimal("0.005")  # plus half a cent for each quarter, printed to the cent
 RECAST_TOLERANCE = Decimal("0.05")  # a derived quarter may be this much off from a recast (6.7)
+SUM_RELATIVE = Decimal("0.0005")  # four quarters may be this far from their year (6.12)
+SUM_ABSOLUTE = Decimal(3_000_000)  # plus a few million, for companies that round to millions
+SUM_PER_SHARE = Decimal("0.02")  # half a cent for each of four quarters printed to the cent
+ROUNDED_TO = Decimal(100_000_000)  # a quarter that is a multiple of this may be rounded (6.12)
+QUARTERLY_RATE_YEARS = 2  # this many years that are one quarter's rate make the others doubtful
+SCALE_TOLERANCE = Decimal("0.05")  # how near income / EPS must be to a rescaled count (6.13)
+NEIGHBOUR_TOLERANCE = Decimal("0.25")  # and the count of the year beside it, without an EPS
+SHARE_SCALES = (Decimal(1_000), Decimal(1_000_000))  # filed in thousands, or in millions
 
 QUARTERS = ("Q1", "Q2", "Q3")
 STOCK_PERIODS = ("Q1", "Q2", "Q3", "FY")
 FLOW_PERIODS = ("Q1", "Q2", "Q3", "Q4", "FY")
-Derivation = Literal["reported", "ytd_difference", "fy_minus_9m"]
+FOUR_QUARTERS = ("Q1", "Q2", "Q3", "Q4")
+Derivation = Literal["reported", "ytd_difference", "fy_minus_9m", "sum_of_quarters"]
 SlotKind = Literal["stock", "cum", "disc"]
 
 _YEAR_FRAME = re.compile(r"CY\d{4}")
@@ -604,6 +613,14 @@ def final_run_start(ordered: Sequence[IdentifiedFact]) -> int:
 HALF_UNIT = {PER_SHARE_UNIT: Decimal("0.005"), SHARE_COUNT_UNIT: Decimal(500_000)}
 
 
+def same_at_another_scale(one: Decimal, other: Decimal) -> bool:
+    """One share count in shares, and the same one in thousands or millions (spec 6.13)."""
+    small, large = sorted((abs(one), abs(other)))
+    return small > 0 and any(
+        abs(large / (small * scale) - 1) <= RESTATED_TOLERANCE for scale in SHARE_SCALES
+    )
+
+
 def is_revision(
     before: IdentifiedFact,
     after: IdentifiedFact,
@@ -612,6 +629,8 @@ def is_revision(
 ) -> bool:
     """Whether the later figure revises the earlier one, rather than rounding or splitting it."""
     old, new = before.fact.value, after.fact.value
+    if unit == SHARE_COUNT_UNIT and same_at_another_scale(old, new):
+        return False
     if factor_after is None or unit not in HALF_UNIT:
         return abs(new - old) > RESTATED_TOLERANCE * abs(old) if old else new != old
     old_factor = factor_after(before.fact.filed_on)
@@ -683,6 +702,8 @@ class ResolvedRow:
     derivation: Derivation
     restated: bool
     split_factor: Decimal = Decimal(1)  # of the fact (the later figure of a difference), 6.11
+    unit_scale: Decimal = Decimal(1)  # what a share count filed in millions was multiplied by, 6.13
+    mixed_basis: bool = False  # the quarters of this year do not add up to it, 6.12
 
 
 @dataclass
@@ -700,15 +721,22 @@ class ResolveResult:
 
 
 Slots = Mapping[tuple[str, str], Mapping[Slot, Pick]]  # (concept key, unit) -> slot -> pick
+Printed = Mapping[tuple[str, str], Mapping[Slot, Sequence[IdentifiedFact]]]  # and every filing's
 
 
-def index_slots(
+def adds_up(quarters: Decimal, year: Decimal, unit: str) -> bool:
+    """Whether the sum of four quarters is the year, but for rounding (spec 6.12)."""
+    if unit == PER_SHARE_UNIT:
+        return abs(quarters - year) <= SUM_PER_SHARE
+    return abs(quarters - year) <= SUM_RELATIVE * abs(year) + SUM_ABSOLUTE
+
+
+def group_slots(
     facts: Sequence[IdentifiedFact],
     calendar: Calendar,
     warnings: Counter[str],
-    factor_after: Callable[[date], Decimal] | None = None,
-) -> tuple[Slots, dict[str, set[str]]]:
-    """Every fact placed in its slots, one pick per slot; also each concept's units, for 6.9."""
+) -> tuple[Printed, dict[str, set[str]]]:
+    """Every fact placed in its slots, as each filing prints it; also each concept's units (6.9)."""
     grouped: dict[tuple[str, str], dict[Slot, list[IdentifiedFact]]] = {}
     units: dict[str, set[str]] = {}
     odd: set[tuple[str, date | None, date]] = set()
@@ -723,13 +751,19 @@ def index_slots(
             warnings[reason] += 1
         for slot in slots:
             grouped.setdefault((key, fact.unit), {}).setdefault(slot, []).append(stored)
-    picked = {
+    return grouped, units
+
+
+def pick_slots(
+    printed: Printed, factor_after: Callable[[date], Decimal] | None = None
+) -> dict[tuple[str, str], dict[Slot, Pick]]:
+    """One value for every slot: the latest (spec 6.4)."""
+    return {
         group: {
             slot: latest(candidates, factor_after, group[1]) for slot, candidates in by_slot.items()
         }
-        for group, by_slot in grouped.items()
+        for group, by_slot in printed.items()
     }
-    return picked, units
 
 
 def resolve_company(
@@ -750,7 +784,8 @@ def resolve_company(
     def factor_after(filed_on: date) -> Decimal:
         return splits.factor_after(ticker, filed_on) if splits is not None else Decimal(1)
 
-    slots, units = index_slots(facts, calendar, result.warnings, factor_after)
+    printed, units = group_slots(facts, calendar, result.warnings)
+    slots = pick_slots(printed, factor_after)
     for metric, spec in concept_map.metrics.items():
         concepts = concept_map.concepts_for(metric, ticker)
         for concept in concepts:
@@ -766,9 +801,12 @@ def resolve_company(
             result.no_series.append(metric)
             continue
         by_concept = {c: slots[(c, spec.unit)] for c in usable}
-        resolver = _Resolver(metric, spec, calendar, by_concept, result)
+        filings = {c: printed[(c, spec.unit)] for c in usable}
+        resolver = _Resolver(metric, spec, calendar, by_concept, result, filings, factor_after)
         for fiscal_year in sorted(calendar.years):
             resolver.year(fiscal_year)
+        resolver.finish()
+    result.rows = with_share_scale(result.rows, result.warnings)
     if result.cumulative_refusals:
         result.warnings["cumulative_refused"] = len(result.cumulative_refusals)
     return result
@@ -848,9 +886,13 @@ class _Resolver:
         calendar: Calendar,
         by_concept: Mapping[str, Mapping[Slot, Pick]],
         result: ResolveResult,
+        printed: Mapping[str, Mapping[Slot, Sequence[IdentifiedFact]]],
+        factor_after: Callable[[date], Decimal],
     ) -> None:
         self.metric, self.spec, self.calendar = metric, spec, calendar
         self.by_concept, self.result = by_concept, result
+        self.printed, self.factor_after = printed, factor_after
+        self.rows: dict[tuple[int, str], ResolvedRow] = {}
 
     def year(self, fiscal_year: int) -> None:
         ends = self.calendar.years[fiscal_year].ends
@@ -864,6 +906,18 @@ class _Resolver:
                     self._stock(fiscal_year, period)
                 else:
                     self._flow(fiscal_year, period)
+        if self.spec.kind == "flow" and self.spec.additive:
+            self._use_exact_quarters(fiscal_year)
+            self._make_the_year_add_up(fiscal_year)
+
+    def finish(self) -> None:
+        """Hand the rows over, once every year is settled."""
+        self._drop_quarterly_rates()
+        for row in self.rows.values():
+            self.result.rows.append(row)
+            self.result.concept_usage.setdefault(self.metric, Counter())[row.source_concept] += 1
+            if row.restated:
+                self.result.warnings["restated"] += 1
 
     # -- stocks ------------------------------------------------------------------------
 
@@ -1034,7 +1088,284 @@ class _Resolver:
             return "derived_impossible"
         return None
 
+    # -- a year and its quarters (spec 6.12) ---------------------------------------------
+
+    def _use_exact_quarters(self, fiscal_year: int) -> None:
+        """A quarter printed rounded to 0.1 bn gives way to the exact difference around it.
+
+        Cisco prints 1,500 M for a quarter of dividends, and 1,520 M and 3,041 M for the three and
+        the six months: the quarter was 1,521 M.
+        """
+        if self.spec.unit != "USD":
+            return
+        for period in ("Q2", "Q3", "Q4"):
+            row = self.rows.get((fiscal_year, period))
+            if row is None or row.derivation != "reported" or not row.value:
+                continue
+            exact = self._difference(fiscal_year, period)
+            if (
+                row.value % ROUNDED_TO == 0
+                and exact is not None
+                and exact.refusal is None
+                and exact.concept == row.source_concept
+                and exact.value % ROUNDED_TO != 0
+                and abs(exact.value - row.value) <= ROUNDED_TO / 2
+            ):
+                self._put_derived(fiscal_year, period, row.period_end, exact)
+
+    def _make_the_year_add_up(self, fiscal_year: int) -> None:
+        """Where four quarters are not their year, take the figures that belong together.
+
+        A filing often prints some periods of a year again and not the others, and then the latest
+        value of each is from two bases. Each way out below is taken only if the result adds up,
+        which is its proof. If none does, the values stay as they are and say so (`mixed_basis`).
+        """
+        quarters = self._quarters(fiscal_year)
+        if quarters is None:
+            return
+        year = self.rows.get((fiscal_year, "FY"))
+        refused = any(r[:3] == (self.metric, fiscal_year, "FY") for r in self._refusals())
+        if year is None and not refused:
+            return
+        if year is not None and self._is_sum(quarters, year.value):
+            return
+        if year is None:
+            if not self._take_one_filing(fiscal_year):
+                self._sum_the_quarters(fiscal_year, quarters, year)
+            return
+        if (  # the newest figures first: quarters that are later than any figure for the year
+            self._sum_the_quarters(fiscal_year, quarters, year)
+            or self._take_one_filing(fiscal_year)
+            or self._take_newer_differences(fiscal_year, quarters, year)
+        ):
+            return
+        self.result.warnings["mixed_basis"] += 1
+        for period in FLOW_PERIODS:
+            key = (fiscal_year, period)
+            self.rows[key] = replace(self.rows[key], mixed_basis=True)
+
+    def _quarters(self, fiscal_year: int) -> dict[str, ResolvedRow] | None:
+        found = {
+            q: self.rows[(fiscal_year, q)] for q in FOUR_QUARTERS if (fiscal_year, q) in self.rows
+        }
+        return found if len(found) == len(FOUR_QUARTERS) else None
+
+    def _refusals(self) -> list[tuple[str, int, str, Decimal, Decimal]]:
+        return self.result.cumulative_refusals
+
+    def _is_sum(self, quarters: Mapping[str, ResolvedRow], year: Decimal) -> bool:
+        return adds_up(sum((q.value for q in quarters.values()), Decimal(0)), year, self.spec.unit)
+
+    def _newest_year(self, fiscal_year: int) -> Pick | None:
+        """The company's latest figure for the year, under whichever concept it is."""
+        slot = self._slot(fiscal_year, "FY")
+        years = [slots[slot] for slots in self.by_concept.values() if slot in slots]
+        return max(years, key=lambda pick: pick.last_filed_on or date.min, default=None)
+
+    def _take_one_filing(self, fiscal_year: int) -> bool:
+        """The newest filing that prints all four quarters and the year, if they add up.
+
+        Its year must still be the company's latest figure for it. Marathon Petroleum's 10-K of
+        2021 prints all of 2019 again, under another concept than the 10-K of 2020.
+        """
+        newest = self._newest_year(fiscal_year)
+        if newest is None:
+            return False
+        for concept, printed in self.printed.items():
+            slots = {p: self._slot(fiscal_year, p) for p in FLOW_PERIODS}
+            if any(slot not in printed for slot in slots.values()):
+                continue
+            filings = set.intersection(
+                *(
+                    {(f.fact.filed_on, f.fact.accession_no) for f in printed[s]}
+                    for s in slots.values()
+                )
+            )
+            for filing in sorted(filings, reverse=True):
+                picks = {
+                    period: latest(
+                        [
+                            f
+                            for f in printed[slot]
+                            if (f.fact.filed_on, f.fact.accession_no) <= filing
+                        ],
+                        self.factor_after,
+                        self.spec.unit,
+                    )
+                    for period, slot in slots.items()
+                }
+                total = sum((picks[q].value for q in FOUR_QUARTERS), Decimal(0))
+                year = picks["FY"].value
+                if year == newest.value and adds_up(total, year, self.spec.unit):
+                    for period, pick in picks.items():
+                        self._put_reported(fiscal_year, period, concept, pick)
+                    # with the right quarters beside it, a year that was refused is right too
+                    self.result.cumulative_refusals = [
+                        r for r in self._refusals() if r[:3] != (self.metric, fiscal_year, "FY")
+                    ]
+                    return True
+        return False
+
+    def _take_newer_differences(
+        self, fiscal_year: int, quarters: Mapping[str, ResolvedRow], year: ResolvedRow
+    ) -> bool:
+        """Quarters last printed before the longer periods around them were revised.
+
+        McDonald's revised its year and its nine months of 2019, and never printed the fourth
+        quarter again: the new one is their difference.
+        """
+        newer = {
+            period: found
+            for period, row in quarters.items()
+            if (found := self._newer_difference(fiscal_year, period, row)) is not None
+        }
+        values = {p: newer[p].value if p in newer else row.value for p, row in quarters.items()}
+        if not newer or not adds_up(sum(values.values(), Decimal(0)), year.value, self.spec.unit):
+            return False
+        for period, found in newer.items():
+            self._put_derived(fiscal_year, period, quarters[period].period_end, found)
+        return True
+
+    def _newer_difference(
+        self, fiscal_year: int, period: str, row: ResolvedRow
+    ) -> "_Derived | None":
+        slots = self.by_concept[row.source_concept]
+        quarter = slots.get(self._slot(fiscal_year, period))
+        # the first quarter is the first six months without the second quarter
+        pair = {
+            "Q1": (Slot("cum", fiscal_year, "Q2"), Slot("disc", fiscal_year, "Q2")),
+            "Q2": (Slot("cum", fiscal_year, "Q2"), Slot("cum", fiscal_year, "Q1")),
+            "Q3": (Slot("cum", fiscal_year, "Q3"), Slot("cum", fiscal_year, "Q2")),
+            "Q4": (Slot("cum", fiscal_year, "FY"), Slot("cum", fiscal_year, "Q3")),
+        }[period]
+        big, small = slots.get(pair[0]), slots.get(pair[1])
+        if row.derivation != "reported" or quarter is None or big is None or small is None:
+            return None
+        last = quarter.last_filed_on
+        start = row.period_start
+        if last is None or start is None:
+            return None
+        if big.stored.fact.filed_on <= last or small.stored.fact.filed_on <= last:
+            return None
+        return _Derived(
+            concept=row.source_concept,
+            value=big.value - small.value,
+            start=start,
+            accession=big.stored.fact.accession_no,
+            ids=(big.stored.id, small.stored.id),
+            derivation="fy_minus_9m" if period == "Q4" else "ytd_difference",
+            restated=big.restated or small.restated,
+            split_factor=big.factor,
+        )
+
+    def _sum_the_quarters(
+        self, fiscal_year: int, quarters: Mapping[str, ResolvedRow], year: ResolvedRow | None
+    ) -> bool:
+        """The year as the sum of four quarters that one filing prints with their latest values.
+
+        For a year that was refused (Visa tags one quarter's dividend for it), and for one that the
+        filing does not print again and no later one does (General Electric's costs of 2020).
+        """
+        concepts = {q.source_concept for q in quarters.values()}
+        if len(concepts) != 1 or any(q.derivation != "reported" for q in quarters.values()):
+            return False
+        concept = concepts.pop()
+        printed, slots = self.printed[concept], self.by_concept[concept]
+        filings = set.intersection(
+            *(
+                {
+                    (f.fact.filed_on, f.fact.accession_no)
+                    for f in printed[self._slot(fiscal_year, period)]
+                    if f.fact.value == slots[self._slot(fiscal_year, period)].stored.fact.value
+                }
+                for period in FOUR_QUARTERS
+            )
+        )
+        if not filings:
+            return False
+        filed_on, accession = max(filings)
+        if year is not None:
+            newest = self._newest_year(fiscal_year)
+            last = newest.last_filed_on if newest is not None else None
+            if year.source_concept != concept or last is None or filed_on <= last:
+                return False
+        self.rows[(fiscal_year, "FY")] = ResolvedRow(
+            metric=self.metric,
+            fiscal_year=fiscal_year,
+            fiscal_period="FY",
+            period_start=quarters["Q1"].period_start,
+            period_end=quarters["Q4"].period_end,
+            value=sum((q.value for q in quarters.values()), Decimal(0)),
+            unit=self.spec.unit,
+            source_concept=concept,
+            source_accession=accession,
+            source_fact_ids=tuple(q.source_fact_ids[0] for q in quarters.values()),
+            derivation="sum_of_quarters",
+            restated=any(q.restated for q in quarters.values()),
+            split_factor=quarters["Q4"].split_factor,
+        )
+        return True
+
+    def _drop_quarterly_rates(self) -> None:
+        """Years of a company that tags one quarter's rate for the whole year (spec 6.7).
+
+        Two refused years that equal their first quarter show the habit. Another year of it with no
+        quarters to compare, Visa's 0.32 for 2021, cannot be trusted, and missing is better.
+        """
+        rates = [
+            fiscal_year
+            for metric, fiscal_year, period, value, _ in self._refusals()
+            if metric == self.metric
+            and period == "FY"
+            and (fiscal_year, "Q1") in self.rows
+            and self.rows[(fiscal_year, "Q1")].value == value
+        ]
+        if len(rates) < QUARTERLY_RATE_YEARS:
+            return
+        for (fiscal_year, period), row in list(self.rows.items()):
+            if period == "FY" and row.derivation == "reported" and not self._quarters(fiscal_year):
+                del self.rows[(fiscal_year, period)]
+                self.result.warnings["quarterly_rate_refused"] += 1
+
     # -- shared ------------------------------------------------------------------------
+
+    @staticmethod
+    def _slot(fiscal_year: int, period: str) -> Slot:
+        """Where a filing prints a quarter, or the year, as one figure."""
+        if period == "FY":
+            return Slot("cum", fiscal_year, "FY")
+        return Slot("disc", fiscal_year, "FY" if period == "Q4" else period)
+
+    def _put_reported(self, fiscal_year: int, period: str, concept: str, pick: Pick) -> None:
+        fact = pick.stored.fact
+        self._add(
+            fiscal_year,
+            period,
+            fact.period_start,
+            fact.period_end,
+            concept,
+            pick.value,
+            fact.accession_no,
+            (pick.stored.id,),
+            "reported",
+            pick.restated,
+            pick.factor,
+        )
+
+    def _put_derived(self, fiscal_year: int, period: str, end: date, derived: "_Derived") -> None:
+        self._add(
+            fiscal_year,
+            period,
+            derived.start,
+            end,
+            derived.concept,
+            derived.value,
+            derived.accession,
+            derived.ids,
+            derived.derivation,
+            derived.restated,
+            derived.split_factor,
+        )
 
     def _first(self, slot: Slot) -> tuple[str, Pick] | None:
         """The first concept with a pick for the slot; counts two concepts that disagree (6.6)."""
@@ -1061,26 +1392,21 @@ class _Resolver:
         restated: bool,
         split_factor: Decimal,
     ) -> None:
-        self.result.rows.append(
-            ResolvedRow(
-                metric=self.metric,
-                fiscal_year=fiscal_year,
-                fiscal_period=period,
-                period_start=start,
-                period_end=end,
-                value=value,
-                unit=self.spec.unit,
-                source_concept=concept,
-                source_accession=accession,
-                source_fact_ids=ids,
-                derivation=derivation,
-                restated=restated,
-                split_factor=split_factor,
-            )
+        self.rows[(fiscal_year, period)] = ResolvedRow(
+            metric=self.metric,
+            fiscal_year=fiscal_year,
+            fiscal_period=period,
+            period_start=start,
+            period_end=end,
+            value=value,
+            unit=self.spec.unit,
+            source_concept=concept,
+            source_accession=accession,
+            source_fact_ids=ids,
+            derivation=derivation,
+            restated=restated,
+            split_factor=split_factor,
         )
-        self.result.concept_usage.setdefault(self.metric, Counter())[concept] += 1
-        if restated:
-            self.result.warnings["restated"] += 1
 
 
 @dataclass(frozen=True)
@@ -1094,3 +1420,57 @@ class _Derived:
     restated: bool
     split_factor: Decimal
     refusal: str | None = None
+
+
+# --------------------------------------------------------------------------------------
+# Share counts filed in thousands or millions (spec 6.13)
+# --------------------------------------------------------------------------------------
+
+DILUTED_SHARES = "diluted_shares"
+
+
+def implied_shares(rows: Sequence[ResolvedRow]) -> dict[tuple[int, str], Decimal]:
+    """Net income / diluted EPS of each period that has both: about how many shares there were."""
+    values = {(r.metric, r.fiscal_year, r.fiscal_period): r.value for r in rows}
+    return {
+        (year, period): values[("net_income", year, period)] / eps
+        for (metric, year, period), eps in values.items()
+        if metric == "eps_diluted" and eps and ("net_income", year, period) in values
+    }
+
+
+def with_share_scale(rows: list[ResolvedRow], warnings: Counter[str]) -> list[ResolvedRow]:
+    """The rows, with share counts that were filed in thousands or millions in shares.
+
+    McDonald's tags 751.8 where its statement says "in millions". Net income / EPS says how many
+    shares there were, so a count is changed only if it agrees with that after one of
+    `SHARE_SCALES`. A count with no EPS needs the year beside it: the same scale proved for the
+    company, and about as many shares.
+    """
+    implied = implied_shares(rows)
+    counts = {
+        (r.fiscal_year, r.fiscal_period): r for r in rows if r.metric == DILUTED_SHARES and r.value
+    }
+    scales = {
+        key: scale
+        for key, row in counts.items()
+        for scale in SHARE_SCALES
+        if key in implied and abs(implied[key] / (row.value * scale) - 1) <= SCALE_TOLERANCE
+    }
+    for key, row in counts.items():
+        beside = [
+            (counts[(year, key[1])].value * scales[(year, key[1])], scales[(year, key[1])])
+            for year in (key[0] - 1, key[0] + 1)
+            if key not in implied and (year, key[1]) in scales
+        ]
+        for count, scale in beside:
+            if abs(row.value * scale / count - 1) <= NEIGHBOUR_TOLERANCE:
+                scales[key] = scale
+    if scales:
+        warnings["share_count_rescaled"] = len(scales)
+    return [
+        replace(r, value=r.value * proved, unit_scale=proved)
+        if r.metric == DILUTED_SHARES and (proved := scales.get((r.fiscal_year, r.fiscal_period)))
+        else r
+        for r in rows
+    ]
