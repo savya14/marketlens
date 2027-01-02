@@ -543,11 +543,18 @@
   inherits: false;
   initial-value: 0px;
 }
+/* Where its edge goes, as a number for `glideBeside`: `width` itself is on its way there. */
+@property --side-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 @media (width >= 64rem) {
   .site-side {
+    --side-width: 16rem;
     /* A large part starts gently: the page beside it moves too (`glideBeside` in lib/motion.ts). */
     --moves: var(--side) var(--ease-side);
-    width: 16rem;
+    width: var(--side-width);
     transition: width var(--moves);
 
     & .side-top {
@@ -607,7 +614,7 @@
     }
   }
   [data-sidebar="narrow"] .site-side {
-    width: calc(3rem + 1px);
+    --side-width: calc(3rem + 1px);
 
     & .side-top {
       height: 7.25rem;
