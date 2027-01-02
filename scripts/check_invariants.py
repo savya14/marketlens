@@ -13,8 +13,11 @@ are reported by a filing (none derived: the real test of the resolver), and for 
 that has the four, derived ones included. A balance-sheet figure has no sum; its fourth quarter is
 the year-end balance, so there must be no stored Q4 row for it and the API serves the FY as Q4.
 
-Lists every failure by company-year. Exit code 1 if there is one, which the backfill's recasts
-(GE, Morgan Stanley, Marathon Petroleum) make normal today: they are in docs/STATUS.md.
+A fourth check looks for share counts filed in thousands or millions: a count a hundred times or
+more away from net income / diluted EPS, or from the middle value of the company's own counts.
+
+Lists every failure by company-year. Exit code 1 if there is one, which the years that a company
+restated only in part (GE, Morgan Stanley) make normal today: `mixed_basis` marks them.
 """
 
 import asyncio
@@ -23,6 +26,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -35,22 +39,18 @@ RELATIVE_TOLERANCE = Decimal("0.0005")  # of the year
 ABSOLUTE_TOLERANCE = Decimal(3_000_000)  # plus a few million for companies that round to millions
 ROUND_MULTIPLE = Decimal(100_000_000)  # a figure printed rounded to 0.1 bn is a multiple of this
 ROUND_MINIMUM = 3  # a series with this many such values is read (a single one is a coincidence)
+WRONG_SCALE = 100  # this many times too small or too large is thousands or millions, not business
 
 # The flagged series that have been read, with the verdict (2026-10-09). A flagged series not in
 # this table is new and makes the check fail until somebody reads it.
 READ_ROUNDED = {
-    ("CSCO", "dividends_paid"): (
-        "wrong, known gap: the 10-Qs print the discrete second and third quarters to 0.1 bn "
-        "(1,500 and 1,600 M) while the cumulative figures are exact (1,521 and 1,560 M by "
-        "difference); no other concept carries them"
-    ),
     ("PG", "rnd_expense"): (
         "rounded, known gap: every year of P&G's research and development is a multiple of "
         "100 M (1.9 bn, 1.8, 1.9, 2.0 ...); the facts carry no more exact figure"
     ),
     ("NVDA", "dividends_paid"): (
-        "rounded by at most 1 M of 99: the discrete quarters are 100 M where the cumulative "
-        "figures give 99 M; immaterial, known gap"
+        "rounded at the source: the cumulative figures give 100 M for these quarters too; where "
+        "they are more exact, the resolver takes their difference (spec 6.12)"
     ),
     ("META", "capex"): (
         "genuine: two fourth quarters are derived from exact cumulative figures (15,102 - 11,002 "
@@ -135,6 +135,30 @@ def unread_rounded(rows: Sequence[Row], concept_map: ConceptMap) -> list[tuple[s
     ]
 
 
+def wrong_scales(rows: Sequence[Row], concept_map: ConceptMap) -> list[tuple[str, str, int, str]]:
+    """Share counts that cannot be in shares: (ticker, metric, year, period), sorted.
+
+    McDonald's 751.8 shares of 2021 were millions. Most of its counts were, so its own middle value
+    would call the right ones wrong: net income / diluted EPS decides first, where there is one.
+    """
+    counts = {m for m, spec in concept_map.metrics.items() if spec.unit == "shares"}
+    values = {(t, m, y, p): v for t, m, y, p, v, _ in rows}
+    series: dict[tuple[str, str], list[Decimal]] = defaultdict(list)
+    for (ticker, metric, _, _), value in values.items():
+        if metric in counts:
+            series[(ticker, metric)].append(value)
+    wrong = []
+    for (ticker, metric, year, period), value in values.items():
+        if metric not in counts:
+            continue
+        income = values.get((ticker, "net_income", year, period))
+        eps = values.get((ticker, "eps_diluted", year, period))
+        about = abs(income / eps) if income and eps else median(series[(ticker, metric)])
+        if value <= 0 or not 1 / Decimal(WRONG_SCALE) < about / value < WRONG_SCALE:
+            wrong.append((ticker, metric, year, period))
+    return sorted(wrong)
+
+
 def format_failure(failure: Failure) -> str:
     ticker, metric, year, difference, year_value = failure
     if abs(year_value) < 1000:  # a per-share figure
@@ -171,6 +195,9 @@ def report(rows: Sequence[Row], concept_map: ConceptMap) -> str:
     lines.append(
         f"balance-sheet metrics with a stored Q4 row: {stock_fourth_quarters(rows, concept_map)}"
     )
+    scales = wrong_scales(rows, concept_map)
+    lines.append(f"share counts at the wrong scale: {len(scales)}")
+    lines.extend(f"  {t:6} {m:20} fiscal {y} {p}" for t, m, y, p in scales)
     return "\n".join(lines)
 
 
@@ -205,7 +232,8 @@ def main() -> int:
     rows = asyncio.run(_rows())
     sys.stdout.write(report(rows, concept_map) + "\n")
     failed = sum(len(sum_failures(rows, concept_map, only)[1]) for only in (True, False))
-    return 1 if failed or unread_rounded(rows, concept_map) else 0
+    wrong = unread_rounded(rows, concept_map) or wrong_scales(rows, concept_map)
+    return 1 if failed or wrong else 0
 
 
 if __name__ == "__main__":

@@ -119,7 +119,7 @@ def test_the_report_lists_every_failure_and_the_balance_sheet_line() -> None:
         "BBB    eps                  fiscal 2024: quarters minus year +0.5000 (year 3.5000)"
         in report
     )
-    assert report.endswith("balance-sheet metrics with a stored Q4 row: 0")
+    assert "balance-sheet metrics with a stored Q4 row: 0" in report
 
 
 def series(ticker: str, metric_name: str, values: list[int]) -> list[Row]:
@@ -150,7 +150,7 @@ def test_a_flagged_series_nobody_has_read_is_unread_and_a_read_one_is_not() -> N
     rows += series("PG", "revenue", [100 * M, 200 * M, 300 * M])  # PG's R&D is read, not revenue
 
     assert script.unread_rounded(rows, CONCEPT_MAP) == [("AAA", "revenue"), ("PG", "revenue")]
-    read = [("CSCO", "dividends_paid"), ("PG", "rnd_expense")]
+    read = [("VZ", "net_income"), ("PG", "rnd_expense")]
     assert all(key in script.READ_ROUNDED for key in read)
 
 
@@ -161,3 +161,54 @@ def test_the_report_says_who_read_each_flagged_series_and_what_is_new() -> None:
 
     assert "dollar series with 3+ values that are multiples of 100 M: 1" in report
     assert "AAA    revenue              3 of 3 values: NEW: not read yet" in report
+
+
+# --------------------------------------------------------------------------------------
+# Share counts at the wrong scale
+# --------------------------------------------------------------------------------------
+
+SHARES = ConceptMap.model_validate(
+    {
+        "version": 1,
+        "metrics": {
+            "net_income": metric("flow", "USD", "us-gaap:NetIncomeLoss"),
+            "eps_diluted": metric("flow", "USD/shares", "us-gaap:EarningsPerShareDiluted", False),
+            "diluted_shares": metric("flow", "shares", "us-gaap:WeightedAverageShares", False),
+        },
+    }
+)
+
+
+def count(
+    year: int, shares: str, income: str = "7545200000", eps: str | None = "10.04"
+) -> list[Row]:
+    figures = {"diluted_shares": shares, "net_income": income, "eps_diluted": eps}
+    return [
+        ("MCD", name, year, "FY", Decimal(value), "reported")
+        for name, value in figures.items()
+        if value is not None
+    ]
+
+
+def test_a_share_count_in_millions_is_found_even_if_most_of_them_are() -> None:
+    rows = [*count(2020, "750100000"), *count(2021, "751.8"), *count(2022, "741.3")]
+
+    assert script.wrong_scales(rows, SHARES) == [
+        ("MCD", "diluted_shares", 2021, "FY"),
+        ("MCD", "diluted_shares", 2022, "FY"),
+    ]
+    assert "share counts at the wrong scale: 2" in script.report(rows, SHARES)
+
+
+def test_without_eps_a_share_count_is_held_against_the_companys_others() -> None:
+    right = [*count(2019, "1123536000", eps=None), *count(2020, "1084600000", eps=None)]
+
+    assert script.wrong_scales(right, SHARES) == []
+    assert script.wrong_scales([*right, *count(2018, "1175538", eps=None)], SHARES) == [
+        ("MCD", "diluted_shares", 2018, "FY")
+    ]
+
+
+def test_a_year_with_hardly_any_profit_is_no_wrong_scale() -> None:
+    # General Electric, 2022: income / EPS is six times as many shares as there were.
+    assert script.wrong_scales(count(2022, "1096000000", "336000000", "0.05"), SHARES) == []
