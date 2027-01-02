@@ -14,6 +14,8 @@ export function metricValue(changes: Partial<Value> = {}): Value {
     derivation: "reported",
     restated: false,
     split_factor: "1",
+    unit_scale: "1",
+    mixed_basis: false,
     source_concept: "us-gaap:Revenues",
     source_accession: "0001045810-25-000023",
     source_url: "https://www.sec.gov/source",

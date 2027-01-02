@@ -71,12 +71,22 @@ class MetricValue(BaseModel):
         examples=["416161000000", "7.46"],
     )
     unit: str = Field(examples=["USD"])
-    derivation: Literal["reported", "ytd_difference", "fy_minus_9m"] = Field(
-        description="`reported`, or how a quarter was computed from longer periods"
+    derivation: Literal["reported", "ytd_difference", "fy_minus_9m", "sum_of_quarters"] = Field(
+        description="`reported`, or how a quarter was computed from longer periods, or a year "
+        "from its quarters"
     )
     restated: bool = Field(description="A later filing changed the first reported value")
     split_factor: str = Field(
         description="What the filed figure was adjusted by to today's share basis", examples=["1"]
+    )
+    unit_scale: str = Field(
+        description="What a share count was multiplied by because the company filed it in "
+        "thousands or in millions",
+        examples=["1"],
+    )
+    mixed_basis: bool = Field(
+        description="The company restated only a part of this fiscal year, so its four quarters do "
+        "not add up to it"
     )
     source_concept: str = Field(examples=["us-gaap:NetIncomeLoss"])
     source_accession: str = Field(examples=["0000320193-25-000079"])
@@ -191,6 +201,8 @@ def to_value(
             "derivation": metric.derivation,
             "restated": metric.restated,
             "split_factor": decimal_string(metric.split_factor),
+            "unit_scale": decimal_string(metric.unit_scale),
+            "mixed_basis": metric.mixed_basis,
             "source_concept": metric.source_concept,
             "source_accession": metric.source_accession,
             "source_url": source_url(cik, metric.source_accession),

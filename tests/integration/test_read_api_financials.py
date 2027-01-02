@@ -63,6 +63,8 @@ async def test_a_value_is_exact_and_carries_its_source(read_api: httpx.AsyncClie
         "derivation": "reported",
         "restated": False,
         "split_factor": "1",
+        "unit_scale": "1",
+        "mixed_basis": False,
         "source_concept": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
         "source_accession": accession,
         "source_url": (

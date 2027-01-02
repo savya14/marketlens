@@ -760,10 +760,10 @@ export interface components {
             unit: string;
             /**
              * Derivation
-             * @description `reported`, or how a quarter was computed from longer periods
+             * @description `reported`, or how a quarter was computed from longer periods, or a year from its quarters
              * @enum {string}
              */
-            derivation: "reported" | "ytd_difference" | "fy_minus_9m";
+            derivation: "reported" | "ytd_difference" | "fy_minus_9m" | "sum_of_quarters";
             /**
              * Restated
              * @description A later filing changed the first reported value
@@ -775,6 +775,17 @@ export interface components {
              * @example 1
              */
             split_factor: string;
+            /**
+             * Unit Scale
+             * @description What a share count was multiplied by because the company filed it in thousands or in millions
+             * @example 1
+             */
+            unit_scale: string;
+            /**
+             * Mixed Basis
+             * @description The company restated only a part of this fiscal year, so its four quarters do not add up to it
+             */
+            mixed_basis: boolean;
             /**
              * Source Concept
              * @example us-gaap:NetIncomeLoss
