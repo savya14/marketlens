@@ -73,7 +73,7 @@ export function Overview({
             unit="Figures"
             parts={[
               { name: "Reported by the company", short: "Reported", count: values.all - values.derived },
-              { name: "Derived from two longer periods", short: "Derived", count: values.derived },
+              { name: "Derived from other periods", short: "Derived", count: values.derived },
             ]}
           />
         </Panel>

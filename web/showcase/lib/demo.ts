@@ -114,7 +114,7 @@ export async function dataOf(ticker: string) {
   return { company: profile, annual: annual.metrics, quarterly: quarterly.metrics, reports, elsewhere };
 }
 
-/** How many values this site shows, over all companies, and how many of them are the difference of longer periods. */
+/** How many values this site shows, over all companies, and how many of them are computed from other periods. */
 export async function countValues(): Promise<{ all: number; derived: number }> {
   const counts = await Promise.all(
     (await getCompanies()).map(async ({ ticker }) => {

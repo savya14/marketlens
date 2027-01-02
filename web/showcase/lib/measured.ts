@@ -9,7 +9,10 @@ import { REPOSITORY } from "@/lib/links";
 /** The day of all of these measurements. */
 export const MEASURED_ON = "2026-12-23";
 
-/** Counted in the database of the full app, with all 50 companies. */
+/**
+ * Counted in the database of the full app, with all 50 companies. `values`, `restated` and `leftOut` were counted again
+ * on Jan 2, 2027, from the same filings, after the rules of docs/specs/xbrl-facts.md 6.12 and 6.13 were added.
+ */
 export const TOTALS = {
   companies: 50,
   reports: 1_593,
@@ -20,12 +23,12 @@ export const TOTALS = {
   /** From XBRL, as the companies reported them. */
   figures: 721_276,
   /** What the pages show, made from those figures. */
-  values: 26_345,
-  restated: 412,
+  values: 26_348,
+  restated: 406,
   /** Values that the rules of docs/specs/xbrl-facts.md leave out: 6.7 (a difference that cannot be right), 6.6. */
   refusedQuarters: 64,
   lostToTags: 148,
-  leftOut: 240,
+  leftOut: 239,
   /** Names of revenue in config/concept_map.yaml. */
   revenueTags: 5,
 };

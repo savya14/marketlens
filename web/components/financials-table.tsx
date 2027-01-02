@@ -23,9 +23,10 @@ type Metric = Schemas["MetricSeries"];
 type Reports = ReadonlySet<string>;
 
 const NOTES: Record<Mark, string> = {
-  d: "derived: the company reported a longer period, and this quarter is the difference",
+  d: "derived: computed from other periods that the company reported",
   r: "restated: a later filing changed the value first reported",
   c: "shares counted on another day than the period's last",
+  m: "restated in part: the four quarters do not add up to the year",
 };
 
 type CellProps = Omit<ReceiptSubject, "value" | "here"> & {

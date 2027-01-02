@@ -52,7 +52,7 @@ export const REFUSED: Case[] = [
   },
   {
     id: "below",
-    count: 28,
+    count: 27,
     title: "A year below its own quarters",
     where: "Visa · dividend per share, fiscal 2026",
     why: "Visa's data gives the dividend of one quarter also for the whole year. Three of its quarters alone are more than that.",
