@@ -1,6 +1,6 @@
 [project]
 name = "marketlens"
-version = "0.2.1"
+version = "0.2.2"
 description = "Research assistant for US equities built on SEC filings"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
