@@ -75,6 +75,26 @@ describe("the content of a receipt", () => {
     );
   });
 
+  it("says that a year is the sum of its quarters", () => {
+    expect(notes({ derivation: "sum_of_quarters", restated: true })).toEqual([
+      "d Derived: the sum of its four quarters. The filing has the quarters, not this figure.",
+      "r Restated: a later filing changed one of the four figures it is computed from.",
+    ]);
+  });
+
+  it("says that a share count was filed in thousands or in millions", () => {
+    const shares = { unit: "shares", value: "751800000" };
+
+    expect(notes({ ...shares, unit_scale: "1000000" })[1]).toBe(
+      "- Scale corrected: the filing's data gives this number in millions but calls it single shares. Here it is in shares.",
+    );
+    expect(notes({ ...shares, unit_scale: "1000" })[1]).toContain("in thousands");
+  });
+
+  it("says that quarters do not add up to a year that was restated only in part", () => {
+    expect(notes({ mixed_basis: true })[1]).toMatch(/^m Does not add up: the company later restated only a part/);
+  });
+
   it("says what a split did to the figure in the filing", () => {
     expect(notes({ unit: "USD/shares", value: "0.385", split_factor: "10" })[1]).toBe(
       "- Split-adjusted: the filing's own figure is divided by 10, for stock splits since then.",
@@ -116,6 +136,8 @@ describe("the attribute of a value", () => {
         fiscal_period: "Q4",
         restated: true,
         split_factor: "10",
+        unit_scale: "1000",
+        mixed_basis: true,
         period_start: null,
         count_date: "2025-02-21",
         served_from: "FY",
@@ -130,7 +152,7 @@ describe("the attribute of a value", () => {
   it("leaves out what is usual, because a page has hundreds of them", () => {
     const packed = packReceipt({ label: "Revenue", value: metricValue() });
 
-    expect(packed).not.toMatch(/restated|split_factor|derivation|sec\.gov/);
+    expect(packed).not.toMatch(/restated|split_factor|unit_scale|mixed_basis|derivation|sec\.gov/);
     expect(packed.length).toBeLessThan(260);
   });
 });

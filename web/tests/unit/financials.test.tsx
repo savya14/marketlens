@@ -80,6 +80,7 @@ describe("FinancialsTable", () => {
     expect(marksOf(derived)).toEqual(["d", "r"]);
     expect(marksOf(shares)).toEqual(["c"]);
     expect(marksOf(metricValue({ count_date: "2025-01-26" }))).toEqual([]); // the period's last day
+    expect(marksOf(metricValue({ mixed_basis: true }))).toEqual(["m"]);
     expect(marksOf(last)).toEqual([]);
     const html = renderToStaticMarkup(
       <FinancialsTable

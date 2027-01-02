@@ -20,12 +20,12 @@ export type ReceiptSubject = {
   here?: string;
 };
 
-/** The letters beside a number in a table: derived, restated, counted on another day. */
-export type Mark = "d" | "r" | "c";
+/** The letters beside a number in a table: derived, restated, counted on another day, restated only in part. */
+export type Mark = "d" | "r" | "c" | "m";
 
 /** One thing to know about how the number was obtained: a word, and the rest of its sentence. */
 export type Note = {
-  kind: "reported" | "derived" | "restated" | "split" | "counted" | "doubtful";
+  kind: "reported" | "derived" | "restated" | "scaled" | "split" | "counted" | "mixed" | "doubtful";
   mark?: Mark;
   word: string;
   rest: string;
@@ -64,7 +64,15 @@ const DOUBTFUL: Record<string, string> = {
 function notesOf(value: Value): Note[] {
   const notes: Note[] = [];
   const derived = value.derivation !== "reported";
-  if (derived) {
+  const summed = value.derivation === "sum_of_quarters";
+  if (summed) {
+    notes.push({
+      kind: "derived",
+      mark: "d",
+      word: "Derived",
+      rest: ": the sum of its four quarters. The filing has the quarters, not this figure.",
+    });
+  } else if (derived) {
     const how = LONGER_PERIODS[value.fiscal_period] ?? "the difference of two longer periods";
     notes.push({
       kind: "derived",
@@ -81,8 +89,16 @@ function notesOf(value: Value): Note[] {
       mark: "r",
       word: "Restated",
       rest: derived
-        ? ": a later filing changed one of the two figures it is computed from."
+        ? `: a later filing changed one of the ${summed ? "four" : "two"} figures it is computed from.`
         : ": a later filing changed the value first reported. This is the later value, from that filing.",
+    });
+  }
+  if (value.unit_scale !== "1") {
+    const unit = value.unit_scale === "1000" ? "thousands" : "millions";
+    notes.push({
+      kind: "scaled",
+      word: "Scale corrected",
+      rest: `: the filing's data gives this number in ${unit} but calls it single shares. Here it is in shares.`,
     });
   }
   if (value.split_factor !== "1") {
@@ -99,6 +115,14 @@ function notesOf(value: Value): Note[] {
       mark: "c",
       word: "Counted on another day",
       rest: `: these are the shares of ${formatDate(value.count_date)}, not of the last day of the period.`,
+    });
+  }
+  if (value.mixed_basis) {
+    notes.push({
+      kind: "mixed",
+      mark: "m",
+      word: "Does not add up",
+      rest: ": the company later restated only a part of this fiscal year, so its four quarters do not add up to the year. Each figure is the latest one it filed.",
     });
   }
   const doubt = DOUBTFUL[`${value.source_accession} ${value.source_concept} ${value.fiscal_period}${value.fiscal_year}`];
@@ -148,6 +172,8 @@ const USUAL = {
   derivation: "reported",
   restated: false,
   split_factor: "1",
+  unit_scale: "1",
+  mixed_basis: false,
   served_from: null,
   count_date: null,
 } satisfies Partial<Value>;
