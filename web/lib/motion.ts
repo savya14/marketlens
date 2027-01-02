@@ -2,6 +2,9 @@
 export const LEAVE = { duration: 120, easing: "cubic-bezier(0.4, 0, 1, 1)" } as const;
 export const ARRIVE = { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
 export const SLIDE = { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
+/** The sidebar, and a drawer. It goes a little sooner than it comes. */
+export const SIDE = { duration: 380, easing: "cubic-bezier(0.3, 0.1, 0.2, 1)" } as const;
+const SIDE_LEAVES = { ...SIDE, duration: 280 } as const;
 
 /** Whether the visitor asked for less motion: then everything changes at once. */
 export const wantsStillness = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -80,6 +83,65 @@ export function glideHeight(box: HTMLElement, before: number): void {
   );
 }
 
+/** What stands on lines of its own, in the window or soon in it. The rows of a table and the words of a line stay there. */
+function partsOf(page: HTMLElement): HTMLElement[] {
+  return [...page.querySelectorAll<HTMLElement>(":not(svg, svg *, table *)")].filter((part) => {
+    const { top, bottom } = part.getBoundingClientRect();
+    return (
+      bottom > 0 && top < 2 * window.innerHeight && /^(block|flex|grid|list-item|table)$/.test(getComputedStyle(part).display)
+    );
+  });
+}
+
+/** Where a part stands in the one around it, without what only moves its picture. */
+function placeOf(part: HTMLElement): { x: number; y: number } {
+  const around = part.parentElement;
+  const outside = around && around !== part.offsetParent;
+  return {
+    x: part.offsetLeft - (outside ? around.offsetLeft : 0),
+    y: part.offsetTop - (outside ? around.offsetTop : 0),
+  };
+}
+
+let following = 0;
+
+/**
+ * `side` changes its width, and the page beside it has another one in every picture. Where a line or a row of cards
+ * breaks anew, all that stands below would jump at once: it glides there instead. To be called before the change.
+ */
+export function glideBeside(side: HTMLElement, page: HTMLElement): void {
+  if (wantsStillness()) return;
+  const turn = ++following;
+  const parts = partsOf(page).map((part) => ({
+    part,
+    // Only a card finds another place beside where it was. What stands at the end of a line follows its edge.
+    isCard: getComputedStyle(part.parentElement ?? page).display === "grid",
+    place: placeOf(part),
+  }));
+  let width = side.offsetWidth;
+  requestAnimationFrame(function step() {
+    if (turn !== following) return; // it was asked to turn back on the way
+    const edge = Math.abs(side.offsetWidth - width);
+    const jumps: { part: HTMLElement; x: number; y: number }[] = [];
+    for (const each of parts) {
+      const { part, isCard, place } = each;
+      each.place = placeOf(part);
+      const x = isCard ? place.x - each.place.x : 0;
+      const y = place.y - each.place.y;
+      // What only follows the edge is never faster than it.
+      if (Math.abs(y) < 4 && Math.abs(x) < edge + 4) continue;
+      // What changes above the window moves nothing in it: the browser keeps the place that is read.
+      const above = part.previousElementSibling?.getBoundingClientRect();
+      if (above && above.bottom <= 0) continue;
+      if (part.getBoundingClientRect().top < window.innerHeight + Math.abs(y)) jumps.push({ part, x, y });
+    }
+    for (const { part, x, y } of jumps)
+      part.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], { ...SIDE, composite: "add" });
+    width = side.offsetWidth;
+    if (side.getAnimations().length > 0) requestAnimationFrame(step);
+  });
+}
+
 /**
  * The mark of the chosen one of several tabs, which is a pseudo-element of it or `to` itself, slides over from the one
  * before, or from the place where that was. Only a picture moves: the tabs are chosen already.
@@ -142,19 +204,20 @@ export const closeBack = (dialog: HTMLDialogElement): void => leave(dialog, [lar
 /** A drawer slides in from its side of the screen, and out again. `from` is what `translate()` takes. */
 export function slideIn(dialog: HTMLDialogElement, from: string): void {
   if (wantsStillness()) return;
-  dialog.animate([{ transform: `translate(${from})` }, { transform: "none" }], SLIDE);
-  dialog.animate([{ opacity: 0 }, { opacity: 1 }], { ...ARRIVE, pseudoElement: "::backdrop" });
+  dialog.animate([{ transform: `translate(${from})` }, { transform: "none" }], SIDE);
+  dialog.animate([{ opacity: 0 }, { opacity: 1 }], { ...SIDE, pseudoElement: "::backdrop" });
 }
+/** From where it is: it may still be on its way in. */
 export const slideOut = (dialog: HTMLDialogElement, to: string): void =>
-  leave(dialog, [{ transform: "none" }, { transform: `translate(${to})` }]);
+  leave(dialog, [{ transform: `translate(${to})` }], SIDE_LEAVES);
 
 /** The dialog is closed when it has gone. */
-function leave(dialog: HTMLDialogElement, frames: Keyframe[]): void {
+function leave(dialog: HTMLDialogElement, frames: Keyframe[], timing: KeyframeAnimationOptions = LEAVE): void {
   if (!dialog.open || dialog.dataset.leaving !== undefined) return;
   if (wantsStillness()) return dialog.close();
   dialog.dataset.leaving = "";
-  dialog.animate([{ opacity: 1 }, { opacity: 0 }], { ...LEAVE, fill: "forwards", pseudoElement: "::backdrop" });
-  const leaving = dialog.animate(frames, { ...LEAVE, fill: "forwards" });
+  dialog.animate([{ opacity: 0 }], { ...timing, fill: "forwards", pseudoElement: "::backdrop" });
+  const leaving = dialog.animate(frames, { ...timing, fill: "forwards" });
   leaving.onfinish = leaving.oncancel = () => {
     delete dialog.dataset.leaving;
     dialog.close();
