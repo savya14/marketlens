@@ -3,9 +3,8 @@
 import { useId, useRef, useState } from "react";
 
 import { CompanyTile } from "@/components/company-logo";
-import { SearchIcon } from "@/components/icons";
 import { NothingFound, nothingFound } from "@/components/nothing-found";
-import { Input } from "@/components/ui/field";
+import { SearchInput } from "@/components/ui/field";
 import type { Schemas } from "@/lib/api/client";
 import { companyName } from "@/lib/company-names";
 import { useEarlyText } from "@/lib/early-text";
@@ -101,8 +100,7 @@ export function CompanyPicker({
         if (!currentTarget.contains(relatedTarget)) setOpen(false);
       }}
     >
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-      <Input
+      <SearchInput
         ref={inputRef}
         role="combobox"
         aria-label={label}
@@ -119,7 +117,6 @@ export function CompanyPicker({
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className="pl-9"
       />
       {/* It slides and does not grow: a key on the way would measure a smaller list and scroll too short. */}
       <div
