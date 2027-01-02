@@ -77,7 +77,7 @@ export default async function InstallPage() {
       <section aria-label="The command" className="panel overflow-clip">
         <div className="p-4 @2xl/main:p-6">
           <pre className="rounded-window bg-well p-4 font-mono text-caption/6 wrap-anywhere whitespace-pre-wrap">
-            <code>{command}</code>
+            <code className="block">{command}</code>
           </pre>
           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-caption text-ink-2">
             <CopyButton text={command} variant="primary" className="h-10 px-4 pointer-coarse:h-11">

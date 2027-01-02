@@ -15,7 +15,8 @@
  */
 @custom-variant narrow {
   @media (width >= 64rem) {
-    &:where([data-sidebar="narrow"] *) {
+    /* Not `:where(… *)`: that made the browser look at every element of the page when the sidebar changes. */
+    [data-sidebar="narrow"] & {
       @slot;
     }
   }
@@ -82,8 +83,7 @@
   --leave: 120ms;
   --arrive: 220ms;
   --slide: 280ms;
-  /* The sidebar, and a drawer: large parts, so they take longer and are never fast. */
-  --side: 380ms;
+  /* The sidebar and a drawer have their own time and curve: `SIDE` in lib/motion.ts. */
   --touch: 120ms;
   /* From page to page more changes than anywhere else, so it takes a little longer: the old one goes, then the new one comes. */
   --turn-out: 140ms;
@@ -241,7 +241,6 @@
   /* What moves or arrives, and what leaves. */
   --ease-lens: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-leave: cubic-bezier(0.4, 0, 1, 1);
-  --ease-side: cubic-bezier(0.3, 0.1, 0.2, 1);
   --ease-grow: cubic-bezier(0.5, 0, 0.1, 1);
   /* A change of colour: `--touch`. */
   --default-transition-duration: 120ms;
@@ -529,9 +528,9 @@
 }
 
 /*
- * The sidebar, whole and narrow (lib/sidebar.ts). Between the two every icon stays in its column: only the edge moves,
- * and it wipes over the words, which fade no faster than it comes. The rows close up. The narrow one is as wide as an
- * icon with its room. Its switch and the theme go from the end of the first line to below the mark.
+ * The sidebar, whole and narrow (lib/sidebar.ts). The narrow one is as wide as an icon with its room, and its rows close
+ * up. Its switch and the theme go from the end of the first line to below the mark. Nothing here has a transition that
+ * changes the layout: lib/beside.ts moves everything from one state to the other.
  */
 @property --above {
   syntax: "<length>";
@@ -543,7 +542,7 @@
   inherits: false;
   initial-value: 0px;
 }
-/* Where its edge goes, as a number for `glideBeside`: `width` itself is on its way there. */
+/* Not inherited, or the browser would look at everything in the sidebar again when it changes. */
 @property --side-width {
   syntax: "<length>";
   inherits: false;
@@ -552,14 +551,20 @@
 @media (width >= 64rem) {
   .site-side {
     --side-width: 16rem;
-    /* A large part starts gently: the page beside it moves too (`glideBeside` in lib/motion.ts). */
-    --moves: var(--side) var(--ease-side);
     width: var(--side-width);
-    transition: width var(--moves);
 
+    /* On its way it is whole, and the page beside it has its new place already. */
+    &[data-moves] {
+      width: 16rem;
+      margin-right: calc(var(--side-width) - 16rem);
+
+      & li:has(> [aria-current]) {
+        overflow: clip;
+        border-radius: var(--radius-row);
+      }
+    }
     & .side-top {
       height: 3rem;
-      transition: height var(--moves);
     }
     & .bar-theme {
       top: 0.75rem;
@@ -569,32 +574,8 @@
       top: 0.75rem;
       right: 0.5rem;
     }
-    & .bar-theme,
-    & .side-switch {
-      transition:
-        top var(--moves),
-        right var(--moves),
-        color var(--touch),
-        background-color var(--touch);
-    }
-    & .side-word {
-      transition:
-        opacity 240ms 40ms,
-        height var(--moves);
-    }
-    & .side-row {
-      transition:
-        height var(--moves),
-        background-color var(--touch);
-    }
     & .side-switch .icon-way {
-      transition-duration: var(--side);
-    }
-    & .side-group {
-      transition: margin var(--moves);
-    }
-    & .side-list > * {
-      transition: margin var(--moves);
+      transition: none; /* a part of a drawing cannot move on the graphics chip */
     }
     /* What goes on above or below fades out there, so that no icon is cut. */
     & .side-places {
@@ -621,27 +602,33 @@
     }
     & .side-switch {
       top: 3rem;
+      right: auto;
+      left: 0.5rem;
     }
     & .side-switch .icon-way {
       scale: -1 1;
     }
     & .bar-theme {
       top: 5.125rem;
-      right: 0.5rem;
+      right: auto;
+      left: 0.5rem;
     }
     & .side-word {
       opacity: 0;
-      transition:
-        opacity 220ms cubic-bezier(0.4, 0, 0.6, 1),
-        height var(--moves);
     }
     & .side-title {
       height: 0;
     }
+    /* The list begins lower, and its rows come from where it began before. It would cut them off there. */
+    &[data-moves] .side-places {
+      margin-top: -4.25rem;
+      padding-top: 4.375rem;
+    }
     & .side-group {
       margin-top: 0.75rem;
     }
-    & .side-list > * {
+    /* `li`, not `*`: see `narrow` above. */
+    & .side-list > li {
       margin-block: 0;
     }
     @media (pointer: fine) {
@@ -826,7 +813,7 @@
 .icon-way {
   transform-box: fill-box;
   transform-origin: center;
-  transition: scale var(--slide) var(--ease-side);
+  transition: scale var(--touch);
 }
 [aria-expanded="false"] .icon-way {
   scale: -1 1;

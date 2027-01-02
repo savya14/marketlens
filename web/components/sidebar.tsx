@@ -8,7 +8,8 @@ import { Mark } from "@/components/mark";
 import { NavLinks, type Places } from "@/components/nav-links";
 import { ThemeSwitch } from "@/components/theme";
 import { iconButton } from "@/components/ui/button";
-import { glideBeside, slideIn, slideOut } from "@/lib/motion";
+import { glideBeside } from "@/lib/beside";
+import { slideIn, slideOut } from "@/lib/motion";
 import { setSidebar, SIDEBAR_SCRIPT, sidebarIsNarrow } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 
