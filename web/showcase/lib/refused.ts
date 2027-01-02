@@ -35,7 +35,7 @@ const [GE, VISA, INTEL, TJX] = [40545, 1403161, 50863, 109198];
 export const REFUSED: Case[] = [
   {
     id: "apart",
-    count: 62,
+    count: 63,
     title: "Two numbers that do not fit",
     where: "GE Aerospace · R&D, fourth quarter of 2022",
     why: "GE changed the figure for the year again in 2025, but not the one for its first nine months. What is left between them is not a quarter.",

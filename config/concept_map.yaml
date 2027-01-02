@@ -15,7 +15,8 @@
 # concepts  "taxonomy:Concept", highest priority first. Every metric is a reported figure: nothing here is a formula.
 #
 # overrides (per company, by ticker): mode replace | prepend | append the concepts to the shared list. Each one is a company
-# found by scripts/facts_coverage.py to have no value under the shared list (S4, checked against all 50 companies).
+# found by scripts/facts_coverage.py to have no value under the shared list (S4, checked against all 50 companies), or one
+# that changed its tag and restated older years under the new one (GE).
 version: 1
 
 metrics:
@@ -165,6 +166,8 @@ overrides:
     net_income: {mode: append, concepts: [us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic]}
   MA:
     net_income: {mode: append, concepts: [us-gaap:ProfitLoss]}   # noncontrolling interests are immaterial
+  GE:
+    capex: {mode: prepend, concepts: [us-gaap:PaymentsToAcquireProductiveAssets]}   # its tag since July 2023, also for the restated years before: 662 M for 2022 in the 10-K of 2025, not 1,371
   NEE:
     revenue: {mode: prepend, concepts: [us-gaap:RegulatedAndUnregulatedOperatingRevenue]}   # its total; the contract concept is a rounded disclosure (23.0 bn for 2022, total 20,956 M)
   VZ:

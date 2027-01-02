@@ -216,6 +216,11 @@ def test_the_real_overrides_extend_the_shared_lists() -> None:
     assert concept_map.concepts_for("revenue", "NEE")[1:] == concept_map.concepts_for(
         "revenue", "AAPL"
     )
+    # GE changed its tag in 2023 and restated the years before it under the new one.
+    assert concept_map.concepts_for("capex", "GE") == (
+        "us-gaap:PaymentsToAcquireProductiveAssets",
+        "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+    )
 
 
 def test_only_figures_that_cannot_be_negative_refuse_a_negative_derived_quarter() -> None:
